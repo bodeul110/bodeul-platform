@@ -365,7 +365,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
         managerGuideJournalBinder = new ManagerGuideJournalBinder(
                 findViewById(android.R.id.content));
         finalGuideBinder = new ManagerGuideFinalBinder(findViewById(android.R.id.content),
-                savedInstanceState, shouldOpenGuideDetailsInitially());
+                savedInstanceState, shouldOpenGuideDetailsInitially(), this::performPrimaryAction);
         findViewById(R.id.buttonFinalGuideBack).setOnClickListener(view -> navigateBack());
 
         findViewById(R.id.buttonBackGuide).setOnClickListener(

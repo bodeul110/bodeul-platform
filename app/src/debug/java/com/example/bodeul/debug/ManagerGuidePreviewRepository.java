@@ -56,7 +56,7 @@ final class ManagerGuidePreviewRepository extends MockManagerRepository {
         this.previewSteps = previewSteps;
         GuideStep initialStep = resolveStep(previewSteps, initialStepCode);
         CompanionSession session = requirePreviewSession();
-        session.setCurrentStepOrder(initialStep.getOrder());
+        session.setCurrentStepOrder(BEFORE_FIRST_STEP.equals(initialStepCode) ? 0 : initialStep.getOrder());
         applyPreviewProgress(session);
         if (seedPaymentEvidence) {
             seedPaymentEvidence(session);
@@ -183,7 +183,14 @@ final class ManagerGuidePreviewRepository extends MockManagerRepository {
                         1L)));
     }
 
+    static final String BEFORE_FIRST_STEP = "PREVIEW_READY";
+
     private void applyPreviewProgress(CompanionSession session) {
+        if (session.getCurrentStepOrder() == 0) {
+            session.setStatus(SessionStatus.READY);
+            session.applyServerGuideProgress("", true, true, "");
+            return;
+        }
         GuideStep currentStep = findByOrder(previewSteps, session.getCurrentStepOrder());
         if (currentStep == null) {
             currentStep = previewSteps.get(0);

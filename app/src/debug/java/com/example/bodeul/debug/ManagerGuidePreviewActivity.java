@@ -140,7 +140,8 @@ public final class ManagerGuidePreviewActivity extends ManagerGuideActivity {
         if (dependencies == null) {
             dependencies = ManagerGuidePreviewDependencies.create(
                     this,
-                    selectedStep().getCode(),
+                    getIntent().getBooleanExtra("previewBeforeFirstStep", false)
+                            ? ManagerGuidePreviewRepository.BEFORE_FIRST_STEP : selectedStep().getCode(),
                     getIntent().getBooleanExtra(EXTRA_SEED_PAYMENT_EVIDENCE, false),
                     isLegacyMode());
         }

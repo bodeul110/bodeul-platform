@@ -51,6 +51,19 @@ public class ManagerGuideFinalFigmaTest {
                 .perform(scrollTo(), click());
     }
 
+    @Test public void freshAssignment_startsFirstStepOnlyOnExplicitTap() {
+        Intent intent = ManagerGuidePreviewActivity.createIntent(context(), "MEETING_CONFIRMATION")
+                .putExtra(ManagerGuidePreviewActivity.EXTRA_START_TIMELINE, true)
+                .putExtra("previewBeforeFirstStep", true);
+        try (ActivityScenario<ManagerGuidePreviewActivity> scenario = ActivityScenario.launch(intent)) {
+            scenario.recreate();
+            onView(withId(R.id.buttonFinalGuideFinish)).check(matches(withText(R.string.guide_start_first_step)))
+                    .check(matches(isEnabled())).perform(click());
+            openCurrent();
+            onView(withId(R.id.managerGuideMeetingOverview)).check(matches(isDisplayed()));
+        }
+    }
+
     @Test public void timeline_hasNineGroups_andOnlyCurrentStepCanOpen() throws Exception {
         try (ActivityScenario<ManagerGuidePreviewActivity> scenario = launch("MEETING_CONFIRMATION", true)) {
             scenario.onActivity(activity -> {

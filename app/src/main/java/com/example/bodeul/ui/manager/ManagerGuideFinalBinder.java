@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat;
 
 import com.example.bodeul.R;
 import com.example.bodeul.domain.model.ManagerDashboard;
+import com.example.bodeul.domain.model.SessionStatus;
 import com.example.bodeul.ui.common.GuideTimelineMarker;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
@@ -34,6 +35,7 @@ final class ManagerGuideFinalBinder {
     private final View timelineFooter;
     private final TextView toolbarTitle;
     private final MaterialButton finishButton;
+    private final Runnable startGuide;
     private String routeKey;
     private boolean details;
     private boolean available;
@@ -41,8 +43,9 @@ final class ManagerGuideFinalBinder {
     private boolean initialDetails;
     private ManagerGuideScreenModel model;
 
-    ManagerGuideFinalBinder(View root, Bundle state, boolean initialDetails) {
+    ManagerGuideFinalBinder(View root, Bundle state, boolean initialDetails, Runnable startGuide) {
         this.root = root;
+        this.startGuide = startGuide;
         this.context = root.getContext();
         this.initialDetails = initialDetails;
         routeKey = state == null ? null : state.getString(STATE_KEY);
@@ -54,7 +57,6 @@ final class ManagerGuideFinalBinder {
         timelineFooter = root.findViewById(R.id.finalGuideTimelineFooter);
         toolbarTitle = root.findViewById(R.id.textFinalGuideToolbar);
         finishButton = root.findViewById(R.id.buttonFinalGuideFinish);
-        finishButton.setOnClickListener(v -> openDetails());
     }
 
     void bind(ManagerGuideScreenModel screen, ManagerDashboard dashboard, boolean busy) {
@@ -80,8 +82,16 @@ final class ManagerGuideFinalBinder {
         int group = ManagerGuideTimelinePolicy.groupOf(screen.getCurrentStepCode());
         boolean finalStage = group == 10 || "LEGACY_CORE_RETURN_AND_CLOSE".equals(
                 screen.getCurrentStepCode());
-        finishButton.setEnabled(finalStage && !busy);
-        finishButton.setText(finalStage && !screen.isInputsEnabled()
+        boolean awaitingStart = dashboard.getSession().getStatus() == SessionStatus.READY
+                && dashboard.getSession().getCurrentStepOrder() == 0;
+        boolean canStart = awaitingStart && screen.isAdvanceEnabled()
+                && screen.getPrimaryAction() == ManagerGuidePrimaryAction.ADVANCE;
+        finishButton.setOnClickListener(v -> {
+            if (canStart) startGuide.run();
+            else if (finalStage) openDetails();
+        });
+        finishButton.setEnabled((canStart || finalStage) && !busy);
+        finishButton.setText(awaitingStart ? R.string.guide_start_first_step : finalStage && !screen.isInputsEnabled()
                 ? R.string.final_guide_journal : R.string.final_guide_final_check);
         styleDetails(screen);
         applyRoute();
