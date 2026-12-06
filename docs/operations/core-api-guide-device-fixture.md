@@ -21,18 +21,21 @@
 ### 준비
 
 1. `Core API DB Migration`에서 V14 이상이 개발 DB에 적용됐는지 확인한다.
-2. `Core API Preview Deploy`에서 같은 `master` 커밋이 배포됐는지 확인한다.
+2. `Core API Preview Deploy`에서 검증할 `dev` 커밋이 배포됐는지 확인한다.
 3. 기준선 매니저의 기존 활성 세션이 1개 이하인지 확인한다. 2개 이상이면 `setup`이 중단된다.
 4. `core-api-migration-preview` 환경의 `GUIDE_DEVICE_FIXTURE_MANAGER_FIREBASE_UID` secret이 현재 fixture 매니저 UID인지 확인한다. ID token은 저장하지 않는다.
+
+아래 세 명령은 모두 [개발 DB migration 워크플로](../../.github/workflows/core-api-migration.yml)를 실행한다. `status`도 fixture 조회 전에 Flyway를 실행하므로 대기 중인 migration이 있으면 적용될 수 있다. DB 변경이 허용되지 않은 점검에서는 이 명령 대신 개발 Core API로 배정된 세션을 조회한다. 그 조회로는 fixture 정리 여부까지 증명할 수 없다.
 
 ### fixture 생성
 
 ```powershell
 gh workflow run core-api-migration.yml `
   --repo bodeul110/bodeul-platform `
-  --ref master `
+  --ref dev `
   -f target=preview `
   -f confirm_target=preview `
+  -f confirm_database_project_ref=parpdzttloacinyvhwmx `
   -f guide_device_fixture_action=setup `
   -f confirm_guide_device_fixture_project=bodeul-dev
 ```
@@ -42,9 +45,10 @@ gh workflow run core-api-migration.yml `
 ```powershell
 gh workflow run core-api-migration.yml `
   --repo bodeul110/bodeul-platform `
-  --ref master `
+  --ref dev `
   -f target=preview `
   -f confirm_target=preview `
+  -f confirm_database_project_ref=parpdzttloacinyvhwmx `
   -f guide_device_fixture_action=status `
   -f confirm_guide_device_fixture_project=bodeul-dev
 ```
@@ -56,9 +60,10 @@ gh workflow run core-api-migration.yml `
 ```powershell
 gh workflow run core-api-migration.yml `
   --repo bodeul110/bodeul-platform `
-  --ref master `
+  --ref dev `
   -f target=preview `
   -f confirm_target=preview `
+  -f confirm_database_project_ref=parpdzttloacinyvhwmx `
   -f guide_device_fixture_action=cleanup `
   -f confirm_guide_device_fixture_project=bodeul-dev
 ```
