@@ -166,7 +166,7 @@ class JdbcGuardianSharingConsentRepository implements GuardianSharingConsentRepo
                         set revoked_by_user_id = :actorUserId,
                             revoked_at = :revokedAt,
                             version = version + 1,
-                            updated_at = now()
+                            updated_at = greatest(updated_at, now(), cast(:revokedAt as timestamptz))
                         where appointment_request_id = :appointmentRequestId
                           and patient_user_id = :actorUserId
                           and revoked_at is null
