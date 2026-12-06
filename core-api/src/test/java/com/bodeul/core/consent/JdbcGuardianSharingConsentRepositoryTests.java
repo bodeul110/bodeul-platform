@@ -65,6 +65,7 @@ class JdbcGuardianSharingConsentRepositoryTests {
         assertThat(repository.revoke(APPOINTMENT_ID, PATIENT_ID, CARE_ENDED_AT, 0)).isPresent();
 
         verify(statement).setObject(2, CARE_ENDED_AT.atOffset(ZoneOffset.UTC));
+        verify(statement).setObject(3, CARE_ENDED_AT.atOffset(ZoneOffset.UTC));
     }
 
     @Test
