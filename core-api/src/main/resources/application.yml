@@ -41,6 +41,16 @@ bodeul:
     pre-consultation-enforcement: ${BODEUL_SESSION_PRE_CONSULTATION_ENFORCEMENT:false}
     completion-enforcement: ${BODEUL_SESSION_COMPLETION_ENFORCEMENT:false}
     legacy-manager-location-enabled: ${BODEUL_SESSION_LEGACY_MANAGER_LOCATION_ENABLED:false}
+  voice-analysis:
+    worker-key: ${BODEUL_VOICE_WORKER_KEY:}
+    lease: ${BODEUL_VOICE_LEASE:60m}
+    max-attempts: ${BODEUL_VOICE_MAX_ATTEMPTS:3}
+    audio-url-ttl: ${BODEUL_VOICE_AUDIO_URL_TTL:10m}
+    recording-bucket: ${BODEUL_VOICE_RECORDING_BUCKET:}
+    upload-url-ttl: ${BODEUL_VOICE_UPLOAD_URL_TTL:15m}
+    max-audio-bytes: ${BODEUL_VOICE_MAX_AUDIO_BYTES:209715200}
+    draft-retention: ${BODEUL_VOICE_DRAFT_RETENTION:24h}
+    max-drafts-per-session-per-day: ${BODEUL_VOICE_MAX_DRAFTS_PER_SESSION_PER_DAY:10}
   app-check:
     mode: ${BODEUL_APP_CHECK_MODE:off}
     project-number: ${FIREBASE_PROJECT_NUMBER:}

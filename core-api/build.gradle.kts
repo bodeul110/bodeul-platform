@@ -42,6 +42,7 @@ tasks.named<Test>("test") {
 		excludeTags("firestore-emulator")
 		excludeTags("postgres-booking-approval")
 		excludeTags("postgres-guide-promotion")
+		excludeTags("postgres-voice-analysis")
 	}
 }
 
@@ -61,6 +62,26 @@ tasks.register<Test>("guardianBookingApprovalPostgresTest") {
 		val url = System.getenv("BOOKING_TEST_DB_URL") ?: ""
 		if (!Regex("^jdbc:postgresql://(localhost|127\\.0\\.0\\.1):[0-9]{1,5}/bodeul_guardian_booking_test$").matches(url)) {
 			throw GradleException("로컬 bodeul_guardian_booking_test 격리 DB에서만 실행할 수 있습니다.")
+		}
+	}
+}
+
+tasks.register<Test>("voiceAnalysisPostgresTest") {
+	group = "verification"
+	description = "격리 PostgreSQL에서 음성 리포트 초안 일감의 배분·기한·파기·권한을 검증합니다."
+	testClassesDirs = sourceSets["test"].output.classesDirs
+	classpath = sourceSets["test"].runtimeClasspath
+	outputs.upToDateWhen { false }
+	useJUnitPlatform {
+		includeTags("postgres-voice-analysis")
+	}
+	testLogging {
+		events("passed", "failed", "skipped")
+	}
+	doFirst {
+		val url = System.getenv("VOICE_TEST_DB_URL") ?: ""
+		if (!Regex("^jdbc:postgresql://(localhost|127\\.0\\.0\\.1):[0-9]{1,5}/bodeul_voice_analysis_test$").matches(url)) {
+			throw GradleException("로컬 bodeul_voice_analysis_test 격리 DB에서만 실행할 수 있습니다.")
 		}
 	}
 }
