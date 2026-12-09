@@ -10,6 +10,9 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 import com.bodeul.core.auth.AppUserRepository;
+import com.bodeul.core.auth.AppUserRole;
+import com.bodeul.core.consent.GuardianSharingConsentAccess;
+import com.bodeul.core.consent.AdultPatientGuardianSharingPolicy.InformationScope;
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.cloud.firestore.DocumentReference;
 import com.google.cloud.firestore.DocumentSnapshot;
@@ -49,6 +52,7 @@ class FirebaseCompanionNotificationListener {
             .build();
 
     private final AppUserRepository appUserRepository;
+    private final GuardianSharingConsentAccess consentAccess;
     private final String firebaseProjectId;
     private final boolean legacyManagerLocationEnabled;
     private volatile Firestore firestore;
@@ -57,7 +61,8 @@ class FirebaseCompanionNotificationListener {
     FirebaseCompanionNotificationListener(
             AppUserRepository appUserRepository,
             @Value("${FIREBASE_PROJECT_ID:}") String firebaseProjectId,
-            CompanionSessionProperties properties) {
+            CompanionSessionProperties properties, GuardianSharingConsentAccess consentAccess) {
+        this.consentAccess = consentAccess;
         this.appUserRepository = appUserRepository;
         this.firebaseProjectId = firebaseProjectId.trim();
         this.legacyManagerLocationEnabled = properties.isLegacyManagerLocationEnabled();
@@ -104,6 +109,21 @@ class FirebaseCompanionNotificationListener {
                 .setNotification(Notification.builder().setTitle(title).setBody(body).build())
                 .setAndroidConfig(HIGH_PRIORITY);
         deliver(event.sessionId(), event.recipientUserIds(), message, "위치 알림");
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    void onArrival(CompanionArrivalRequestedEvent event) {
+        var guardian = new AppUserRepository.AppUser(event.guardianId(), "", AppUserRole.GUARDIAN);
+        for (var scope : List.of(InformationScope.APPOINTMENT, InformationScope.LOCATION)) {
+            if (!consentAccess.isAllowed(guardian, event.appointmentRequestId(), event.patientId(), event.guardianId(), scope)) return;
+        }
+        String title = "보들 동행 알림";
+        String body = "귀가 알림이 도착했습니다.";
+        var message = MulticastMessage.builder().putData("type", "companion_arrival")
+                .putData("title", title).putData("body", body)
+                .setNotification(Notification.builder().setTitle(title).setBody(body).build())
+                .setAndroidConfig(HIGH_PRIORITY);
+        deliver(event.sessionId(), List.of(event.guardianId()), message, "귀가 알림");
     }
 
     private void deliver(

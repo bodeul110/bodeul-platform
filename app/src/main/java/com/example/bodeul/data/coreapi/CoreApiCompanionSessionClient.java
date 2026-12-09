@@ -1,5 +1,7 @@
 package com.example.bodeul.data.coreapi;
 
+import com.example.bodeul.domain.model.PatientFinalCheck;
+
 import android.content.ContentResolver;
 import android.content.Context;
 import android.net.Uri;
@@ -385,6 +387,34 @@ final class CoreApiCompanionSessionClient {
             RepositoryCallback<SessionSnapshot> callback
     ) {
         updateSession(externalSessionId, field, value, expectedStepCode, callback);
+    }
+
+    void finalCheck(String sessionId, PatientFinalCheck.Action action, PatientFinalCheck input,
+            RepositoryCallback<PatientFinalCheck> callback) {
+        resolveSession(sessionId, new RepositoryCallback<SessionSnapshot>() {
+            @Override public void onSuccess(SessionSnapshot session) {
+                authenticatedClient.execute((idToken, appCheck) -> {
+                    String path = "/api/companion-sessions/" + session.coreId + "/final-check";
+                    JSONObject body = null;
+                    String method = "GET";
+                    if (action != PatientFinalCheck.Action.LOAD) {
+                        method = action == PatientFinalCheck.Action.COMPLETE ? "POST" : "PUT";
+                        if (action == PatientFinalCheck.Action.COMPLETE) path += "/complete";
+                        body = new JSONObject().put("revision", input.revision)
+                                .put("form", new JSONObject().put("condition", input.condition)
+                                        .put("belongings", input.belongings).put("notifyGuardian", input.notifyGuardian)
+                                        .put("guardianNote", input.guardianNote));
+                    }
+                    JSONObject result = authenticatedClient.requestJson(method, path, body, idToken, appCheck);
+                    JSONObject form = result.getJSONObject("form");
+                    return new PatientFinalCheck(result.getLong("revision"), form.getString("condition"),
+                            form.getBoolean("belongings"), form.getBoolean("notifyGuardian"),
+                            form.getString("guardianNote"), result.getBoolean("notificationAvailable"));
+                }, callback, "최종 확인을 처리하지 못했습니다. 다시 시도해 주세요.", "환자 최종 확인 API");
+            }
+
+            @Override public void onError(String message) { callback.onError(message); }
+        });
     }
 
     void advance(
@@ -834,7 +864,7 @@ final class CoreApiCompanionSessionClient {
                 MedicationComparisonDecision.fromValue(
                         optText(item, "medicationComparisonDecisionCode")),
                 optText(item, "medicationComparisonNote"),
-                optText(item, "nextVisitAt"));
+                optText(item, "nextVisitAt"), optText(item, "guardianFinalNote"));
     }
 
     private RealtimeSnapshot parseRealtime(JSONObject item) throws JSONException {
@@ -1293,6 +1323,7 @@ final class CoreApiCompanionSessionClient {
         private final MedicationComparisonDecision medicationComparisonDecision;
         private final String medicationComparisonNote;
         private final String nextVisitAt;
+        private final String guardianFinalNote;
 
         ReportSnapshot(
                 String coreId,
@@ -1306,8 +1337,9 @@ final class CoreApiCompanionSessionClient {
                 String medicationScheduleNote,
                 @Nullable MedicationComparisonDecision medicationComparisonDecision,
                 String medicationComparisonNote,
-                String nextVisitAt
+                String nextVisitAt, String guardianFinalNote
         ) {
+            this.guardianFinalNote = guardianFinalNote;
             this.coreId = coreId;
             this.legacyFirestoreId = legacyFirestoreId;
             this.companionSessionId = companionSessionId;
@@ -1336,7 +1368,7 @@ final class CoreApiCompanionSessionClient {
                     medicationScheduleNote,
                     medicationComparisonDecision,
                     medicationComparisonNote,
-                    nextVisitAt);
+                    nextVisitAt, guardianFinalNote);
         }
     }
 }

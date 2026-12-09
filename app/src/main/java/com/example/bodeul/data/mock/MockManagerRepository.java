@@ -1,5 +1,7 @@
 package com.example.bodeul.data.mock;
 
+import com.example.bodeul.domain.model.PatientFinalCheck;
+
 import android.net.Uri;
 
 import com.example.bodeul.data.ManagerRepository;
@@ -34,7 +36,41 @@ import java.util.List;
  */
 public class MockManagerRepository implements ManagerRepository {
     private final MockBodeulRepository repository;
+    private final java.util.Map<String, PatientFinalCheck> finalChecks = new java.util.HashMap<>();
     private final MockManagerStore managerStore;
+
+    @Override
+    public void finalCheck(String managerId, String sessionId, PatientFinalCheck.Action action,
+            PatientFinalCheck input, RepositoryCallback<PatientFinalCheck> callback) {
+        getManagerDashboard(managerId, new RepositoryCallback<ManagerDashboard>() {
+            @Override public void onError(String message) { callback.onError(message); }
+            @Override public void onSuccess(ManagerDashboard dashboard) {
+                if (!ManagerRepository.matchesAdvanceExpectation(dashboard.getSession(), sessionId, "CARE_COMPLETION")) {
+                    callback.onError(ManagerRepository.MESSAGE_STALE_GUIDE_STEP);
+                    return;
+                }
+                String key = managerId + ":" + sessionId;
+                PatientFinalCheck saved = finalChecks.getOrDefault(key,
+                        new PatientFinalCheck(0, "", false, false, "", true));
+                if (action == PatientFinalCheck.Action.LOAD) { callback.onSuccess(saved); return; }
+                if (input.revision != saved.revision) { callback.onError(ManagerRepository.MESSAGE_STALE_GUIDE_STEP); return; }
+                PatientFinalCheck next = new PatientFinalCheck(saved.revision + 1, input.condition, input.belongings,
+                        input.notifyGuardian, input.guardianNote, saved.notificationAvailable);
+                if (action == PatientFinalCheck.Action.SAVE) {
+                    finalChecks.put(key, next);
+                    callback.onSuccess(next);
+                } else if (next.ready()) {
+                    advanceCurrentStep(managerId, sessionId, "CARE_COMPLETION", new RepositoryCallback<ManagerDashboard>() {
+                        @Override public void onSuccess(ManagerDashboard result) {
+                            finalChecks.remove(key);
+                            callback.onSuccess(new PatientFinalCheck(next.revision, "", false, false, "", false));
+                        }
+                        @Override public void onError(String message) { callback.onError(message); }
+                    });
+                } else callback.onError("컨디션과 소지품을 확인해 주세요.");
+            }
+        });
+    }
     private final MockSupportStore supportStore;
 
     public MockManagerRepository(MockBodeulRepository repository) {

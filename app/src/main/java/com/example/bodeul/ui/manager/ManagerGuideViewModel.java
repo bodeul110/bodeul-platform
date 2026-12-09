@@ -1,5 +1,7 @@
 package com.example.bodeul.ui.manager;
 
+import com.example.bodeul.domain.model.PatientFinalCheck;
+
 import android.net.Uri;
 import android.text.TextUtils;
 
@@ -168,6 +170,7 @@ public class ManagerGuideViewModel extends ViewModel {
             public void onSuccess(User result) {
                 authenticationInFlight = false;
                 currentUser = null;
+                if (result == null || result.getRole() != UserRole.MANAGER || !finalOwner.equals(result.getId())) finalInput = null;
                 if (AuthFlowRouter.requiresProfileCompletion(result)) {
                     pendingArtifactReplacement = null;
                     _uiState.setValue(UiState.profileCompletion());
@@ -197,6 +200,7 @@ public class ManagerGuideViewModel extends ViewModel {
             public void onError(String message) {
                 authenticationInFlight = false;
                 currentUser = null;
+                finalInput = null;
                 pendingArtifactReplacement = null;
                 _uiState.setValue(UiState.panel(StatePanelType.AUTH, null));
             }
@@ -336,6 +340,49 @@ public class ManagerGuideViewModel extends ViewModel {
     protected void onCleared() {
         stopRealtimeSubscription();
         super.onCleared();
+    }
+
+    void finalCheck(String manager, String sessionId, PatientFinalCheck.Action action, PatientFinalCheck form,
+            RepositoryCallback<PatientFinalCheck> callback) {
+        if (!isFinalCheckOwner(manager, sessionId) || !"CARE_COMPLETION".equals(
+                _uiState.getValue().dashboard.getSession().getCurrentStepCode())) {
+            callback.onError(ManagerRepository.MESSAGE_STALE_GUIDE_STEP);
+            return;
+        }
+        managerRepository.finalCheck(manager, sessionId, action, form, new RepositoryCallback<PatientFinalCheck>() {
+            @Override public void onSuccess(PatientFinalCheck result) {
+                if (!isFinalCheckOwner(manager, sessionId)) { callback.onError(ManagerRepository.MESSAGE_STALE_GUIDE_STEP); return; }
+                callback.onSuccess(result);
+                if (action == PatientFinalCheck.Action.COMPLETE) loadDashboard();
+            }
+            @Override public void onError(String message) { callback.onError(message); }
+        });
+    }
+
+    private String finalOwner = "", finalSession = "";
+    private PatientFinalCheck finalInput;
+
+    void rememberFinalInput(String manager, String id, PatientFinalCheck input) {
+        if (!isFinalCheckOwner(manager, id)) return;
+        finalOwner = manager;
+        finalSession = id;
+        finalInput = input;
+    }
+
+    void forgetFinalInput(String manager, String id) {
+        if (finalOwner.equals(manager) && finalSession.equals(id)) finalInput = null;
+    }
+
+    PatientFinalCheck finalInput(String manager, String id, long revision) {
+        return isFinalCheckOwner(manager, id) && finalOwner.equals(manager) && finalSession.equals(id)
+                && finalInput != null && finalInput.revision == revision ? finalInput : null;
+    }
+
+    String finalCheckManagerId() { return currentUser == null ? "" : currentUser.getId(); }
+
+    boolean isFinalCheckOwner(String manager, String session) {
+        return manager != null && !manager.isEmpty() && manager.equals(finalCheckManagerId())
+                && session != null && !session.isEmpty() && session.equals(currentSessionId());
     }
 
     public void advanceStep() {

@@ -27,6 +27,48 @@ import org.springframework.transaction.annotation.Transactional;
 @Profile("database")
 class JdbcCompanionSessionRepository implements CompanionSessionRepository {
 
+    @Override
+    public boolean lockFinalCheckSession(UUID sessionId, UUID managerId) {
+        return !jdbcTemplate.queryForList("""
+                select id from bodeul.companion_sessions
+                where id = :session and manager_user_id = :manager for update
+                """, new MapSqlParameterSource("session", sessionId).addValue("manager", managerId), UUID.class).isEmpty();
+    }
+
+    @Override
+    public Optional<PatientFinalCheck.Stored> findFinalCheck(UUID sessionId) {
+        return jdbcTemplate.query("""
+                select f.revision, f.condition_code, f.belongings_checked, f.notify_guardian, f.guardian_note, f.submitted
+                from bodeul.companion_final_checks f join bodeul.companion_sessions s
+                  on s.id = f.session_id and s.manager_user_id = f.manager_user_id
+                where f.session_id = :session and f.expires_at > now()
+                """, new MapSqlParameterSource("session", sessionId), (rs, n) -> new PatientFinalCheck.Stored(
+                    rs.getLong("revision"), new PatientFinalCheck(rs.getString("condition_code"),
+                    rs.getBoolean("belongings_checked"), rs.getBoolean("notify_guardian"), rs.getString("guardian_note")),
+                    rs.getBoolean("submitted"))).stream().findFirst();
+    }
+
+    @Override
+    public void storeFinalCheck(UUID sessionId, UUID managerId, PatientFinalCheck.Stored value) {
+        var form = value.form();
+        int changed = jdbcTemplate.update("""
+                insert into bodeul.companion_final_checks as existing
+                  (session_id, manager_user_id, revision, condition_code, belongings_checked,
+                   notify_guardian, guardian_note, submitted, expires_at)
+                values (:session, :manager, :revision, :condition, :belongings, :notify, :note, :submitted,
+                        now() + case when :submitted then interval '1 year' else interval '1 day' end)
+                on conflict (session_id) do update set manager_user_id=excluded.manager_user_id,
+                    revision=excluded.revision, condition_code=excluded.condition_code,
+                    belongings_checked=excluded.belongings_checked, notify_guardian=excluded.notify_guardian,
+                    guardian_note=excluded.guardian_note, submitted=excluded.submitted, expires_at=excluded.expires_at
+                where existing.legal_hold_until is null or existing.legal_hold_until <= now()
+                """, new MapSqlParameterSource("session", sessionId).addValue("manager", managerId)
+                    .addValue("revision", value.revision()).addValue("condition", form.condition())
+                    .addValue("belongings", form.belongings()).addValue("notify", form.notifyGuardian())
+                    .addValue("note", form.guardianNote()).addValue("submitted", value.submitted()));
+        if (changed != 1) throw CompanionSessionException.stateConflict();
+    }
+
     private static final String SESSION_SELECT = """
             select
                 session.id,

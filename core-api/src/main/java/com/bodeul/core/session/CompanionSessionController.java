@@ -70,6 +70,34 @@ class CompanionSessionController {
         return noStore(sessionService.endCare(appUser, sessionId, version));
     }
 
+    record FinalCheckRequest(Long revision, PatientFinalCheck form) {}
+
+    @GetMapping("/{sessionId}/final-check")
+    ResponseEntity<PatientFinalCheck.View> getFinalCheck(@AuthenticationPrincipal AppUserRepository.AppUser user,
+            @PathVariable UUID sessionId) {
+        return noStore(sessionService.getFinalCheck(user, sessionId));
+    }
+
+    @PutMapping("/{sessionId}/final-check")
+    ResponseEntity<PatientFinalCheck.View> saveFinalCheck(@AuthenticationPrincipal AppUserRepository.AppUser user,
+            @PathVariable UUID sessionId, @RequestBody FinalCheckRequest request) {
+        return finalCheck(user, sessionId, request, false);
+    }
+
+    @PostMapping("/{sessionId}/final-check/complete")
+    ResponseEntity<PatientFinalCheck.View> completeFinalCheck(@AuthenticationPrincipal AppUserRepository.AppUser user,
+            @PathVariable UUID sessionId, @RequestBody FinalCheckRequest request) {
+        return finalCheck(user, sessionId, request, true);
+    }
+
+    private ResponseEntity<PatientFinalCheck.View> finalCheck(AppUserRepository.AppUser user, UUID id,
+            FinalCheckRequest request, boolean complete) {
+        if (request == null || request.revision() == null) {
+            throw CompanionSessionException.invalidRequest("최종 확인 버전이 필요합니다.");
+        }
+        return noStore(sessionService.writeFinalCheck(user, id, request.revision(), request.form(), complete));
+    }
+
     @GetMapping("/{sessionId}/report")
     ResponseEntity<CompanionSessionService.ReportView> getReport(
             @AuthenticationPrincipal AppUserRepository.AppUser appUser,

@@ -2,6 +2,8 @@
 
 대상은 `bodeul-dev` 서울 리전의 기존 `cleanupExpiredData` 한 개다. 보호자 예약 원문을 지우지 않고 남은 후보 수를 실제 정기 실행에서 확인하는 절차다. 운영, 다른 함수, 예약 기능 플래그, 기존 스케줄러 호출 계정은 바꾸지 않는다.
 
+V28의 [환자 최종 확인](../../design/patient-final-check.md) 보존 확인은 별도다. 새 `RETENTION_FINAL_CHECK_ENABLED`는 기본값이 꺼짐이고 이 문서의 기존 배포로 켜지지 않는다. V28 적용 후 전용 함수로 만료 후보만 먼저 집계하며, 실제 삭제는 기존 `RETENTION_APPLY_ENABLED`까지 승인·활성화된 환경에서만 실행한다. 이번 앱 변경은 그 어느 설정도 배포하지 않는다.
+
 ## 권한을 나누는 이유
 
 전환 전 함수는 개발 프로젝트의 `Editor` 역할이 있는 계정으로 빌드·실행됐다. 그 계정을 GitHub에 연결하거나 Firebase 전체 배포 권한을 주는 대신, 이 함수만 전용 서비스 계정과 Docker 저장소로 옮겼다. [개발 리비전과 권한 확인 기록](https://github.com/bodeul110/bodeul-platform/issues/419#issuecomment-7207240151)은 정기 작업의 DB 실행 결과와 구분한다. 이미지 빌드·저장 비용이 발생할 수 있다.

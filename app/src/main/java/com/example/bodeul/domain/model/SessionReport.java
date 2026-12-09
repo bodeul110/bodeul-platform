@@ -18,6 +18,9 @@ public class SessionReport {
     private final MedicationComparisonDecision medicationComparisonDecision;
     private final String medicationComparisonNote;
     private final String nextVisitAt;
+    private final String guardianFinalNote;
+
+    public String getGuardianFinalNote() { return guardianFinalNote; }
 
     public SessionReport(
             String id,
@@ -32,6 +35,15 @@ public class SessionReport {
             String medicationComparisonNote,
             String nextVisitAt
     ) {
+        this(id, sessionId, summary, treatmentNotes, medicationNotes, medicationName, medicationChangeSummary,
+                medicationScheduleNote, medicationComparisonDecision, medicationComparisonNote, nextVisitAt, "");
+    }
+
+    public SessionReport(String id, String sessionId, String summary, String treatmentNotes, String medicationNotes,
+            String medicationName, String medicationChangeSummary, String medicationScheduleNote,
+            MedicationComparisonDecision medicationComparisonDecision, String medicationComparisonNote,
+            String nextVisitAt, String guardianFinalNote) {
+        this.guardianFinalNote = guardianFinalNote;
         this.id = id;
         this.sessionId = sessionId;
         this.summary = summary;

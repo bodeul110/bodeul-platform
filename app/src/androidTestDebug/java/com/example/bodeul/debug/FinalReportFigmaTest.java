@@ -78,6 +78,7 @@ public class FinalReportFigmaTest {
         try (ActivityScenario<FinalReportPreviewActivity> scenario = launch()) {
             onView(withId(R.id.textFinalReportTitle)).check(matches(withText(R.string.final_report_title)));
             assertClinicalText(scenario);
+            onView(withText("최종 확인에서 별도 저장한 전달사항")).check(matches(withEffectiveVisibility(Visibility.VISIBLE)));
             scenario.recreate();
             assertClinicalText(scenario);
             assertEquals(2, reads);
@@ -123,6 +124,7 @@ public class FinalReportFigmaTest {
                 assertTrue(text.contains("안전하게 인계했습니다"));
                 assertFalse(text.contains("실제 진료 요약"));
                 assertFalse(text.contains("최근 현장 업데이트"));
+                assertFalse(text.contains("최종 확인에서 별도 저장한 전달사항"));
                 assertEquals(View.GONE, activity.findViewById(R.id.cardFinalReportTreatment).getVisibility());
             });
             capture(scenario, "manager");
@@ -321,7 +323,7 @@ public class FinalReportFigmaTest {
                 partial ? "" : "기존 처방 비교와 진료 기록을 확인했습니다.", partial ? "" : "복약 안내",
                 partial ? "" : "처방된 약 이름", partial ? "" : "변경 내용", partial ? "" : "복약 일정",
                 partial ? null : MedicationComparisonDecision.CHANGED, partial ? "" : "변경 확인 메모",
-                partial ? "" : "2026-12-22 10:30");
+                partial ? "" : "2026-12-22 10:30", partial ? "" : "최종 확인에서 별도 저장한 전달사항");
         return new GuardianReportEntry(request, new User("patient", UserRole.PATIENT,
                 longText ? "화면에서누락되지않아야하는아주긴환자이름" : "김현숙", "", ""),
                 new User("manager", UserRole.MANAGER, "김승민", "", ""), session, report, null);

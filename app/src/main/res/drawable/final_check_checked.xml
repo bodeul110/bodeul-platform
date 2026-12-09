@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 피그마 Check_select_square (22)의 테두리, 안쪽 면과 체크 경로. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="22dp" android:height="22dp" android:viewportWidth="22" android:viewportHeight="22">
+    <path android:fillColor="#FFFFFF" android:strokeColor="#01A1FF" android:strokeWidth="1" android:pathData="M6,.5h10a5.5,5.5 0,0 1,5.5 5.5v10a5.5,5.5 0,0 1,-5.5 5.5H6a5.5,5.5 0,0 1,-5.5 -5.5V6A5.5,5.5 0,0 1,6 .5Z"/>
+    <path android:fillColor="#01A1FF" android:pathData="M6,2h10a4,4 0,0 1,4 4v10a4,4 0,0 1,-4 4H6a4,4 0,0 1,-4 -4V6a4,4 0,0 1,4 -4Z"/>
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#FFFFFF" android:strokeWidth="1.32245" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M14.8183,8.44679L10.1735,13.5532L7.18169,10.4424"/>
+</vector>

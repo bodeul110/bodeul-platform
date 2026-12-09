@@ -1,5 +1,7 @@
 package com.example.bodeul.data.coreapi;
 
+import com.example.bodeul.domain.model.PatientFinalCheck;
+
 import android.content.Context;
 import android.net.Uri;
 
@@ -33,6 +35,11 @@ import java.util.List;
  * 예약과 동행 운영 데이터는 Core API를 사용하고, 매니저 서류 등 아직 이전하지 않은 기능만 Firebase에 유지한다.
  */
 public final class CoreApiManagerRepository implements ManagerRepository {
+    @Override
+    public void finalCheck(String managerId, String sessionId, PatientFinalCheck.Action action,
+            PatientFinalCheck input, RepositoryCallback<PatientFinalCheck> callback) {
+        sessionClient.finalCheck(sessionId, action, input, callback);
+    }
     private final Context context;
     private final FirebaseManagerRepository firebaseRepository;
     private final CoreApiAppointmentClient appointmentClient;

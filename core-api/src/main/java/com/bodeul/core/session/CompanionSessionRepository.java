@@ -15,6 +15,12 @@ interface CompanionSessionRepository {
 
     Optional<ReportRecord> findReportBySessionId(UUID sessionId);
 
+    default boolean lockFinalCheckSession(UUID sessionId, UUID managerId) { return false; }
+    default Optional<PatientFinalCheck.Stored> findFinalCheck(UUID sessionId) { return Optional.empty(); }
+    default void storeFinalCheck(UUID sessionId, UUID managerId, PatientFinalCheck.Stored value) {
+        throw new UnsupportedOperationException("최종 확인 저장소가 필요합니다.");
+    }
+
     Optional<SessionRecord> updateDetails(
             UUID sessionId,
             UUID managerUserId,

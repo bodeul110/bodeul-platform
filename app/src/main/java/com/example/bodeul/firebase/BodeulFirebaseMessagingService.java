@@ -26,6 +26,11 @@ public class BodeulFirebaseMessagingService extends FirebaseMessagingService {
     public void onMessageReceived(RemoteMessage remoteMessage) {
         super.onMessageReceived(remoteMessage);
 
+        if ("companion_arrival".equals(remoteMessage.getData().get("type"))) {
+            CompanionArrivalNotifier.show(this);
+            return;
+        }
+
         CompanionChatPushPayload chatPayload = CompanionChatPushPayload.from(remoteMessage);
         if (chatPayload != null) {
             sendBroadcast(CompanionChatPushContract.createRefreshIntent(getPackageName(), chatPayload));

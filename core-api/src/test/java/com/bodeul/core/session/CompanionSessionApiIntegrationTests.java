@@ -420,7 +420,7 @@ class CompanionSessionApiIntegrationTests {
                     "",
                     "",
                     "",
-                    0);
+                    0, "");
         }
     }
 }

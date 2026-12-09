@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@color/final_surface" android:focusableInTouchMode="true">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="60dp">
+        <TextView style="@style/FinalGuideLabel" android:layout_height="match_parent" android:gravity="center" android:textSize="14sp" android:textColor="@color/final_text_accent_accessible" android:text="@string/final_check_toolbar"/>
+        <ImageButton android:id="@+id/finalCheckBack" android:layout_width="52dp" android:layout_height="match_parent" android:layout_marginStart="4dp" android:padding="11dp" android:src="@drawable/bodeul_final_back" android:scaleType="centerInside" android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="@string/final_check_back"/>
+    </FrameLayout>
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="15dp" android:paddingTop="20dp" android:paddingBottom="15dp">
+            <TextView style="@style/FinalGuideHeading" android:text="@string/final_check_heading"/>
+            <TextView style="@style/FinalGuideHelper" android:layout_marginTop="8dp" android:text="@string/final_check_helper"/>
+            <TextView style="@style/FinalGuideLabel" android:layout_marginTop="40dp" android:text="@string/final_check_condition"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="15dp" android:orientation="horizontal">
+                <FrameLayout android:id="@+id/finalCheckGood" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="56dp" android:background="@drawable/final_check_tile" android:foreground="?attr/selectableItemBackground" android:clickable="true" android:focusable="true" android:contentDescription="@string/final_check_good">
+                    <TextView style="@style/FinalCheckOption" android:text="@string/final_check_good"/>
+                    <ImageView android:layout_width="14dp" android:layout_height="14dp" android:layout_gravity="end|top" android:layout_margin="5dp" android:src="@drawable/bodeul_final_document_check" android:importantForAccessibility="no" android:visibility="invisible"/>
+                </FrameLayout>
+                <FrameLayout android:id="@+id/finalCheckNormal" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="56dp" android:layout_marginStart="9dp" android:background="@drawable/final_check_tile" android:foreground="?attr/selectableItemBackground" android:clickable="true" android:focusable="true" android:contentDescription="@string/final_check_normal">
+                    <TextView style="@style/FinalCheckOption" android:text="@string/final_check_normal"/>
+                    <ImageView android:layout_width="14dp" android:layout_height="14dp" android:layout_gravity="end|top" android:layout_margin="5dp" android:src="@drawable/bodeul_final_document_check" android:importantForAccessibility="no" android:visibility="invisible"/>
+                </FrameLayout>
+                <FrameLayout android:id="@+id/finalCheckTired" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="56dp" android:layout_marginStart="9dp" android:background="@drawable/final_check_tile" android:foreground="?attr/selectableItemBackground" android:clickable="true" android:focusable="true" android:contentDescription="@string/final_check_tired">
+                    <TextView style="@style/FinalCheckOption" android:text="@string/final_check_tired"/>
+                    <ImageView android:layout_width="14dp" android:layout_height="14dp" android:layout_gravity="end|top" android:layout_margin="5dp" android:src="@drawable/bodeul_final_document_check" android:importantForAccessibility="no" android:visibility="invisible"/>
+                </FrameLayout>
+            </LinearLayout>
+            <TextView style="@style/FinalGuideLabel" android:layout_marginTop="30dp" android:text="@string/final_check_checklist"/>
+            <LinearLayout android:id="@+id/finalCheckBelongingsRow" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
+                android:gravity="center_vertical" android:background="@drawable/final_check_surface" android:paddingHorizontal="15dp" android:paddingVertical="20dp" android:layout_marginTop="15dp">
+                <androidx.appcompat.widget.AppCompatCheckBox android:id="@+id/finalCheckBelongings" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:minWidth="0dp" android:minHeight="0dp" app:buttonCompat="@drawable/final_check_box" app:buttonTint="@null" android:saveEnabled="false" android:contentDescription="@string/final_check_belongings"/>
+                <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="9dp" android:orientation="vertical">
+                    <TextView style="@style/FinalGuideLabel" android:text="@string/final_check_belongings"/>
+                    <TextView android:id="@+id/finalCheckBelongingsHelper" style="@style/FinalGuideHelper" android:gravity="start" android:textSize="13sp" android:layout_marginTop="5dp" android:text="@string/final_check_belongings_helper"/>
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout android:id="@+id/finalCheckNotifyRow" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
+                android:gravity="center_vertical" android:background="@drawable/final_check_surface" android:paddingHorizontal="15dp" android:paddingVertical="20dp" android:layout_marginTop="10dp">
+                <androidx.appcompat.widget.AppCompatCheckBox android:id="@+id/finalCheckNotify" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:minWidth="0dp" android:minHeight="0dp" app:buttonCompat="@drawable/final_check_box" app:buttonTint="@null" android:saveEnabled="false" android:contentDescription="@string/final_check_notify"/>
+                <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="9dp" android:orientation="vertical">
+                    <TextView style="@style/FinalGuideLabel" android:text="@string/final_check_notify"/>
+                    <TextView android:id="@+id/finalCheckNotifyHelper" style="@style/FinalGuideHelper" android:gravity="start" android:textSize="13sp" android:layout_marginTop="5dp" android:text="@string/final_check_notify_helper"/>
+                </LinearLayout>
+            </LinearLayout>
+            <TextView style="@style/FinalGuideLabel" android:layout_marginTop="30dp" android:text="@string/final_check_note"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="200dp" android:layout_marginTop="15dp" android:orientation="vertical" android:background="@drawable/final_check_surface" android:padding="15dp">
+                <EditText android:id="@+id/finalCheckNote" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="145dp" android:gravity="top|start" android:padding="0dp"
+                    android:background="@null" android:fontFamily="@font/pretendard_regular" android:inputType="textMultiLine|textNoSuggestions" android:importantForAutofill="no" android:saveEnabled="false"
+                    android:textSize="15sp" android:textColor="@color/final_text_primary" android:textColorHint="@color/final_text_hint" android:hint="@string/final_check_hint"/>
+                <TextView android:id="@+id/finalCheckCount" style="@style/FinalGuideHelper" android:textSize="13sp" android:gravity="end" android:layout_marginTop="5dp"/>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="15dp" android:paddingBottom="12dp" android:orientation="vertical">
+        <TextView android:id="@+id/finalCheckStatus" style="@style/FinalGuideHelper" android:textColor="@color/final_text_error" android:accessibilityLiveRegion="polite" android:visibility="gone"/>
+        <com.google.android.material.button.MaterialButton android:id="@+id/finalCheckEnd" style="@style/FinalGuideButton" app:backgroundTint="@color/final_check_end_background" android:layout_marginTop="8dp" android:text="@string/final_check_end"/>
+    </LinearLayout>
+</LinearLayout>

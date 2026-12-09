@@ -1,0 +1,4 @@
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true"><shape><solid android:color="@color/final_guide_light_blue"/><corners android:radius="10dp"/></shape></item>
+    <item android:drawable="@drawable/final_check_surface"/>
+</selector>

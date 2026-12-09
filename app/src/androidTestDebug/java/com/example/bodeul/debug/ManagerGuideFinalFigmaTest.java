@@ -224,6 +224,9 @@ public class ManagerGuideFinalFigmaTest {
             onView(withId(R.id.buttonFinalGuideFinish)).check(matches(not(isEnabled())));
             openCurrent();
             onView(withId(R.id.buttonAdvanceGuide)).perform(click());
+            onView(withId(R.id.finalCheckNormal)).perform(click());
+            onView(withId(R.id.finalCheckBelongings)).perform(scrollTo(), click());
+            onView(withId(R.id.finalCheckEnd)).perform(click());
             onView(withId(R.id.finalGuideTimelineScroll)).check(matches(isDisplayed()));
             onView(withId(R.id.buttonFinalGuideFinish)).check(matches(isEnabled())).perform(click());
             onView(withId(R.id.managerGuideJournalContent)).check(matches(isDisplayed()));
