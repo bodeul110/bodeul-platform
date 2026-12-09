@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">보들</string>
+    <string name="guide_start_first_step">첫 단계 시작하기</string>
     <string name="role_select_title">어떤 유형이신가요?</string>
     <string name="role_select_subtitle">보들 서비스 이용을 위해 사용자 유형을 선택해 주세요.</string>
     <string name="role_select_summary_badge_manager">매니저 경로</string>

@@ -14,12 +14,14 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.core.content.ContextCompat;
 
 import com.example.bodeul.R;
+import com.example.bodeul.domain.model.CompanionSession;
 import com.example.bodeul.domain.model.ManagerDashboard;
 import com.example.bodeul.ui.common.GuideTimelineMarker;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /** 완성본의 목록/입력 이동만 담당하며 저장과 단계 전환은 기존 바인더에 맡긴다. */
 final class ManagerGuideFinalBinder {
@@ -34,6 +36,7 @@ final class ManagerGuideFinalBinder {
     private final View timelineFooter;
     private final TextView toolbarTitle;
     private final MaterialButton finishButton;
+    private final Consumer<String> startGuide;
     private String routeKey;
     private boolean details;
     private boolean available;
@@ -41,8 +44,9 @@ final class ManagerGuideFinalBinder {
     private boolean initialDetails;
     private ManagerGuideScreenModel model;
 
-    ManagerGuideFinalBinder(View root, Bundle state, boolean initialDetails) {
+    ManagerGuideFinalBinder(View root, Bundle state, boolean initialDetails, Consumer<String> startGuide) {
         this.root = root;
+        this.startGuide = startGuide;
         this.context = root.getContext();
         this.initialDetails = initialDetails;
         routeKey = state == null ? null : state.getString(STATE_KEY);
@@ -54,7 +58,6 @@ final class ManagerGuideFinalBinder {
         timelineFooter = root.findViewById(R.id.finalGuideTimelineFooter);
         toolbarTitle = root.findViewById(R.id.textFinalGuideToolbar);
         finishButton = root.findViewById(R.id.buttonFinalGuideFinish);
-        finishButton.setOnClickListener(v -> openDetails());
     }
 
     void bind(ManagerGuideScreenModel screen, ManagerDashboard dashboard, boolean busy) {
@@ -65,12 +68,16 @@ final class ManagerGuideFinalBinder {
             showState();
             return;
         }
-        String nextKey = dashboard.getSession().getId() + ":" + screen.getCurrentStepCode();
+        CompanionSession session = dashboard.getSession();
+        String sessionId = session.getId();
+        boolean awaitingStart = ManagerGuideProgressPolicy.isAwaitingStart(session);
+        String nextKey = sessionId + ":" + screen.getCurrentStepCode();
         if (!nextKey.equals(routeKey)) {
             details = routeKey == null && initialDetails;
             initialDetails = false;
             routeKey = nextKey;
         }
+        if (awaitingStart) details = false;
         List<ManagerGuideTimelinePolicy.Item> items = ManagerGuideTimelinePolicy.build(
                 dashboard.getHospitalGuide().getSteps(), screen.getStages());
         timeline.removeAllViews();
@@ -80,9 +87,17 @@ final class ManagerGuideFinalBinder {
         int group = ManagerGuideTimelinePolicy.groupOf(screen.getCurrentStepCode());
         boolean finalStage = group == 10 || "LEGACY_CORE_RETURN_AND_CLOSE".equals(
                 screen.getCurrentStepCode());
-        finishButton.setEnabled(finalStage && !busy);
-        finishButton.setText(finalStage && !screen.isInputsEnabled()
-                ? R.string.final_guide_journal : R.string.final_guide_final_check);
+        if (awaitingStart) {
+            boolean canStart = !busy && ManagerGuideProgressPolicy.canStart(session);
+            finishButton.setText(R.string.guide_start_first_step);
+            finishButton.setOnClickListener(canStart ? v -> startGuide.accept(sessionId) : null);
+            finishButton.setEnabled(canStart);
+        } else {
+            finishButton.setText(finalStage && !screen.isInputsEnabled()
+                    ? R.string.final_guide_journal : R.string.final_guide_final_check);
+            finishButton.setOnClickListener(finalStage ? v -> openDetails() : null);
+            finishButton.setEnabled(finalStage && !busy);
+        }
         styleDetails(screen);
         applyRoute();
     }

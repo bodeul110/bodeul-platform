@@ -32,18 +32,19 @@ final class ManagerGuidePreviewDependencies {
             String stepCode,
             boolean seedPaymentEvidence
     ) {
-        return create(context, stepCode, seedPaymentEvidence, false);
+        return create(context, stepCode, seedPaymentEvidence, false, false);
     }
 
     static ManagerGuidePreviewDependencies create(
             Context context,
             String stepCode,
             boolean seedPaymentEvidence,
-            boolean legacyMode
+            boolean legacyMode,
+            boolean beforeFirstStep
     ) {
         ManagerGuidePreviewRepository managerRepository =
                 new ManagerGuidePreviewRepository(
-                        stepCode, seedPaymentEvidence, legacyMode);
+                        stepCode, seedPaymentEvidence, legacyMode, beforeFirstStep);
         MockAuthRepository authRepository =
                 new MockAuthRepository(managerRepository.dataRepository());
         authRepository.signIn(

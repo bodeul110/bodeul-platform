@@ -31,6 +31,7 @@ public final class ManagerGuidePreviewActivity extends ManagerGuideActivity {
             "com.example.bodeul.debug.extra.MANAGER_GUIDE_STEP_CODE";
     static final String EXTRA_START_TIMELINE =
             "com.example.bodeul.debug.extra.START_GUIDE_TIMELINE";
+    static final String EXTRA_BEFORE_FIRST_STEP = "previewBeforeFirstStep";
     private static final String EXTRA_SEED_PAYMENT_EVIDENCE =
             "com.example.bodeul.debug.extra.SEED_PAYMENT_EVIDENCE";
     private static final String EXTRA_LEGACY_MODE =
@@ -142,7 +143,8 @@ public final class ManagerGuidePreviewActivity extends ManagerGuideActivity {
                     this,
                     selectedStep().getCode(),
                     getIntent().getBooleanExtra(EXTRA_SEED_PAYMENT_EVIDENCE, false),
-                    isLegacyMode());
+                    isLegacyMode(),
+                    getIntent().getBooleanExtra(EXTRA_BEFORE_FIRST_STEP, false));
         }
         return dependencies;
     }
