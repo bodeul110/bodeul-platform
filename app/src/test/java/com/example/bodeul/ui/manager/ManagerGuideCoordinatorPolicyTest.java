@@ -71,6 +71,24 @@ public class ManagerGuideCoordinatorPolicyTest {
     }
 
     @Test
+    public void startRequiresReadySessionWithEmptyStepAndExplicitServerPermission() {
+        CompanionSession session = createSession(0, SessionStatus.READY);
+        assertFalse(ManagerGuideProgressPolicy.canStart(session));
+        session.applyServerGuideProgress("", true, false, "GUIDE_NOT_READY");
+        assertFalse(ManagerGuideProgressPolicy.canStart(session));
+        session.applyServerGuideProgress("", true, true, "");
+        assertTrue(ManagerGuideProgressPolicy.canStart(session));
+        session.setCurrentStepCode("VITALS_CHECK");
+        assertFalse(ManagerGuideProgressPolicy.canStart(session));
+        session.setCurrentStepCode("");
+        session.setCurrentStepOrder(1);
+        assertFalse(ManagerGuideProgressPolicy.canStart(session));
+        session.setCurrentStepOrder(0);
+        session.setStatus(SessionStatus.COMPLETED);
+        assertFalse(ManagerGuideProgressPolicy.canStart(session));
+    }
+
+    @Test
     public void progressPolicy_marksEmptyGuideAsPreparing() {
         CompanionSession session = createSession(0);
         session.applyServerGuideProgress("", true, false, "GUIDE_NOT_READY");
