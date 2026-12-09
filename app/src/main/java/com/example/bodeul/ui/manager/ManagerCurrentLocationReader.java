@@ -10,6 +10,7 @@ import android.os.Handler;
 import android.os.Looper;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
@@ -74,7 +75,7 @@ final class ManagerCurrentLocationReader {
 
     @android.annotation.SuppressLint("MissingPermission")
     static void read(@NonNull AppCompatActivity activity, @NonNull Callback callback) {
-        if (!ManagerLocationSupport.hasFineLocationPermission(activity)) {
+        if (!ManagerLocationSupport.hasForegroundLocationPermission(activity)) {
             callback.onFailure(Failure.PERMISSION_REQUIRED);
             return;
         }
@@ -87,17 +88,20 @@ final class ManagerCurrentLocationReader {
 
         String provider;
         try {
-            if (!ManagerLocationSupport.hasAnyRealtimeProvider(locationManager)) {
+            boolean gpsEnabled = locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER);
+            boolean networkEnabled = locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
+            if (!gpsEnabled && !networkEnabled) {
                 callback.onFailure(Failure.LOCATION_SERVICE_DISABLED);
                 return;
             }
-            provider = ManagerLocationSupport.resolveSingleShotProvider(locationManager);
+            provider = localProvider(ManagerLocationSupport.hasFineLocationPermission(activity),
+                    gpsEnabled, networkEnabled);
         } catch (RuntimeException exception) {
             callback.onFailure(Failure.UNAVAILABLE);
             return;
         }
-        if (ManagerLocationSupport.isEmptyProvider(provider)) {
-            callback.onFailure(Failure.LOCATION_SERVICE_DISABLED);
+        if (provider == null) {
+            callback.onFailure(Failure.UNAVAILABLE);
             return;
         }
 
@@ -221,12 +225,22 @@ final class ManagerCurrentLocationReader {
         }
     }
 
+    @Nullable
+    static String localProvider(boolean preciseAllowed, boolean gpsEnabled, boolean networkEnabled) {
+        if (preciseAllowed && gpsEnabled) return LocationManager.GPS_PROVIDER;
+        return networkEnabled ? LocationManager.NETWORK_PROVIDER : null;
+    }
+
+    @android.annotation.SuppressLint("MissingPermission")
     private static Location findFreshFallback(
             AppCompatActivity activity,
             LocationManager locationManager
     ) {
         try {
-            Location fallback = ManagerLocationSupport.findBestLastKnownLocation(activity, locationManager);
+            if (!ManagerLocationSupport.hasForegroundLocationPermission(activity)) return null;
+            Location fallback = ManagerLocationSupport.hasFineLocationPermission(activity)
+                    ? ManagerLocationSupport.findBestLastKnownLocation(activity, locationManager)
+                    : locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
             return fallback != null && isFreshFallback(fallback.getTime(), System.currentTimeMillis())
                     ? fallback
                     : null;
