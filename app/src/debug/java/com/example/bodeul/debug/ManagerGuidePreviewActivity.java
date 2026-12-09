@@ -31,6 +31,7 @@ public final class ManagerGuidePreviewActivity extends ManagerGuideActivity {
             "com.example.bodeul.debug.extra.MANAGER_GUIDE_STEP_CODE";
     static final String EXTRA_START_TIMELINE =
             "com.example.bodeul.debug.extra.START_GUIDE_TIMELINE";
+    static final String EXTRA_DEVICE_MAP = "com.example.bodeul.debug.extra.DEVICE_LOCATION_QA_MAP";
     private static final String EXTRA_SEED_PAYMENT_EVIDENCE =
             "com.example.bodeul.debug.extra.SEED_PAYMENT_EVIDENCE";
     private static final String EXTRA_LEGACY_MODE =
@@ -75,7 +76,7 @@ public final class ManagerGuidePreviewActivity extends ManagerGuideActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         addPreviewBanner();
-        replaceExternalMapWithLocalPreview();
+        if (!shouldInitializeGuideMap()) replaceExternalMapWithLocalPreview();
         disableServerBackedDestinations();
     }
 
@@ -111,7 +112,7 @@ public final class ManagerGuidePreviewActivity extends ManagerGuideActivity {
 
     @Override
     protected boolean shouldInitializeGuideMap() {
-        return false;
+        return getIntent().getBooleanExtra(EXTRA_DEVICE_MAP, false);
     }
 
     @Override

@@ -2,7 +2,6 @@ package com.example.bodeul.ui.manager;
 
 import android.Manifest;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.location.Location;
 import android.net.Uri;
 import android.os.Bundle;
@@ -1340,7 +1339,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
             Toast.makeText(this, R.string.guide_current_location_map_preparing, Toast.LENGTH_SHORT).show();
             return;
         }
-        if (!hasLocationPermission()) {
+        if (!ManagerLocationSupport.hasForegroundLocationPermission(this)) {
             requestLocationPermission(LOCATION_ACTION_SHOW_CURRENT_ON_MAP);
             return;
         }
@@ -1360,7 +1359,8 @@ public class ManagerGuideActivity extends AppCompatActivity {
                 upsertCurrentLocationMarker(location);
                 Toast.makeText(
                         ManagerGuideActivity.this,
-                        R.string.guide_current_location_displayed,
+                        hasLocationPermission() ? R.string.guide_current_location_displayed
+                                : R.string.guide_approximate_location_displayed,
                         Toast.LENGTH_SHORT).show();
             }
 
@@ -1543,8 +1543,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
     }
 
     private boolean hasLocationPermission() {
-        return ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
-                == PackageManager.PERMISSION_GRANTED;
+        return ManagerLocationSupport.hasFineLocationPermission(this);
     }
 
     private void requestLocationPermission(int action) {
@@ -1554,7 +1553,9 @@ public class ManagerGuideActivity extends AppCompatActivity {
             return;
         }
         pendingLocationPermissionAction = action;
-        requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, REQUEST_FINE_LOCATION);
+        requestPermissions(new String[]{
+                Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION
+        }, REQUEST_FINE_LOCATION);
     }
 
     @Override
@@ -1565,15 +1566,20 @@ public class ManagerGuideActivity extends AppCompatActivity {
         }
         int action = pendingLocationPermissionAction;
         pendingLocationPermissionAction = LOCATION_ACTION_NONE;
+        if (action == LOCATION_ACTION_NONE) return;
         if (!legacyManagerLocationEnabled && action != LOCATION_ACTION_SHOW_CURRENT_ON_MAP) {
             stopTrackerOnly();
             return;
         }
-        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            if (action == LOCATION_ACTION_SHOW_CURRENT_ON_MAP) {
+        if (action == LOCATION_ACTION_SHOW_CURRENT_ON_MAP) {
+            if (grantResults.length > 0 && ManagerLocationSupport.hasForegroundLocationPermission(this)) {
                 showCurrentLocationOnMap();
-                return;
+            } else {
+                Toast.makeText(this, R.string.guide_current_location_permission_denied, Toast.LENGTH_SHORT).show();
             }
+            return;
+        }
+        if (grantResults.length > 0 && hasLocationPermission()) {
             if (kakaoMap != null) {
                 startMapTracking();
             }
@@ -1586,12 +1592,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
                 return;
             }
         }
-        if (action != LOCATION_ACTION_NONE) {
-            int messageResId = action == LOCATION_ACTION_SHOW_CURRENT_ON_MAP
-                    ? R.string.guide_current_location_permission_denied
-                    : R.string.guide_share_location_permission_denied;
-            Toast.makeText(this, messageResId, Toast.LENGTH_SHORT).show();
-        }
+        Toast.makeText(this, R.string.guide_share_location_permission_denied, Toast.LENGTH_SHORT).show();
     }
 
     @Override

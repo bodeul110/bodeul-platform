@@ -25,6 +25,12 @@ public final class ManagerLocationSupport {
                 == android.content.pm.PackageManager.PERMISSION_GRANTED;
     }
 
+    static boolean hasForegroundLocationPermission(@NonNull Context context) {
+        return hasFineLocationPermission(context)
+                || ActivityCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
     @Nullable
     @android.annotation.SuppressLint("MissingPermission")
     public static Location findBestLastKnownLocation(
