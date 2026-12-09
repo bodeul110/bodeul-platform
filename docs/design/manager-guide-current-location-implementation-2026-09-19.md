@@ -48,10 +48,20 @@ Android 14 격리 에뮬레이터에서 카카오 지도 SDK를 실제로 초기
 
 각 경우에 버튼 재활성화, 같은 세션의 상봉 단계(순번 1), 백그라운드 복귀·화면 재생성 후 단계 유지, 위치 공유 꺼짐을 확인했다. 동일한 빌드에서 단위 테스트 566개, 기존 가이드 화면 계측 9개, 릴리스 App Check 의존성 검사도 통과했다. 개발·운영 DB 갱신이나 실제 휴대폰 GPS 오차를 검증한 결과는 아니다.
 
-재실행은 스냅샷을 쓰지 않는 별도 Android 14 AVD에서만 한다. 개발용 카카오 네이티브 키가 있는 디버그 APK와 계측 APK를 빌드하고, ARM 변환을 지원하는 x86_64 AVD에서는 앱을 `adb -s <에뮬레이터> install -r -t --abi arm64-v8a app/build/outputs/apk/debug/app-debug.apk`로 설치한다. 일반 화면 미리보기는 외부 지도를 계속 초기화하지 않는다.
+재실행은 스냅샷을 쓰지 않는 별도 Android 14 AVD에서만 한다. 다음은 ARM 변환을 지원하는 x86_64 AVD와 개발용 카카오 네이티브 키를 사용하는 예시다. 저장소 루트의 PowerShell에서 `adb devices`로 대상 에뮬레이터를 확인하고 `$serial`을 맞춘다. 일반 화면 미리보기는 외부 지도를 초기화하지 않는다.
 
-```text
-adb -s <에뮬레이터> shell am instrument -w -e class com.example.bodeul.debug.ManagerGuideLocationDeviceTest -e guideLocationCase <계측 인자> com.example.bodeul.test/androidx.test.runner.AndroidJUnitRunner
+```powershell
+$serial = 'emulator-5582'
+.\gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest --console=plain
+adb -s $serial install -r -t --abi arm64-v8a app/build/outputs/apk/debug/app-debug.apk
+adb -s $serial install -r -t --abi arm64-v8a app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -s $serial shell pm list instrumentation com.example.bodeul
 ```
 
-시간 초과는 합성 위치를 주입하기 전에 검증한다. 권한 창을 다시 검사할 때는 해당 AVD의 앱 위치 권한과 거절 이력을 초기화한다. 검증 후 테스트 제공자·모의 위치 허용을 해제하고 AVD를 종료한다.
+두 설치 명령이 각각 `Success`이고 마지막 출력에 `com.example.bodeul.test/androidx.test.runner.AndroidJUnitRunner (target=com.example.bodeul)`가 있어야 한다. 새 AVD에서는 위치 권한이 없는 상태로 아래 거절 사례부터 실행한다. 다른 사례는 위 표의 준비 조건을 맞춘 뒤 `denied`를 해당 인자로 바꾼다.
+
+```powershell
+adb -s $serial shell am instrument -w -e class com.example.bodeul.debug.ManagerGuideLocationDeviceTest -e guideLocationCase denied com.example.bodeul.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+거절 사례의 정상 결과는 `OK (1 test)`다. 시간 초과는 합성 위치를 주입하기 전에 검증한다. 권한 창을 다시 검사할 때는 해당 AVD의 앱 위치 권한과 거절 이력을 초기화한다. 검증 후 테스트 제공자·모의 위치 허용을 해제하고 AVD를 종료한다.
