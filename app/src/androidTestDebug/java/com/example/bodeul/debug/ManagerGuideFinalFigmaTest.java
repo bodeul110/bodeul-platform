@@ -27,6 +27,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.example.bodeul.R;
+import com.example.bodeul.domain.model.CompanionSession;
 import com.example.bodeul.ui.manager.ManagerGuideViewModel;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -54,13 +55,57 @@ public class ManagerGuideFinalFigmaTest {
     @Test public void freshAssignment_startsFirstStepOnlyOnExplicitTap() {
         Intent intent = ManagerGuidePreviewActivity.createIntent(context(), "MEETING_CONFIRMATION")
                 .putExtra(ManagerGuidePreviewActivity.EXTRA_START_TIMELINE, true)
-                .putExtra("previewBeforeFirstStep", true);
+                .putExtra(ManagerGuidePreviewActivity.EXTRA_BEFORE_FIRST_STEP, true);
         try (ActivityScenario<ManagerGuidePreviewActivity> scenario = ActivityScenario.launch(intent)) {
             scenario.recreate();
             onView(withId(R.id.buttonFinalGuideFinish)).check(matches(withText(R.string.guide_start_first_step)))
                     .check(matches(isEnabled())).perform(click());
             openCurrent();
             onView(withId(R.id.managerGuideMeetingOverview)).check(matches(isDisplayed()));
+        }
+    }
+
+    @Test public void freshAssignment_startsWithoutCompletingTheProjectedFirstStep() {
+        for (String code : new String[]{"VITALS_CHECK", "PRE_CONSULTATION", "CARE_COMPLETION", "MANAGER_JOURNAL"}) {
+            Intent intent = ManagerGuidePreviewActivity.createIntent(context(), code)
+                    .putExtra(ManagerGuidePreviewActivity.EXTRA_START_TIMELINE, true)
+                    .putExtra(ManagerGuidePreviewActivity.EXTRA_BEFORE_FIRST_STEP, true);
+            try (ActivityScenario<ManagerGuidePreviewActivity> scenario = ActivityScenario.launch(intent)) {
+                scenario.onActivity(activity -> {
+                    ManagerGuideViewModel vm = new ViewModelProvider(activity).get(ManagerGuideViewModel.class);
+                    assertEquals(code, vm.getUiState().getValue().dashboard.getHospitalGuide().getSteps().get(0).getCode());
+                    CompanionSession session = vm.getUiState().getValue().dashboard.getSession();
+                    assertEquals(0, session.getCurrentStepOrder());
+                    assertEquals("", session.getCurrentStepCode());
+                });
+                onView(withId(R.id.buttonFinalGuideFinish)).check(matches(isEnabled())).perform(click());
+                scenario.onActivity(activity -> {
+                    ManagerGuideViewModel vm = new ViewModelProvider(activity).get(ManagerGuideViewModel.class);
+                    CompanionSession session = vm.getUiState().getValue().dashboard.getSession();
+                    assertEquals(code, 1, session.getCurrentStepOrder());
+                    assertEquals(code, session.getCurrentStepCode());
+                    assertFalse(session.isPreConsultationConfirmed());
+                    assertEquals(0L, session.getCareEndedAtMillis());
+                });
+            }
+        }
+    }
+
+    @Test public void blockedStart_doesNotOpenJournalEvenWhenDetailsWereRequested() {
+        Intent intent = ManagerGuidePreviewActivity.createIntent(context(), "MANAGER_JOURNAL")
+                .putExtra(ManagerGuidePreviewActivity.EXTRA_BEFORE_FIRST_STEP, true);
+        try (ActivityScenario<ManagerGuidePreviewActivity> scenario = ActivityScenario.launch(intent)) {
+            scenario.onActivity(activity -> {
+                ManagerGuideViewModel vm = new ViewModelProvider(activity).get(ManagerGuideViewModel.class);
+                MutableLiveData<ManagerGuideViewModel.UiState> state =
+                        (MutableLiveData<ManagerGuideViewModel.UiState>) vm.getUiState();
+                ManagerGuideViewModel.UiState snapshot = state.getValue();
+                snapshot.dashboard.getSession().applyServerGuideProgress("", true, false, "GUIDE_NOT_READY");
+                state.setValue(snapshot);
+            });
+            onView(withId(R.id.buttonFinalGuideFinish)).check(matches(isDisplayed()))
+                    .check(matches(withText(R.string.guide_start_first_step))).check(matches(not(isEnabled())));
+            onView(withId(R.id.finalGuideDetailScroll)).check(matches(not(isDisplayed())));
         }
     }
 

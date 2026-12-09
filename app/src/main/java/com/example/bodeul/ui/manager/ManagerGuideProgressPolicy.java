@@ -21,6 +21,16 @@ final class ManagerGuideProgressPolicy {
     private ManagerGuideProgressPolicy() {
     }
 
+    static boolean isAwaitingStart(CompanionSession session) {
+        return session.getStatus() == SessionStatus.READY && session.getCurrentStepOrder() == 0;
+    }
+
+    // 아직 진행 중인 단계가 없으므로 첫 화면의 입력 조건을 시작 조건으로 쓰지 않는다.
+    static boolean canStart(CompanionSession session) {
+        return isAwaitingStart(session) && session.getCurrentStepCode().isEmpty()
+                && session.hasServerAdvanceDecision() && session.isServerAdvanceAllowed();
+    }
+
     static Decision resolve(CompanionSession session, int totalSteps) {
         return resolve(session, totalSteps, session.getCurrentStepCode());
     }

@@ -15,6 +15,7 @@ import com.example.bodeul.domain.model.MedicationComparisonDecision;
 import com.example.bodeul.domain.model.SessionReport;
 import com.example.bodeul.domain.model.SessionStatus;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -38,25 +39,28 @@ final class ManagerGuidePreviewRepository extends MockManagerRepository {
             boolean seedPaymentEvidence,
             boolean legacyMode
     ) {
-        this(
-                new PreviewDataRepository(stepsFor(legacyMode)),
-                initialStepCode,
-                seedPaymentEvidence,
-                stepsFor(legacyMode));
+        this(initialStepCode, seedPaymentEvidence, legacyMode, false);
+    }
+
+    ManagerGuidePreviewRepository(
+            String initialStepCode, boolean seedPaymentEvidence, boolean legacyMode, boolean beforeFirstStep
+    ) {
+        this(new PreviewDataRepository(stepsFor(legacyMode, beforeFirstStep ? initialStepCode : null)),
+                initialStepCode, seedPaymentEvidence, beforeFirstStep);
     }
 
     private ManagerGuidePreviewRepository(
             PreviewDataRepository dataRepository,
             String initialStepCode,
             boolean seedPaymentEvidence,
-            List<GuideStep> previewSteps
+            boolean beforeFirstStep
     ) {
         super(dataRepository);
         this.dataRepository = dataRepository;
-        this.previewSteps = previewSteps;
+        this.previewSteps = dataRepository.previewGuide.getSteps();
         GuideStep initialStep = resolveStep(previewSteps, initialStepCode);
         CompanionSession session = requirePreviewSession();
-        session.setCurrentStepOrder(BEFORE_FIRST_STEP.equals(initialStepCode) ? 0 : initialStep.getOrder());
+        session.setCurrentStepOrder(beforeFirstStep ? 0 : initialStep.getOrder());
         applyPreviewProgress(session);
         if (seedPaymentEvidence) {
             seedPaymentEvidence(session);
@@ -183,8 +187,6 @@ final class ManagerGuidePreviewRepository extends MockManagerRepository {
                         1L)));
     }
 
-    static final String BEFORE_FIRST_STEP = "PREVIEW_READY";
-
     private void applyPreviewProgress(CompanionSession session) {
         if (session.getCurrentStepOrder() == 0) {
             session.setStatus(SessionStatus.READY);
@@ -234,10 +236,19 @@ final class ManagerGuidePreviewRepository extends MockManagerRepository {
         return SessionStatus.CARE_ENDED;
     }
 
-    private static List<GuideStep> stepsFor(boolean legacyMode) {
-        return legacyMode
+    private static List<GuideStep> stepsFor(boolean legacyMode, @Nullable String firstCode) {
+        List<GuideStep> steps = legacyMode
                 ? ManagerGuideLegacyPreviewCatalog.steps()
                 : ManagerGuidePreviewCatalog.steps();
+        if (firstCode == null || steps.get(0).getCode().equals(firstCode)) return steps;
+        List<GuideStep> fromFirst = new ArrayList<>();
+        for (GuideStep step : steps) {
+            if (fromFirst.isEmpty() && !step.getCode().equals(firstCode)) continue;
+            fromFirst.add(new GuideStep(step.getCode(), fromFirst.size() + 1,
+                    step.getTitle(), step.getDescription(), step.getVideoAssetId(),
+                    step.getVideoAssetVersion(), step.getVideoFallbackText()));
+        }
+        return fromFirst.isEmpty() ? steps : fromFirst;
     }
 
     private static GuideStep resolveStep(List<GuideStep> steps, String rawCode) {
