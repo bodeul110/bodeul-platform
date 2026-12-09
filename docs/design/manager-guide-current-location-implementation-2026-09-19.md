@@ -48,11 +48,11 @@ Android 14 격리 에뮬레이터에서 카카오 지도 SDK를 실제로 초기
 
 각 경우에 버튼 재활성화, 같은 세션의 상봉 단계(순번 1), 백그라운드 복귀·화면 재생성 후 단계 유지, 위치 공유 꺼짐을 확인했다. 동일한 빌드에서 단위 테스트 566개, 기존 가이드 화면 계측 9개, 릴리스 App Check 의존성 검사도 통과했다. 개발·운영 DB 갱신이나 실제 휴대폰 GPS 오차를 검증한 결과는 아니다.
 
-재실행은 스냅샷을 쓰지 않는 별도 Android 14 AVD에서만 한다. 다음은 ARM 변환을 지원하는 x86_64 AVD와 개발용 카카오 네이티브 키를 사용하는 예시다. 저장소 루트의 PowerShell에서 `adb devices`로 대상 에뮬레이터를 확인하고 `$serial`을 맞춘다. 일반 화면 미리보기는 외부 지도를 초기화하지 않는다.
+재실행은 스냅샷을 쓰지 않는 별도 Android 14 AVD에서만 한다. 다음은 ARM 변환을 지원하는 x86_64 AVD와 개발용 카카오 네이티브 키를 사용하는 예시다. 저장소 루트의 PowerShell에서 `adb devices`로 대상 에뮬레이터를 확인하고 `$serial`을 맞춘다. 빌드 명령에는 한글이 포함된 Windows 경로에서도 실행할 수 있도록 경로 검사 예외를 넣었다. 이 옵션은 해당 실행에만 적용되며 프로젝트나 전역 Gradle 설정은 바꾸지 않는다. 일반 화면 미리보기는 외부 지도를 초기화하지 않는다.
 
 ```powershell
 $serial = 'emulator-5582'
-.\gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest --console=plain
+.\gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest "-Pandroid.overridePathCheck=true" --console=plain
 adb -s $serial install -r -t --abi arm64-v8a app/build/outputs/apk/debug/app-debug.apk
 adb -s $serial install -r -t --abi arm64-v8a app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb -s $serial shell pm list instrumentation com.example.bodeul
