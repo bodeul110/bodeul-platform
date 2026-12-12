@@ -95,7 +95,7 @@ jobs:
           java-version: "21"
 
       - name: Node.js 22 설정
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: "22"
           cache: npm
@@ -153,7 +153,7 @@ jobs:
           cache-provider: basic
 
       - name: 파기 연동 테스트 Node.js 22 설정
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: "22"
           cache: npm
