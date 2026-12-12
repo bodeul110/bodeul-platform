@@ -1365,7 +1365,11 @@ public class ManagerGuideViewModel extends ViewModel {
                 valueFromState(state, "nextVisit"));
     }
 
-    private void saveReportDraft(ReportDraft draft) {
+    String currentManagerId() {
+        return currentUser == null ? "" : currentUser.getId();
+    }
+
+    void saveReportDraft(ReportDraft draft) {
         saveReportDraft(savedStateHandle, draft);
     }
 

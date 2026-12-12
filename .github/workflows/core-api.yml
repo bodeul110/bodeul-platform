@@ -63,6 +63,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
+          # 개발 브랜치와 내부 PR에서도 성공한 빌드의 의존성을 후속 검사와 재실행에서 재사용한다.
+          cache-read-only: >-
+            ${{ github.ref != 'refs/heads/master' && github.ref != 'refs/heads/dev' &&
+                !(github.event_name == 'pull_request' && github.base_ref == 'dev' &&
+                  github.event.pull_request.head.repo.full_name == github.repository) }}
 
       - name: Core API 검증
         run: ./gradlew check --console=plain
@@ -188,3 +193,8 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: bash db/verification/verify_guardian_booking_approval_migration.sh
+
+      - name: 음성 리포트 초안 V28 일감 배분, 기한, 파기, 권한과 안전 rollback 검증
+        env:
+          PGPASSWORD: postgres
+        run: bash db/verification/verify_voice_report_draft_migration.sh

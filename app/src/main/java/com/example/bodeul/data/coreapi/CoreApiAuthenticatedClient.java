@@ -51,8 +51,16 @@ final class CoreApiAuthenticatedClient {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final String baseUrl;
     private final ContentResolver contentResolver;
+    private final ExecutorService executor;
+    private final int responseLimit;
 
     CoreApiAuthenticatedClient(Context context) {
+        this(context, EXECUTOR, MAX_RESPONSE_BYTES);
+    }
+
+    CoreApiAuthenticatedClient(Context context, ExecutorService executor, int responseLimit) {
+        this.executor = executor;
+        this.responseLimit = responseLimit;
         Context appContext = context.getApplicationContext();
         baseUrl = normalizeBaseUrl(appContext.getString(R.string.bodeul_core_api_base_url));
         contentResolver = appContext.getContentResolver();
@@ -102,7 +110,7 @@ final class CoreApiAuthenticatedClient {
                         ? appCheckTask.getResult()
                         : null;
                 String appCheckToken = tokenResult == null ? "" : tokenResult.getToken();
-                EXECUTOR.execute(() -> {
+                executor.execute(() -> {
                     try {
                         T result = operation.run(idToken, appCheckToken);
                         mainHandler.post(() -> callback.onSuccess(result));
@@ -137,7 +145,7 @@ final class CoreApiAuthenticatedClient {
                     outputStream.write(payload);
                 }
             }
-            return readJsonResponse(connection);
+            return new JSONObject(readResponseBody(connection, responseLimit));
         } finally {
             if (connection != null) {
                 connection.disconnect();
@@ -276,13 +284,17 @@ final class CoreApiAuthenticatedClient {
     }
 
     private static String readResponseBody(HttpURLConnection connection) throws Exception {
+        return readResponseBody(connection, MAX_RESPONSE_BYTES);
+    }
+
+    private static String readResponseBody(HttpURLConnection connection, int limit) throws Exception {
         int statusCode = connection.getResponseCode();
         InputStream responseStream = statusCode >= 200 && statusCode < 300
                 ? connection.getInputStream()
                 : connection.getErrorStream();
         String responseBody = responseStream == null
                 ? ""
-                : readAll(responseStream, MAX_RESPONSE_BYTES);
+                : readAll(responseStream, limit);
         if (statusCode < 200 || statusCode >= 300) {
             throw new ApiException(statusCode, resolveErrorMessage(statusCode, responseBody));
         }
