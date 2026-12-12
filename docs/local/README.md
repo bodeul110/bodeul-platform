@@ -5,8 +5,8 @@
 ## 현재 상태
 
 - `보들_플랫폼_기능설명서.pdf`는 초기 제품 범위를 확인하는 과거 스냅샷이다.
-- 현재 MVP 범위는 Notion 기준 문서와 [Notion 제품 기준 정합성](../planning/notion-product-alignment.md)을 우선한다.
-- 현재 화면 구조는 [Figma 현행 화면 지도](../design/figma-current-screen-map.md)를 따른다.
+- 현재 기능·화면·사용자 흐름은 [완성본 기능 목표와 현재 앱](../planning/screen-restructure-target.md)을 따른다.
+- 원본에 없는 세부 동작과 운영 정책은 [기획·디자인·구현 기준](../planning/source-of-truth.md)에 따라 보완한다.
 
 ## 원칙
 
