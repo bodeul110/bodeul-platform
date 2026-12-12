@@ -2,7 +2,7 @@
 
 대상은 `bodeul-dev` 서울 리전의 기존 `cleanupExpiredData` 한 개다. 보호자 예약 원문을 지우지 않고 남은 후보 수를 실제 정기 실행에서 확인하는 절차다. 운영, 다른 함수, 예약 기능 플래그, 기존 스케줄러 호출 계정은 바꾸지 않는다.
 
-V28의 [환자 최종 확인](../../design/patient-final-check.md) 보존 확인은 별도다. 새 `RETENTION_FINAL_CHECK_ENABLED`는 기본값이 꺼짐이고 이 문서의 기존 배포로 켜지지 않는다. V28 적용 후 전용 함수로 만료 후보만 먼저 집계하며, 실제 삭제는 기존 `RETENTION_APPLY_ENABLED`까지 승인·활성화된 환경에서만 실행한다. 이번 앱 변경은 그 어느 설정도 배포하지 않는다.
+V29의 [환자 최종 확인](../../design/patient-final-check.md) 보존 확인은 별도다. 새 `RETENTION_FINAL_CHECK_ENABLED`는 기본값이 꺼짐이고 이 문서의 기존 배포로 켜지지 않는다. V29 적용 후 전용 함수로 만료 후보만 먼저 집계하며, 실제 삭제는 기존 `RETENTION_APPLY_ENABLED`까지 승인·활성화된 환경에서만 실행한다. 이번 앱 변경은 그 어느 설정도 배포하지 않는다.
 
 ## 권한을 나누는 이유
 

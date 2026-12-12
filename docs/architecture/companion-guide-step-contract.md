@@ -214,14 +214,14 @@ V18 코드 기준 PostgreSQL `companion_sessions`는 `care_ended_at`, `manager_j
 | 9 | `pharmacy_summary`, `pharmacy_completed`가 있음 | Kakao Local 검색은 예약·내장 지도 후보 조회에 유지 | `PHARMACY_ROUTE`에서만 카카오맵 장소 검색 CTA를 표시하고 외부 이동만으로 단계를 진행하지 않음 | 외부 앱 설치·미설치·복귀 실기기 회귀 검증 |
 | 10 | V18 `PRESCRIPTION_IMAGE` 메타데이터 행 | 현재 단계에서 JPEG·PNG 1~3장 교체·삭제를 검증 | 이미지 1~3장 선택·재선택·삭제, 미첨부 진행 허용 | 실기기 다중 선택·프로세스 재진입 검증 |
 | 11 | `prescription_collected`, `pharmacy_completed`, `medication_guidance_completed`, 메모 필드가 있음 | PATCH로 상태와 메모 저장 가능 | 공통 가이드 화면에서 각 상태를 수정 가능 | stepCode에 따른 노출과 완료 판정 연결 |
-| 12 | V18 현장 종료, V28 환자 최종 확인 | `/final-check/complete`에서 확인 입력과 최초 종료 시각을 함께 저장. 구버전 `/care-end`는 호환용으로 유지 | 복귀 → 환자 최종 확인 → 기존 일지 | 초안 재진입·중복 종료·조회 권한은 로컬 검증. 개발 Preview 배포 후 실기기 수신 확인 |
+| 12 | V18 현장 종료, V29 환자 최종 확인 | `/final-check/complete`에서 확인 입력과 최초 종료 시각을 함께 저장. 구버전 `/care-end`는 호환용으로 유지 | 복귀 → 환자 최종 확인 → 기존 일지 | 초안 재진입·중복 종료·조회 권한은 로컬 검증. 개발 Preview 배포 후 실기기 수신 확인 |
 | 13 | V18 `manager_journal` 최대 300자와 리포트 상태 | 일지 선택 제출로 세션 완료를 먼저 확정하고 리포트 실패를 `FAILED`로 기록 | 선택 일지 300자 제한, 실패 세션 재진입·다시 저장 | 구버전 앱 보급 확인 뒤 완료 강제 flag 승인 |
 
 원본은 기존 서버 전용 Firebase Storage 경계에 두고 PostgreSQL에는 경로·파일명·형식·크기만 저장한다. 결제 증빙은 JPEG·PNG·PDF 1개, 처방 이미지는 JPEG·PNG 3개까지로 용도별 정책을 분리한다. 앱 사전 검증 뒤 서버가 파일 시그니처와 10 MiB 제한을 다시 확인한다.
 
 현재 PostgreSQL에는 제품 단계 이벤트 테이블이 없다. `CARE_ENDED`와 리포트 상태는 세션 행의 멱등 상태 전이다. 최종 확인에서 매니저가 선택한 귀가 알림만 별도로 처리하며, 좌표·전달사항을 푸시로 보내지 않는다.
 
-V28 대응 앱에서는 `CARE_COMPLETION`의 ‘도착 완료’가 [환자 최종 확인](../design/patient-final-check.md)을 연다. 초안 조회·저장은 `GET/PUT /api/companion-sessions/{id}/final-check`, 제출은 `POST /api/companion-sessions/{id}/final-check/complete`다. 제출과 기존 현장 종료는 한 트랜잭션이며, 이후 `MANAGER_JOURNAL` 일지·리포트 제출은 종전과 같다. 이전 앱의 `/care-end`와 기존 7단계 세션 호환 경로는 유지한다. 이 변경으로 완료 강제 플래그를 켜지 않는다.
+V29 대응 앱에서는 `CARE_COMPLETION`의 ‘도착 완료’가 [환자 최종 확인](../design/patient-final-check.md)을 연다. 초안 조회·저장은 `GET/PUT /api/companion-sessions/{id}/final-check`, 제출은 `POST /api/companion-sessions/{id}/final-check/complete`다. 제출과 기존 현장 종료는 한 트랜잭션이며, 이후 `MANAGER_JOURNAL` 일지·리포트 제출은 종전과 같다. 이전 앱의 `/care-end`와 기존 7단계 세션 호환 경로는 유지한다. 이 변경으로 완료 강제 플래그를 켜지 않는다.
 
 ## 목표 API 최소 응답
 
