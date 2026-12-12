@@ -6,7 +6,7 @@
 
 - 디자인 원본은 [Figma 보들 어플 완성본](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=0-1)이다.
 - file key는 `fqwi44prjEgVFZhaM6LuzS`, 기준 페이지는 `Page 1`, node `0:1`이다.
-- 화면별 node, Android와의 차이와 반영 순서는 [완성본 비교·반영 계획](../docs/design/figma-final-app-gap-plan-2026-11-07.md)에 정리한다. frame·상태 변형 개수를 독립 화면 수로 합산하지 않는다.
+- 현재 기능 차이와 우선순위는 [완성본 기능 목표와 현재 앱](../docs/planning/screen-restructure-target.md), 최초 화면별 대조는 [11월 반영 계획](../docs/design/figma-final-app-gap-plan-2026-11-07.md)을 본다. frame·상태 변형 개수를 독립 화면 수로 합산하지 않는다.
 - 이전 `보들 MVP`는 [과거 구현 매핑](../docs/design/figma-mvp-implementation-map-2026-08-29.md), `보들 가이드`의 38개 화면은 [과거 화면 지도](../docs/design/figma-current-screen-map.md)에 보존하며 현행 시각 기준으로 사용하지 않는다.
 - `design_refs/local/`은 Git에 올리지 않는 일회성 export·비교 캐시로만 쓴다.
 
