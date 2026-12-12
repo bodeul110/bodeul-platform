@@ -189,7 +189,7 @@ jobs:
           PGPASSWORD: postgres
         run: bash db/verification/verify_guardian_booking_approval_migration.sh
 
-      - name: 음성 리포트 초안 V28 일감 배분, 기한, 파기, 권한과 안전 rollback 검증
+      - name: 음성 리포트 초안 V29 일감 배분, 기한, 파기, 권한과 안전 rollback 검증
         env:
           PGPASSWORD: postgres
         run: bash db/verification/verify_voice_report_draft_migration.sh

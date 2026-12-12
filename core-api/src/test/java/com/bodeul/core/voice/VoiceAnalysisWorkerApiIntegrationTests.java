@@ -32,7 +32,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "bodeul.voice-analysis.worker-key=" + VoiceAnalysisWorkerApiIntegrationTests.WORKER_KEY)
+@SpringBootTest(properties = {"bodeul.voice-analysis.enabled=true",
+        "bodeul.voice-analysis.worker-key=" + VoiceAnalysisWorkerApiIntegrationTests.WORKER_KEY})
 @AutoConfigureMockMvc
 @ActiveProfiles({"local", "voice-analysis-test"})
 @Import(VoiceAnalysisWorkerApiIntegrationTests.ApiTestConfiguration.class)

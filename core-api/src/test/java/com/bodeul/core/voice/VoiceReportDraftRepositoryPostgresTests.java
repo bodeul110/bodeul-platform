@@ -83,8 +83,24 @@ class VoiceReportDraftRepositoryPostgresTests {
 
     @Test
     void sessionLookupTellsWhoIsAssignedAndWhichDepartment() {
-        assertThat(drafts.findSession(SESSION)).contains(new SessionAccess(MANAGER, "READY", "내과"));
+        SessionAccess access = drafts.findSession(SESSION).orElseThrow();
+        assertThat(access.managerUserId()).isEqualTo(MANAGER);
+        assertThat(access.currentStatus()).isEqualTo("READY");
+        assertThat(access.stepCode()).isNull();
+        assertThat(access.departmentName()).isEqualTo("내과");
         assertThat(drafts.findSession(UUID.randomUUID())).isEmpty();
+    }
+
+    @Test
+    void orphanedRecordingsAreNotReassignedOrProcessed() {
+        UUID request = UUID.randomUUID();
+        Draft draft = create(newDraft(request, null, null, null));
+        owner.update("update bodeul.voice_report_drafts set requested_by_user_id = null, "
+                + "status = 'QUEUED', queued_at = now() where id = ?", draft.id());
+        assertThat(drafts.find(SESSION, draft.id())).isEmpty();
+        assertThat(drafts.findRecent(SESSION, 10)).isEmpty();
+        assertThat(drafts.findByClientRequest(SESSION, request)).isEmpty();
+        assertThat(claim()).isEmpty();
     }
 
     @Test

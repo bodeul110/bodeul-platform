@@ -163,6 +163,16 @@ class VoiceReportDraftPostgresTests {
     }
 
     @Test
+    void resultsAreNotStoredWhenTheRequesterLosesAccessDuringAnalysis() {
+        UUID id = queue("QUEUED", "voice-report-drafts/test.m4a");
+        ClaimedJob job = claim().orElseThrow();
+        owner.update("update bodeul.voice_report_drafts set requested_by_user_id = null where id = ?", id);
+        assertThat(complete(id, job.attempt()).outcome()).isEqualTo(Outcome.NOT_OWNED);
+        assertThat(owner.queryForObject("select result from bodeul.voice_report_drafts where id = ?",
+                String.class, id)).isNull();
+    }
+
+    @Test
     void resultIsStoredOnlyForTheAttemptThatWasHandedOut() {
         UUID id = queue("QUEUED", "voice-report-drafts/a.m4a");
         ClaimedJob job = claim().orElseThrow();

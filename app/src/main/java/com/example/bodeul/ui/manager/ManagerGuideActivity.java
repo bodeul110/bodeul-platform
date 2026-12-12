@@ -31,6 +31,7 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.example.bodeul.MainActivity;
+import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
 import com.example.bodeul.data.AuthRepository;
 import com.example.bodeul.data.CompanionSessionArtifactUploadPolicy;
@@ -95,6 +96,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
     private ManagerGuidePaymentBinder managerGuidePaymentBinder;
     private ManagerGuidePrescriptionBinder managerGuidePrescriptionBinder;
     private ManagerGuideConsultationBinder managerGuideConsultationBinder;
+    private ManagerGuideVoiceController voiceController;
     private ManagerGuideMedicationBinder managerGuideMedicationBinder;
     private ManagerGuideConsultationSummaryBinder managerGuideConsultationSummaryBinder;
     private ManagerGuidePharmacyRouteBinder managerGuidePharmacyRouteBinder;
@@ -363,6 +365,10 @@ public class ManagerGuideActivity extends AppCompatActivity {
                 LayoutInflater.from(this), findViewById(android.R.id.content));
         managerGuideJournalBinder = new ManagerGuideJournalBinder(
                 findViewById(android.R.id.content));
+        if (BuildConfig.DEBUG && BuildConfig.VOICE_PREVIEW && !isGuidePreviewMode()
+                && managerRepository instanceof com.example.bodeul.data.coreapi.CoreApiManagerRepository) {
+            voiceController = new ManagerGuideVoiceController(this, this::rememberVoiceJournal);
+        }
         finalGuideBinder = new ManagerGuideFinalBinder(findViewById(android.R.id.content),
                 savedInstanceState, shouldOpenGuideDetailsInitially(),
                 sessionId -> viewModel.advanceStep(sessionId, ""));
@@ -548,6 +554,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
                 return;
             }
             viewModel.reportSubmittedEventHandled();
+            if (voiceController != null) voiceController.reportSaved();
             Toast.makeText(this, "동행 리포트를 제출했습니다.", Toast.LENGTH_SHORT).show();
             openManagerHome();
         });
@@ -607,6 +614,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
     }
 
     private void navigateBack() {
+        if (voiceController != null && voiceController.blocksAdvance()) return;
         if (finalGuideBinder == null || !finalGuideBinder.backToTimeline()) {
             attemptExit(this::finish);
         }
@@ -614,6 +622,10 @@ public class ManagerGuideActivity extends AppCompatActivity {
 
     private void handleUiState(ManagerGuideViewModel.UiState state) {
         if (state == null) return;
+        if (voiceController != null && (state.requireProfileCompletion || state.screenModel == null
+                || state.statePanelType != ManagerGuideViewModel.StatePanelType.NONE)) {
+            voiceController.clear();
+        }
 
         if (state.requireProfileCompletion) {
             openProfileCompletion();
@@ -706,6 +718,10 @@ public class ManagerGuideActivity extends AppCompatActivity {
                     managerGuideJournalBinder.bind(
                             state.screenModel, state.dashboard, mutationInFlight);
                     applyReportDraft();
+                    if (voiceController != null && activityVisible) {
+                        voiceController.bind(state.dashboard, viewModel.currentManagerId(),
+                                nextPresentationStepCode, state.screenModel.isInputsEnabled() && !mutationInFlight);
+                    }
                 } finally {
                     bindingPreConsultationConfirmation = false;
                 }
@@ -768,6 +784,15 @@ public class ManagerGuideActivity extends AppCompatActivity {
         );
     }
 
+    private void rememberVoiceJournal() {
+        viewModel.saveReportDraft(new ManagerGuideViewModel.ReportDraft(
+                currentDashboard.getSession().getId(), valueOf(inputReportSummary),
+                valueOf(inputReportTreatment), valueOf(inputMedicationNote),
+                valueOf(inputReportMedicationName), valueOf(inputReportMedicationChangeSummary),
+                valueOf(inputReportMedicationScheduleNote), resolveMedicationComparisonDecision(),
+                valueOf(inputReportMedicationComparisonNote), valueOf(inputNextVisit)));
+    }
+
     private void applyReportDraft() {
         String sessionId = currentDashboard == null || currentDashboard.getSession() == null
                 ? ""
@@ -797,6 +822,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
     }
 
     private void disableMutationActions() {
+        if (voiceController != null) voiceController.disable();
         managerGuideReceptionBinder.setShareEnabled(false);
         managerGuideVitalsBinder.setInputsEnabled(false);
         managerGuidePaymentBinder.setInputsEnabled(false);
@@ -814,6 +840,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
     }
 
     private void performPrimaryAction() {
+        if (voiceController != null && voiceController.blocksAdvance()) return;
         if (currentPrimaryAction == ManagerGuidePrimaryAction.SUBMIT_REPORT) {
             submitCurrentReport();
             return;
@@ -825,6 +852,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
             }
             if (isPresentationStep("CONSULTATION_SUPPORT")
                     && managerGuideConsultationBinder.showUnsavedInputError()) {
+                if (voiceController != null) findViewById(R.id.voiceManualMode).performClick();
                 return;
             }
             if (isPresentationStep("PAYMENT_EVIDENCE")
@@ -1630,6 +1658,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
     @Override
     protected void onStop() {
         activityVisible = false;
+        if (voiceController != null) voiceController.clear();
         super.onStop();
         if (isChangingConfigurations()) {
             stopTrackerOnly();

@@ -19,6 +19,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 @Component
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
@@ -54,13 +55,16 @@ public class FirebaseAppCheckFilter extends OncePerRequestFilter {
             HttpServletRequest request,
             HttpServletResponse response,
             FilterChain filterChain) throws ServletException, IOException {
-        if (mode == Mode.OFF || !hasAuthenticatedUser()) {
+        // 개발 환경에서 다른 API를 관찰 모드로 쓰더라도 녹음 요청은 검증을 통과해야 한다.
+        boolean voice = UrlPathHelper.defaultInstance.getPathWithinApplication(request)
+                .contains("/voice-report-drafts");
+        if ((!voice && mode == Mode.OFF) || !hasAuthenticatedUser()) {
             filterChain.doFilter(request, response);
             return;
         }
 
         VerificationResult result = verify(request);
-        if (mode == Mode.OBSERVE) {
+        if (!voice && mode == Mode.OBSERVE) {
             LOGGER.info(
                     "app_check_verdict={} app_id={} path={}",
                     result.verdict().logValue,

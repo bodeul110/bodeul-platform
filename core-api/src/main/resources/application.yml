@@ -42,6 +42,7 @@ bodeul:
     completion-enforcement: ${BODEUL_SESSION_COMPLETION_ENFORCEMENT:false}
     legacy-manager-location-enabled: ${BODEUL_SESSION_LEGACY_MANAGER_LOCATION_ENABLED:false}
   voice-analysis:
+    enabled: ${BODEUL_VOICE_ANALYSIS_ENABLED:false}
     worker-key: ${BODEUL_VOICE_WORKER_KEY:}
     lease: ${BODEUL_VOICE_LEASE:60m}
     max-attempts: ${BODEUL_VOICE_MAX_ATTEMPTS:3}

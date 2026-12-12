@@ -70,6 +70,11 @@ class JdbcVoiceAnalysisJobRepository implements VoiceAnalysisJobRepository {
                          where candidate.status = 'QUEUED'
                            and candidate.audio_storage_path is not null
                            and candidate.expires_at > now()
+                           and exists (
+                                select 1 from bodeul.companion_sessions s
+                                 where s.id = candidate.companion_session_id
+                                   and s.manager_user_id = candidate.requested_by_user_id
+                                   and s.current_status not in ('CANCELED', 'COMPLETED'))
                          order by candidate.queued_at, candidate.id
                          limit 1
                            for update skip locked)
@@ -107,6 +112,11 @@ class JdbcVoiceAnalysisJobRepository implements VoiceAnalysisJobRepository {
                    and attempt = :attempt
                    and lease_expires_at > now()
                    and expires_at > now()
+                   and exists (
+                        select 1 from bodeul.companion_sessions s
+                         where s.id = voice_report_drafts.companion_session_id
+                           and s.manager_user_id = voice_report_drafts.requested_by_user_id
+                           and s.current_status not in ('CANCELED', 'COMPLETED'))
                 returning coalesce(audio_storage_path, '')
                 """,
                 new MapSqlParameterSource()

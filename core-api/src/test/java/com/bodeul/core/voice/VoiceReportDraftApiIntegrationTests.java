@@ -30,6 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
+        "bodeul.voice-analysis.enabled=true",
         "bodeul.app-check.mode=observe",
         "bodeul.voice-analysis.worker-key=" + VoiceReportDraftApiIntegrationTests.WORKER_KEY})
 @AutoConfigureMockMvc
@@ -68,9 +69,17 @@ class VoiceReportDraftApiIntegrationTests {
     }
 
     @Test
+    void voiceDoesNotInheritObserveMode() throws Exception {
+        mockMvc.perform(get(BASE, SESSION_ID).header("Authorization", "Bearer valid-token"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("missing_app_check"));
+        assertThat(draftService.calls).isZero();
+    }
+
+    @Test
     void createReturnsTheDraftAndWhereToUploadTheRecording() throws Exception {
         mockMvc.perform(post(BASE, SESSION_ID)
-                        .header("Authorization", "Bearer valid-token")
+                        .header("Authorization", "Bearer valid-token").header("X-Firebase-AppCheck", "app-token")
                         .contentType("application/json")
                         .content("""
                                 {"clientRequestId": "%s", "contentType": "audio/mp4", "sizeBytes": 1048576,
@@ -95,7 +104,7 @@ class VoiceReportDraftApiIntegrationTests {
     @Test
     void readyDraftIsReturnedInTheReportFormShape() throws Exception {
         mockMvc.perform(get(BASE + "/{draftId}", SESSION_ID, DRAFT_ID)
-                        .header("Authorization", "Bearer valid-token"))
+                        .header("Authorization", "Bearer valid-token").header("X-Firebase-AppCheck", "app-token"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.status").value("READY"))
@@ -114,12 +123,12 @@ class VoiceReportDraftApiIntegrationTests {
 
     @Test
     void listQueueConfirmAndDiscardReachTheService() throws Exception {
-        mockMvc.perform(get(BASE, SESSION_ID).header("Authorization", "Bearer valid-token"))
+        mockMvc.perform(get(BASE, SESSION_ID).header("Authorization", "Bearer valid-token").header("X-Firebase-AppCheck", "app-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.drafts[0].id").value(DRAFT_ID.toString()));
         for (String action : List.of("queue", "confirm", "discard")) {
             mockMvc.perform(post(BASE + "/{draftId}/" + action, SESSION_ID, DRAFT_ID)
-                            .header("Authorization", "Bearer valid-token"))
+                            .header("Authorization", "Bearer valid-token").header("X-Firebase-AppCheck", "app-token"))
                     .andExpect(status().isOk())
                     .andExpect(header().string("Cache-Control", "no-store"))
                     .andExpect(jsonPath("$.id").value(DRAFT_ID.toString()));
@@ -131,27 +140,27 @@ class VoiceReportDraftApiIntegrationTests {
     void serviceRefusalsKeepTheirStatusAndCode() throws Exception {
         draftService.failure = VoiceAnalysisException.draftPermissionDenied();
         mockMvc.perform(get(BASE + "/{draftId}", SESSION_ID, DRAFT_ID)
-                        .header("Authorization", "Bearer valid-token"))
+                        .header("Authorization", "Bearer valid-token").header("X-Firebase-AppCheck", "app-token"))
                 .andExpect(status().isForbidden())
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.error").value("voice_report_draft_permission_denied"));
 
         draftService.failure = VoiceAnalysisException.recordingNotUploaded();
         mockMvc.perform(post(BASE + "/{draftId}/queue", SESSION_ID, DRAFT_ID)
-                        .header("Authorization", "Bearer valid-token"))
+                        .header("Authorization", "Bearer valid-token").header("X-Firebase-AppCheck", "app-token"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("voice_recording_not_uploaded"));
 
         draftService.failure = VoiceAnalysisException.draftLimitExceeded();
         mockMvc.perform(post(BASE, SESSION_ID)
-                        .header("Authorization", "Bearer valid-token")
+                        .header("Authorization", "Bearer valid-token").header("X-Firebase-AppCheck", "app-token")
                         .contentType("application/json")
                         .content("{}"))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.error").value("voice_report_draft_limit_exceeded"));
 
         draftService.failure = new DataAccessResourceFailureException("연결 실패");
-        mockMvc.perform(get(BASE, SESSION_ID).header("Authorization", "Bearer valid-token"))
+        mockMvc.perform(get(BASE, SESSION_ID).header("Authorization", "Bearer valid-token").header("X-Firebase-AppCheck", "app-token"))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.error").value("voice_report_draft_database_failure"));
     }
@@ -159,13 +168,13 @@ class VoiceReportDraftApiIntegrationTests {
     @Test
     void malformedRequestsAreBadRequests() throws Exception {
         mockMvc.perform(post(BASE, SESSION_ID)
-                        .header("Authorization", "Bearer valid-token")
+                        .header("Authorization", "Bearer valid-token").header("X-Firebase-AppCheck", "app-token")
                         .contentType("application/json")
                         .content("{\"clientRequestId\": \"not-a-uuid\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("invalid_voice_report_draft_request"));
         mockMvc.perform(get(BASE + "/{draftId}", SESSION_ID, "not-a-uuid")
-                        .header("Authorization", "Bearer valid-token"))
+                        .header("Authorization", "Bearer valid-token").header("X-Firebase-AppCheck", "app-token"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("invalid_voice_report_draft_request"));
 

@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.bodeul.core.auth.AppUserRepository;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -18,7 +19,8 @@ import org.springframework.web.bind.annotation.RestController;
 /** 매니저 앱이 쓰는 창구. 녹음 내용은 여기를 지나지 않는다. 올릴 주소를 받고, 다 올렸다고 알리고, 초안을 받는다. */
 @RestController
 @RequestMapping("/api/companion-sessions/{sessionId}/voice-report-drafts")
-@Profile({"database", "voice-report-draft-test"})
+@Profile("(preview | voice-report-draft-test) & !production")
+@ConditionalOnProperty(name = "bodeul.voice-analysis.enabled", havingValue = "true")
 class VoiceReportDraftController {
 
     private final VoiceReportDraftService draftService;

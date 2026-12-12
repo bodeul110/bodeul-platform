@@ -36,7 +36,8 @@ interface VoiceReportDraftRepository {
      */
     Optional<String> close(UUID sessionId, UUID draftId, String outcome, Collection<String> fromStatuses);
 
-    record SessionAccess(UUID managerUserId, String currentStatus, String departmentName) {
+    record SessionAccess(UUID managerUserId, String currentStatus, String departmentName, String stepCode,
+                         String reportStatus) {
     }
 
     record NewDraft(

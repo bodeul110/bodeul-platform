@@ -7,6 +7,7 @@ import java.util.UUID;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.JsonNode;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -22,7 +23,8 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping(VoiceAnalysisWorkerController.BASE_PATH)
-@Profile({"database", "voice-analysis-test"})
+@Profile("(preview | voice-analysis-test) & !production")
+@ConditionalOnProperty(name = "bodeul.voice-analysis.enabled", havingValue = "true")
 class VoiceAnalysisWorkerController {
 
     static final String BASE_PATH = "/api/internal/voice-analysis/jobs";

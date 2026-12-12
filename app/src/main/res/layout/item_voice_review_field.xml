@@ -1,0 +1,19 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+    <TextView
+        android:id="@+id/voiceFieldLabel"
+        style="@style/FinalGuideSection" />
+    <TextView
+        android:id="@+id/voiceFieldSource"
+        style="@style/FinalGuideHelper"
+        android:gravity="start" />
+    <com.google.android.material.textfield.TextInputEditText
+        android:id="@+id/voiceFieldEdit"
+        style="@style/FinalGuideTextArea"
+        android:minHeight="78dp"
+        android:saveEnabled="false"
+        android:importantForAutofill="no"
+        android:imeOptions="flagNoPersonalizedLearning" />
+</LinearLayout>

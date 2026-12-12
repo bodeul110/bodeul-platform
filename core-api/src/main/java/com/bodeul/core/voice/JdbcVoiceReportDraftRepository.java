@@ -35,7 +35,11 @@ class JdbcVoiceReportDraftRepository implements VoiceReportDraftRepository {
     public Optional<SessionAccess> findSession(UUID sessionId) {
         return jdbcTemplate.query(
                 """
-                select session.manager_user_id, session.current_status, appointment.department_name
+                select session.manager_user_id, session.current_status, session.report_generation_status,
+                       appointment.department_name,
+                       case when session.current_step_order > 0 then
+                           session.guide_steps_snapshot -> (session.current_step_order - 1) ->> 'code'
+                       end as step_code
                   from bodeul.companion_sessions session
                   join bodeul.appointment_requests appointment
                     on appointment.id = session.appointment_request_id
@@ -45,7 +49,9 @@ class JdbcVoiceReportDraftRepository implements VoiceReportDraftRepository {
                 (resultSet, rowNumber) -> new SessionAccess(
                         resultSet.getObject("manager_user_id", UUID.class),
                         resultSet.getString("current_status"),
-                        resultSet.getString("department_name")))
+                        resultSet.getString("department_name"),
+                        resultSet.getString("step_code"),
+                        resultSet.getString("report_generation_status")))
                 .stream().findFirst();
     }
 
@@ -57,6 +63,7 @@ class JdbcVoiceReportDraftRepository implements VoiceReportDraftRepository {
                   from bodeul.voice_report_drafts
                  where companion_session_id = :sessionId
                    and client_request_id = :clientRequestId
+                   and requested_by_user_id = (select manager_user_id from bodeul.companion_sessions where id = :sessionId)
                 """,
                 new MapSqlParameterSource()
                         .addValue("sessionId", sessionId)
@@ -122,6 +129,7 @@ class JdbcVoiceReportDraftRepository implements VoiceReportDraftRepository {
                   from bodeul.voice_report_drafts
                  where id = :id
                    and companion_session_id = :sessionId
+                   and requested_by_user_id = (select manager_user_id from bodeul.companion_sessions where id = :sessionId)
                 """,
                 new MapSqlParameterSource()
                         .addValue("id", draftId)
@@ -137,6 +145,7 @@ class JdbcVoiceReportDraftRepository implements VoiceReportDraftRepository {
                 "select " + COLUMNS + """
                   from bodeul.voice_report_drafts
                  where companion_session_id = :sessionId
+                   and requested_by_user_id = (select manager_user_id from bodeul.companion_sessions where id = :sessionId)
                  order by created_at desc, id
                  limit :limit
                 """,
@@ -160,6 +169,7 @@ class JdbcVoiceReportDraftRepository implements VoiceReportDraftRepository {
                    and companion_session_id = :sessionId
                    and status = 'UPLOADING'
                    and expires_at > now()
+                   and requested_by_user_id = (select manager_user_id from bodeul.companion_sessions where id = :sessionId)
                 """,
                 new MapSqlParameterSource()
                         .addValue("id", draftId)
@@ -189,6 +199,7 @@ class JdbcVoiceReportDraftRepository implements VoiceReportDraftRepository {
                  where id = :id
                    and companion_session_id = :sessionId
                    and status in (:fromStatuses)
+                   and requested_by_user_id = (select manager_user_id from bodeul.companion_sessions where id = :sessionId)
                 returning coalesce(audio_storage_path, '')
                 """,
                 new MapSqlParameterSource()

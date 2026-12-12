@@ -20,6 +20,9 @@ public class BodeulApplication extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        if (BuildConfig.DEBUG) {
+            com.example.bodeul.data.VoiceRecordingStore.cleanup(getNoBackupFilesDir());
+        }
 
         // 카카오 로그인은 앱 시작 시 네이티브 앱 키로 SDK를 초기화해야 한다.
         String kakaoNativeAppKey = getString(R.string.kakao_native_app_key);

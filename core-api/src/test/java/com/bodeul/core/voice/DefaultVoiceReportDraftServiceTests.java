@@ -78,7 +78,7 @@ class DefaultVoiceReportDraftServiceTests {
         assertThat(call.consultDate()).isEqualTo(LocalDate.parse("2026-12-09"));
         assertThat(call.retention()).isEqualTo(Duration.ofHours(24));
         assertThat(storage.uploadRequests).containsExactly(
-                call.audioStoragePath() + "|audio/mp4|" + properties.getMaxAudioBytes() + "|PT15M");
+                call.audioStoragePath() + "|audio/mp4|1048576|PT15M");
     }
 
     @Test
@@ -146,7 +146,8 @@ class DefaultVoiceReportDraftServiceTests {
 
     @Test
     void contentTypeParametersAndCaseAreIgnoredAndUnknownDepartmentLengthIsDropped() {
-        repository.session = new VoiceReportDraftRepository.SessionAccess(MANAGER.id(), "READY", "가".repeat(51));
+        repository.session = new VoiceReportDraftRepository.SessionAccess(
+                MANAGER.id(), "IN_TREATMENT", "가".repeat(51), "CONSULTATION_SUPPORT", null);
 
         service.create(MANAGER, SESSION, new CreateCommand(
                 UUID.randomUUID(), " Audio/MP4; codecs=mp4a ", 10L, null, "2026-12-01"));
@@ -170,10 +171,34 @@ class DefaultVoiceReportDraftServiceTests {
         assertThat(service.create(MANAGER, SESSION, command(clientRequestId)).upload()).isNotNull();
 
         properties.setMaxDraftsPerSessionPerDay(10);
-        repository.session = new VoiceReportDraftRepository.SessionAccess(MANAGER.id(), "CANCELED", "내과");
+        repository.session = new VoiceReportDraftRepository.SessionAccess(
+                MANAGER.id(), "CANCELED", "내과", "CONSULTATION_SUPPORT", null);
         assertThatThrownBy(() -> service.create(MANAGER, SESSION, command(UUID.randomUUID())))
                 .extracting(DefaultVoiceReportDraftServiceTests::error)
                 .isEqualTo("voice_report_draft_state_conflict");
+    }
+
+    @Test
+    void recordingIsBoundToTheConsultationAndReviewStopsAfterSuccessfulSubmission() {
+        UUID request = UUID.randomUUID();
+        UUID id = service.create(MANAGER, SESSION, command(request)).draft().id();
+        repository.session = new VoiceReportDraftRepository.SessionAccess(
+                MANAGER.id(), "IN_TREATMENT", "내과", "CONSULTATION_SUMMARY", null);
+        assertThatThrownBy(() -> service.create(MANAGER, SESSION, command(request)))
+                .extracting(DefaultVoiceReportDraftServiceTests::error)
+                .isEqualTo("voice_report_draft_state_conflict");
+        assertThatThrownBy(() -> service.queue(MANAGER, SESSION, id))
+                .isInstanceOf(VoiceAnalysisException.class);
+        repository.finish(id, "READY", "{}", null);
+        repository.session = new VoiceReportDraftRepository.SessionAccess(
+                MANAGER.id(), "COMPLETED", "내과", "MANAGER_JOURNAL", "FAILED");
+        assertThat(service.get(MANAGER, SESSION, id).status()).isEqualTo("READY");
+        repository.session = new VoiceReportDraftRepository.SessionAccess(
+                MANAGER.id(), "COMPLETED", "내과", "MANAGER_JOURNAL", "READY");
+        assertThatThrownBy(() -> service.get(MANAGER, SESSION, id))
+                .isInstanceOf(VoiceAnalysisException.class);
+        assertThatThrownBy(() -> service.list(MANAGER, SESSION)).isInstanceOf(VoiceAnalysisException.class);
+        assertThat(service.confirm(MANAGER, SESSION, id).status()).isEqualTo("CONFIRMED");
     }
 
     @Test
@@ -186,8 +211,12 @@ class DefaultVoiceReportDraftServiceTests {
         assertThat(repository.status(draftId)).isEqualTo("UPLOADING");
 
         storage.sizes.put(repository.path(draftId), 2_048L);
+        assertThatThrownBy(() -> service.queue(MANAGER, SESSION, draftId))
+                .isInstanceOf(VoiceAnalysisException.class);
+        assertThat(repository.status(draftId)).isEqualTo("UPLOADING");
+        storage.sizes.put(repository.path(draftId), 1_048_576L);
         assertThat(service.queue(MANAGER, SESSION, draftId).status()).isEqualTo("QUEUED");
-        assertThat(repository.size(draftId)).isEqualTo(2_048L);
+        assertThat(repository.size(draftId)).isEqualTo(1_048_576L);
         // 같은 알림이 다시 와도 지금 상태를 돌려준다. 올리기 주소는 더 주지 않는다.
         assertThat(service.queue(MANAGER, SESSION, draftId).status()).isEqualTo("QUEUED");
         assertThat(service.create(MANAGER, SESSION, command(repository.clientRequestId(draftId))).upload()).isNull();
@@ -280,12 +309,19 @@ class DefaultVoiceReportDraftServiceTests {
                 .isEqualTo("voice_report_draft_state_conflict");
         repository.finish(draftId, "READY", RESULT, null);
 
+        assertThatThrownBy(() -> service.confirm(MANAGER, SESSION, draftId))
+                .extracting(DefaultVoiceReportDraftServiceTests::error)
+                .isEqualTo("voice_report_draft_state_conflict");
+        assertThat(repository.result(draftId)).isNotNull();
+        repository.session = new VoiceReportDraftRepository.SessionAccess(
+                MANAGER.id(), "COMPLETED", "내과", "MANAGER_JOURNAL", "READY");
         assertThat(service.confirm(MANAGER, SESSION, draftId).status()).isEqualTo("CONFIRMED");
         assertThat(repository.result(draftId)).isNull();
         assertThat(storage.deleted).containsExactly(repository.path(draftId));
         assertThat(service.confirm(MANAGER, SESSION, draftId).status()).isEqualTo("CONFIRMED");
         assertThat(storage.deleted).hasSize(1);
-        assertThat(service.get(MANAGER, SESSION, draftId).reportDraft()).isNull();
+        assertThatThrownBy(() -> service.get(MANAGER, SESSION, draftId))
+                .isInstanceOf(VoiceAnalysisException.class);
         assertThatThrownBy(() -> service.discard(MANAGER, SESSION, draftId))
                 .extracting(DefaultVoiceReportDraftServiceTests::error)
                 .isEqualTo("voice_report_draft_state_conflict");
@@ -325,7 +361,8 @@ class DefaultVoiceReportDraftServiceTests {
     }
 
     private static final class FakeRepository implements VoiceReportDraftRepository {
-        private SessionAccess session = new SessionAccess(MANAGER.id(), "READY", " 내과 ");
+        private SessionAccess session = new SessionAccess(
+                MANAGER.id(), "IN_TREATMENT", " 내과 ", "CONSULTATION_SUPPORT", null);
         private final Map<UUID, Row> rows = new LinkedHashMap<>();
         private final List<NewDraft> created = new ArrayList<>();
 

@@ -100,13 +100,10 @@ class DefaultVoiceReportDraftService implements VoiceReportDraftService {
             throw VoiceAnalysisException.invalidDraftRequest("말한 사람 수는 1명에서 6명 사이여야 합니다.");
         }
         LocalDate consultDate = parseConsultDate(command.consultDate());
-        SessionAccess session = requireAssignedSession(appUser, sessionId);
+        SessionAccess session = requireRecordingSession(appUser, sessionId);
 
         Draft draft = repository.findByClientRequest(sessionId, command.clientRequestId()).orElse(null);
         if (draft == null) {
-            if ("CANCELED".equals(session.currentStatus())) {
-                throw VoiceAnalysisException.draftStateConflict("취소된 동행에는 녹음을 올릴 수 없습니다.");
-            }
             if (repository.countCreatedWithinLastDay(sessionId) >= properties.getMaxDraftsPerSessionPerDay()) {
                 throw VoiceAnalysisException.draftLimitExceeded();
             }
@@ -132,7 +129,7 @@ class DefaultVoiceReportDraftService implements VoiceReportDraftService {
             VoiceRecordingStorage.UploadTarget target = storage.createUploadUrl(
                     draft.audioStoragePath(),
                     draft.audioContentType(),
-                    maxBytes,
+                    draft.audioSizeBytes(),
                     properties.getUploadUrlTtl());
             upload = new UploadView(
                     target.url().toString(),
@@ -146,7 +143,7 @@ class DefaultVoiceReportDraftService implements VoiceReportDraftService {
     @Override
     public DraftView queue(AppUserRepository.AppUser appUser, UUID sessionId, UUID draftId) {
         requireManager(appUser);
-        requireAssignedSession(appUser, sessionId);
+        requireRecordingSession(appUser, sessionId);
         Draft draft = requireDraft(sessionId, draftId);
         if (!"UPLOADING".equals(draft.status())) {
             // 이미 넘어간 초안이다. 같은 알림이 다시 와도 지금 상태를 돌려준다.
@@ -159,6 +156,10 @@ class DefaultVoiceReportDraftService implements VoiceReportDraftService {
         if (size.isEmpty() || size.getAsLong() <= 0L) {
             throw VoiceAnalysisException.recordingNotUploaded();
         }
+        if (draft.audioSizeBytes() == null || size.getAsLong() != draft.audioSizeBytes()
+                || size.getAsLong() > properties.getMaxAudioBytes()) {
+            throw VoiceAnalysisException.invalidDraftRequest("저장된 녹음 크기가 요청과 다릅니다.");
+        }
         if (!repository.markQueued(sessionId, draftId, size.getAsLong())) {
             return toView(requireDraft(sessionId, draftId), false);
         }
@@ -169,14 +170,14 @@ class DefaultVoiceReportDraftService implements VoiceReportDraftService {
     @Override
     public DraftView get(AppUserRepository.AppUser appUser, UUID sessionId, UUID draftId) {
         requireManager(appUser);
-        requireAssignedSession(appUser, sessionId);
+        requireReviewSession(appUser, sessionId);
         return toView(requireDraft(sessionId, draftId), true);
     }
 
     @Override
     public List<DraftView> list(AppUserRepository.AppUser appUser, UUID sessionId) {
         requireManager(appUser);
-        requireAssignedSession(appUser, sessionId);
+        requireReviewSession(appUser, sessionId);
         return repository.findRecent(sessionId, RECENT_LIMIT).stream()
                 .map(draft -> toView(draft, false))
                 .toList();
@@ -199,13 +200,14 @@ class DefaultVoiceReportDraftService implements VoiceReportDraftService {
             String outcome,
             Set<String> fromStatuses) {
         requireManager(appUser);
-        requireAssignedSession(appUser, sessionId);
+        SessionAccess session = requireAssignedSession(appUser, sessionId);
         Draft draft = requireDraft(sessionId, draftId);
         if (outcome.equals(draft.status())) {
             return toView(draft, false);
         }
         if (CLOSED.contains(draft.status()) || !fromStatuses.contains(draft.status())
-                || ("CONFIRMED".equals(outcome) && draft.expired())) {
+                || ("CONFIRMED".equals(outcome)
+                    && (draft.expired() || !"READY".equals(session.reportStatus())))) {
             throw VoiceAnalysisException.draftStateConflict("지금 상태에서는 할 수 없는 요청입니다.");
         }
         String storagePath = repository.close(sessionId, draftId, outcome, fromStatuses)
@@ -229,6 +231,23 @@ class DefaultVoiceReportDraftService implements VoiceReportDraftService {
         }
     }
 
+    private void requireReviewSession(AppUserRepository.AppUser appUser, UUID sessionId) {
+        SessionAccess session = requireAssignedSession(appUser, sessionId);
+        if ("COMPLETED".equals(session.currentStatus())
+                && !"PENDING".equals(session.reportStatus()) && !"FAILED".equals(session.reportStatus())) {
+            throw VoiceAnalysisException.draftPermissionDenied();
+        }
+    }
+
+    private SessionAccess requireRecordingSession(AppUserRepository.AppUser appUser, UUID sessionId) {
+        SessionAccess session = requireAssignedSession(appUser, sessionId);
+        if (!"CONSULTATION_SUPPORT".equals(session.stepCode())
+                || Set.of("COMPLETED", "CARE_ENDED").contains(session.currentStatus())) {
+            throw VoiceAnalysisException.draftStateConflict("진료 보조 단계에서만 녹음을 등록할 수 있습니다.");
+        }
+        return session;
+    }
+
     private SessionAccess requireAssignedSession(AppUserRepository.AppUser appUser, UUID sessionId) {
         if (sessionId == null) {
             throw VoiceAnalysisException.sessionNotFound();
@@ -237,6 +256,9 @@ class DefaultVoiceReportDraftService implements VoiceReportDraftService {
                 .orElseThrow(VoiceAnalysisException::sessionNotFound);
         if (!appUser.id().equals(session.managerUserId())) {
             throw VoiceAnalysisException.draftPermissionDenied();
+        }
+        if ("CANCELED".equals(session.currentStatus())) {
+            throw VoiceAnalysisException.draftStateConflict("취소된 동행입니다.");
         }
         return session;
     }
