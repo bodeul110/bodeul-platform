@@ -85,7 +85,7 @@
 | `404` | `voice_report_draft_session_not_found`, `voice_report_draft_not_found` | |
 | `409` | `voice_report_draft_state_conflict` | 지금 상태에서 할 수 없다(취소된 동행, 준비 안 된 초안의 확인 등) |
 | `409` | `voice_recording_not_uploaded` | 저장소에 녹음이 없는데 다 올렸다고 알렸다 |
-| `429` | `voice_report_draft_limit_exceeded` | 한 동행에서 하루 10건을 넘었다 |
+| `429` | `voice_report_draft_limit_exceeded` | 같은 동행에서 최근 24시간 동안 이미 초안 10건을 만들었다. 같은 요청 번호의 재시도는 허용한다 |
 | `503` | `voice_recording_storage_unavailable`, `voice_report_draft_database_failure` | 잠시 뒤 다시 |
 
 ## 3. 분석 작업기 창구

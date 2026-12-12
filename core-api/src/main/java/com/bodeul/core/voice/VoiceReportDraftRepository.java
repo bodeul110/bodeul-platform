@@ -13,13 +13,8 @@ interface VoiceReportDraftRepository {
     /** 초안을 붙일 동행 세션. 누가 맡았는지와 지금 상태만 본다. */
     Optional<SessionAccess> findSession(UUID sessionId);
 
-    Optional<Draft> findByClientRequest(UUID sessionId, UUID clientRequestId);
-
-    /** 지난 하루 동안 이 세션에 만든 초안 수. 한 세션에 녹음을 끝없이 올리지 못하게 막는 데 쓴다. */
-    int countCreatedWithinLastDay(UUID sessionId);
-
-    /** 새 초안을 올리는 중 상태로 만든다. 같은 요청 번호로 이미 있으면 그것을 돌려준다. */
-    Draft createOrGet(NewDraft draft);
+    /** 같은 동행의 재시도 확인과 최근 24시간 한도 검사, 생성을 한 트랜잭션에서 처리한다. */
+    Draft createOrGet(NewDraft draft, int dailyLimit);
 
     Optional<Draft> find(UUID sessionId, UUID draftId);
 

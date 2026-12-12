@@ -102,24 +102,20 @@ class DefaultVoiceReportDraftService implements VoiceReportDraftService {
         LocalDate consultDate = parseConsultDate(command.consultDate());
         SessionAccess session = requireRecordingSession(appUser, sessionId);
 
-        Draft draft = repository.findByClientRequest(sessionId, command.clientRequestId()).orElse(null);
-        if (draft == null) {
-            if (repository.countCreatedWithinLastDay(sessionId) >= properties.getMaxDraftsPerSessionPerDay()) {
-                throw VoiceAnalysisException.draftLimitExceeded();
-            }
-            UUID draftId = UUID.randomUUID();
-            draft = repository.createOrGet(new NewDraft(
-                    draftId,
-                    sessionId,
-                    appUser.id(),
-                    command.clientRequestId(),
-                    "voice-report-drafts/" + sessionId + "/" + draftId + "." + extension,
-                    contentType,
-                    command.sizeBytes(),
-                    normalizeDepartment(session.departmentName()),
-                    command.speakers(),
-                    consultDate,
-                    properties.getDraftRetention()));
+        UUID draftId = UUID.randomUUID();
+        Draft draft = repository.createOrGet(new NewDraft(
+                draftId,
+                sessionId,
+                appUser.id(),
+                command.clientRequestId(),
+                "voice-report-drafts/" + sessionId + "/" + draftId + "." + extension,
+                contentType,
+                command.sizeBytes(),
+                normalizeDepartment(session.departmentName()),
+                command.speakers(),
+                consultDate,
+                properties.getDraftRetention()), properties.getMaxDraftsPerSessionPerDay());
+        if (draftId.equals(draft.id())) {
             LOGGER.info("음성 리포트 초안 생성 draftId={} sessionId={}", draft.id(), sessionId);
         }
 

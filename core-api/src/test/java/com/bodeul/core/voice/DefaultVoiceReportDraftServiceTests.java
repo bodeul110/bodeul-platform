@@ -168,7 +168,10 @@ class DefaultVoiceReportDraftServiceTests {
         assertThatThrownBy(() -> service.create(MANAGER, SESSION, command(UUID.randomUUID())))
                 .extracting(DefaultVoiceReportDraftServiceTests::error)
                 .isEqualTo("voice_report_draft_limit_exceeded");
+        assertThat(storage.uploadRequests).hasSize(1);
         assertThat(service.create(MANAGER, SESSION, command(clientRequestId)).upload()).isNotNull();
+        assertThat(storage.uploadRequests).hasSize(2);
+        assertThat(repository.created).hasSize(1);
 
         properties.setMaxDraftsPerSessionPerDay(10);
         repository.session = new VoiceReportDraftRepository.SessionAccess(
@@ -372,20 +375,21 @@ class DefaultVoiceReportDraftServiceTests {
         }
 
         @Override
-        public Optional<Draft> findByClientRequest(UUID sessionId, UUID clientRequestId) {
-            return rows.values().stream()
-                    .filter(row -> row.draft.clientRequestId().equals(clientRequestId))
+        public Draft createOrGet(NewDraft draft, int dailyLimit) {
+            Optional<Draft> existing = rows.values().stream()
+                    .filter(row -> row.draft.sessionId().equals(draft.sessionId()))
+                    .filter(row -> row.draft.clientRequestId().equals(draft.clientRequestId()))
                     .map(row -> toDraft(row, false))
                     .findFirst();
-        }
-
-        @Override
-        public int countCreatedWithinLastDay(UUID sessionId) {
-            return rows.size();
-        }
-
-        @Override
-        public Draft createOrGet(NewDraft draft) {
+            if (existing.isPresent()) {
+                return existing.get();
+            }
+            long count = rows.values().stream()
+                    .filter(row -> row.draft.sessionId().equals(draft.sessionId()))
+                    .count();
+            if (count >= dailyLimit) {
+                throw VoiceAnalysisException.draftLimitExceeded();
+            }
             Row row = new Row(draft);
             rows.put(draft.id(), row);
             created.add(draft);

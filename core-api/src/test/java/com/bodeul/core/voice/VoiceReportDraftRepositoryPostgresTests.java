@@ -7,6 +7,9 @@ import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import com.bodeul.core.voice.VoiceAnalysisJobRepository.ClaimedJob;
 import com.bodeul.core.voice.VoiceAnalysisJobRepository.Outcome;
@@ -16,6 +19,7 @@ import com.bodeul.core.voice.VoiceReportDraftRepository.SessionAccess;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -23,12 +27,15 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 /** 매니저 쪽 초안 저장소를 전용 PostgreSQL DB에서 서버 권한(bodeul_core_runtime)으로 돌려 본다. */
 @Tag("postgres-voice-analysis")
 class VoiceReportDraftRepositoryPostgresTests {
 
     private static final String DATABASE = "bodeul_voice_analysis_test";
+    private static final int DAILY_LIMIT = 10;
     private static final UUID PATIENT = UUID.fromString("a2800000-0000-0000-0000-000000000001");
     private static final UUID MANAGER = UUID.fromString("a2800000-0000-0000-0000-000000000002");
     private static final UUID APPOINTMENT = UUID.fromString("a2800000-0000-0000-0000-000000000011");
@@ -126,6 +133,42 @@ class VoiceReportDraftRepositoryPostgresTests {
                 """, Boolean.class, MANAGER, first.id())).isTrue();
         assertThat(drafts.findByClientRequest(SESSION, first.clientRequestId())).map(Draft::id).contains(first.id());
         assertThat(drafts.countCreatedWithinLastDay(SESSION)).isEqualTo(1);
+    }
+
+    @Test
+    void lastSlotRejectsConcurrentNewRequestButAllowsRetry() throws Exception {
+        for (int i = 0; i < DAILY_LIMIT - 1; i++) {
+            create(newDraft(UUID.randomUUID(), null, null, null));
+        }
+        NewDraft last = newDraft(UUID.randomUUID(), null, null, null);
+        NewDraft other = newDraft(UUID.randomUUID(), null, null, null);
+        NewDraft retry = newDraft(last.clientRequestId(), null, null, null);
+        record Pending(Future<Draft> other, Future<Draft> retry) {}
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            Pending pending = transaction.execute(status -> {
+                assertThat(drafts.createOrGet(last, DAILY_LIMIT).id()).isEqualTo(last.id());
+                var requests = new Pending(executor.submit(() -> create(other)), executor.submit(() -> create(retry)));
+                // 마지막 한 건을 커밋하기 전에 나머지 두 연결이 실제로 잠금을 기다리는지 확인한다.
+                assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+                    while (owner.queryForObject("""
+                            select count(*) from pg_stat_activity
+                             where datname = current_database() and application_name = 'voice-analysis-test'
+                               and wait_event_type = 'Lock'
+                            """, Integer.class) < 2) {
+                        Thread.sleep(10);
+                    }
+                });
+                return requests;
+            });
+            assertThatThrownBy(() -> pending.other().get(10, TimeUnit.SECONDS))
+                    .cause().isInstanceOfSatisfying(VoiceAnalysisException.class, error -> {
+                        assertThat(error.status()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+                        assertThat(error.error()).isEqualTo("voice_report_draft_limit_exceeded");
+                    });
+            assertThat(pending.retry().get(10, TimeUnit.SECONDS).id()).isEqualTo(last.id());
+        }
+        assertThat(drafts.countCreatedWithinLastDay(SESSION)).isEqualTo(DAILY_LIMIT);
+        assertThat(drafts.findByClientRequest(SESSION, other.clientRequestId())).isEmpty();
     }
 
     @Test
@@ -228,7 +271,7 @@ class VoiceReportDraftRepositoryPostgresTests {
     }
 
     private Draft create(NewDraft draft) {
-        return transaction.execute(status -> drafts.createOrGet(draft));
+        return transaction.execute(status -> drafts.createOrGet(draft, DAILY_LIMIT));
     }
 
     private boolean queue(UUID draftId, long sizeBytes) {

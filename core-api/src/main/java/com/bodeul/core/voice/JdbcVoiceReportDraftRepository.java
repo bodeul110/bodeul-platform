@@ -13,6 +13,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Repository
@@ -55,9 +56,7 @@ class JdbcVoiceReportDraftRepository implements VoiceReportDraftRepository {
                 .stream().findFirst();
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<Draft> findByClientRequest(UUID sessionId, UUID clientRequestId) {
+    Optional<Draft> findByClientRequest(UUID sessionId, UUID clientRequestId) {
         return jdbcTemplate.query(
                 "select " + COLUMNS + """
                   from bodeul.voice_report_drafts
@@ -72,9 +71,7 @@ class JdbcVoiceReportDraftRepository implements VoiceReportDraftRepository {
                 .stream().findFirst();
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public int countCreatedWithinLastDay(UUID sessionId) {
+    int countCreatedWithinLastDay(UUID sessionId) {
         Integer count = jdbcTemplate.queryForObject(
                 """
                 select count(*)
@@ -88,8 +85,28 @@ class JdbcVoiceReportDraftRepository implements VoiceReportDraftRepository {
     }
 
     @Override
-    @Transactional
-    public Draft createOrGet(NewDraft draft) {
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Draft createOrGet(NewDraft draft, int dailyLimit) {
+        // 잠금을 얻은 다음 문장에서 앞선 요청이 커밋한 초안까지 읽는다.
+        if (jdbcTemplate.queryForList(
+                """
+                select id from bodeul.companion_sessions
+                 where id = :sessionId and manager_user_id = :userId
+                   for no key update
+                """,
+                new MapSqlParameterSource("sessionId", draft.sessionId())
+                        .addValue("userId", draft.requestedByUserId()),
+                UUID.class).isEmpty()) {
+            throw VoiceAnalysisException.draftPermissionDenied();
+        }
+        Optional<Draft> existing = findByClientRequest(draft.sessionId(), draft.clientRequestId());
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+        if (countCreatedWithinLastDay(draft.sessionId()) >= dailyLimit) {
+            throw VoiceAnalysisException.draftLimitExceeded();
+        }
+
         jdbcTemplate.update(
                 """
                 insert into bodeul.voice_report_drafts (
