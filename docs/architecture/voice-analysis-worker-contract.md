@@ -4,7 +4,7 @@
 초안은 확정 리포트(`session_reports`)와 따로 둔다. 매니저가 확인해 기존 리포트 API로 저장한 것만 확정 리포트가 된다.
 
 - 서버 코드: `core-api/src/main/java/com/bodeul/core/voice/`, `auth/VoiceWorkerAuthenticationFilter.java`
-- 표: `bodeul.voice_report_drafts` (V29)
+- 표: `bodeul.voice_report_drafts` (V28)
 - 분석 작업기는 이 저장소 밖에 있는 별도 프로그램이다. 이 문서의 3절이 그 프로그램과의 약속이다.
 
 ## 1. 흐름

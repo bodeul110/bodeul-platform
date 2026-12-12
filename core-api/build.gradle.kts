@@ -39,10 +39,10 @@ tasks.withType<Test> {
 
 tasks.named<Test>("test") {
 	useJUnitPlatform {
+		excludeTags("postgres-voice-analysis")
 		excludeTags("firestore-emulator")
 		excludeTags("postgres-booking-approval")
 		excludeTags("postgres-guide-promotion")
-		excludeTags("postgres-voice-analysis")
 	}
 }
 

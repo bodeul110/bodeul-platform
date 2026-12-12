@@ -13,7 +13,7 @@ class VoiceReportDraftMigrationContractTests {
 
     @Test
     void draftsArePrivateShortLivedAndOnlyTheCoreRuntimeTouchesThem() throws Exception {
-        String sql = new ClassPathResource("db/migration/V29__add_voice_report_drafts.sql")
+        String sql = new ClassPathResource("db/migration/V28__add_voice_report_drafts.sql")
                 .getContentAsString(StandardCharsets.UTF_8);
 
         assertThat(sql).contains(
@@ -32,7 +32,7 @@ class VoiceReportDraftMigrationContractTests {
 
     @Test
     void processingRowsAlwaysCarryALeaseAndResultsOnlyLiveWhileReady() throws Exception {
-        String sql = new ClassPathResource("db/migration/V29__add_voice_report_drafts.sql")
+        String sql = new ClassPathResource("db/migration/V28__add_voice_report_drafts.sql")
                 .getContentAsString(StandardCharsets.UTF_8);
 
         assertThat(sql).contains(
@@ -44,7 +44,7 @@ class VoiceReportDraftMigrationContractTests {
 
     @Test
     void rollbackRefusesToDropUnpurgedDrafts() throws Exception {
-        String sql = Files.readString(Path.of("db/rollback/V29__remove_voice_report_drafts.sql"));
+        String sql = Files.readString(Path.of("db/rollback/V28__remove_voice_report_drafts.sql"));
 
         assertThat(sql).containsSubsequence(
                         "begin;", "in access exclusive mode", "if exists",

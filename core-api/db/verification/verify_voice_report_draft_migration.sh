@@ -60,22 +60,22 @@ end;
 $$;
 SQL
 if psql --dbname "$database" --set ON_ERROR_STOP=1 \
-        --file db/rollback/V29__remove_voice_report_drafts.sql >/dev/null 2>&1; then
-    echo "파기되지 않은 초안이 있는데도 V29 rollback 이 진행됐습니다." >&2
+        --file db/rollback/V28__remove_voice_report_drafts.sql >/dev/null 2>&1; then
+    echo "파기되지 않은 초안이 있는데도 V28 rollback 이 진행됐습니다." >&2
     exit 1
 fi
 psql --dbname "$database" --set ON_ERROR_STOP=1 <<'SQL'
 do $$
 begin
     if to_regclass('bodeul.voice_report_drafts') is null then
-        raise exception '거부된 V29 rollback 이 표를 지웠습니다.';
+        raise exception '거부된 V28 rollback 이 표를 지웠습니다.';
     end if;
 end;
 $$;
 -- 전용 DB에 만든 합성 데이터만 비우고 빈 schema rollback을 검사한다. 실제 이력 삭제 절차가 아니다.
 truncate bodeul.voice_report_drafts;
 SQL
-psql --dbname "$database" --set ON_ERROR_STOP=1 --file db/rollback/V29__remove_voice_report_drafts.sql
+psql --dbname "$database" --set ON_ERROR_STOP=1 --file db/rollback/V28__remove_voice_report_drafts.sql
 psql --dbname "$database" --set ON_ERROR_STOP=1 <<'SQL'
 do $$
 begin
@@ -84,7 +84,7 @@ begin
             or to_regclass('bodeul.companion_sessions') is null
             or to_regclass('bodeul.session_reports') is null
             or to_regclass('bodeul.guardian_booking_drafts') is null then
-        raise exception 'V29 rollback의 객체 경계가 일치하지 않습니다.';
+        raise exception 'V28 rollback의 객체 경계가 일치하지 않습니다.';
     end if;
 end;
 $$;

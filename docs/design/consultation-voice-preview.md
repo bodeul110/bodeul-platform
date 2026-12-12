@@ -22,14 +22,15 @@
 
 ## 개발 연결 순서
 
-1. V28은 별도 환자 최종 확인 작업과 조율한다. **V28이 반영되기 전에는 원격 V29를 먼저 실행하지 않는다.** 순서가 바뀌면 미적용 변경의 번호를 먼저 정리하고 격리 DB에서 재검증한다. 배포와 DB 적용은 별도 승인 경로를 사용한다.
-2. 개발 DB에 V29 적용 후 `bodeul-dev`의 국내 리전 전용 비공개 버킷(`bodeul-dev-voice-…`)을 준비한다. 공개 접근을 차단하고 하루 지난 객체 삭제 규칙과 복구본·버전 보관 설정을 확인한다. Preview 실행 계정에만 해당 객체 생성·읽기·삭제와 자체 서명(`iam.serviceAccounts.signBlob`) 권한을 설정한다.
+1. 개발 DB에 적용된 V27 다음에 녹음 초안 V28을 먼저 적용한다. 환자 최종 확인은 별도 V29로 둔다. 적용되지 않은 두 번호를 배포 순서에 맞춰 조정해 V28 누락이나 이미 적용한 SQL의 변경을 피한다. DB 적용과 서비스 배포는 별도 승인 경로를 사용한다.
+2. 개발 DB에 V28 적용 후 `bodeul-dev`의 국내 리전 전용 비공개 버킷(`bodeul-dev-voice-…`)을 준비한다. 공개 접근을 차단하고 하루 지난 객체 삭제 규칙과 복구본·버전 보관 설정을 확인한다. Preview 실행 계정에만 해당 객체 생성·읽기·삭제와 자체 서명(`iam.serviceAccounts.signBlob`) 권한을 설정한다.
 3. 개발 Secret Manager의 `bodeul-core-api-preview-voice-worker-key`에 32자 이상 무작위 키를 준비한다. Preview 배포 환경 변수 `VOICE_WORKER_KEY_VERSION`에는 숫자 버전만, `VOICE_RECORDING_BUCKET`에는 버킷 이름만 지정한다. `BODEUL_VOICE_ANALYSIS_ENABLED=true`로 승인된 Preview 배포를 진행한다. 로컬·운영 프로필에서는 열지 않는다.
-4. 맥미니에는 `VOICE_WORKER_URL`(Preview HTTPS 원점), `VOICE_WORKER_KEY`(동일한 키를 보안 경로로 제공), `VOICE_API_AUDIO_HOSTS=storage.googleapis.com`을 설정한다. 키나 서명 주소를 앱·PR·로그에 넣지 않는다.
+4. [맥미니 담당자용 설정 안내](../operations/voice-worker-macos-preview.md)에 따라 작업기 모드와 Preview 주소를 지정한다. 키나 서명 주소를 앱·PR·로그에 넣지 않는다.
 5. 개발 Firebase와 App Check를 준비하고 `.\gradlew.bat -PbodeulVoicePreviewEnabled=true assembleDebug --console=plain`으로 빌드한다. 합성 음성으로 업로드, 맥미니 처리, 검토·수정, 최종 제출, 폐기와 접근 차단을 같은 동행에서 확인한다.
-6. 중단할 때는 새 녹음을 막고 대기 작업과 원문·파일 삭제를 확인한 다음 작업기를 정지한다. Preview 플래그를 끄고 재배포한다. 비활성화 자체는 데이터 삭제가 아니다. V29 롤백은 파기되지 않은 초안이 남아 있으면 거부된다.
+6. 중단할 때는 새 녹음을 막고 대기 작업과 원문·파일 삭제를 확인한 다음 작업기를 정지한다. Preview 플래그를 끄고 재배포한다. 비활성화 자체는 데이터 삭제가 아니다. V28 롤백은 파기되지 않은 초안이 남아 있으면 거부된다.
 
 ## 검증 범위
 
+- 2026-12-12 순서 변경 검증: 격리 PostgreSQL 17에 V27 → V28 → V29를 순차 적용했다. 녹음 초안 25건은 V28과 V29에서 모두 통과했고, V29의 환자 최종 확인 1건도 통과했다. 보존 대상이 있는 경우 롤백이 차단됐고, 역순 롤백 후 기존 예약·동행·리포트 표는 유지됐다. 개발 DB에는 이 검증용 데이터를 쓰지 않았다.
 - 로컬: Android 단위 테스트와 API 34 에뮬레이터의 진료 보조·정리·일지 화면, Core API 인증·초안·작업기 계약, PostgreSQL 17 격리 DB 적용·작업 배분·파기·롤백, 컨테이너 빌드.
 - 연결 후 확인: 실제 개발 계정·App Check, GCS 서명과 PUT·GET·삭제, 맥미니 음성 처리, 실제 기기 녹음·중단·재시도. 저장소 수명 주기와 작업기 중단 중의 DB 원문 파기도 별도로 확인한다.
