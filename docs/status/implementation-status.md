@@ -2,7 +2,7 @@
 
 코드·문서·GitHub 확인일: 2026-09-27
 
-부분 갱신(2026-12-09): 완성본 기능 대조, #419의 개발 검증 종료, #422·#423의 신규 동행 검증, #424의 위치 검증을 반영했다. 다른 행과 누적 이력의 확인일은 그대로다.
+부분 갱신(2026-12-12): #419의 개발 DB 적용 기록을 바로잡았다. 12월 9일에 반영한 완성본 기능 대조, #419의 개발 검증 종료, #422·#423의 신규 동행 검증과 #424의 위치 검증은 당시 확인 기준이다.
 
 **기능·화면·사용자 흐름은 최신 Figma 완성본이 기준이다.** [원본 화면과 현재 구현의 차이](../planning/screen-restructure-target.md)를 먼저 확인한다. 아래 코드·검증 결과가 전체 디자인 적용이나 운영 개방을 뜻하지 않는다.
 
@@ -38,7 +38,8 @@ Firebase Auth·FCM·App Check·Storage와 인증 프로필·지원·서류 관�
 - Android는 Java/XML, Activity·Coordinator·Binder·Repository 경계를 유지한다. Codex/CLI로 개발하며 Android Studio는 필수가 아니다.
 - ServiceLocator는 실제 인증 설정이 있으면 Core API와 Firebase 잔존 기능을 조합한다. Firebase 미설정 데모는 Mock이며 API 실패를 Firestore 쓰기로 우회하지 않는다.
 - 사용자·매니저는 Spring Core API, 관리자는 별도 Next.js 서버로 같은 환경의 PostgreSQL을 사용한다. 서버 사이 proxy는 없다.
-- DDL은 메인 core-api의 Flyway V1~V27이 소유한다. V24 승인 저장·V25 감사 조회 인덱스·V26 원문 저장·V27 파기 실행 집계는 #419 후속 소스다. 11월 20일 개발 DB의 마지막 성공 이력은 V23이며 V24~V27 성공 이력은 0건이다. 운영 DB는 이번에 조회하지 않았다. [migration 목록](../architecture/database-migration-catalog.md)을 따른다.
+- DB 스키마는 Core API의 [Flyway 마이그레이션](../architecture/database-migration-catalog.md)으로 관리한다. 2026년 11월 26일 [개발 DB에 V24~V27을 적용](https://github.com/bodeul110/bodeul-platform/actions/runs/45780906057)했다. [#419 검증 기록](https://github.com/bodeul110/bodeul-platform/issues/419#issuecomment-7186341012)에 따르면 V1~V27의 파일명·체크섬 27개가 실행 커밋과 모두 일치했고, Core API·보관 작업·관리자 실행 계정의 상속 권한도 설계와 일치했다.
+- 운영 DB는 이번에 조회하지 않았다. 개발 DB 적용 결과로 운영 DB 버전을 판단하지 않는다.
 - 두 저장소는 `dev` 개발·`master` 운영을 구분한다. 기능 PR은 dev로 squash, 운영 승격은 merge commit이다. Core Preview는 dev push/수동, production 배포·migration은 보호된 수동 workflow를 유지한다.
 
 ## 3. 남은 범위
