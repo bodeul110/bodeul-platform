@@ -424,8 +424,8 @@ public class ClientNavigationReturnTest {
                 form.applyHospitalSelection(new BookingHospitalSelection("합성 검증 병원", "내과"));
                 Calendar appointment = Calendar.getInstance();
                 appointment.add(Calendar.DAY_OF_MONTH, 7);
-                form.applyAppointmentAt(new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.KOREA)
-                        .format(appointment.getTime()));
+                String when = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.KOREA).format(appointment.getTime());
+                form.applyAppointmentAt(when, when);
                 form.applyMeetingLocationSelection(new BookingMeetingLocationSelection("test", "1층 로비"));
                 form.applyHealthProfileSelection(new BookingHealthProfileSelection(
                         "화면 이동용 합성 기록", "", "", BookingMobilitySupport.INDEPENDENT));

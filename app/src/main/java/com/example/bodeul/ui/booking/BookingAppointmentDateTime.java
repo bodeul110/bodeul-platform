@@ -41,6 +41,14 @@ final class BookingAppointmentDateTime {
         }
     }
 
+    static boolean isValidPair(String meetingTime, String hospitalTime) {
+        Calendar meeting = parse(meetingTime);
+        Calendar hospital = parse(hospitalTime);
+        return meeting != null && hospital != null && !hospital.before(meeting)
+                && meeting.get(Calendar.YEAR) == hospital.get(Calendar.YEAR)
+                && meeting.get(Calendar.DAY_OF_YEAR) == hospital.get(Calendar.DAY_OF_YEAR);
+    }
+
     static String format(Calendar date, int hourOfDay, int minute) {
         Calendar appointment = (Calendar) date.clone();
         appointment.setTimeZone(TimeZone.getTimeZone(SEOUL_TIME_ZONE));

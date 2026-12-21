@@ -135,6 +135,9 @@ class GuardianBookingService {
 
     private void requireNewRequest(CreateAppointmentCommand command, NormalizedDraft draft) {
         AppointmentPricePolicy.requireConfirmation(command);
+        if (draft.hospitalAppointmentAt() != null && !appointments.hasHospitalTime()) {
+            throw AppointmentException.scheduleUnavailable();
+        }
         if (!draft.appointmentAt().isAfter(clock.instant())) {
             throw GuardianBookingException.invalid("예약 일시는 현재보다 이후여야 합니다.");
         }
@@ -200,7 +203,7 @@ class GuardianBookingService {
         return new AppointmentRepository.AppointmentMutation(command.clientRequestId(), patientId, guardianId,
                 guardianId, AppUserRole.GUARDIAN, patient, guardian, guardian,
                 draft.hospitalName(), draft.departmentName(), draft.hospitalLatitude(), draft.hospitalLongitude(),
-                draft.appointmentAt(), draft.appointmentAt().toEpochMilli(),
+                draft.appointmentAt(), draft.hospitalAppointmentAt(), draft.appointmentAt().toEpochMilli(),
                 draft.appointmentAt().atZone(ZoneId.of("Asia/Seoul")).toLocalDate().toString(),
                 draft.meetingPlace(), draft.specialNotes(), draft.patientConditionSummary(), draft.medicationSummary(),
                 draft.mobilitySupportCode(), draft.tripTypeCode(), draft.managerGenderPreferenceCode(),

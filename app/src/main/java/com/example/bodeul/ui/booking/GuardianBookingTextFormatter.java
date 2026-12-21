@@ -22,7 +22,8 @@ final class GuardianBookingTextFormatter {
                 value(draft.getLinkedParticipantEmail()), value(draft.getHospitalName()),
                 value(draft.getDepartmentName()),
                 Double.toString(draft.getHospitalLatitude()) + ", " + Double.toString(draft.getHospitalLongitude()),
-                value(draft.getAppointmentAt()), value(draft.getMeetingPlace()),
+                BookingCompletionDateTime.schedule(context, value(draft.getAppointmentAt()), draft.getHospitalAppointmentAt()),
+                value(draft.getMeetingPlace()),
                 value(draft.getPatientConditionSummary()), value(draft.getMedicationSummary()),
                 value(draft.getSpecialNotes()), context.getString(switch (draft.getMobilitySupport()) {
                     case INDEPENDENT -> R.string.guardian_booking_independent;

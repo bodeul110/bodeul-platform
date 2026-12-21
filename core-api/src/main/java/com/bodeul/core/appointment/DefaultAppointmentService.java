@@ -203,6 +203,10 @@ class DefaultAppointmentService implements AppointmentService {
 
         NormalizedDraft draft = AppointmentDraftNormalizer.normalize(command.draft());
         requireFutureAppointment(draft);
+        if (existing.hospitalAppointmentAt() != null && draft.hospitalAppointmentAt() == null
+                && !existing.appointmentAt().equals(draft.appointmentAt())) {
+            throw AppointmentException.invalidRequest("일정을 바꿀 때는 병원 예약 시간도 함께 확인해 주세요.");
+        }
         ParticipantPair participants = resolveParticipants(appUser, draft);
         requireRequesterLink(existing, participants);
         // 수정은 기존 견적을 보존한다. 새 정책으로 과거 원장·입금액을 재계산하지 않는다.
@@ -583,6 +587,7 @@ class DefaultAppointmentService implements AppointmentService {
                 draft.hospitalLatitude(),
                 draft.hospitalLongitude(),
                 draft.appointmentAt(),
+                draft.hospitalAppointmentAt(),
                 draft.appointmentAt().toEpochMilli(),
                 draft.appointmentAt().atZone(SEOUL).toLocalDate().toString(),
                 draft.meetingPlace(),
@@ -639,6 +644,8 @@ class DefaultAppointmentService implements AppointmentService {
                 appointment.hospitalLatitude(),
                 appointment.hospitalLongitude(),
                 APPOINTMENT_FORMATTER.format(appointment.appointmentAt().atZone(SEOUL)),
+                appointment.hospitalAppointmentAt() == null ? null
+                        : APPOINTMENT_FORMATTER.format(appointment.hospitalAppointmentAt().atZone(SEOUL)),
                 guardianView ? "" : appointment.meetingPlace(),
                 redactCareDetails ? "" : appointment.specialNotes(),
                 redactCareDetails ? "" : appointment.patientConditionSummary(),

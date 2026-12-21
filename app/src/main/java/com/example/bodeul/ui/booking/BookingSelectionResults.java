@@ -55,7 +55,10 @@ final class BookingSelectionResults {
                 break;
             case APPOINTMENT:
                 String appointment = BookingAppointmentSelectorActivity.parseResult(data);
-                if (BookingAppointmentDateTime.parse(appointment) != null) form.applyAppointmentAt(appointment);
+                String hospitalTime = BookingAppointmentSelectorActivity.parseHospitalResult(data);
+                if (BookingAppointmentDateTime.isValidPair(appointment, hospitalTime)) {
+                    form.applyAppointmentAt(appointment, hospitalTime);
+                }
                 break;
             case HEALTH:
                 BookingHealthProfileSelection health = BookingHealthProfileActivity.parseResult(data);

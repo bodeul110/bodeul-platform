@@ -56,7 +56,7 @@ public final class BookingCompletionCoordinator {
                 hospital,
                 department,
                 date,
-                dateTime.getTime(),
+                BookingCompletionDateTime.schedule(context, dateTime.getTime(), snapshot.getHospitalAppointmentAt()),
                 note,
                 valueOrFallback(snapshot.getMeetingPlace(), R.string.final_booking_completion_meeting_pending),
                 context.getString(R.string.final_booking_completion_payment_summary,

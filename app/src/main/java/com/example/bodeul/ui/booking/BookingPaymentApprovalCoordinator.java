@@ -72,7 +72,7 @@ public final class BookingPaymentApprovalCoordinator {
                 formatter.toPaymentMethodLabel(snapshot.getPaymentMethod().name()),
                 formatter.toCouponLabel(snapshot.getCouponType().name()),
                 formatter.formatPrice(snapshot.getFinalPrice()),
-                snapshot.getAppointmentAt(),
+                BookingCompletionDateTime.schedule(context, snapshot.getAppointmentAt(), snapshot.getHospitalAppointmentAt()),
                 context.getString(
                         R.string.booking_status_hospital_value,
                         snapshot.getHospitalName(),

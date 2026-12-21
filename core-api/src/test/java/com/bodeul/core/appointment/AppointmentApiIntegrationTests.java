@@ -145,6 +145,36 @@ class AppointmentApiIntegrationTests {
     }
 
     @Test
+    void hospitalTimePathsRequireBothTimesAndPreserveTheExistingContract() throws Exception {
+        appointmentService.result = appointment();
+        String createPath = "/api/appointments/price-confirmed/with-hospital-time";
+        String updatePath = "/api/appointments/{appointmentId}/with-hospital-time";
+        var mapper = new ObjectMapper();
+        var create = ((ObjectNode) mapper.readTree(validCreateJson(UUID.randomUUID())))
+                .put("pricePolicyVersion", "mvp-fixed-40000-v1").put("expectedFinalPrice", 40_000);
+        var update = (ObjectNode) mapper.readTree(validUpdateJson(2));
+        mockMvc.perform(post(createPath).header("Authorization", "Bearer valid-token")
+                        .contentType("application/json").content(create.toString()))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put(updatePath, APPOINTMENT_ID).header("Authorization", "Bearer valid-token")
+                        .contentType("application/json").content(update.toString()))
+                .andExpect(status().isBadRequest());
+        assertThat(appointmentService.lastCreateCommand).isNull();
+        assertThat(appointmentService.lastUpdateCommand).isNull();
+        String hospital = "2026-12-20 10:55";
+        mockMvc.perform(post(createPath).header("Authorization", "Bearer valid-token")
+                        .contentType("application/json").content(create.put("hospitalAppointmentAt", hospital).toString()))
+                .andExpect(status().isCreated()).andExpect(header().string("Cache-Control", "no-store"));
+        assertThat(appointmentService.lastCreateCommand.draft().hospitalAppointmentAt()).isEqualTo(hospital);
+        assertThat(appointmentService.lastCreateCommand.expectedFinalPrice()).isEqualTo(40_000);
+        mockMvc.perform(put(updatePath, APPOINTMENT_ID).header("Authorization", "Bearer valid-token")
+                        .contentType("application/json").content(update.put("hospitalAppointmentAt", hospital).toString()))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"));
+        assertThat(appointmentService.lastUpdateCommand.draft().hospitalAppointmentAt()).isEqualTo(hospital);
+        assertThat(appointmentService.lastUpdateCommand.version()).isEqualTo(2);
+    }
+
+    @Test
     void priceConfirmedPathPassesPriceAndIdempotencyContract() throws Exception {
         appointmentService.result = appointment();
         UUID requestId = UUID.randomUUID();
@@ -354,6 +384,7 @@ class AppointmentApiIntegrationTests {
                 37.5796,
                 126.9990,
                 "2026-12-20 10:30",
+                null,
                 "본관 1층",
                 "",
                 "",

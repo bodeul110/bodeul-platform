@@ -208,6 +208,8 @@ public final class CoreApiGuardianBookingRepository implements GuardianBookingRe
                     .hospitalLatitude(coordinate(draft, "hospitalLatitude", 90))
                     .hospitalLongitude(coordinate(draft, "hospitalLongitude", 180))
                     .appointmentAt(text(draft, "appointmentAt"))
+                    .hospitalAppointmentAt(draft.isNull("hospitalAppointmentAt")
+                            ? "" : text(draft, "hospitalAppointmentAt"))
                     .meetingPlace(text(draft, "meetingPlace"))
                     .specialNotes(text(draft, "specialNotes"))
                     .mobilitySupport(BookingMobilitySupport.valueOf(text(draft, "mobilitySupportCode")))

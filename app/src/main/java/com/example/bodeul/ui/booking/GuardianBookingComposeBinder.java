@@ -1,8 +1,5 @@
 package com.example.bodeul.ui.booking;
 
-import android.app.DatePickerDialog;
-import android.app.Dialog;
-import android.app.TimePickerDialog;
 import android.view.inputmethod.InputMethodManager;
 import android.view.View;
 import android.widget.EditText;
@@ -13,17 +10,15 @@ import com.example.bodeul.R;
 import com.example.bodeul.domain.model.*;
 import com.example.bodeul.ui.booking.GuardianBookingInboxCoordinator.Phase;
 import com.example.bodeul.ui.booking.GuardianBookingInboxCoordinator.State;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
 
 @androidx.annotation.RequiresApi(26)
 final class GuardianBookingComposeBinder {
     private final View root;
     private final GuardianBookingTextFormatter formatter;
     private BookingHospitalSelection hospital;
-    private LocalDateTime when;
-    private Dialog picker;
+    private String when = "";
+    private String hospitalAt = "";
+    private GuardianScheduleDialog picker;
     private Phase lastPhase;
 
     GuardianBookingComposeBinder(View root) {
@@ -84,7 +79,8 @@ final class GuardianBookingComposeBinder {
         return BookingRequestDraft.builder().linkedParticipantName(input(R.id.guardianFormName))
                 .linkedParticipantPhone(input(R.id.guardianFormPhone)).hospitalName(hospital.getHospitalName())
                 .departmentName(hospital.getDepartmentName()).hospitalLatitude(hospital.getHospitalLatitude())
-                .hospitalLongitude(hospital.getHospitalLongitude()).appointmentAt(when == null ? "" : GuardianBookingForm.TIME.format(when))
+                .hospitalLongitude(hospital.getHospitalLongitude()).appointmentAt(when)
+                .hospitalAppointmentAt(hospitalAt)
                 .meetingPlace(input(R.id.guardianFormMeeting)).patientConditionSummary(input(R.id.guardianFormCondition))
                 .medicationSummary(input(R.id.guardianFormMedication)).specialNotes(input(R.id.guardianFormNotes))
                 .mobilitySupport(mobility).tripType(trip)
@@ -93,26 +89,22 @@ final class GuardianBookingComposeBinder {
     }
 
     private void pickDate() {
-        LocalDateTime initial = when == null ? LocalDate.now(GuardianBookingForm.SEOUL)
-                .plusDays(1).atTime(9, 0) : when;
-        var date = new DatePickerDialog(root.getContext(), (d, year, month, day) -> {
+        if (picker != null && picker.isShowing()) return;
+        picker = new GuardianScheduleDialog(root.getContext(), when, hospitalAt, (meeting, time) -> {
             if (hospital == null || lastPhase != Phase.EDITING) return;
-            picker = new TimePickerDialog(root.getContext(), (t, hour, minute) -> {
-                if (hospital == null || lastPhase != Phase.EDITING) return;
-                when = LocalDateTime.of(LocalDate.of(year, month + 1, day), LocalTime.of(hour, minute));
-                text(R.id.guardianFormWhen).setText(GuardianBookingForm.TIME.format(when));
-            }, initial.getHour(), initial.getMinute(), true);
-            picker.show();
-        }, initial.getYear(), initial.getMonthValue() - 1, initial.getDayOfMonth());
-        picker = date;
-        date.show();
+            when = meeting;
+            hospitalAt = time;
+            text(R.id.guardianFormWhen).setText(BookingCompletionDateTime.schedule(root.getContext(), when, hospitalAt));
+        });
+        picker.show();
     }
 
     private void clear() {
         if (picker != null) picker.dismiss();
         picker = null;
         hospital = null;
-        when = null;
+        when = "";
+        hospitalAt = "";
         for (int id : new int[]{R.id.guardianFormCode, R.id.guardianFormName, R.id.guardianFormPhone,
                 R.id.guardianFormMeeting, R.id.guardianFormCondition, R.id.guardianFormMedication,
                 R.id.guardianFormNotes, R.id.guardianComposeSummary, R.id.guardianFormHospital, R.id.guardianComposeMessage}) {

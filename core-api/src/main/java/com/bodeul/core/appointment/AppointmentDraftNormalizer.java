@@ -54,6 +54,12 @@ final class AppointmentDraftNormalizer {
         String meetingPlace = requireText(draft.meetingPlace(), "만남 장소", 300);
         String appointmentAtText = requireText(draft.appointmentAt(), "예약 일시", 16);
         Instant appointmentAt = parseAppointmentAt(appointmentAtText);
+        Instant hospitalAppointmentAt = draft.hospitalAppointmentAt() == null ? null
+                : parseAppointmentAt(requireText(draft.hospitalAppointmentAt(), "병원 예약 일시", 16));
+        if (hospitalAppointmentAt != null && (hospitalAppointmentAt.isBefore(appointmentAt)
+                || !hospitalAppointmentAt.atZone(SEOUL).toLocalDate().equals(appointmentAt.atZone(SEOUL).toLocalDate()))) {
+            throw AppointmentException.invalidRequest("병원 예약 시간은 만남과 같은 날, 만남 시간부터 선택해 주세요.");
+        }
         if (!Double.isFinite(draft.hospitalLatitude())
                 || !Double.isFinite(draft.hospitalLongitude())
                 || draft.hospitalLatitude() < -90 || draft.hospitalLatitude() > 90
@@ -87,6 +93,7 @@ final class AppointmentDraftNormalizer {
                 draft.hospitalLatitude(),
                 draft.hospitalLongitude(),
                 appointmentAt,
+                hospitalAppointmentAt,
                 meetingPlace,
                 limitText(normalizeText(draft.specialNotes()), "특이사항", 2_000),
                 mobilitySupport,
@@ -114,6 +121,7 @@ final class AppointmentDraftNormalizer {
                 draft.hospitalLatitude(),
                 draft.hospitalLongitude(),
                 draft.appointmentAt(),
+                draft.hospitalAppointmentAt(),
                 draft.meetingPlace(),
                 draft.specialNotes(),
                 draft.mobilitySupportCode(),
@@ -243,6 +251,7 @@ final class AppointmentDraftNormalizer {
             double hospitalLatitude,
             double hospitalLongitude,
             Instant appointmentAt,
+            Instant hospitalAppointmentAt,
             String meetingPlace,
             String specialNotes,
             String mobilitySupportCode,
@@ -254,6 +263,7 @@ final class AppointmentDraftNormalizer {
             return new AppointmentDraft(linkedParticipantName, linkedParticipantPhone, linkedParticipantEmail,
                     patientConditionSummary, medicationSummary, hospitalName, departmentName,
                     hospitalLatitude, hospitalLongitude, APPOINTMENT_FORMATTER.format(appointmentAt.atZone(SEOUL)),
+                    hospitalAppointmentAt == null ? null : APPOINTMENT_FORMATTER.format(hospitalAppointmentAt.atZone(SEOUL)),
                     meetingPlace, specialNotes, mobilitySupportCode, tripTypeCode,
                     managerGenderPreferenceCode, paymentMethodCode, couponCode);
         }

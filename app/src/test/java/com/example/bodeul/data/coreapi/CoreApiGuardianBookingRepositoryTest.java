@@ -30,6 +30,7 @@ public class CoreApiGuardianBookingRepositoryTest {
                 assertEquals(GUARDIAN.toString(), body.getString("guardianUserId"));
                 assertEquals(REQUEST.toString(), body.getJSONObject("appointment").getString("clientRequestId"));
                 assertFalse(body.has("patientUserId"));
+                assertEquals("2026-10-29 10:20", body.getJSONObject("appointment").getString("hospitalAppointmentAt"));
                 JSONObject preview = preview();
                 preview.getJSONObject("draft").put("meetingPlace", "정규화된 만남 장소");
                 return preview;
@@ -380,6 +381,17 @@ public class CoreApiGuardianBookingRepositoryTest {
     }
 
     @Test
+    public void receiptDoesNotInventTimeForLegacyGuardians() throws Exception {
+        JSONObject preview = preview();
+        preview.getJSONObject("draft").remove("hospitalAppointmentAt");
+        assertEquals("", CoreApiGuardianBookingRepository.parsePreview(preview, PATIENT, GUARDIAN, REQUEST)
+                .getDraft().getHospitalAppointmentAt());
+        preview.getJSONObject("draft").put("hospitalAppointmentAt", JSONObject.NULL);
+        assertEquals("", CoreApiGuardianBookingRepository.parsePreview(preview, PATIENT, GUARDIAN, REQUEST)
+                .getDraft().getHospitalAppointmentAt());
+    }
+
+    @Test
     public void preview_rejectsOtherRequestPolicyPriceAndUnknownEnums() throws Exception {
         for (JSONObject invalid : List.of(preview().put("clientRequestId", PATIENT.toString()),
                 preview().put("pricePolicyVersion", "future"), preview().put("expectedFinalPrice", "40000"),
@@ -435,7 +447,8 @@ public class CoreApiGuardianBookingRepositoryTest {
                 .put("linkedParticipantEmail", "patient@example.com").put("patientConditionSummary", "첫째 줄\n둘째 줄")
                 .put("medicationSummary", "합성 복약").put("hospitalName", "합성 병원").put("departmentName", "내과")
                 .put("hospitalLatitude", 37.5).put("hospitalLongitude", 127)
-                .put("appointmentAt", "2026-10-29 10:00").put("meetingPlace", "1층").put("specialNotes", "합성 요청")
+                .put("appointmentAt", "2026-10-29 10:00").put("hospitalAppointmentAt", "2026-10-29 10:20")
+                .put("meetingPlace", "1층").put("specialNotes", "합성 요청")
                 .put("mobilitySupportCode", "INDEPENDENT").put("tripTypeCode", "ONE_WAY")
                 .put("managerGenderPreferenceCode", "ANY").put("paymentMethodCode", "BANK_TRANSFER").put("couponCode", "NONE");
         return new JSONObject().put("clientRequestId", REQUEST.toString()).put("draft", draft)

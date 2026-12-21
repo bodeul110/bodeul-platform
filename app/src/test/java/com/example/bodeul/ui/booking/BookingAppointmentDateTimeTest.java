@@ -11,6 +11,23 @@ import org.junit.Test;
 import java.util.Calendar;
 
 public class BookingAppointmentDateTimeTest {
+    @Test public void hospitalTimeIsExplicitAndWithinTheSameSeoulDate() {
+        String start = "2028-02-29 23:55";
+        assertTrue(BookingAppointmentDateTime.isValidPair(start, start));
+        assertTrue(BookingAppointmentDateTime.isValidPair(start, "2028-02-29 23:59"));
+        assertFalse(BookingAppointmentDateTime.isValidPair(start, "2028-02-29 23:54"));
+        assertFalse(BookingAppointmentDateTime.isValidPair(start, "2028-03-01 00:00"));
+        assertFalse(BookingAppointmentDateTime.isValidPair(start, null));
+        assertFalse(BookingAppointmentDateTime.isValidPair("", start));
+        assertFalse(BookingAppointmentDateTime.isValidPair(start, "2028-02-29 24:00"));
+    }
+
+    @Test public void minuteWheelIncludesExistingValuesWithoutRounding() {
+        assertEquals(12, BookingTimeWheel.minuteOptions(0, -1).size());
+        assertEquals(java.util.List.of(0, 5, 10, 15, 16, 17, 20, 25, 30, 35, 40, 45, 50, 55),
+                BookingTimeWheel.minuteOptions(17, 10 * 60 + 16));
+    }
+
     @Test
     public void parseAndFormat_preserveSeoulAppointmentValue() {
         Calendar parsed = BookingAppointmentDateTime.parse("2026-09-14 13:30");

@@ -73,11 +73,26 @@ class GuardianBookingApiIntegrationTests {
         mvc.perform(get(BASE + "/drafts")).andExpect(status().isUnauthorized());
         mvc.perform(get(BASE + "/receipts")).andExpect(status().isUnauthorized());
         mvc.perform(get(draftPath())).andExpect(status().isUnauthorized());
-        for (String path : new String[]{BASE + "/drafts", draftPath() + "/approvals", draftPath() + "/create"}) {
+        for (String path : new String[]{BASE + "/drafts", BASE + "/drafts/with-hospital-time", draftPath() + "/approvals", draftPath() + "/create"}) {
             mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body().toString()))
                     .andExpect(status().isUnauthorized());
         }
         verifyNoInteractions(service, approvals, drafts);
+    }
+
+    @Test
+    void twoTimeDraftRequiresExplicitHospitalTimeAndBindsGuardianToPrincipal() throws Exception {
+        String path = BASE + "/drafts/with-hospital-time";
+        var request = body().put("guardianUserId", UUID.randomUUID().toString());
+        mvc.perform(post(path).header("Authorization", "Bearer guardian")
+                        .contentType(MediaType.APPLICATION_JSON).content(request.toString()))
+                .andExpect(status().isBadRequest()).andExpect(header().string("Cache-Control", "no-store"));
+        ((ObjectNode) request.get("appointment")).put("hospitalAppointmentAt", "2026-10-01 09:30");
+        mvc.perform(post(path).header("Authorization", "Bearer guardian")
+                        .contentType(MediaType.APPLICATION_JSON).content(request.toString()))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"));
+        verify(drafts).submit(eq(GUARDIAN), eq(PATIENT.id()), org.mockito.ArgumentMatchers.argThat(
+                value -> "2026-10-01 09:30".equals(value.draft().hospitalAppointmentAt())));
     }
 
     @Test

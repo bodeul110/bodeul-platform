@@ -21,6 +21,7 @@ public final class GuardianBookingTestData {
                 .linkedParticipantName("합성 환자").linkedParticipantPhone("01000000000")
                 .linkedParticipantEmail("patient@example.com").hospitalName("합성 병원").departmentName("내과")
                 .hospitalLatitude(37.5).hospitalLongitude(127).appointmentAt("2026-10-29 10:00")
+                .hospitalAppointmentAt("2026-10-29 10:20")
                 .meetingPlace("1층").patientConditionSummary("첫째 줄\n둘째 줄")
                 .medicationSummary("합성 복약").specialNotes("합성 요청")
                 .paymentMethod(BookingPaymentMethod.BANK_TRANSFER)

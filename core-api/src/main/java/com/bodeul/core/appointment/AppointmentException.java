@@ -132,6 +132,13 @@ final class AppointmentException extends RuntimeException {
                 "MVP에서는 긴급 지원 상태를 새로 저장하지 않습니다.");
     }
 
+    static AppointmentException scheduleUnavailable() {
+        return new AppointmentException(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "appointment_schedule_unavailable",
+                "병원 예약 시간 저장을 준비하고 있습니다. 잠시 후 다시 시도해 주세요.");
+    }
+
     static AppointmentException publicCodeUnavailable() {
         return new AppointmentException(
                 HttpStatus.SERVICE_UNAVAILABLE,

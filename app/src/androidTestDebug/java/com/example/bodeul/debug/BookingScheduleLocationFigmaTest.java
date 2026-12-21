@@ -74,14 +74,53 @@ public class BookingScheduleLocationFigmaTest {
         try (ActivityScenario<BookingAppointmentSelectorActivity> scenario = schedule("2028-02-29 10:17")) {
             onView(withTagValue(is((Object) "2028-02-29 00:00"))).check(matches(isSelected()));
             onView(withId(R.id.buttonBookingAppointmentCustomTime)).perform(scrollTo(), click());
-            onView(withId(R.id.pickerBookingMinute)).check((v,e) -> { if(e!=null) throw e; assertEquals(17, ((NumberPicker)v).getValue()); });
+            onView(withId(R.id.pickerBookingMinute)).check((v,e) -> { if(e!=null) throw e; assertEquals(17, selectedMinute(v)); });
             scenario.recreate();
-            onView(withId(R.id.pickerBookingMinute)).check((v,e) -> { if(e!=null) throw e; assertEquals(17, ((NumberPicker)v).getValue()); });
+            onView(withId(R.id.pickerBookingMinute)).check((v,e) -> { if(e!=null) throw e; assertEquals(17, selectedMinute(v)); });
             onView(withId(R.id.buttonConfirmBookingTime)).perform(click());
             onView(withId(R.id.buttonBookingAppointmentComplete)).perform(click());
             assertEquals("2028-02-29 10:17", BookingAppointmentSelectorActivity.parseResult(scenario.getResult().getResultData()));
             assertEquals(Activity.RESULT_OK, scenario.getResult().getResultCode());
         }
+    }
+
+    @Test public void hospitalTimeNeedsConfirmationAndCannotPrecedeMeeting() {
+        String meeting = "2028-10-17 10:30";
+        try (ActivityScenario<BookingAppointmentSelectorActivity> scenario =
+                     ActivityScenario.launchActivityForResult(BookingAppointmentSelectorActivity.createIntent(context(), meeting))) {
+            onView(withId(R.id.buttonBookingAppointmentComplete)).check(matches(not(isEnabled())));
+            onView(withId(R.id.textBookingHospitalTime)).check(matches(withText(R.string.final_schedule_hospital_required)));
+            onView(withId(R.id.buttonBookingAppointmentCustomTime)).perform(scrollTo(), click());
+            onView(withId(R.id.buttonConfirmBookingTime)).perform(click());
+            onView(withId(R.id.textBookingTimeTitle)).check(matches(withText(R.string.final_schedule_hospital_sheet_title)));
+            onView(withId(R.id.pickerBookingMinute)).check((v, e) -> {
+                if (e != null) throw e;
+                assertArrayEquals(new String[]{"00","05","10","15","20","25","30","35","40","45","50","55"},
+                        ((NumberPicker) v).getDisplayedValues());
+            });
+            onView(withId(R.id.pickerBookingPeriod)).perform(scrollTo());
+            capture("hospital-time");
+            onView(withId(R.id.pickerBookingHour)).perform(swipeDown());
+            onView(withId(R.id.textBookingTimeError)).check(matches(isDisplayed()));
+            onView(withId(R.id.buttonConfirmBookingTime)).check(matches(not(isEnabled())));
+            scenario.recreate();
+            onView(withId(R.id.buttonConfirmBookingTime)).check(matches(not(isEnabled())));
+            capture("hospital-before-meeting");
+            onView(withId(R.id.buttonCloseBookingTime)).perform(click());
+            onView(withId(R.id.buttonBookingAppointmentComplete)).check(matches(not(isEnabled())));
+            onView(withId(R.id.layoutBookingHospitalTime)).perform(scrollTo(), click());
+            onView(withId(R.id.buttonConfirmBookingTime)).perform(click());
+            scenario.recreate();
+            onView(withId(R.id.buttonBookingAppointmentComplete)).perform(click());
+            Intent selected = scenario.getResult().getResultData();
+            assertEquals(meeting, BookingAppointmentSelectorActivity.parseResult(selected));
+            assertEquals(meeting, BookingAppointmentSelectorActivity.parseHospitalResult(selected));
+        }
+    }
+
+    private static int selectedMinute(View picker) {
+        NumberPicker wheel = (NumberPicker) picker;
+        return Integer.parseInt(wheel.getDisplayedValues()[wheel.getValue()]);
     }
 
     @Test public void calendarChangesYearWithoutChangingTime() {
@@ -92,6 +131,7 @@ public class BookingScheduleLocationFigmaTest {
             onView(withTagValue(is((Object) "2028-01-01 00:00"))).check(matches(isSelected()));
             onView(withId(R.id.buttonBookingAppointmentComplete)).perform(click());
             assertEquals("2028-01-01 23:59", BookingAppointmentSelectorActivity.parseResult(scenario.getResult().getResultData()));
+            assertEquals("2028-01-01 23:59", BookingAppointmentSelectorActivity.parseHospitalResult(scenario.getResult().getResultData()));
         }
     }
 
@@ -128,10 +168,10 @@ public class BookingScheduleLocationFigmaTest {
             onView(withId(R.id.buttonBookingAppointmentCustomTime)).perform(scrollTo(), click());
             onView(withId(R.id.pickerBookingMinute)).perform(scrollTo(), swipeUp());
             int[] changed = {17};
-            onView(withId(R.id.pickerBookingMinute)).check((v,e) -> { if(e!=null) throw e; changed[0]=((NumberPicker)v).getValue(); });
+            onView(withId(R.id.pickerBookingMinute)).check((v,e) -> { if(e!=null) throw e; changed[0]=selectedMinute(v); });
             assertNotEquals(17, changed[0]);
             scenario.recreate();
-            onView(withId(R.id.pickerBookingMinute)).check((v,e) -> { if(e!=null) throw e; assertEquals(changed[0],((NumberPicker)v).getValue()); });
+            onView(withId(R.id.pickerBookingMinute)).check((v,e) -> { if(e!=null) throw e; assertEquals(changed[0],selectedMinute(v)); });
             onView(withId(R.id.buttonConfirmBookingTime)).perform(click());
             onView(withId(R.id.buttonBookingAppointmentComplete)).perform(click());
             assertEquals(String.format(Locale.KOREA,"2028-03-01 00:%02d",changed[0]),
@@ -278,7 +318,8 @@ public class BookingScheduleLocationFigmaTest {
     private static Context context() {return InstrumentationRegistry.getInstrumentation().getTargetContext();}
     private static int color(int id) {return androidx.core.content.ContextCompat.getColor(context(),id);}
     private static ActivityScenario<BookingAppointmentSelectorActivity> schedule(String value) {
-        return ActivityScenario.launchActivityForResult(BookingAppointmentSelectorActivity.createIntent(context(),value));
+        String hospital = value.isEmpty() ? "" : value.substring(0, 11) + "23:59";
+        return ActivityScenario.launchActivityForResult(BookingAppointmentSelectorActivity.createIntent(context(), value, hospital));
     }
     private static ActivityScenario<BookingLocationSelectorActivity> location(String id, String value) {
         return ActivityScenario.launchActivityForResult(BookingLocationSelectorActivity.createIntent(context(),

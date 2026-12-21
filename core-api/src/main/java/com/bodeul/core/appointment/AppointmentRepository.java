@@ -19,6 +19,8 @@ interface AppointmentRepository {
 
     boolean hasCareEnded(UUID appointmentId);
 
+    boolean hasHospitalTime();
+
     Optional<AppointmentRecord> insert(
             AppointmentMutation mutation,
             String publicCode,
@@ -57,6 +59,7 @@ interface AppointmentRepository {
             double hospitalLatitude,
             double hospitalLongitude,
             Instant appointmentAt,
+            Instant hospitalAppointmentAt,
             long appointmentAtEpochMillis,
             String appointmentDateKey,
             String meetingPlace,
@@ -91,6 +94,7 @@ interface AppointmentRepository {
             double hospitalLatitude,
             double hospitalLongitude,
             Instant appointmentAt,
+            Instant hospitalAppointmentAt,
             String meetingPlace,
             String specialNotes,
             String patientConditionSummary,

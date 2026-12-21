@@ -16,6 +16,7 @@ public final class BookingRequestDraft {
     private final double hospitalLatitude;
     private final double hospitalLongitude;
     private final String appointmentAt;
+    private final String hospitalAppointmentAt;
     private final String meetingPlace;
     private final String specialNotes;
     private final BookingMobilitySupport mobilitySupport;
@@ -37,6 +38,7 @@ public final class BookingRequestDraft {
         hospitalLatitude = builder.hospitalLatitude;
         hospitalLongitude = builder.hospitalLongitude;
         appointmentAt = normalize(builder.appointmentAt);
+        hospitalAppointmentAt = normalize(builder.hospitalAppointmentAt);
         meetingPlace = normalize(builder.meetingPlace);
         specialNotes = normalize(builder.specialNotes);
         mobilitySupport = builder.mobilitySupport;
@@ -82,6 +84,10 @@ public final class BookingRequestDraft {
 
     public double getHospitalLongitude() {
         return hospitalLongitude;
+    }
+
+    public String getHospitalAppointmentAt() {
+        return hospitalAppointmentAt;
     }
 
     public String getAppointmentAt() {
@@ -140,6 +146,7 @@ public final class BookingRequestDraft {
                 .hospitalLatitude(hospitalLatitude)
                 .hospitalLongitude(hospitalLongitude)
                 .appointmentAt(appointmentAt)
+                .hospitalAppointmentAt(hospitalAppointmentAt)
                 .meetingPlace(meetingPlace)
                 .specialNotes(specialNotes)
                 .mobilitySupport(mobilitySupport)
@@ -172,6 +179,7 @@ public final class BookingRequestDraft {
         private double hospitalLatitude = 0.0;
         private double hospitalLongitude = 0.0;
         private String appointmentAt = "";
+        private String hospitalAppointmentAt = "";
         private String meetingPlace = "";
         private String specialNotes = "";
         private BookingMobilitySupport mobilitySupport = BookingMobilitySupport.INDEPENDENT;
@@ -224,6 +232,11 @@ public final class BookingRequestDraft {
 
         public Builder hospitalLongitude(double hospitalLongitude) {
             this.hospitalLongitude = hospitalLongitude;
+            return this;
+        }
+
+        public Builder hospitalAppointmentAt(String hospitalAppointmentAt) {
+            this.hospitalAppointmentAt = hospitalAppointmentAt;
             return this;
         }
 

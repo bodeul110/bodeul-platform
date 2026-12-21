@@ -762,8 +762,9 @@ public class BookingActivity extends AppCompatActivity {
     }
 
     protected void openAppointmentSelector() {
+        Bundle state = formBinder.saveInputState();
         launchSelection(BookingSelectionResults.Kind.APPOINTMENT, appointmentSelectorLauncher,
-                BookingAppointmentSelectorActivity.createIntent(this, formBinder.saveInputState().getString("appointment")));
+                BookingAppointmentSelectorActivity.createIntent(this, state.getString("appointment"), state.getString("hospitalAt")));
     }
 
     private ActivityResultLauncher<Intent> registerSelectionResult(BookingSelectionResults.Kind kind) {

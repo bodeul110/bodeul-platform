@@ -17,9 +17,14 @@ final class GuardianBookingTestFixtures {
     }
 
     static AppointmentDraft draft(Instant appointmentAt, String hospital, String payment) {
+        return draft(appointmentAt, null, hospital, payment);
+    }
+
+    static AppointmentDraft draft(Instant appointmentAt, Instant hospitalAt, String hospital, String payment) {
+        DateTimeFormatter time = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm").withZone(ZoneId.of("Asia/Seoul"));
         return new AppointmentDraft("테스트 환자", "01012345678", "patient@example.test",
                 "검증용 상태", "검증용 복약", hospital, "내과", 37.5, 127.0,
-                DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm").format(appointmentAt.atZone(ZoneId.of("Asia/Seoul"))),
+                time.format(appointmentAt), hospitalAt == null ? null : time.format(hospitalAt),
                 "1층", "검증용 요청", "INDEPENDENT", "ONE_WAY", "ANY", payment, "NONE");
     }
 }

@@ -16,6 +16,7 @@ public final class BookingCompletionSnapshot {
     private static final String EXTRA_HOSPITAL_LONGITUDE = "hospitalLongitude";
     private static final String EXTRA_DEPARTMENT_NAME = "departmentName";
     private static final String EXTRA_APPOINTMENT_AT = "appointmentAt";
+    private static final String EXTRA_HOSPITAL_AT = "hospitalAppointmentAt";
     private static final String EXTRA_MEETING_PLACE = "meetingPlace";
     private static final String EXTRA_SPECIAL_NOTES = "specialNotes";
     private static final String EXTRA_MOBILITY_SUPPORT_CODE = "mobilitySupportCode";
@@ -34,6 +35,7 @@ public final class BookingCompletionSnapshot {
     private final double hospitalLongitude;
     private final String departmentName;
     private final String appointmentAt;
+    private final String hospitalAppointmentAt;
     private final String meetingPlace;
     private final String specialNotes;
     private final String mobilitySupportCode;
@@ -53,6 +55,7 @@ public final class BookingCompletionSnapshot {
             double hospitalLongitude,
             String departmentName,
             String appointmentAt,
+            String hospitalAppointmentAt,
             String meetingPlace,
             String specialNotes,
             String mobilitySupportCode,
@@ -71,6 +74,7 @@ public final class BookingCompletionSnapshot {
         this.hospitalLongitude = hospitalLongitude;
         this.departmentName = normalize(departmentName);
         this.appointmentAt = normalize(appointmentAt);
+        this.hospitalAppointmentAt = normalize(hospitalAppointmentAt);
         this.meetingPlace = normalize(meetingPlace);
         this.specialNotes = normalize(specialNotes);
         this.mobilitySupportCode = normalize(mobilitySupportCode);
@@ -92,6 +96,7 @@ public final class BookingCompletionSnapshot {
                 request.getHospitalLongitude(),
                 request.getDepartmentName(),
                 request.getAppointmentAt(),
+                request.getHospitalAppointmentAt(),
                 request.getMeetingPlace(),
                 request.getSpecialNotes(),
                 request.getMobilitySupportCode(),
@@ -114,6 +119,7 @@ public final class BookingCompletionSnapshot {
                 intent.getDoubleExtra(EXTRA_HOSPITAL_LONGITUDE, 0),
                 intent.getStringExtra(EXTRA_DEPARTMENT_NAME),
                 intent.getStringExtra(EXTRA_APPOINTMENT_AT),
+                intent.getStringExtra(EXTRA_HOSPITAL_AT),
                 intent.getStringExtra(EXTRA_MEETING_PLACE),
                 intent.getStringExtra(EXTRA_SPECIAL_NOTES),
                 intent.getStringExtra(EXTRA_MOBILITY_SUPPORT_CODE),
@@ -135,6 +141,7 @@ public final class BookingCompletionSnapshot {
         intent.putExtra(EXTRA_HOSPITAL_LONGITUDE, hospitalLongitude);
         intent.putExtra(EXTRA_DEPARTMENT_NAME, departmentName);
         intent.putExtra(EXTRA_APPOINTMENT_AT, appointmentAt);
+        intent.putExtra(EXTRA_HOSPITAL_AT, hospitalAppointmentAt);
         intent.putExtra(EXTRA_MEETING_PLACE, meetingPlace);
         intent.putExtra(EXTRA_SPECIAL_NOTES, specialNotes);
         intent.putExtra(EXTRA_MOBILITY_SUPPORT_CODE, mobilitySupportCode);
@@ -168,6 +175,8 @@ public final class BookingCompletionSnapshot {
     public String getDepartmentName() {
         return departmentName;
     }
+
+    public String getHospitalAppointmentAt() { return hospitalAppointmentAt; }
 
     public String getAppointmentAt() {
         return appointmentAt;

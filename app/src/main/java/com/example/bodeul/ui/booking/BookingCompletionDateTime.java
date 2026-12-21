@@ -1,5 +1,7 @@
 package com.example.bodeul.ui.booking;
 
+import android.content.Context;
+import com.example.bodeul.R;
 import java.text.ParsePosition;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -12,6 +14,11 @@ final class BookingCompletionDateTime {
     private static final String API_PATTERN = "yyyy-MM-dd HH:mm";
 
     private BookingCompletionDateTime() {
+    }
+
+    static String schedule(Context context, String meeting, String hospital) {
+        return hospital == null || hospital.isEmpty() ? meeting :
+                context.getString(R.string.final_schedule_pair, meeting, format(hospital, Locale.KOREA).getTime());
     }
 
     static DisplayValue format(String appointmentAt, Locale locale) {
