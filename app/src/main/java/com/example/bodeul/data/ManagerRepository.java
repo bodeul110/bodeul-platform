@@ -1,5 +1,7 @@
 package com.example.bodeul.data;
 
+import com.example.bodeul.domain.model.PatientFinalCheck;
+
 import android.net.Uri;
 
 import com.example.bodeul.domain.model.AppointmentRequest;
@@ -23,6 +25,10 @@ import java.util.List;
  * 매니저 홈, 가이드, 과거 이력 화면에서 사용하는 기능 전용 저장소 계약이다.
  */
 public interface ManagerRepository {
+    default void finalCheck(String managerId, String sessionId, PatientFinalCheck.Action action,
+            PatientFinalCheck input, RepositoryCallback<PatientFinalCheck> callback) {
+        callback.onError("최종 확인 서버에 연결할 수 없습니다.");
+    }
     String MESSAGE_NO_ACTIVE_SESSION = "현재 배정된 동행 일정이 없습니다.";
     String MESSAGE_STALE_GUIDE_STEP = "진행 단계가 변경되어 다시 확인해야 합니다.";
     String MESSAGE_STALE_CHAT_SESSION = "동행 정보가 변경되었습니다. 채팅을 다시 열어 주세요.";

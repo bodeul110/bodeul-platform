@@ -887,9 +887,16 @@ public class ManagerGuideActivity extends AppCompatActivity {
             viewModel.advanceStep();
             return;
         }
-        if (currentPrimaryAction == ManagerGuidePrimaryAction.END_CARE) {
-            viewModel.advanceStep();
-        }
+        if (currentPrimaryAction == ManagerGuidePrimaryAction.END_CARE) openPatientFinalCheck();
+    }
+
+    private void openPatientFinalCheck() {
+        if (mutationInFlight || currentPrimaryAction != ManagerGuidePrimaryAction.END_CARE
+                || currentDashboard == null || currentDashboard.getSession() == null
+                || getSupportFragmentManager().isStateSaved()
+                || getSupportFragmentManager().findFragmentByTag(PatientFinalCheckDialog.TAG) != null) return;
+        PatientFinalCheckDialog.open(viewModel.finalCheckManagerId(), currentDashboard.getSession().getId())
+                .showNow(getSupportFragmentManager(), PatientFinalCheckDialog.TAG);
     }
 
     private boolean isMedicationMutationAvailable() {

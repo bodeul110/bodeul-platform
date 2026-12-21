@@ -133,7 +133,7 @@ Android가 단계 제목이나 순번으로 13개 화면을 추정하거나, 서
 | 9 | `846:1819` | `PHARMACY_ROUTE` | 처방전 기준 약국 이동을 돕는다. | `카카오맵에서 약국 찾기`를 누르면 카카오맵 장소 검색으로 외부 이동한다. 앱을 열 수 없으면 모바일 웹, 웹도 열 수 없으면 설치 화면으로 연결한다. | 별도 이벤트 없음 |
 | 10 | `846:2507` | `PRESCRIPTION_DOCUMENTS` | 처방 관련 이미지 자료를 등록한다. | 첨부는 선택이다. 등록하면 JPEG·PNG 이미지 1~3장, 파일당 10 MiB 이하이며 다시 선택하거나 모두 삭제할 수 있다. OCR은 범위가 아니다. | 별도 이벤트 없음 |
 | 11 | `846:1916` | `MEDICATION_CONFIRMATION` | 처방전, 약 수령과 복약 안내 완료 여부를 확인한다. | 처방전 수령·약국 완료·복약 안내 상태와 메모를 저장한다. | 별도 이벤트 없음 |
-| 12 | `857:7252` | `CARE_COMPLETION` | 환자 상태와 인계 내용을 최종 확인하고 실제 동행을 종료한다. | `동행 종료`의 최초 서버 시각을 `care_ended_at`에 한 번만 기록하고 `CARE_ENDED`로 전환한다. 중복 요청과 재진입은 같은 시각을 반환한다. 사고·긴급상황은 #297로 분리한다. | 세션 상태 `CARE_ENDED` |
+| 12 | 복귀 후 완성본 `1:11282`, `1:11394` | `CARE_COMPLETION` | 복귀 장소에서 도착을 확인하고 환자 상태와 소지품을 점검한다. | `도착 완료`는 입력 화면만 연다. `서비스 종료`를 눌러야 입력이 확정되고 `care_ended_at`이 최초 한 번만 기록된다. 사고·긴급상황은 #297로 분리한다. | 세션 상태 `CARE_ENDED` |
 | 13 | `846:2576` | `MANAGER_JOURNAL` | 최대 300자 매니저 일지를 작성하고 최종 완료·후기 진입으로 연결한다. | 일지는 선택이며 빈 값도 허용한다. 제출 시 세션을 먼저 `COMPLETED`로 확정하고 리포트 저장은 `PENDING`·`READY`·`FAILED`로 별도 추적해 실패 후 재시도한다. | 세션 `COMPLETED`, 리포트 `READY` |
 
 ## 가이드 2 영상 1차 계약 판단
@@ -214,14 +214,14 @@ V18 코드 기준 PostgreSQL `companion_sessions`는 `care_ended_at`, `manager_j
 | 9 | `pharmacy_summary`, `pharmacy_completed`가 있음 | Kakao Local 검색은 예약·내장 지도 후보 조회에 유지 | `PHARMACY_ROUTE`에서만 카카오맵 장소 검색 CTA를 표시하고 외부 이동만으로 단계를 진행하지 않음 | 외부 앱 설치·미설치·복귀 실기기 회귀 검증 |
 | 10 | V18 `PRESCRIPTION_IMAGE` 메타데이터 행 | 현재 단계에서 JPEG·PNG 1~3장 교체·삭제를 검증 | 이미지 1~3장 선택·재선택·삭제, 미첨부 진행 허용 | 실기기 다중 선택·프로세스 재진입 검증 |
 | 11 | `prescription_collected`, `pharmacy_completed`, `medication_guidance_completed`, 메모 필드가 있음 | PATCH로 상태와 메모 저장 가능 | 공통 가이드 화면에서 각 상태를 수정 가능 | stepCode에 따른 노출과 완료 판정 연결 |
-| 12 | V18 `care_ended_at`, `CARE_ENDED` | `/care-end`가 배정·버전·현재 코드 확인 뒤 최초 시각 보존 | `CARE_COMPLETION` CTA를 동행 종료 요청으로 분리 | V18 적용 뒤 중복 탭·재시작 실기기 검증 |
+| 12 | V18 현장 종료, V29 환자 최종 확인 | `/final-check/complete`에서 확인 입력과 최초 종료 시각을 함께 저장. 구버전 `/care-end`는 호환용으로 유지 | 복귀 → 환자 최종 확인 → 기존 일지 | 초안 재진입·중복 종료·조회 권한은 로컬 검증. 개발 Preview 배포 후 실기기 수신 확인 |
 | 13 | V18 `manager_journal` 최대 300자와 리포트 상태 | 일지 선택 제출로 세션 완료를 먼저 확정하고 리포트 실패를 `FAILED`로 기록 | 선택 일지 300자 제한, 실패 세션 재진입·다시 저장 | 구버전 앱 보급 확인 뒤 완료 강제 flag 승인 |
 
 원본은 기존 서버 전용 Firebase Storage 경계에 두고 PostgreSQL에는 경로·파일명·형식·크기만 저장한다. 결제 증빙은 JPEG·PNG·PDF 1개, 처방 이미지는 JPEG·PNG 3개까지로 용도별 정책을 분리한다. 앱 사전 검증 뒤 서버가 파일 시그니처와 10 MiB 제한을 다시 확인한다.
 
-현재 PostgreSQL에는 제품 단계 이벤트 테이블이 없다. `CARE_ENDED`와 리포트 상태는 세션 행의 멱등 상태 전이이며 별도 알림 이벤트가 아니다. Realtime·FCM 범위를 이번 작업에서 확대하지 않는다.
+현재 PostgreSQL에는 제품 단계 이벤트 테이블이 없다. `CARE_ENDED`와 리포트 상태는 세션 행의 멱등 상태 전이다. 최종 확인에서 매니저가 선택한 귀가 알림만 별도로 처리하며, 좌표·전달사항을 푸시로 보내지 않는다.
 
-새 앱은 `CARE_COMPLETION`에서 `/care-end`를 호출한 뒤 `MANAGER_JOURNAL`에서 완료한다. 구버전 앱의 마지막 단계 직접 완료는 롤링 호환을 위해 `BODEUL_SESSION_COMPLETION_ENFORCEMENT=false`인 동안만 허용하며, 이번 작업에서 preview·production 값을 켜지 않는다.
+V29 대응 앱에서는 `CARE_COMPLETION`의 ‘도착 완료’가 [환자 최종 확인](../design/patient-final-check.md)을 연다. 초안 조회·저장은 `GET/PUT /api/companion-sessions/{id}/final-check`, 제출은 `POST /api/companion-sessions/{id}/final-check/complete`다. 제출과 기존 현장 종료는 한 트랜잭션이며, 이후 `MANAGER_JOURNAL` 일지·리포트 제출은 종전과 같다. 이전 앱의 `/care-end`와 기존 7단계 세션 호환 경로는 유지한다. 이 변경으로 완료 강제 플래그를 켜지 않는다.
 
 ## 목표 API 최소 응답
 

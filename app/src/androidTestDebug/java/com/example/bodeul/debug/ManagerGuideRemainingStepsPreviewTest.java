@@ -209,6 +209,9 @@ public class ManagerGuideRemainingStepsPreviewTest {
                     .check(matches(withEffectiveVisibility(GONE)));
 
             onView(withId(R.id.buttonAdvanceGuide)).perform(click());
+            onView(withId(R.id.finalCheckGood)).perform(click());
+            onView(withId(R.id.finalCheckBelongings)).perform(scrollTo(), click());
+            onView(withId(R.id.finalCheckEnd)).perform(click());
             onView(withId(R.id.buttonFinalGuideFinish)).perform(click());
             assertDetailTitle(R.string.final_guide_journal);
             onView(withId(R.id.managerGuideJournalContent)).check(matches(isDisplayed()));

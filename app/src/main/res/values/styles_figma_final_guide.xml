@@ -71,7 +71,7 @@
         <item name="android:textColor">@color/final_text_primary</item>
     </style>
     <style name="FinalGuideFilledInput" parent="Widget.MaterialComponents.TextInputLayout.FilledBox">
-        <item name="boxBackgroundColor">@color/final_input_surface</item>
+        <item name="boxBackgroundColor">@color/final_guide_filled_surface</item>
         <item name="boxCornerRadiusTopStart">12dp</item>
         <item name="boxCornerRadiusTopEnd">12dp</item>
         <item name="boxCornerRadiusBottomStart">12dp</item>

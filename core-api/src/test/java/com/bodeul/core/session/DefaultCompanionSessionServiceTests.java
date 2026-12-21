@@ -67,6 +67,61 @@ class DefaultCompanionSessionServiceTests {
     }
 
     @Test
+    void finalCheckDraftEndAndReportKeepIndependentValuesAndDeliverOneArrival() {
+        repository.session = Optional.of(session("IN_TREATMENT", 12, 13, 3, transitionSnapshot(13)));
+        var form = new PatientFinalCheck("GOOD", true, true, "가".repeat(499) + "🙂");
+        assertThat(service.getFinalCheck(manager(), SESSION_ID).revision()).isZero();
+        var draft = service.writeFinalCheck(manager(), SESSION_ID, 0, form, false);
+        assertThat(service.getFinalCheck(manager(), SESSION_ID)).isEqualTo(draft);
+        assertThat(service.writeFinalCheck(manager(), SESSION_ID, 0, form, false)).isEqualTo(draft);
+        assertThatThrownBy(() -> service.writeFinalCheck(manager(), SESSION_ID, 0, form, true))
+                .isInstanceOf(CompanionSessionException.class);
+        assertThat(service.getSession(manager(), SESSION_ID).careEndedAt()).isBlank();
+        var receipt = service.writeFinalCheck(manager(), SESSION_ID, 1, form, true);
+        assertThat(service.writeFinalCheck(manager(), SESSION_ID, 1, form, true)).isEqualTo(receipt);
+        assertThat(receipt.form()).isEqualTo(PatientFinalCheck.EMPTY);
+        assertThat(events.stream().filter(CompanionArrivalRequestedEvent.class::isInstance).count()).isOne();
+        assertThatThrownBy(() -> service.getFinalCheck(manager(), SESSION_ID)).isInstanceOf(CompanionSessionException.class);
+        var ended = service.getSession(manager(), SESSION_ID);
+        assertThat(ended.currentStepCode()).isEqualTo("MANAGER_JOURNAL");
+        assertThat(service.submitReport(manager(), SESSION_ID, reportCommand(ended.version())).guardianFinalNote()).isEmpty();
+        assertThat(service.getReport(user(PATIENT_ID, AppUserRole.PATIENT), SESSION_ID).guardianFinalNote())
+                .isEqualTo(form.guardianNote());
+        assertThat(service.getReport(user(GUARDIAN_ID, AppUserRole.GUARDIAN), SESSION_ID).guardianFinalNote())
+                .isEqualTo(form.guardianNote());
+        assertThatThrownBy(() -> service.getReport(manager(), SESSION_ID)).isInstanceOf(CompanionSessionException.class);
+        var withdrawn = new DefaultCompanionSessionService(repository, events::add, properties(false),
+                (user, appointment, patient, guardian, scope) -> false);
+        assertThatThrownBy(() -> withdrawn.getReport(user(GUARDIAN_ID, AppUserRole.GUARDIAN), SESSION_ID))
+                .isInstanceOf(CompanionSessionException.class);
+        assertThat(withdrawn.getReport(user(PATIENT_ID, AppUserRole.PATIENT), SESSION_ID).guardianFinalNote())
+                .isEqualTo(form.guardianNote());
+    }
+
+    @Test
+    void finalCheckRequiresAssignedActiveStepAndConsentButNeverRequiresAPush() {
+        var form = new PatientFinalCheck("NORMAL", true, true, "");
+        assertThatThrownBy(() -> service.getFinalCheck(manager(), SESSION_ID)).isInstanceOf(CompanionSessionException.class);
+        repository.session = Optional.of(session("IN_TREATMENT", 12, 13, 3, transitionSnapshot(13)));
+        assertThatThrownBy(() -> service.getFinalCheck(user(UUID.randomUUID(), AppUserRole.MANAGER), SESSION_ID))
+                .isInstanceOf(CompanionSessionException.class);
+        assertThatThrownBy(() -> service.writeFinalCheck(user(PATIENT_ID, AppUserRole.PATIENT), SESSION_ID, 0, form, true))
+                .isInstanceOf(CompanionSessionException.class);
+        assertThatThrownBy(() -> service.writeFinalCheck(manager(), SESSION_ID, 0, PatientFinalCheck.EMPTY, true))
+                .isInstanceOf(CompanionSessionException.class);
+        assertThatThrownBy(() -> new PatientFinalCheck("TIRED", true, false, "가".repeat(501)))
+                .isInstanceOf(CompanionSessionException.class);
+        var restricted = new DefaultCompanionSessionService(repository, events::add, properties(false),
+                (user, appointment, patient, guardian, scope) -> scope != InformationScope.LOCATION);
+        assertThat(restricted.getFinalCheck(manager(), SESSION_ID).notificationAvailable()).isFalse();
+        assertThatThrownBy(() -> restricted.writeFinalCheck(manager(), SESSION_ID, 0, form, true))
+                .isInstanceOf(CompanionSessionException.class);
+        restricted.writeFinalCheck(manager(), SESSION_ID, 0, new PatientFinalCheck("TIRED", true, false, ""), true);
+        assertThat(events).noneMatch(CompanionArrivalRequestedEvent.class::isInstance);
+        assertThat(restricted.getSession(manager(), SESSION_ID).careEndedAt()).isNotBlank();
+    }
+
+    @Test
     void participantCanReadLinkedSession() {
         var result = service.getSession(user(PATIENT_ID, AppUserRole.PATIENT), SESSION_ID);
 
@@ -1222,6 +1277,15 @@ class DefaultCompanionSessionServiceTests {
     }
 
     private final class FakeCompanionSessionRepository implements CompanionSessionRepository {
+        private PatientFinalCheck.Stored finalCheck;
+        @Override public boolean hasFinalCheckSchema() { return true; }
+        @Override public boolean lockFinalCheckSession(UUID id, UUID managerId) {
+            return SESSION_ID.equals(id) && MANAGER_ID.equals(managerId);
+        }
+        @Override public Optional<PatientFinalCheck.Stored> findFinalCheck(UUID id) {
+            return SESSION_ID.equals(id) ? Optional.ofNullable(finalCheck) : Optional.empty();
+        }
+        @Override public void storeFinalCheck(UUID id, UUID managerId, PatientFinalCheck.Stored value) { finalCheck = value; }
         private Optional<SessionRecord> session = Optional.empty();
         private ReportRecord report;
         private ReportMutation lastReport;

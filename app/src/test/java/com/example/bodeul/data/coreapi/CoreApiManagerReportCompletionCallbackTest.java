@@ -28,12 +28,13 @@ public class CoreApiManagerReportCompletionCallbackTest {
                         "아침 식후",
                         MedicationComparisonDecision.MATCHED,
                         "기존 처방과 일치",
-                        "다음 달");
+                        "다음 달", "별도로 전달한 내용");
 
         completionCallback.onSuccess(snapshot);
 
         assertEquals("external-session", callback.result.getSessionId());
         assertEquals("동행 완료", callback.result.getSummary());
+        assertEquals("별도로 전달한 내용", callback.result.getGuardianFinalNote());
         assertNull(callback.error);
     }
 

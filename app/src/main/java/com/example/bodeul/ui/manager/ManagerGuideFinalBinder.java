@@ -37,6 +37,7 @@ final class ManagerGuideFinalBinder {
     private final TextView toolbarTitle;
     private final MaterialButton finishButton;
     private final Consumer<String> startGuide;
+
     private String routeKey;
     private boolean details;
     private boolean available;
@@ -93,7 +94,7 @@ final class ManagerGuideFinalBinder {
             finishButton.setOnClickListener(canStart ? v -> startGuide.accept(sessionId) : null);
             finishButton.setEnabled(canStart);
         } else {
-            finishButton.setText(finalStage && !screen.isInputsEnabled()
+            finishButton.setText("MANAGER_JOURNAL".equals(screen.getCurrentStepCode()) || finalStage && !screen.isInputsEnabled()
                     ? R.string.final_guide_journal : R.string.final_guide_final_check);
             finishButton.setOnClickListener(finalStage ? v -> openDetails() : null);
             finishButton.setEnabled(finalStage && !busy);
@@ -178,6 +179,7 @@ final class ManagerGuideFinalBinder {
         root.findViewById(R.id.layoutGuideMapHeader).setVisibility(View.GONE);
         MaterialButton advance = root.findViewById(R.id.buttonAdvanceGuide);
         advance.setIcon(null);
+        if (screen.getPrimaryAction() == ManagerGuidePrimaryAction.END_CARE) advance.setText(R.string.final_guide_return_done);
         if (screen.getPrimaryAction() == ManagerGuidePrimaryAction.ADVANCE) {
             int label = switch (step) {
                 case "MEETING_CONFIRMATION" -> R.string.final_guide_meeting_done;
