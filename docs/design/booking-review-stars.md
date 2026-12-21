@@ -24,3 +24,4 @@
 - [V31](../../core-api/src/main/resources/db/migration/V31__add_follow_up_review_stars.sql)은 기존 표에 세 열과 일괄 입력 제약을 추가한다. Core 실행 역할만 세 열의 추가·수정 권한을 받는다. 관리자 웹은 별도 변경이 필요 없고 기존 정산 처리와 종합 후기는 유지한다. 추가적인 공개 후기·집계 API는 없다.
 - V31 적용 전에는 기존 조회와 정산은 가능하되 새 별점 저장은 503이다. 이전 서버에는 별점 전용 경로가 없어 저장 성공으로 오인하지 않는다. 원격 적용 전에 배포 경로와 백업을 확인하고, 대응 앱을 배포하기 전에 개발 환경에서 저장·재조회를 확인한다.
 - [격리 PostgreSQL 검사](../../core-api/src/test/java/com/bodeul/core/appointment/GuardianBookingTransactionPostgresTests.java)는 최초 저장·수정·충돌, 잘못된 세트, 기존 스키마 호환, [롤백](../../core-api/db/rollback/V31__remove_follow_up_review_stars.sql) 거부와 빈 상태 복구를 확인한다. [에뮬레이터 검사](../../app/src/androidTestDebug/java/com/example/bodeul/debug/BookingStatusFigmaTest.java)는 합성 예약으로 동작하며 원격 데이터 저장 증거와 구분한다.
+- 2026-12-21 [개발 DB·실기기 검증](../reports/2026-12-21-dev-v31-device.md)에서 환자가 세 항목을 저장한 뒤 앱 재실행 후 다시 읽었다. 매니저 응답에는 점수가 없었고 기존 종합 후기 두 건은 세 항목으로 복제되지 않았다.

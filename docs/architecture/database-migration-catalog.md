@@ -1,6 +1,6 @@
 # PostgreSQL Migration 목록
 
-소스 확인일: 2026-12-21. 개발 DB는 12월 12일, 운영 DB는 9월 27일의 실행 기록을 인용한다. 현재 원격 DB를 직접 조회한 결과가 아니다.
+2026-12-21 개발 DB에서 V31까지 적용된 이력을 직접 확인했다. 운영 DB는 9월 27일의 기록만 인용하며 이번에 조회하거나 변경하지 않았다.
 
 DDL의 원본은 메인 저장소의 [Flyway migration](../../core-api/src/main/resources/db/migration/)이다. 관리자 웹은 같은 계약을 사용하지만 migration을 중복 소유하지 않는다. 아래 버전은 **저장소에 있는 코드**이며 개발·운영 DB에 전부 적용됐다는 뜻이 아니다.
 
@@ -34,14 +34,15 @@ DDL의 원본은 메인 저장소의 [Flyway migration](../../core-api/src/main/
 | V26 | 보호자 예약 원문 전달 저장소·불변 요청 키·만료 원문 파기 함수 |
 | V27 | 보호자 예약 원문 파기 작업의 확인 여부와 후보·파기·잔여 건수 기록 |
 | V28 | 진료 녹음 리포트 초안과 분석 작업(`voice_report_drafts`). [개발 V27 → V28 실행](https://github.com/bodeul110/bodeul-platform/actions/runs/48965815633) |
-| V29 | 환자 최종 확인과 종료·리포트 전달사항. 소스와 격리 DB 검증 |
-| V30 | 만남과 별도인 병원 예약 시각. 소스와 격리 DB 검증 |
-| V31 | 환자 본인의 완료 예약 세 항목 별점. 소스와 격리 DB 검증 |
+| V29 | 환자 최종 확인과 종료·리포트 전달사항. 개발 DB 적용·실기기 검증 |
+| V30 | 만남과 별도인 병원 예약 시각. 개발 DB 적용·실기기 검증 |
+| V31 | 환자 본인의 완료 예약 세 항목 별점. 개발 DB 적용·실기기 검증 |
 
 ## 적용 상태 확인
 
 - 대상 프로젝트와 DB를 먼저 식별하고 `flyway_schema_history`의 성공 버전을 읽기 전용으로 확인한다. 앱 commit, migration 소스 버전과 실제 DB 버전을 별도로 기록한다.
-- **개발 DB**: 2026년 11월 26일 [V24~V27 적용](https://github.com/bodeul110/bodeul-platform/actions/runs/45780906057) 후 V1~V27의 파일명·체크섬 27개가 `dev@7cca1db7`과 일치했다. [#419 검증 기록](https://github.com/bodeul110/bodeul-platform/issues/419#issuecomment-7186341012)에서 역할별 테이블 권한 189개, 함수 실행 권한 27개와 실제 로그인 역할의 상속 권한을 확인할 수 있다.
+- **개발 DB**: 2026년 12월 21일 [V28 → V31 적용](https://github.com/bodeul110/bodeul-platform/actions/runs/50796358936) 후 V1~V31의 파일명·체크섬이 `dev@db5f0be9`와 일치하고 실패 이력은 0건이었다. [기존 데이터 대조와 Android 실기기 검증](../reports/2026-12-21-dev-v31-device.md)을 같은 개발 환경에서 진행했다.
+- **이전 개발 기록**: 2026년 11월 26일 [V24~V27 적용](https://github.com/bodeul110/bodeul-platform/actions/runs/45780906057) 후 V1~V27의 파일명·체크섬 27개가 `dev@7cca1db7`과 일치했다. [#419 검증 기록](https://github.com/bodeul110/bodeul-platform/issues/419#issuecomment-7186341012)에서 역할별 테이블 권한 189개, 함수 실행 권한 27개와 실제 로그인 역할의 상속 권한을 확인할 수 있다.
 - **운영 DB**: [9월 27일 실행 기록](../reports/dev-production-separation-2026-09-27.md)은 당시 V23·실패 이력 0건, 운영 V16~V23 적용(`36310121342`)과 V23 백업·격리 복원(`36316057495`)을 확인한 결과다. 이후 운영 DB의 V24~V31 적용 여부는 이번 확인 범위 밖이다.
 - V24는 [#419 저장 기반](guardian-booking-approval-storage.md) 후속이다. 코드 추가나 CI 격리 DB 검증을 실제 DEV·production 적용으로 기록하지 않는다.
 - V25는 [#477 API 연결](guardian-booking-api.md#감사-집계-인덱스)의 보호자 감사 집계를 지원한다. V24 checksum은 유지하며 rollback은 새 인덱스만 제거한다.

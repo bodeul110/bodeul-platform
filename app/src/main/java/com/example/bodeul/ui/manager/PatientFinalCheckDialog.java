@@ -40,6 +40,7 @@ public class PatientFinalCheckDialog extends DialogFragment {
     private TextView end, count, status;
     private CheckBox belongings, notify;
     private boolean busy, failedLoad, failedWrite;
+    private int loadGeneration;
 
     public PatientFinalCheckDialog() { super(R.layout.manager_patient_final_check); }
 
@@ -71,6 +72,7 @@ public class PatientFinalCheckDialog extends DialogFragment {
     @Override public void onViewCreated(@NonNull View view, Bundle state) {
         super.onViewCreated(view, state);
         root = view;
+        root.setVisibility(View.INVISIBLE);
         baseline = null;
         busy = false;
         failedLoad = false;
@@ -122,11 +124,15 @@ public class PatientFinalCheckDialog extends DialogFragment {
                     | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
             androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false);
         }
-        root.requestFocus();
+    }
+
+    @Override public void onResume() {
+        super.onResume();
+        // 가이드의 onStart에서 재인증을 시작한 후에만 복원된 창이 배정 정보를 읽는다.
         vm = new ViewModelProvider(requireActivity()).get(ManagerGuideViewModel.class);
-        vm.getUiState().removeObservers(getViewLifecycleOwner());
         vm.getUiState().observe(getViewLifecycleOwner(), ui -> {
-            if (ui.dashboard == null && ui.statePanelType == ManagerGuideViewModel.StatePanelType.NONE) {
+            if (ui.dashboard == null && ui.statePanelType == ManagerGuideViewModel.StatePanelType.NONE
+                    && !ui.requireProfileCompletion) {
                 root.setVisibility(View.INVISIBLE);
                 return;
             }
@@ -134,10 +140,28 @@ public class PatientFinalCheckDialog extends DialogFragment {
                     || !"CARE_COMPLETION".equals(ui.dashboard.getSession().getCurrentStepCode())) {
                 if (isAdded()) dismissAllowingStateLoss();
             } else {
-                root.setVisibility(View.VISIBLE);
+                if (root.getVisibility() != View.VISIBLE) {
+                    root.setVisibility(View.VISIBLE);
+                    root.requestFocus();
+                }
                 if (baseline == null && !busy && !failedLoad) run(PatientFinalCheck.Action.LOAD);
             }
         });
+    }
+
+    @Override public void onPause() {
+        vm.getUiState().removeObservers(getViewLifecycleOwner());
+        super.onPause();
+    }
+
+    @Override public void onStop() {
+        root.setVisibility(View.INVISIBLE);
+        // 중단 전 조회의 늦은 응답만 버린다. 저장과 종료는 재전송하지 않는다.
+        if (busy && baseline == null) {
+            loadGeneration++;
+            busy = false;
+        }
+        super.onStop();
     }
 
     private void leave() {
@@ -173,6 +197,7 @@ public class PatientFinalCheckDialog extends DialogFragment {
         if (busy || (action != PatientFinalCheck.Action.LOAD && baseline == null)) return;
         failedWrite = false;
         final View requestView = root;
+        final int generation = loadGeneration;
         PatientFinalCheck value = action == PatientFinalCheck.Action.LOAD ? null : input();
         busy = true;
         failedLoad = false;
@@ -180,7 +205,7 @@ public class PatientFinalCheckDialog extends DialogFragment {
         refresh();
         vm.finalCheck(manager, session, action, value, new RepositoryCallback<PatientFinalCheck>() {
             @Override public void onSuccess(PatientFinalCheck result) {
-                if (!isAdded() || root != requestView) return;
+                if (!isAdded() || root != requestView || generation != loadGeneration) return;
                 busy = false;
                 if (action != PatientFinalCheck.Action.LOAD) {
                     vm.forgetFinalInput(manager, session);
@@ -201,7 +226,7 @@ public class PatientFinalCheckDialog extends DialogFragment {
                 refresh();
             }
             @Override public void onError(String error) {
-                if (!isAdded() || root != requestView) return;
+                if (!isAdded() || root != requestView || generation != loadGeneration) return;
                 busy = false;
                 failedLoad = action == PatientFinalCheck.Action.LOAD;
                 failedWrite = !failedLoad;
