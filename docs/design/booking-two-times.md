@@ -12,4 +12,4 @@
 
 1. 로컬 Android 빌드·릴리스 App Check와 단위 576건, Core API 665건을 확인했다. API 34 에뮬레이터에서 예약·수신함·화면 복귀 87건과 320dp 폭·글자 크기 130%의 선택·오류·보호자 작성 3건을 확인했다.
 2. 격리 PostgreSQL 17에서 [보호자 예약 검사](../../core-api/src/test/java/com/bodeul/core/appointment/GuardianBookingTransactionPostgresTests.java) 61건과 보존 처리 3건을 실행했다. 승인 후 병원 시각 변경 차단, 종전 앱 수정, 데이터가 있는 [롤백](../../core-api/db/rollback/V30__remove_hospital_appointment_time.sql) 거부, 비어 있는 열의 제거·재적용을 포함한다.
-3. 개발 환경은 [마이그레이션 이력](../architecture/database-migration-catalog.md#적용-상태-확인)과 권한부터 확인한다. V29·V30과 해당 API가 준비된 후 대응 앱으로 환자 생성·수정·조회와 보호자 승인·접수를 같은 건별로 대조한다. 서버 배포나 격리 DB 통과는 원격 DB 적용 및 실기기 검증을 뜻하지 않는다.
+3. 2026-12-21 [개발 DB 적용 이력](../architecture/database-migration-catalog.md#적용-상태-확인)과 [실기기 결과](../reports/2026-12-21-dev-v31-device.md)를 확인했다. 환자 예약의 두 시각을 각각 생성·수정한 뒤 앱 재실행 후에도 같은 값이 표시됐다. 보호자 승인·접수를 거치는 예약은 이번 실기기 검증에서 제외했다.
