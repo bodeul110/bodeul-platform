@@ -41,6 +41,7 @@ import java.io.FileOutputStream;
 import java.util.Calendar;
 import java.util.Locale;
 import java.util.TimeZone;
+import java.util.concurrent.TimeoutException;
 
 /** 서버·DB·실기기 상태를 건드리지 않고 실제 선택기와 결과 계약을 검증한다. */
 @RunWith(AndroidJUnit4.class)
@@ -73,11 +74,15 @@ public class BookingScheduleLocationFigmaTest {
     @Test public void existingArbitraryMinuteAndLeapDaySurviveRecreation() {
         try (ActivityScenario<BookingAppointmentSelectorActivity> scenario = schedule("2028-02-29 10:17")) {
             onView(withTagValue(is((Object) "2028-02-29 00:00"))).check(matches(isSelected()));
+            awaitWindowTransition();
             onView(withId(R.id.buttonBookingAppointmentCustomTime)).perform(scrollTo(), click());
+            awaitWindowTransition();
             onView(withId(R.id.pickerBookingMinute)).check((v,e) -> { if(e!=null) throw e; assertEquals(17, selectedMinute(v)); });
             scenario.recreate();
-            onView(withId(R.id.pickerBookingMinute)).check((v,e) -> { if(e!=null) throw e; assertEquals(17, selectedMinute(v)); });
-            onView(withId(R.id.buttonConfirmBookingTime)).perform(click());
+            awaitWindowTransition();
+            onView(withId(R.id.pickerBookingMinute)).inRoot(isDialog()).check((v,e) -> { if(e!=null) throw e; assertEquals(17, selectedMinute(v)); });
+            onView(withId(R.id.buttonConfirmBookingTime)).inRoot(isDialog()).perform(click());
+            awaitWindowTransition();
             onView(withId(R.id.buttonBookingAppointmentComplete)).perform(click());
             assertEquals("2028-02-29 10:17", BookingAppointmentSelectorActivity.parseResult(scenario.getResult().getResultData()));
             assertEquals(Activity.RESULT_OK, scenario.getResult().getResultCode());
@@ -90,7 +95,9 @@ public class BookingScheduleLocationFigmaTest {
                      ActivityScenario.launchActivityForResult(BookingAppointmentSelectorActivity.createIntent(context(), meeting))) {
             onView(withId(R.id.buttonBookingAppointmentComplete)).check(matches(not(isEnabled())));
             onView(withId(R.id.textBookingHospitalTime)).check(matches(withText(R.string.final_schedule_hospital_required)));
+            awaitWindowTransition();
             onView(withId(R.id.buttonBookingAppointmentCustomTime)).perform(scrollTo(), click());
+            awaitWindowTransition();
             onView(withId(R.id.buttonConfirmBookingTime)).perform(click());
             onView(withId(R.id.textBookingTimeTitle)).check(matches(withText(R.string.final_schedule_hospital_sheet_title)));
             onView(withId(R.id.pickerBookingMinute)).check((v, e) -> {
@@ -104,7 +111,8 @@ public class BookingScheduleLocationFigmaTest {
             onView(withId(R.id.textBookingTimeError)).check(matches(isDisplayed()));
             onView(withId(R.id.buttonConfirmBookingTime)).check(matches(not(isEnabled())));
             scenario.recreate();
-            onView(withId(R.id.buttonConfirmBookingTime)).check(matches(not(isEnabled())));
+            awaitWindowTransition();
+            onView(withId(R.id.buttonConfirmBookingTime)).inRoot(isDialog()).check(matches(not(isEnabled())));
             capture("hospital-before-meeting");
             onView(withId(R.id.buttonCloseBookingTime)).perform(click());
             onView(withId(R.id.buttonBookingAppointmentComplete)).check(matches(not(isEnabled())));
@@ -115,6 +123,15 @@ public class BookingScheduleLocationFigmaTest {
             Intent selected = scenario.getResult().getResultData();
             assertEquals(meeting, BookingAppointmentSelectorActivity.parseResult(selected));
             assertEquals(meeting, BookingAppointmentSelectorActivity.parseHospitalResult(selected));
+        }
+    }
+
+    private static void awaitWindowTransition() {
+        // 실기기에서는 메인 스레드가 비어도 재생성된 선택 창이 아직 움직이는 경우가 있다.
+        try {
+            InstrumentationRegistry.getInstrumentation().getUiAutomation().waitForIdle(400, 5000);
+        } catch (TimeoutException e) {
+            throw new AssertionError("시간 선택 창 전환이 끝나지 않았습니다.", e);
         }
     }
 
@@ -165,14 +182,18 @@ public class BookingScheduleLocationFigmaTest {
 
     @Test public void wheelChangeSurvivesRecreationAndConfirm() {
         try (ActivityScenario<BookingAppointmentSelectorActivity> scenario = schedule("2028-03-01 00:17")) {
+            awaitWindowTransition();
             onView(withId(R.id.buttonBookingAppointmentCustomTime)).perform(scrollTo(), click());
+            awaitWindowTransition();
             onView(withId(R.id.pickerBookingMinute)).perform(scrollTo(), swipeUp());
             int[] changed = {17};
             onView(withId(R.id.pickerBookingMinute)).check((v,e) -> { if(e!=null) throw e; changed[0]=selectedMinute(v); });
             assertNotEquals(17, changed[0]);
             scenario.recreate();
-            onView(withId(R.id.pickerBookingMinute)).check((v,e) -> { if(e!=null) throw e; assertEquals(changed[0],selectedMinute(v)); });
-            onView(withId(R.id.buttonConfirmBookingTime)).perform(click());
+            awaitWindowTransition();
+            onView(withId(R.id.pickerBookingMinute)).inRoot(isDialog()).check((v,e) -> { if(e!=null) throw e; assertEquals(changed[0],selectedMinute(v)); });
+            onView(withId(R.id.buttonConfirmBookingTime)).inRoot(isDialog()).perform(click());
+            awaitWindowTransition();
             onView(withId(R.id.buttonBookingAppointmentComplete)).perform(click());
             assertEquals(String.format(Locale.KOREA,"2028-03-01 00:%02d",changed[0]),
                     BookingAppointmentSelectorActivity.parseResult(scenario.getResult().getResultData()));

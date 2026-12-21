@@ -18,6 +18,7 @@ import com.example.bodeul.domain.model.SessionStatus;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 
 /** 서버 쓰기 없이 최신 13단계와 운영 7단계 화면의 로컬 상태 변경을 제공한다. */
 final class ManagerGuidePreviewRepository extends MockManagerRepository {
@@ -25,6 +26,8 @@ final class ManagerGuidePreviewRepository extends MockManagerRepository {
 
     private final PreviewDataRepository dataRepository;
     private final List<GuideStep> previewSteps;
+    // 화면 복원 시 대시보드와 최종 확인 조회의 응답 순서를 제어한다.
+    Consumer<Runnable> dispatchDashboard = Runnable::run;
 
     ManagerGuidePreviewRepository(String initialStepCode) {
         this(initialStepCode, false);
@@ -76,7 +79,7 @@ final class ManagerGuidePreviewRepository extends MockManagerRepository {
             String managerUserId,
             RepositoryCallback<ManagerDashboard> callback
     ) {
-        super.getManagerDashboard(managerUserId, withPreviewProgress(callback));
+        dispatchDashboard.accept(() -> super.getManagerDashboard(managerUserId, withPreviewProgress(callback)));
     }
 
     @Override
