@@ -35,6 +35,22 @@ test("PostgreSQL 연결은 Supabase CA 검증을 강제한다", () => {
   assert.equal(options.max, 1);
 });
 
+test("파기 작업이 실제 드라이버를 불러와 첫 쿼리 전에 TLS와 연결 제한을 설정한다", async () => {
+  const ca = "-----BEGIN CERTIFICATE-----\nfixture\n-----END CERTIFICATE-----";
+  const repository = await PostgresRetentionRepository.connect(
+      "postgres://localhost:5432/bodeul_test?sslmode=disable", ca, {guardianBookingEnabled: true},
+  );
+  try {
+    assert.equal(typeof repository.sql, "function");
+    assert.equal(repository.sql.options.max, 1);
+    assert.equal(repository.sql.options.prepare, false);
+    assert.deepEqual(repository.sql.options.ssl, {ca, rejectUnauthorized: true});
+    assert.equal(repository.guardianBookingEnabled, true);
+  } finally {
+    await repository.close();
+  }
+});
+
 test("Supabase CA가 없거나 PEM 형식이 아니면 연결 구성을 거부한다", () => {
   assert.throws(
       () => postgresConnectionOptions(""),
