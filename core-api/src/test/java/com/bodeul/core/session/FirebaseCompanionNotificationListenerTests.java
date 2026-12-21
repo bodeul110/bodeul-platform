@@ -51,12 +51,28 @@ class FirebaseCompanionNotificationListenerTests {
         assertThat(repository.findByIdCount).isEqualTo(1);
     }
 
+    @Test
+    void arrivalChecksBothScopesAfterCommitAndResolvesOnlyAuthorizedGuardian() {
+        var repo = new CountingAppUserRepository();
+        var flags = java.util.EnumSet.of(com.bodeul.core.consent.AdultPatientGuardianSharingPolicy.InformationScope.APPOINTMENT);
+        var listener = new FirebaseCompanionNotificationListener(repo, "bodeul-test", new CompanionSessionProperties(),
+                (guardian, appointment, patient, linked, scope) -> guardian.id().equals(RECIPIENT_ID)
+                        && linked.equals(RECIPIENT_ID) && flags.contains(scope));
+        var event = new CompanionArrivalRequestedEvent(SESSION_ID, APPOINTMENT_ID, UUID.randomUUID(), RECIPIENT_ID);
+        listener.onArrival(event);
+        assertThat(repo.findByIdCount).isZero();
+        flags.add(com.bodeul.core.consent.AdultPatientGuardianSharingPolicy.InformationScope.LOCATION);
+        listener.onArrival(event);
+        assertThat(repo.findByIdCount).isEqualTo(1);
+    }
+
     private FirebaseCompanionNotificationListener listener(
             AppUserRepository repository,
             boolean legacyManagerLocationEnabled) {
         CompanionSessionProperties properties = new CompanionSessionProperties();
         properties.setLegacyManagerLocationEnabled(legacyManagerLocationEnabled);
-        return new FirebaseCompanionNotificationListener(repository, "bodeul-test", properties);
+        return new FirebaseCompanionNotificationListener(repository, "bodeul-test", properties,
+                org.mockito.Mockito.mock(com.bodeul.core.consent.GuardianSharingConsentAccess.class));
     }
 
     private CompanionLocationAlertChangedEvent locationAlert() {

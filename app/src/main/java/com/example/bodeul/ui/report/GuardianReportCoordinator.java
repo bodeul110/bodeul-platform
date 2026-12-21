@@ -352,6 +352,11 @@ public final class GuardianReportCoordinator {
                 GuardianReportSectionModel.Style.CLINICAL
         );
 
+        List<GuardianReportLineItem> handoff = new ArrayList<>();
+        addOptionalLine(handoff, R.string.final_check_note, report.getGuardianFinalNote(), true);
+        addSectionIfNotEmpty(sections, context.getString(R.string.final_check_heading), handoff,
+                GuardianReportSectionModel.Style.CLINICAL);
+
         List<GuardianReportLineItem> nextVisitLines = new ArrayList<>();
         addOptionalLine(
                 nextVisitLines,

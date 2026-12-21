@@ -6,6 +6,14 @@ import java.util.UUID;
 import com.bodeul.core.auth.AppUserRepository;
 
 public interface CompanionSessionService {
+    default PatientFinalCheck.View getFinalCheck(AppUserRepository.AppUser user, UUID id) {
+        throw CompanionSessionException.stateConflict();
+    }
+
+    default PatientFinalCheck.View writeFinalCheck(AppUserRepository.AppUser user, UUID id,
+            long revision, PatientFinalCheck form, boolean complete) {
+        throw CompanionSessionException.stateConflict();
+    }
 
     List<SessionView> getMySessions(AppUserRepository.AppUser appUser);
 
@@ -236,6 +244,7 @@ public interface CompanionSessionService {
             String medicationComparisonDecisionCode,
             String medicationComparisonNote,
             String nextVisitAt,
-            long version) {
+            long version,
+            String guardianFinalNote) {
     }
 }

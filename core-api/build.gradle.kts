@@ -43,7 +43,18 @@ tasks.named<Test>("test") {
 		excludeTags("firestore-emulator")
 		excludeTags("postgres-booking-approval")
 		excludeTags("postgres-guide-promotion")
+		excludeTags("postgres-final-check")
 	}
+}
+
+tasks.register<Test>("patientFinalCheckPostgresTest") {
+    group = "verification"
+    description = "격리 DB에서 환자 최종 확인, 현장 종료와 리포트 조회를 검증합니다."
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    outputs.upToDateWhen { false }
+    useJUnitPlatform { includeTags("postgres-final-check") }
+    testLogging { events("passed", "failed") }
 }
 
 tasks.register<Test>("guardianBookingApprovalPostgresTest") {

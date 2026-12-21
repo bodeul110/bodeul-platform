@@ -223,8 +223,23 @@ public class MemoReadabilityTest {
         for (int line = 0; line < text.getLineCount(); line++) {
             assertEquals("말줄임: " + text.getText(), 0, text.getLayout().getEllipsisCount(line));
             // 줄 바꿈 직전 공백은 보이는 글리프가 아니므로 폭 계산에서 제외한다.
-            assertTrue("가로 잘림: " + field + ": " + text.getText(), text.getLayout().getLineMax(line)
-                    <= text.getWidth() - text.getCompoundPaddingLeft() - text.getCompoundPaddingRight() + 1);
+            int availableWidth = text.getWidth() - text.getCompoundPaddingLeft() - text.getCompoundPaddingRight();
+            float lineWidth = text.getLayout().getLineMax(line);
+            // Android는 다른 줄과 달리 마지막 줄의 폭에 끝 공백까지 더한다.
+            if (line == text.getLineCount() - 1) {
+                int start = text.getLayout().getLineStart(line);
+                int end = text.getLayout().getLineEnd(line);
+                int visibleEnd = end;
+                while (visibleEnd > start && text.getText().charAt(visibleEnd - 1) == ' ') {
+                    visibleEnd--;
+                }
+                if (visibleEnd < end) {
+                    lineWidth = Math.abs(text.getLayout().getPrimaryHorizontal(visibleEnd)
+                            - text.getLayout().getPrimaryHorizontal(start));
+                }
+            }
+            assertTrue("가로 잘림: " + field + " 줄 " + line + " 폭 " + lineWidth + "/" + availableWidth
+                    + " 글자 배율 " + text.getResources().getConfiguration().fontScale, lineWidth <= availableWidth + 1);
         }
     }
 

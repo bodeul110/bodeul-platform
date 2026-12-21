@@ -183,6 +183,71 @@ class DefaultCompanionSessionService implements CompanionSessionService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public PatientFinalCheck.View getFinalCheck(AppUserRepository.AppUser user, UUID id) {
+        requireManager(user);
+        SessionRecord session = findSession(id);
+        requireManagerAssignment(user, session);
+        requireFinalCheckStep(session);
+        if (!sessionRepository.hasFinalCheckSchema()) throw CompanionSessionException.finalCheckUnavailable();
+        var stored = sessionRepository.findFinalCheck(id)
+                .orElse(new PatientFinalCheck.Stored(0, PatientFinalCheck.EMPTY, false));
+        if (stored.submitted()) throw CompanionSessionException.stateConflict();
+        return new PatientFinalCheck.View(stored.revision(), stored.form(), canNotifyArrival(session));
+    }
+
+    private void requireFinalCheckStep(SessionRecord session) {
+        requireMutable(session, session.version());
+        if (!CARE_COMPLETION.equals(currentStepCode(session)) || !progressState(session).canAdvance()) {
+            throw CompanionSessionException.stateConflict();
+        }
+    }
+
+    private boolean canNotifyArrival(SessionRecord session) {
+        return guardianHasScope(session, InformationScope.APPOINTMENT) && guardianHasScope(session, InformationScope.LOCATION);
+    }
+
+    @Override
+    @Transactional
+    public PatientFinalCheck.View writeFinalCheck(AppUserRepository.AppUser user, UUID id,
+            long revision, PatientFinalCheck form, boolean complete) {
+        requireManager(user);
+        if (revision < 0 || form == null) throw CompanionSessionException.invalidRequest("최종 확인 입력을 확인해 주세요.");
+        if (!sessionRepository.lockFinalCheckSession(id, user.id())) throw CompanionSessionException.permissionDenied();
+        SessionRecord session = findSession(id);
+        requireManagerAssignment(user, session);
+        if (!sessionRepository.hasFinalCheckSchema()) throw CompanionSessionException.finalCheckUnavailable();
+        var previous = sessionRepository.findFinalCheck(id)
+                .orElse(new PatientFinalCheck.Stored(0, PatientFinalCheck.EMPTY, false));
+        if (previous.submitted()) {
+            if (complete && session.careEndedAt() != null && !"CANCELED".equals(session.currentStatus())
+                    && previous.revision() == revision + 1
+                    && previous.form().equals(form)) {
+                return new PatientFinalCheck.View(previous.revision(), PatientFinalCheck.EMPTY, false);
+            }
+            throw CompanionSessionException.stateConflict();
+        }
+        requireFinalCheckStep(session);
+        boolean available = canNotifyArrival(session);
+        if (form.notifyGuardian() && !available) throw CompanionSessionException.permissionDenied();
+        if (revision != previous.revision()) {
+            if (!complete && previous.revision() == revision + 1 && previous.form().equals(form)) {
+                return new PatientFinalCheck.View(previous.revision(), form, available);
+            }
+            throw CompanionSessionException.versionConflict();
+        }
+        if (complete && !form.ready()) throw CompanionSessionException.invalidRequest("컨디션과 소지품을 확인해 주세요.");
+        if (!complete && previous.form().equals(form)) return new PatientFinalCheck.View(revision, form, available);
+        long next = revision + 1;
+        sessionRepository.storeFinalCheck(id, user.id(), new PatientFinalCheck.Stored(next, form, complete));
+        if (!complete) return new PatientFinalCheck.View(next, form, available);
+        endCare(user, id, session.version());
+        if (form.notifyGuardian()) eventPublisher.publishEvent(new CompanionArrivalRequestedEvent(id,
+                session.appointmentRequestId(), session.patientUserId(), session.guardianUserId()));
+        return new PatientFinalCheck.View(next, PatientFinalCheck.EMPTY, false);
+    }
+
+    @Override
     @Transactional
     public SessionView endCare(
             AppUserRepository.AppUser appUser,
@@ -697,7 +762,10 @@ class DefaultCompanionSessionService implements CompanionSessionService {
                 report.medicationComparisonDecisionCode(),
                 report.medicationComparisonNote(),
                 nextVisit,
-                report.version());
+                report.version(),
+                sessionRepository.hasFinalCheckSchema() ? sessionRepository.findFinalCheck(report.companionSessionId())
+                        .filter(PatientFinalCheck.Stored::submitted)
+                        .map(stored -> stored.form().guardianNote()).orElse("") : "");
     }
 
     private ReportView toManagerSubmissionView(ReportRecord report) {
@@ -714,7 +782,7 @@ class DefaultCompanionSessionService implements CompanionSessionService {
                 "",
                 "",
                 "",
-                report.version());
+                report.version(), "");
     }
 
     private String format(Instant instant) {

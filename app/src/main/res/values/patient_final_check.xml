@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="final_check_toolbar">환자 최종확인 하기</string>
+    <string name="final_check_heading">환자 최종 확인</string>
+    <string name="final_check_helper">환자분이 서류 등 항목들을 다 챙겼는지 최종 점검해주세요.</string>
+    <string name="final_check_condition">환자 컨디션 확인</string>
+    <string name="final_check_good">좋아요</string>
+    <string name="final_check_normal">보통이에요</string>
+    <string name="final_check_tired">피곤해하셔요</string>
+    <string name="final_check_checklist">질문 체크리스트</string>
+    <string name="final_check_belongings">소지품 확인</string>
+    <string name="final_check_belongings_helper">지갑, 휴대폰, 복용 약 등을 확인해주세요.</string>
+    <string name="final_check_notify">귀가 알림 전송</string>
+    <string name="final_check_notify_helper">보호자에게 도착 알림을 전송합니다.</string>
+    <string name="final_check_notify_unavailable">알림을 받을 수 있는 보호자가 없습니다.</string>
+    <string name="final_check_note">보호자 전달사항</string>
+    <string name="final_check_hint">보호자에게 전달드릴 사항을 입력해주세요.</string>
+    <string name="final_check_count">%1$d/500</string>
+    <string name="final_check_end">서비스 종료</string>
+    <string name="final_check_back">뒤로 가기</string>
+    <string name="final_check_retry">다시 불러오기</string>
+    <string name="final_check_discard">저장하지 않고 나가기</string>
+    <string name="final_check_unsaved">저장하지 못한 변경사항이 있습니다.</string>
+    <string name="final_check_loading">최종 확인을 불러오는 중입니다.</string>
+    <string name="final_check_arrival_title">보들 동행 알림</string>
+    <string name="final_check_arrival_body">귀가 알림이 도착했습니다.</string>
+    <style name="FinalCheckOption" parent="FinalGuideLabel">
+        <item name="android:layout_width">match_parent</item><item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">56dp</item><item name="android:gravity">center</item><item name="android:padding">6dp</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+</resources>

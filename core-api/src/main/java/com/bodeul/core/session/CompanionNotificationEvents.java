@@ -12,6 +12,8 @@ record CompanionChatMessageCreatedEvent(
         List<UUID> recipientUserIds) {
 }
 
+record CompanionArrivalRequestedEvent(UUID sessionId, UUID appointmentRequestId, UUID patientId, UUID guardianId) {}
+
 record CompanionLocationAlertChangedEvent(
         UUID sessionId,
         UUID appointmentRequestId,

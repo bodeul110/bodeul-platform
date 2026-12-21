@@ -174,6 +174,17 @@ class PostgresRetentionRepository {
     };
   }
 
+  async processFinalChecks(jobId, apply, limit) {
+    const rows = await this.sql`
+      select bodeul.process_expired_final_checks(${jobId}::uuid, ${apply}::boolean, ${limit}::integer) as count
+    `;
+    const count = Number(rows[0]?.count);
+    if (rows[0]?.count == null || !Number.isSafeInteger(count) || count < 0 || (apply && count > limit)) {
+      throw createRetentionError("FINAL_CHECK_COUNT_INVALID");
+    }
+    return count;
+  }
+
   async purgeAdminAudits(asOf, limit) {
     const rows = await this.sql`
       select bodeul.purge_expired_admin_access_audits(
@@ -529,6 +540,7 @@ async function runRetentionJob({
   storage,
   apply,
   guardianBookingEnabled = false,
+  finalCheckEnabled = false,
   now = new Date(),
 }) {
   const asOf = new Date(now.getTime());
@@ -559,6 +571,12 @@ async function runRetentionJob({
       summary.guardianDraftsRemaining = candidates;
     }
 
+    if (finalCheckEnabled === true) {
+      failureStage = "PREVIEW_FINAL_CHECKS";
+      summary.finalCheckCandidates = await database.processFinalChecks(jobId, false, POSTGRES_BATCH_SIZE);
+      summary.finalChecksPurged = 0;
+    }
+
     failureStage = "PREVIEW_FIRESTORE";
     const firestorePreview = await legacyStore.preview(asOf);
     summary.firestoreMessageCandidates = firestorePreview.messageCandidates;
@@ -586,6 +604,10 @@ async function runRetentionJob({
         }
         failureStage = "RECHECK_GUARDIAN_DRAFTS";
         summary.guardianDraftsRemaining = guardianDraftCount(await database.previewGuardianDrafts(asOf));
+      }
+      if (finalCheckEnabled === true) {
+        failureStage = "PURGE_FINAL_CHECKS";
+        summary.finalChecksPurged = await database.processFinalChecks(jobId, true, POSTGRES_BATCH_SIZE);
       }
       failureStage = "DELETE_CHAT_ATTACHMENTS";
       const attachments = await database.claimAttachments(asOf, POSTGRES_BATCH_SIZE);
@@ -1005,11 +1027,12 @@ async function runConfiguredRetentionJob({
   databaseCaCert,
   apply,
   guardianBookingEnabled = retentionGuardianBookingEnabled(),
+  finalCheckEnabled = sanitizeText(process.env.RETENTION_FINAL_CHECK_ENABLED).toLowerCase() === "true",
   now = new Date(),
 }) {
   const dependencies = await createRuntimeDependencies(databaseUrl, databaseCaCert, guardianBookingEnabled);
   try {
-    return await runRetentionJob({...dependencies, apply, guardianBookingEnabled, now});
+    return await runRetentionJob({...dependencies, apply, guardianBookingEnabled, finalCheckEnabled, now});
   } finally {
     await dependencies.database.close();
   }
