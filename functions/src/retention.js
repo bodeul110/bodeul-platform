@@ -4,7 +4,6 @@ const {getStorage} = require("firebase-admin/storage");
 const logger = require("firebase-functions/logger");
 const {defineSecret} = require("firebase-functions/params");
 const {onSchedule} = require("firebase-functions/v2/scheduler");
-const postgres = require("postgres");
 const {
   executeManagerDocumentDeletion,
   parseManagerDocumentDeletionClaim,
@@ -89,11 +88,18 @@ const RETENTION_COUNT_KEYS = [
 ];
 
 class PostgresRetentionRepository {
-  constructor(databaseUrl, databaseCaCert, {guardianBookingEnabled = false} = {}) {
+  static async connect(databaseUrl, databaseCaCert, {guardianBookingEnabled = false} = {}) {
     if (!sanitizeText(databaseUrl)) {
       throw createRetentionError("DATABASE_CONFIG_MISSING");
     }
-    this.sql = postgres(databaseUrl, postgresConnectionOptions(databaseCaCert));
+    const options = postgresConnectionOptions(databaseCaCert);
+    // postgres 4는 ESM 전용이다. CommonJS인 Functions에서도 같은 기본 내보내기를 사용한다.
+    const {default: postgres} = await import("postgres");
+    return new PostgresRetentionRepository(postgres(databaseUrl, options), guardianBookingEnabled);
+  }
+
+  constructor(sql, guardianBookingEnabled = false) {
+    this.sql = sql;
     this.guardianBookingEnabled = guardianBookingEnabled === true;
   }
 
@@ -1007,12 +1013,12 @@ function retentionGuardianBookingEnabled(value = process.env.RETENTION_GUARDIAN_
   return sanitizeText(value).toLowerCase() === "true";
 }
 
-function createRuntimeDependencies(databaseUrl, databaseCaCert, guardianBookingEnabled) {
-  const database = new PostgresRetentionRepository(databaseUrl, databaseCaCert, {guardianBookingEnabled});
+async function createRuntimeDependencies(databaseUrl, databaseCaCert, guardianBookingEnabled) {
   const legacyStore = new FirebaseLegacyCompanionStore(getFirestore());
   const managerStore = new FirebaseManagerDocumentStore(getFirestore());
   const bucket = getStorage(getApp()).bucket(resolveStorageBucketName());
   const storage = new FirebaseStorageGateway(bucket);
+  const database = await PostgresRetentionRepository.connect(databaseUrl, databaseCaCert, {guardianBookingEnabled});
   return {database, legacyStore, managerStore, storage};
 }
 
@@ -1024,7 +1030,7 @@ async function runConfiguredRetentionJob({
   finalCheckEnabled = sanitizeText(process.env.RETENTION_FINAL_CHECK_ENABLED).toLowerCase() === "true",
   now = new Date(),
 }) {
-  const dependencies = createRuntimeDependencies(databaseUrl, databaseCaCert, guardianBookingEnabled);
+  const dependencies = await createRuntimeDependencies(databaseUrl, databaseCaCert, guardianBookingEnabled);
   try {
     return await runRetentionJob({...dependencies, apply, guardianBookingEnabled, finalCheckEnabled, now});
   } finally {
@@ -1116,7 +1122,7 @@ const cleanupExpiredData = onSchedule(RETENTION_SCHEDULE_OPTIONS, async () => {
 const reportMonthlyRetention = onSchedule(
     RETENTION_MONTHLY_REPORT_OPTIONS,
     async () => {
-      const database = new PostgresRetentionRepository(
+      const database = await PostgresRetentionRepository.connect(
           RETENTION_DATABASE_URL.value(),
           RETENTION_DATABASE_CA_CERT.value(),
           {guardianBookingEnabled: retentionGuardianBookingEnabled()},

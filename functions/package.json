@@ -18,8 +18,8 @@
   },
   "dependencies": {
     "firebase-admin": "13.10.0",
-    "firebase-functions": "7.4.0",
-    "postgres": "3.4.9"
+    "firebase-functions": "7.4.1",
+    "postgres": "4.3.0"
   },
   "overrides": {
     "gaxios": {
