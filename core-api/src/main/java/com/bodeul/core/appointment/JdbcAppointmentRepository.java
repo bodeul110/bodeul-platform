@@ -40,6 +40,7 @@ class JdbcAppointmentRepository implements AppointmentRepository {
                 hospital_latitude,
                 hospital_longitude,
                 appointment_at,
+                %s as hospital_appointment_at,
                 meeting_place,
                 special_notes,
                 patient_condition_summary,
@@ -65,6 +66,26 @@ class JdbcAppointmentRepository implements AppointmentRepository {
     private static final String RETURNING_COLUMNS = SELECT_COLUMNS.substring(
             SELECT_COLUMNS.indexOf("select") + "select".length(),
             SELECT_COLUMNS.lastIndexOf("from bodeul.appointment_requests"));
+
+    // 서버는 dev 병합 시 먼저 배포될 수 있다. V30 적용 전에는 종전 요청과 조회만 허용한다.
+    @Override
+    public boolean hasHospitalTime() {
+        return Boolean.TRUE.equals(jdbcTemplate.getJdbcTemplate().queryForObject("""
+                select exists (select from pg_catalog.pg_attribute
+                    where attrelid = 'bodeul.appointment_requests'::regclass
+                      and attname = 'hospital_appointment_at' and not attisdropped)
+                """, Boolean.class));
+    }
+
+    private String selectColumns() {
+        return SELECT_COLUMNS.formatted(hasHospitalTime() ? "hospital_appointment_at" : "null::timestamptz");
+    }
+
+    private boolean checkSchedule(AppointmentMutation mutation) {
+        boolean present = hasHospitalTime();
+        if (!present && mutation.hospitalAppointmentAt() != null) throw AppointmentException.scheduleUnavailable();
+        return present;
+    }
 
     private static final RowMapper<AppointmentRecord> ROW_MAPPER =
             (resultSet, rowNumber) -> mapAppointment(resultSet);
@@ -97,7 +118,7 @@ class JdbcAppointmentRepository implements AppointmentRepository {
             default -> throw new IllegalArgumentException("지원하지 않는 예약 조회 역할입니다.");
         };
         return jdbcTemplate.query(
-                SELECT_COLUMNS
+                selectColumns()
                         + "where " + participantColumn + " = :userId "
                         + "order by appointment_at desc, created_at desc limit 100",
                 new MapSqlParameterSource("userId", userId),
@@ -107,7 +128,7 @@ class JdbcAppointmentRepository implements AppointmentRepository {
     @Override
     public Optional<AppointmentRecord> findById(UUID appointmentId) {
         return queryOne(
-                SELECT_COLUMNS + "where id = :appointmentId limit 1",
+                selectColumns() + "where id = :appointmentId limit 1",
                 new MapSqlParameterSource("appointmentId", appointmentId));
     }
 
@@ -116,7 +137,7 @@ class JdbcAppointmentRepository implements AppointmentRepository {
             UUID requesterUserId,
             UUID clientRequestId) {
         return queryOne(
-                SELECT_COLUMNS
+                selectColumns()
                         + "where requester_user_id = :requesterUserId "
                         + "and client_request_id = :clientRequestId limit 1",
                 new MapSqlParameterSource()
@@ -161,6 +182,7 @@ class JdbcAppointmentRepository implements AppointmentRepository {
             AppointmentMutation mutation,
             String publicCode,
             String createRequestFingerprint) {
+        boolean schedule = checkSchedule(mutation);
         String sql = """
                 insert into bodeul.appointment_requests (
                     client_request_id,
@@ -183,6 +205,7 @@ class JdbcAppointmentRepository implements AppointmentRepository {
                     hospital_latitude,
                     hospital_longitude,
                     appointment_at,
+                    %s
                     appointment_at_epoch_millis,
                     appointment_date_key,
                     meeting_place,
@@ -226,6 +249,7 @@ class JdbcAppointmentRepository implements AppointmentRepository {
                     :hospitalLatitude,
                     :hospitalLongitude,
                     :appointmentAt,
+                    %s
                     :appointmentAtEpochMillis,
                     :appointmentDateKey,
                     :meetingPlace,
@@ -251,7 +275,8 @@ class JdbcAppointmentRepository implements AppointmentRepository {
                 )
                 on conflict do nothing
                 returning
-                """ + RETURNING_COLUMNS;
+                """.formatted(schedule ? "hospital_appointment_at," : "", schedule ? ":hospitalAppointmentAt," : "")
+                + RETURNING_COLUMNS.formatted(schedule ? "hospital_appointment_at" : "null::timestamptz");
         return queryOne(
                 sql,
                 parameters(mutation)
@@ -264,6 +289,7 @@ class JdbcAppointmentRepository implements AppointmentRepository {
             UUID appointmentId,
             long expectedVersion,
             AppointmentMutation mutation) {
+        boolean schedule = checkSchedule(mutation);
         String sql = """
                 update bodeul.appointment_requests
                 set patient_user_id = :patientUserId,
@@ -279,6 +305,7 @@ class JdbcAppointmentRepository implements AppointmentRepository {
                     hospital_latitude = :hospitalLatitude,
                     hospital_longitude = :hospitalLongitude,
                     appointment_at = :appointmentAt,
+                    %s
                     appointment_at_epoch_millis = :appointmentAtEpochMillis,
                     appointment_date_key = :appointmentDateKey,
                     meeting_place = :meetingPlace,
@@ -316,7 +343,9 @@ class JdbcAppointmentRepository implements AppointmentRepository {
                   and status = 'REQUESTED'
                   and version = :expectedVersion
                 returning
-                """ + RETURNING_COLUMNS;
+                """.formatted(schedule
+                        ? "hospital_appointment_at = coalesce(:hospitalAppointmentAt, hospital_appointment_at)," : "")
+                + RETURNING_COLUMNS.formatted(schedule ? "hospital_appointment_at" : "null::timestamptz");
         MapSqlParameterSource parameters = parameters(mutation)
                 .addValue("appointmentId", appointmentId)
                 .addValue("expectedVersion", expectedVersion);
@@ -492,6 +521,8 @@ class JdbcAppointmentRepository implements AppointmentRepository {
                 .addValue("hospitalLatitude", mutation.hospitalLatitude())
                 .addValue("hospitalLongitude", mutation.hospitalLongitude())
                 .addValue("appointmentAt", Timestamp.from(mutation.appointmentAt()))
+                .addValue("hospitalAppointmentAt", mutation.hospitalAppointmentAt() == null
+                        ? null : Timestamp.from(mutation.hospitalAppointmentAt()))
                 .addValue("appointmentAtEpochMillis", mutation.appointmentAtEpochMillis())
                 .addValue("appointmentDateKey", mutation.appointmentDateKey())
                 .addValue("meetingPlace", mutation.meetingPlace())
@@ -545,6 +576,7 @@ class JdbcAppointmentRepository implements AppointmentRepository {
                 resultSet.getDouble("hospital_latitude"),
                 resultSet.getDouble("hospital_longitude"),
                 resultSet.getTimestamp("appointment_at").toInstant(),
+                nullableInstant(resultSet, "hospital_appointment_at"),
                 resultSet.getString("meeting_place"),
                 resultSet.getString("special_notes"),
                 resultSet.getString("patient_condition_summary"),

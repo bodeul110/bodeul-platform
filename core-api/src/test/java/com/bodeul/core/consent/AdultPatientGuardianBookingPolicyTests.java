@@ -388,7 +388,7 @@ class AdultPatientGuardianBookingPolicyTests {
         return AppointmentCreateFingerprint.from(new AppointmentCreateFingerprint.CreateRequest(
                 GUARDIAN, AppUserRole.GUARDIAN, REQUEST,
                 "대상 환자", "01000000000", null, health, medication,
-                hospital, "내과", 37.5, 127.0, appointmentAt,
+                hospital, "내과", 37.5, 127.0, appointmentAt, null,
                 "병원 입구", "주의 사항", mobility, "ROUND_TRIP", "ANY", "BANK_TRANSFER", null));
     }
 

@@ -222,6 +222,7 @@ class DefaultAppointmentPaymentServiceTests {
                 37.5,
                 127.0,
                 Instant.parse("2026-12-20T01:30:00Z"),
+                null,
                 "본관",
                 "",
                 "",

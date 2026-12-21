@@ -211,7 +211,7 @@ class DefaultAppointmentServiceTests {
                         "guardian@example.com", legacyDraft.patientConditionSummary(),
                         legacyDraft.medicationSummary(), legacyDraft.hospitalName(), legacyDraft.departmentName(),
                         legacyDraft.hospitalLatitude(), legacyDraft.hospitalLongitude(),
-                        Instant.parse("2026-12-20T01:30:00Z"), legacyDraft.meetingPlace(),
+                        Instant.parse("2026-12-20T01:30:00Z"), null, legacyDraft.meetingPlace(),
                         legacyDraft.specialNotes(), "WHEELCHAIR", "ROUND_TRIP", "ANY", "CARD", "FAMILY")));
 
         var retried = service.createAppointment(patient(),
@@ -693,6 +693,7 @@ class DefaultAppointmentServiceTests {
                 37.5796,
                 126.9990,
                 "2026-12-20 10:30",
+                null,
                 "본관 1층",
                 "",
                 "WALKING_AID",
@@ -791,6 +792,7 @@ class DefaultAppointmentServiceTests {
                 37.5796,
                 126.9990,
                 "2026-07-17 10:30",
+                null,
                 "본관 1층",
                 "",
                 "INDEPENDENT",
@@ -989,7 +991,46 @@ class DefaultAppointmentServiceTests {
         return new AppUserRepository.AppUser(MANAGER_ID, "manager-firebase-uid", AppUserRole.MANAGER);
     }
 
+    @Test
+    void scheduleKeepsLegacyTimeAndValidatesHospitalTimeInSeoul() {
+        assertThat(service.createAppointment(patient(), confirmedCreate(UUID.randomUUID(), draft()))
+                .hospitalAppointmentAt()).isNull();
+        String meeting = "2026-12-20 23:55";
+        for (String invalid : List.of("", "2026-12-20 23:50", "2026-12-21 00:00", "2026-12-20 24:00")) {
+            assertThatThrownBy(() -> service.createAppointment(patient(),
+                    confirmedCreate(UUID.randomUUID(), scheduledDraft(meeting, invalid))))
+                    .isInstanceOfSatisfying(AppointmentException.class, error -> assertThat(error.status().value()).isEqualTo(400));
+        }
+        var atMeeting = service.createAppointment(patient(),
+                confirmedCreate(UUID.randomUUID(), scheduledDraft(meeting, meeting)));
+        assertThat(atMeeting.hospitalAppointmentAt()).isEqualTo(meeting);
+        assertThat(atMeeting.appointmentAt()).isEqualTo(meeting);
+    }
+
+    @Test
+    void hospitalTimeIsPartOfCreateReplayAndCannotBeLeftBehindWhenMoving() {
+        UUID request = UUID.randomUUID();
+        var first = confirmedCreate(request, scheduledDraft("2026-12-20 10:30", "2026-12-20 11:05"));
+        var created = service.createAppointment(patient(), first);
+        assertThat(service.createAppointment(patient(), first)).isEqualTo(created);
+        assertThatThrownBy(() -> service.createAppointment(patient(),
+                confirmedCreate(request, scheduledDraft("2026-12-20 10:30", "2026-12-20 11:10"))))
+                .isInstanceOf(AppointmentException.class);
+        assertThatThrownBy(() -> service.updateAppointment(patient(), created.id(),
+                new AppointmentService.UpdateAppointmentCommand(created.version(), scheduledDraft("2026-12-20 10:40", null))))
+                .isInstanceOf(AppointmentException.class).hasMessageContaining("병원 예약 시간");
+        var changed = service.updateAppointment(patient(), created.id(),
+                new AppointmentService.UpdateAppointmentCommand(created.version(),
+                        scheduledDraft("2026-12-20 10:40", "2026-12-20 11:15")));
+        assertThat(changed.appointmentAt()).isEqualTo("2026-12-20 10:40");
+        assertThat(changed.hospitalAppointmentAt()).isEqualTo("2026-12-20 11:15");
+    }
+
     private AppointmentService.AppointmentDraft draft() {
+        return scheduledDraft("2026-12-20 10:30", null);
+    }
+
+    private AppointmentService.AppointmentDraft scheduledDraft(String meeting, String hospital) {
         return new AppointmentService.AppointmentDraft(
                 "입력된 보호자",
                 "01098765432",
@@ -1000,7 +1041,8 @@ class DefaultAppointmentServiceTests {
                 "내과",
                 37.5796,
                 126.9990,
-                "2026-12-20 10:30",
+                meeting,
+                hospital,
                 "본관 1층",
                 "진료 20분 전 도착",
                 "WHEELCHAIR",
@@ -1016,7 +1058,7 @@ class DefaultAppointmentServiceTests {
                 source.linkedParticipantName(), source.linkedParticipantPhone(), source.linkedParticipantEmail(),
                 source.patientConditionSummary(), source.medicationSummary(), source.hospitalName(),
                 source.departmentName(), source.hospitalLatitude(), source.hospitalLongitude(),
-                source.appointmentAt(), source.meetingPlace(), source.specialNotes(), mobility, trip,
+                source.appointmentAt(), source.hospitalAppointmentAt(), source.meetingPlace(), source.specialNotes(), mobility, trip,
                 source.managerGenderPreferenceCode(), source.paymentMethodCode(), coupon);
     }
 
@@ -1033,6 +1075,7 @@ class DefaultAppointmentServiceTests {
                 source.hospitalLatitude(),
                 source.hospitalLongitude(),
                 source.appointmentAt(),
+                source.hospitalAppointmentAt(),
                 source.meetingPlace(),
                 source.specialNotes(),
                 source.mobilitySupportCode(),
@@ -1055,6 +1098,7 @@ class DefaultAppointmentServiceTests {
                 source.hospitalLatitude(),
                 source.hospitalLongitude(),
                 source.appointmentAt(),
+                source.hospitalAppointmentAt(),
                 meetingPlace,
                 source.specialNotes(),
                 source.mobilitySupportCode(),
@@ -1080,6 +1124,7 @@ class DefaultAppointmentServiceTests {
                 source.hospitalLatitude(),
                 source.hospitalLongitude(),
                 source.appointmentAt(),
+                source.hospitalAppointmentAt(),
                 source.meetingPlace(),
                 source.specialNotes(),
                 source.mobilitySupportCode(),
@@ -1117,6 +1162,7 @@ class DefaultAppointmentServiceTests {
                 37.5796,
                 126.9990,
                 Instant.parse("2026-12-20T01:30:00Z"),
+                null,
                 "본관 1층",
                 "진료 20분 전 도착",
                 "휠체어 이동 지원 필요",
@@ -1169,6 +1215,9 @@ class DefaultAppointmentServiceTests {
         public Optional<String> findCreateRequestFingerprint(UUID appointmentId) {
             return Optional.ofNullable(createRequestFingerprints.get(appointmentId));
         }
+
+        @Override
+        public boolean hasHospitalTime() { return true; }
 
         @Override
         public boolean hasCareEnded(UUID appointmentId) {
@@ -1240,6 +1289,7 @@ class DefaultAppointmentServiceTests {
                     appointment.hospitalLatitude(),
                     appointment.hospitalLongitude(),
                     appointment.appointmentAt(),
+                    appointment.hospitalAppointmentAt(),
                     appointment.meetingPlace(),
                     appointment.specialNotes(),
                     appointment.patientConditionSummary(),
@@ -1348,6 +1398,7 @@ class DefaultAppointmentServiceTests {
                     mutation.hospitalLatitude(),
                     mutation.hospitalLongitude(),
                     mutation.appointmentAt(),
+                    mutation.hospitalAppointmentAt(),
                     mutation.meetingPlace(),
                     mutation.specialNotes(),
                     mutation.patientConditionSummary(),

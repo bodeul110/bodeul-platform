@@ -35,6 +35,14 @@ class GuardianBookingController {
         this.drafts = drafts;
     }
 
+    @PostMapping("/drafts/with-hospital-time")
+    ResponseEntity<GuardianBookingDraftRepository.DraftSummary> submitScheduledDraft(
+            @AuthenticationPrincipal AppUser actor, @RequestBody SubmitDraftRequest request) {
+        AppointmentController.requireHospitalTime(request.appointment() == null
+                ? null : request.appointment().hospitalAppointmentAt());
+        return submitDraft(actor, request);
+    }
+
     @PostMapping("/drafts")
     ResponseEntity<GuardianBookingDraftRepository.DraftSummary> submitDraft(@AuthenticationPrincipal AppUser actor,
             @RequestBody SubmitDraftRequest request) {

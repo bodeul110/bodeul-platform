@@ -122,6 +122,75 @@ class GuardianBookingTransactionPostgresTests {
     }
 
     @Test
+    void guardianApprovalAndReceiptPreserveBothTimesAndRejectAChangedHospitalTime() {
+        Instant meeting = Instant.now().plus(Duration.ofDays(2)).truncatedTo(java.time.temporal.ChronoUnit.DAYS);
+        var requestId = command.clientRequestId();
+        command = new AppointmentService.CreateAppointmentCommand(requestId,
+                GuardianBookingTestFixtures.draft(meeting, meeting.plusSeconds(1200), "검증 병원", "ON_SITE"),
+                command.pricePolicyVersion(), command.expectedFinalPrice());
+        drafts.submit(GUARDIAN, PATIENT.id(), command);
+        var approved = drafts.get(PATIENT, GUARDIAN.id(), requestId).appointment().draft();
+        assertThat(approved.hospitalAppointmentAt()).isEqualTo(command.draft().hospitalAppointmentAt());
+        var grant = drafts.grant(PATIENT, GUARDIAN.id(), requestId, 0, true);
+        command = new AppointmentService.CreateAppointmentCommand(requestId,
+                GuardianBookingTestFixtures.draft(meeting, meeting.plusSeconds(1500), "검증 병원", "ON_SITE"),
+                command.pricePolicyVersion(), command.expectedFinalPrice());
+        assertThatThrownBy(() -> create(grant)).isInstanceOf(GuardianBookingException.class);
+        assertThat(bookingCount()).isZero();
+        var receipt = drafts.create(GUARDIAN, GUARDIAN.id(), requestId, grant.grantId(), grant.version());
+        var view = appointments.getAppointment(PATIENT, receipt.appointmentId());
+        assertThat(view.appointmentAt()).isEqualTo(approved.appointmentAt());
+        assertThat(view.hospitalAppointmentAt()).isEqualTo(approved.hospitalAppointmentAt());
+    }
+
+    @Test
+    void twoTimesSurviveLegacyUpdatesAndRollbackCannotDiscardThem() throws java.io.IOException {
+        Instant meeting = Instant.now().plus(Duration.ofDays(2)).truncatedTo(java.time.temporal.ChronoUnit.DAYS);
+        String rollback = java.nio.file.Files.readString(java.nio.file.Path.of(
+                "db/rollback/V30__remove_hospital_appointment_time.sql"));
+        String migration = java.nio.file.Files.readString(java.nio.file.Path.of(
+                "src/main/resources/db/migration/V30__add_hospital_appointment_time.sql"));
+        var input = new AppointmentService.CreateAppointmentCommand(UUID.randomUUID(),
+                GuardianBookingTestFixtures.draft(meeting, meeting.plusSeconds(1200), "검증 병원", "ON_SITE"),
+                command.pricePolicyVersion(), command.expectedFinalPrice());
+        var legacy = GuardianBookingTestFixtures.command(UUID.randomUUID(), meeting);
+        var created = appointments.createAppointment(PATIENT, input);
+        var preserved = appointments.updateAppointment(PATIENT, created.id(),
+                new AppointmentService.UpdateAppointmentCommand(created.version(), legacy.draft()));
+        assertThat(preserved.hospitalAppointmentAt()).isEqualTo(input.draft().hospitalAppointmentAt());
+        var changed = appointments.updateAppointment(PATIENT, created.id(),
+                new AppointmentService.UpdateAppointmentCommand(preserved.version(),
+                        GuardianBookingTestFixtures.draft(meeting.plusSeconds(600), meeting.plusSeconds(2400),
+                                "검증 병원", "ON_SITE")));
+        assertThat(changed.appointmentAt()).endsWith("09:10");
+        assertThat(appointments.getAppointment(PATIENT, created.id()).hospitalAppointmentAt()).endsWith("09:40");
+        assertThatThrownBy(() -> owner.execute(rollback))
+                .hasStackTraceContaining("병원 예약 시각이 저장된 예약");
+        assertThatThrownBy(() -> owner.update("""
+                update bodeul.appointment_requests set hospital_appointment_at = appointment_at - interval '1 minute'
+                where id = ?
+                """, created.id())).hasStackTraceContaining("ck_appointment_hospital_time");
+        clearFixtures();
+        var old = appointments.createAppointment(PATIENT, legacy);
+        owner.execute(rollback);
+        try {
+            assertThat(appointments.getAppointment(PATIENT, old.id()).hospitalAppointmentAt()).isNull();
+            assertThatThrownBy(() -> drafts.submit(GUARDIAN, PATIENT.id(), input))
+                    .isInstanceOfSatisfying(AppointmentException.class,
+                            error -> assertThat(error.error()).isEqualTo("appointment_schedule_unavailable"));
+            assertThat(drafts.list(PATIENT)).isEmpty();
+            assertThatThrownBy(() -> appointments.createAppointment(PATIENT, input))
+                    .isInstanceOfSatisfying(AppointmentException.class,
+                            error -> assertThat(error.error()).isEqualTo("appointment_schedule_unavailable"));
+            assertThat(appointments.createAppointment(PATIENT, GuardianBookingTestFixtures.command(
+                    UUID.randomUUID(), meeting)).hospitalAppointmentAt()).isNull();
+        } finally {
+            owner.execute(migration);
+        }
+        assertThat(appointments.getAppointment(PATIENT, old.id()).hospitalAppointmentAt()).isNull();
+    }
+
+    @Test
     void approvalAndCreationUseRealRuntimePrivilegesWithoutSharingAccess() {
         ApprovalView grant = grant();
         var receipt = create(grant);
@@ -528,7 +597,7 @@ class GuardianBookingTransactionPostgresTests {
         owner.update("delete from bodeul.guardian_booking_drafts where patient_user_id = ?", PATIENT.id());
         owner.update("delete from bodeul.guardian_booking_approval_events where patient_user_id = ?", PATIENT.id());
         owner.update("delete from bodeul.guardian_booking_approvals where patient_user_id = ?", PATIENT.id());
-        owner.update("delete from bodeul.appointment_requests where requester_user_id = ?", GUARDIAN.id());
+        owner.update("delete from bodeul.appointment_requests where requester_user_id in (?, ?)", GUARDIAN.id(), PATIENT.id());
     }
     private void await(CountDownLatch latch) {
         try {

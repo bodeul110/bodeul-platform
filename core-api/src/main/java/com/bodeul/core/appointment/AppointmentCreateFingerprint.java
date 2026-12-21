@@ -33,6 +33,10 @@ public final class AppointmentCreateFingerprint {
         add(digest, Double.toHexString(request.hospitalLatitude()));
         add(digest, Double.toHexString(request.hospitalLongitude()));
         add(digest, request.appointmentAt());
+        // 과거 요청은 비교값을 그대로 유지하고, 병원 시각도 지정한 경우에만 승인 대상에 포함한다.
+        if (request.hospitalAppointmentAt() != null) {
+            add(digest, request.hospitalAppointmentAt());
+        }
         add(digest, request.meetingPlace());
         add(digest, request.specialNotes());
         add(digest, request.mobilitySupportCode());
@@ -89,6 +93,7 @@ public final class AppointmentCreateFingerprint {
             double hospitalLatitude,
             double hospitalLongitude,
             Instant appointmentAt,
+            Instant hospitalAppointmentAt,
             String meetingPlace,
             String specialNotes,
             String mobilitySupportCode,

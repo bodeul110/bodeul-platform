@@ -45,6 +45,19 @@ class AppointmentController {
         return noStore(appointmentService.getAppointment(appUser, appointmentId));
     }
 
+    // 구형 서버가 두 번째 시각을 무시한 채 접수하지 않도록 새 앱은 별도 경로를 사용한다.
+    @PostMapping("/price-confirmed/with-hospital-time")
+    ResponseEntity<AppointmentService.AppointmentView> createScheduled(
+            @AuthenticationPrincipal AppUserRepository.AppUser appUser,
+            @RequestBody CreateAppointmentRequest request) {
+        requireHospitalTime(request.hospitalAppointmentAt());
+        return createAppointment(appUser, request);
+    }
+
+    static void requireHospitalTime(String value) {
+        if (value == null || value.isBlank()) throw AppointmentException.invalidRequest("병원 예약 시간이 필요합니다.");
+    }
+
     @PostMapping({"", "/price-confirmed"})
     ResponseEntity<AppointmentService.AppointmentView> createAppointment(
             @AuthenticationPrincipal AppUserRepository.AppUser appUser,
@@ -59,6 +72,15 @@ class AppointmentController {
         return ResponseEntity.created(URI.create("/api/appointments/" + created.id()))
                 .cacheControl(CacheControl.noStore())
                 .body(created);
+    }
+
+    @PutMapping("/{appointmentId}/with-hospital-time")
+    ResponseEntity<AppointmentService.AppointmentView> updateScheduled(
+            @AuthenticationPrincipal AppUserRepository.AppUser appUser,
+            @PathVariable UUID appointmentId,
+            @RequestBody UpdateAppointmentRequest request) {
+        requireHospitalTime(request.hospitalAppointmentAt());
+        return updateAppointment(appUser, appointmentId, request);
     }
 
     @PutMapping("/{appointmentId}")
@@ -127,6 +149,7 @@ class AppointmentController {
             double hospitalLatitude,
             double hospitalLongitude,
             String appointmentAt,
+            String hospitalAppointmentAt,
             String meetingPlace,
             String specialNotes,
             String mobilitySupportCode,
@@ -157,6 +180,7 @@ class AppointmentController {
                     hospitalLatitude,
                     hospitalLongitude,
                     appointmentAt,
+                    hospitalAppointmentAt,
                     meetingPlace,
                     specialNotes,
                     mobilitySupportCode,
@@ -179,6 +203,7 @@ class AppointmentController {
             double hospitalLatitude,
             double hospitalLongitude,
             String appointmentAt,
+            String hospitalAppointmentAt,
             String meetingPlace,
             String specialNotes,
             String mobilitySupportCode,
@@ -199,6 +224,7 @@ class AppointmentController {
                     hospitalLatitude,
                     hospitalLongitude,
                     appointmentAt,
+                    hospitalAppointmentAt,
                     meetingPlace,
                     specialNotes,
                     mobilitySupportCode,
