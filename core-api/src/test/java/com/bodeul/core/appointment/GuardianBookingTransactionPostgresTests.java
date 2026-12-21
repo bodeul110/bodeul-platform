@@ -29,6 +29,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.env.MapPropertySource;
@@ -556,9 +557,179 @@ class GuardianBookingTransactionPostgresTests {
                 "ANY", "BANK_TRANSFER", coupon);
     }
 
+    @Test
+    void directMatchingRequiresEligibilityAndKeepsAuditAndPaymentBoundaries() throws Exception {
+        command = new AppointmentService.CreateAppointmentCommand(command.clientRequestId(),
+                GuardianBookingTestFixtures.draft(Instant.now().plus(Duration.ofDays(2)), "검증 병원", "BANK_TRANSFER"),
+                command.pricePolicyVersion(), command.expectedFinalPrice());
+        var core = context.getBean(JdbcTemplate.class);
+        var admin = new JdbcTemplate(dataSource("bodeul_admin_runtime"));
+        UUID id = create(grant()).appointmentId();
+        try (var fixture = new GuardianBookingAssignmentFixture(owner, core, admin, id)) {
+            fixture.prepareAndConfirm(PATIENT.id(), command.expectedFinalPrice());
+            assertThat(fixture.offered(fixture.first)).isFalse();
+            fixture.allowDirectMatching();
+            fixture.verifyDirectAccess(PATIENT.id());
+            var repository = new ManagerMatchRepository(core);
+            var offer = repository.list(fixture.first).stream().filter(it -> it.id().equals(id)).findFirst().orElseThrow();
+            assertThat(offer.hospitalName()).isEqualTo("검증 병원");
+            assertThat(offer.hospitalAppointmentAt()).isNull();
+            assertThat(offer.appointmentAt()).isEqualTo(command.draft().appointmentAt());
+            assertThat(offer.version()).isOne();
+            String payment = fixture.paymentHistory();
+            UUID session = repository.claim(id, fixture.first, 1);
+            assertThat(repository.claim(id, fixture.first, 1)).isEqualTo(session);
+            assertThatThrownBy(() -> repository.claim(id, fixture.second, 1))
+                    .isInstanceOfSatisfying(AppointmentException.class, e -> assertThat(e.error()).isEqualTo("match_taken"));
+            String rollback = java.nio.file.Files.readString(java.nio.file.Path.of(
+                    "db/rollback/V32__remove_manager_direct_matching.sql"));
+            assertThatThrownBy(() -> owner.execute(rollback)).hasStackTraceContaining("매니저 직접 매칭 이력");
+            assertThat(fixture.paymentHistory()).isEqualTo(payment);
+            fixture.assertOnlyAssignment(fixture.first, session, command.expectedFinalPrice(), true);
+        }
+    }
+
     @ParameterizedTest
-    @ValueSource(booleans = {false, true})
-    void competingAdminAssignmentsKeepOneConfirmedPaymentAndSession(boolean rollbackFirst) throws Exception {
+    @ValueSource(strings = {"past", "canceled", "gender", "applicant", "card-unpaid"})
+    void cannotClaimAfterAnOfferStopsBeingEligible(String reason) {
+        var core = context.getBean(JdbcTemplate.class);
+        var admin = new JdbcTemplate(dataSource("bodeul_admin_runtime"));
+        UUID id = appointments.createAppointment(PATIENT, GuardianBookingTestFixtures.command(
+                UUID.randomUUID(), Instant.now().plus(Duration.ofDays(2)))).id();
+        try (var fixture = new GuardianBookingAssignmentFixture(owner, core, admin, id)) {
+            fixture.createActors();
+            fixture.allowDirectMatching();
+            assertThat(fixture.offered(fixture.first)).isTrue();
+            switch (reason) {
+                case "past" -> owner.update("update bodeul.appointment_requests set appointment_at = now() where id = ?", id);
+                case "canceled" -> owner.update("update bodeul.appointment_requests set status = 'CANCELED' where id = ?", id);
+                case "gender" -> owner.update("""
+                        update bodeul.appointment_requests set manager_gender_preference_code = 'FEMALE' where id = ?
+                        """, id);
+                case "applicant" -> owner.update("""
+                        update bodeul.appointment_requests set requester_user_id = ? where id = ?
+                        """, fixture.first, id);
+                case "card-unpaid" -> owner.update("""
+                        update bodeul.appointment_requests set payment_method_code = 'CARD' where id = ?
+                        """, id);
+                default -> throw new IllegalArgumentException(reason);
+            }
+            assertThat(fixture.offered(fixture.first)).isFalse();
+            GuardianBookingAssignmentFixture.assertState("P0002", () -> fixture.claim(fixture.first, 0));
+            assertThat(core.queryForObject("""
+                    select count(*) from bodeul.companion_sessions where appointment_request_id = ?
+                    """, Integer.class, id)).isZero();
+        }
+    }
+
+    @Test
+    void hospitalTimeExtendsTheScheduleAndUsesTheSameLocalTimeAsTheBooking() {
+        var core = context.getBean(JdbcTemplate.class);
+        var admin = new JdbcTemplate(dataSource("bodeul_admin_runtime"));
+        var zone = java.time.ZoneId.of("Asia/Seoul");
+        var start = java.time.LocalDate.now(zone).plusDays(3).atTime(9, 35).atZone(zone).toInstant();
+        var draft = GuardianBookingTestFixtures.draft(start, start.plus(Duration.ofHours(3)), "검증 병원", "ON_SITE");
+        UUID id = appointments.createAppointment(PATIENT, new AppointmentService.CreateAppointmentCommand(
+                UUID.randomUUID(), draft, command.pricePolicyVersion(), command.expectedFinalPrice())).id();
+        UUID overlapping = appointments.createAppointment(PATIENT, GuardianBookingTestFixtures.command(
+                UUID.randomUUID(), start.plus(Duration.ofMinutes(150)))).id();
+        try (var first = new GuardianBookingAssignmentFixture(owner, core, admin, id);
+             var next = new GuardianBookingAssignmentFixture(owner, core, admin, overlapping)) {
+            first.createActors();
+            first.allowDirectMatching();
+            var offer = new ManagerMatchRepository(core).list(first.first).stream()
+                    .filter(row -> row.id().equals(id)).findFirst().orElseThrow();
+            assertThat(offer.hospitalAppointmentAt()).isEqualTo(draft.hospitalAppointmentAt());
+            first.claim(first.first, 0);
+            assertThat(next.offered(first.first)).isFalse();
+            GuardianBookingAssignmentFixture.assertState("P0002", () -> next.claim(first.first, 0));
+            assertThat(next.offered(first.second)).isTrue();
+        }
+    }
+
+    @Test
+    void concurrentOverlappingOffersForOneManagerCannotBothSucceed() throws Exception {
+        var core = context.getBean(JdbcTemplate.class);
+        var admin = new JdbcTemplate(dataSource("bodeul_admin_runtime"));
+        var start = Instant.now().plus(Duration.ofDays(3));
+        var firstId = appointments.createAppointment(PATIENT, GuardianBookingTestFixtures.command(
+                UUID.randomUUID(), start)).id();
+        var nextId = appointments.createAppointment(PATIENT, GuardianBookingTestFixtures.command(
+                UUID.randomUUID(), start.plus(Duration.ofMinutes(45)))).id();
+        var locked = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        try (var first = new GuardianBookingAssignmentFixture(owner, core, admin, firstId);
+             var next = new GuardianBookingAssignmentFixture(owner, core, admin, nextId);
+             var executor = Executors.newFixedThreadPool(2)) {
+            first.createActors();
+            first.allowDirectMatching();
+            var manager = new AppUser(first.first, first.first.toString(), AppUserRole.MANAGER);
+            var other = new AppUser(first.second, first.second.toString(), AppUserRole.MANAGER);
+            assertThatThrownBy(() -> appointments.getAppointment(manager, firstId)).isInstanceOf(AppointmentException.class);
+            assertThat(next.offered(manager.id())).isTrue();
+            var winning = executor.submit(() -> transaction.execute(tx -> {
+                UUID result = first.claim(manager.id(), 0);
+                locked.countDown();
+                await(release);
+                return result;
+            }));
+            await(locked);
+            var overlapping = executor.submit(() -> next.claim(manager.id(), 0));
+            try {
+                awaitBlockedWriter();
+            } finally {
+                release.countDown();
+            }
+            assertThat(winning.get(15, TimeUnit.SECONDS)).isNotNull();
+            GuardianBookingAssignmentFixture.assertState("P0002", () -> overlapping.get(15, TimeUnit.SECONDS));
+            assertThat(next.offered(manager.id())).isFalse();
+            assertThat(next.offered(other.id())).isTrue();
+            assertThat(appointments.getAppointment(manager, firstId).patientName()).isEqualTo("테스트 환자");
+            assertThatThrownBy(() -> appointments.getAppointment(other, firstId)).isInstanceOf(AppointmentException.class);
+            assertThat(appointments.getAppointment(PATIENT, firstId).managerUserId()).isEqualTo(manager.id());
+        }
+    }
+
+    @Test
+    void directMatchingRollbackRestoresOriginalAdminGuardAndCanBeReapplied() throws Exception {
+        String rollback = java.nio.file.Files.readString(java.nio.file.Path.of(
+                "db/rollback/V32__remove_manager_direct_matching.sql"));
+        String migration = java.nio.file.Files.readString(java.nio.file.Path.of(
+                "src/main/resources/db/migration/V32__enable_manager_direct_matching.sql"));
+        command = new AppointmentService.CreateAppointmentCommand(command.clientRequestId(),
+                GuardianBookingTestFixtures.draft(Instant.now().plus(Duration.ofDays(2)), "검증 병원", "BANK_TRANSFER"),
+                command.pricePolicyVersion(), command.expectedFinalPrice());
+        try (var fixture = new GuardianBookingAssignmentFixture(owner, context.getBean(JdbcTemplate.class),
+                new JdbcTemplate(dataSource("bodeul_admin_runtime")), create(grant()).appointmentId())) {
+            UUID session;
+            String payment;
+            owner.execute(rollback);
+            try {
+                assertThat(owner.queryForObject("""
+                        select to_regprocedure('bodeul.manager_match_offers(uuid)') is null
+                            and to_regprocedure('bodeul.claim_manager_match(uuid,uuid,bigint)') is null
+                            and exists (select 1 from pg_trigger where tgname = 'companion_assignment_admin_role_guard'
+                                and tgqual is null)
+                            and exists (select 1 from pg_attribute where attname = 'actor_admin_user_id'
+                                and attrelid = 'bodeul.companion_session_assignment_audits'::regclass and attnotnull)
+                        """, Boolean.class)).isTrue();
+                // 기존 관리자 경로가 남긴 세션·감사·입금 기록도 V32 재적용 후 그대로여야 한다.
+                fixture.prepareAndConfirm(PATIENT.id(), command.expectedFinalPrice());
+                session = fixture.assign(fixture.first);
+                payment = fixture.paymentHistory();
+            } finally {
+                owner.execute(migration);
+            }
+            fixture.assertOnlyAssignment(fixture.first, session, command.expectedFinalPrice());
+            assertThat(fixture.paymentHistory()).isEqualTo(payment);
+        }
+    }
+
+    @ParameterizedTest(name = "첫 직접 매칭={0}, 둘째 직접 매칭={1}, 첫 요청 롤백={2}")
+    @CsvSource({"false,false,false", "false,false,true", "false,true,false", "false,true,true",
+            "true,false,false", "true,false,true", "true,true,false", "true,true,true"})
+    void competingAssignmentsKeepOneConfirmedPaymentAndSession(
+            boolean firstDirect, boolean secondDirect, boolean rollbackFirst) throws Exception {
         command = new AppointmentService.CreateAppointmentCommand(command.clientRequestId(),
                 GuardianBookingTestFixtures.draft(Instant.now().plus(Duration.ofDays(2)), "검증 병원", "BANK_TRANSFER"),
                 command.pricePolicyVersion(), command.expectedFinalPrice());
@@ -570,16 +741,22 @@ class GuardianBookingTransactionPostgresTests {
         try (var fixture = new GuardianBookingAssignmentFixture(owner, core, new JdbcTemplate(admin),
                 create(grant()).appointmentId());
              var executor = Executors.newFixedThreadPool(2)) {
+            if (firstDirect || secondDirect) fixture.allowDirectMatching();
             fixture.prepareAndConfirm(PATIENT.id(), command.expectedFinalPrice());
-            var first = executor.submit(() -> adminTx.execute(status -> {
-                UUID id = fixture.assign(fixture.first);
+            if (firstDirect || secondDirect) {
+                assertThat(fixture.offered(fixture.first)).isTrue();
+                assertThat(fixture.offered(fixture.second)).isTrue();
+            }
+            var first = executor.submit(() -> (firstDirect ? transaction : adminTx).execute(status -> {
+                UUID id = firstDirect ? fixture.claim(fixture.first, 1) : fixture.assign(fixture.first);
                 locked.countDown();
                 await(release);
                 if (rollbackFirst) status.setRollbackOnly();
                 return id;
             }));
             await(locked);
-            var second = executor.submit(() -> fixture.assign(fixture.second));
+            var second = executor.submit(() ->
+                    secondDirect ? fixture.claim(fixture.second, 1) : fixture.assign(fixture.second));
             try {
                 // 첫 배정의 커밋/롤백 전에 두 번째 요청이 실제 행 잠금까지 도달해야 한다.
                 awaitBlockedWriter();
@@ -590,11 +767,15 @@ class GuardianBookingTransactionPostgresTests {
             if (rollbackFirst) {
                 UUID replacement = second.get(15, TimeUnit.SECONDS);
                 assertThat(replacement).isNotEqualTo(original);
-                fixture.assertOnlyAssignment(fixture.second, replacement, command.expectedFinalPrice());
+                fixture.assertOnlyAssignment(fixture.second, replacement, command.expectedFinalPrice(), secondDirect);
             } else {
-                GuardianBookingAssignmentFixture.assertState("P0001", () -> second.get(15, TimeUnit.SECONDS));
-                fixture.assertOnlyAssignment(fixture.first, original, command.expectedFinalPrice());
+                GuardianBookingAssignmentFixture.assertState(secondDirect ? "P0003" : "P0001",
+                        () -> second.get(15, TimeUnit.SECONDS));
+                if (firstDirect) assertThat(fixture.claim(fixture.first, 1)).isEqualTo(original);
+                fixture.assertOnlyAssignment(fixture.first, original, command.expectedFinalPrice(), firstDirect);
             }
+            assertThat(fixture.offered(fixture.first)).isFalse();
+            assertThat(fixture.offered(fixture.second)).isFalse();
         }
     }
 

@@ -90,10 +90,14 @@ public class KakaoLocalClient {
         try {
             double latitude = Double.parseDouble(document.latitude());
             double longitude = Double.parseDouble(document.longitude());
-            if (latitude < -90d || latitude > 90d || longitude < -180d || longitude > 180d) {
+            if (!Double.isFinite(latitude) || !Double.isFinite(longitude)
+                    || latitude < -90d || latitude > 90d || longitude < -180d || longitude > 180d) {
                 return null;
             }
-            return new PlaceSearchResult(document.placeName().trim(), latitude, longitude);
+            String address = document.roadAddress();
+            if (address == null || address.isBlank()) address = document.address();
+            return new PlaceSearchResult(document.placeName().trim(), latitude, longitude,
+                    address == null || address.isBlank() ? null : address.strip());
         } catch (NumberFormatException exception) {
             return null;
         }
@@ -127,6 +131,8 @@ public class KakaoLocalClient {
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record KakaoDocument(
             @JsonProperty("place_name") String placeName,
+            @JsonProperty("road_address_name") String roadAddress,
+            @JsonProperty("address_name") String address,
             @JsonProperty("y") String latitude,
             @JsonProperty("x") String longitude) {
     }

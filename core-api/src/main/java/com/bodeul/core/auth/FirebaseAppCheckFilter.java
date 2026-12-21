@@ -55,16 +55,16 @@ public class FirebaseAppCheckFilter extends OncePerRequestFilter {
             HttpServletRequest request,
             HttpServletResponse response,
             FilterChain filterChain) throws ServletException, IOException {
-        // 개발 환경에서 다른 API를 관찰 모드로 쓰더라도 녹음 요청은 검증을 통과해야 한다.
-        boolean voice = UrlPathHelper.defaultInstance.getPathWithinApplication(request)
-                .contains("/voice-report-drafts");
-        if ((!voice && mode == Mode.OFF) || !hasAuthenticatedUser()) {
+        // 관찰 모드에서도 녹음과 매니저 직접 매칭은 검증을 통과해야 한다.
+        String path = UrlPathHelper.defaultInstance.getPathWithinApplication(request);
+        boolean required = path.contains("/voice-report-drafts") || path.startsWith("/api/appointments/manager-matches");
+        if ((!required && mode == Mode.OFF) || !hasAuthenticatedUser()) {
             filterChain.doFilter(request, response);
             return;
         }
 
         VerificationResult result = verify(request);
-        if (!voice && mode == Mode.OBSERVE) {
+        if (!required && mode == Mode.OBSERVE) {
             LOGGER.info(
                     "app_check_verdict={} app_id={} path={}",
                     result.verdict().logValue,

@@ -4,6 +4,7 @@ import java.util.Objects;
 
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.firebase.FirebaseApp;
+import com.google.firebase.cloud.FirestoreClient;
 import com.google.firebase.FirebaseOptions;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.AuthErrorCode;
@@ -43,6 +44,19 @@ class FirebaseAdminConfiguration {
             return uid -> { throw new FirebaseAccountStatus.UnavailableException(); };
         }
         return accountStatus(auth);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(ManagerDocumentApproval.class)
+    ManagerDocumentApproval managerDocumentApproval(@Value("${FIREBASE_PROJECT_ID:}") String projectId) {
+        return new ManagerDocumentApproval(() -> {
+            if (projectId == null || projectId.isBlank()) throw new FirebaseAccountStatus.UnavailableException();
+            try {
+                return FirestoreClient.getFirestore(getOrInitializeApp(projectId.trim()));
+            } catch (Exception unavailable) {
+                throw new FirebaseAccountStatus.UnavailableException();
+            }
+        });
     }
 
     static FirebaseAccountStatus accountStatus(FirebaseAuth auth) {
@@ -98,15 +112,16 @@ class FirebaseAdminConfiguration {
     }
 
     private static synchronized FirebaseApp getOrInitializeApp(String projectId) throws Exception {
-        FirebaseOptions options = FirebaseOptions.builder()
-                .setCredentials(GoogleCredentials.getApplicationDefault())
-                .setProjectId(projectId)
-                .build();
-
         FirebaseApp app = FirebaseApp.getApps().stream()
                 .filter(candidate -> APP_NAME.equals(candidate.getName()))
-                .findFirst()
-                .orElseGet(() -> FirebaseApp.initializeApp(options, APP_NAME));
+                .findFirst().orElse(null);
+        if (app == null) {
+            FirebaseOptions options = FirebaseOptions.builder()
+                    .setCredentials(GoogleCredentials.getApplicationDefault())
+                    .setProjectId(projectId)
+                    .build();
+            app = FirebaseApp.initializeApp(options, APP_NAME);
+        }
 
         String configuredProjectId = app.getOptions().getProjectId();
         if (!Objects.equals(projectId, configuredProjectId)) {
