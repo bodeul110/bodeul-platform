@@ -57,6 +57,8 @@ async function install() {
   try {
     local("mkdir", draft);
     staging = true;
+    // run-as 셸의 기본 권한은 기기마다 달라서 전송 전에 앱 소유자로 제한한다.
+    local("chmod", "700", draft);
     for (const [name, output, seconds] of files) {
       const original = resolve(source, name);
       const {streams: [stream]} = JSON.parse(run("ffprobe", ["-v", "error", "-select_streams", "v:0",
@@ -72,6 +74,7 @@ async function install() {
       for await (const chunk of createReadStream(file)) hash.update(chunk);
       const path = draft + "/" + output;
       await transfer(file, path);
+      local("chmod", "600", path);
       if (local("sha256sum", path).split(" ")[0] !== hash.digest("hex")) {
         throw new Error("영상 복사 검증 실패: " + output);
       }
