@@ -4,6 +4,8 @@
 
 ## 최신 점검
 
+- [매니저 직접 매칭과 관리자 배정 개발 검증 (2026-12-22)](2026-12-22-dev-v32-device.md)
+- [개발 DB V29~V31 및 Android 실기기 검증 (2026-12-21)](2026-12-21-dev-v31-device.md)
 - [완성본 매니저 홈 검증 (2026-11-09)](figma-final-manager-home-validation-2026-11-09.md)
 - [보호자 예약 수신함 구현·검증 (2026-11-07)](issue-419-guardian-booking-inbox-2026-11-07.md)
 - [공용 소유권과 개인 개발 권한 정리 (2026-11-07)](shared-ownership-access-cleanup-2026-11-07.md)
