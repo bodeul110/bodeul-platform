@@ -1,0 +1,121 @@
+package com.bodeul.core.appointment;
+
+import java.sql.SQLException;
+import java.util.UUID;
+
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/** 격리 예약 DB의 합성 예약 한 건에만 입금·배정 자료를 붙인다. */
+final class GuardianBookingAssignmentFixture implements AutoCloseable {
+    private final JdbcTemplate owner;
+    private final JdbcTemplate core;
+    private final JdbcTemplate admin;
+    private final UUID appointment;
+    private final UUID actor = UUID.randomUUID();
+    private final UUID confirmation = UUID.randomUUID();
+    final UUID first = UUID.randomUUID();
+    final UUID second = UUID.randomUUID();
+
+    GuardianBookingAssignmentFixture(JdbcTemplate owner, JdbcTemplate core, JdbcTemplate admin, UUID appointment) {
+        this.owner = owner;
+        this.core = core;
+        this.admin = admin;
+        this.appointment = appointment;
+    }
+
+    void prepareAndConfirm(UUID patient, int amount) {
+        owner.update("""
+                insert into bodeul.app_users (id, firebase_uid, role, name, phone, email) values
+                (?, ?, 'MANAGER', '첫 매니저', '', ''),
+                (?, ?, 'MANAGER', '둘째 매니저', '', ''),
+                (?, ?, 'ADMIN', '테스트 관리자', '', '')
+                """, first, first.toString(), second, second.toString(), actor, actor.toString());
+        owner.update("""
+                insert into bodeul.admin_role_assignments (admin_user_id, admin_role, grant_reason)
+                values (?, 'OPERATIONS', '격리 DB의 합성 입금과 배정 검증')
+                """, actor);
+
+        assertState("P0001", () -> assign(admin, first, 0));
+        core.queryForMap("select * from bodeul.set_bank_transfer_depositor(?, ?, ?, 0, '테스트 입금자')",
+                appointment, patient, UUID.randomUUID());
+        confirm(amount);
+        assertState("40001", () -> assign(admin, first, 0));
+        assertState("42501", () -> assign(core, first, 1));
+    }
+
+    private void confirm(int amount) {
+        admin.queryForMap("""
+                select * from bodeul.transition_appointment_bank_transfer_payment(
+                    ?, ?, ?, 1, 'DEPOSIT_CONFIRMED', ?, '검증용 예약 금액과 입금액 일치 확인')
+                """, appointment, actor, confirmation, amount);
+    }
+
+    UUID assign(UUID manager) {
+        return assign(admin, manager, 1);
+    }
+
+    private UUID assign(JdbcTemplate caller, UUID manager, long version) {
+        return caller.queryForObject(
+                "select bodeul.assign_companion_session(?, ?, ?, ?, '동일한 예약의 동시 배정 검증')",
+                UUID.class, appointment, manager, actor, version);
+    }
+
+    static void assertState(String state, ThrowingCallable operation) {
+        assertThatThrownBy(operation).rootCause().isInstanceOfSatisfying(SQLException.class,
+                cause -> assertThat(cause.getSQLState()).isEqualTo(state));
+    }
+
+    void assertOnlyAssignment(UUID manager, UUID session, int amount) {
+        // 입금 확인 응답이 유실돼 매칭 이후 같은 작업을 재시도해도 결제·예약 버전은 유지된다.
+        confirm(amount);
+        assertState("P0003", () -> confirm(amount + 1));
+        assertThat(owner.queryForObject("""
+                select status = 'MATCHED' and manager_user_id = ? and version = 2
+                    and payment_status_code = 'DEPOSIT_CONFIRMED'
+                from bodeul.appointment_requests where id = ?
+                """, Boolean.class, manager, appointment)).isTrue();
+        assertThat(owner.queryForList("""
+                select id = ? and manager_user_id = ? from bodeul.companion_sessions
+                where appointment_request_id = ?
+                """, Boolean.class, session, manager, appointment)).containsExactly(true);
+        assertThat(owner.queryForList("""
+                select companion_session_id = ? and assigned_manager_user_id = ? and actor_admin_user_id = ?
+                from bodeul.companion_session_assignment_audits where appointment_request_id = ?
+                """, Boolean.class, session, manager, actor, appointment)).containsExactly(true);
+        assertThat(owner.queryForObject("""
+                select expected_amount = ? and received_amount = ? and payment_version = 2
+                    and confirmed_by_admin_user_id = ?
+                from bodeul.appointment_bank_transfer_payments where appointment_request_id = ?
+                """, Boolean.class, amount, amount, actor, appointment)).isTrue();
+        assertThat(owner.queryForList("""
+                select event_type from bodeul.appointment_payment_events where appointment_request_id = ?
+                """, String.class, appointment)).containsExactlyInAnyOrder(
+                        "CREATED", "DEPOSITOR_UPDATED", "DEPOSIT_CONFIRMED");
+        assertThat(owner.queryForList("""
+                select operation_id = ? and action = 'UPDATE' and outcome = 'ALLOWED'
+                    and actor_admin_role = 'OPERATIONS' and created_at is not null and reason <> ''
+                    and metadata ->> 'nextStatus' = 'DEPOSIT_CONFIRMED' and metadata ->> 'amountMatched' = 'true'
+                from bodeul.admin_access_audits
+                where actor_admin_user_id = ? and resource_type = 'APPOINTMENT_PAYMENT' and resource_id = ?
+                """, Boolean.class, confirmation, actor, appointment.toString())).containsExactly(true);
+    }
+
+    @Override
+    public void close() {
+        owner.update("delete from bodeul.companion_session_assignment_audits where appointment_request_id = ?", appointment);
+        owner.update("delete from bodeul.companion_sessions where appointment_request_id = ?", appointment);
+        owner.update("delete from bodeul.appointment_payment_events where appointment_request_id = ?", appointment);
+        owner.update("delete from bodeul.appointment_bank_transfer_payments where appointment_request_id = ?", appointment);
+        owner.update("delete from bodeul.appointment_requests where id = ?", appointment);
+        owner.update("""
+                delete from bodeul.admin_access_audits
+                where actor_admin_user_id = ? and operation_id = ? and resource_id = ?
+                """, actor, confirmation, appointment.toString());
+        owner.update("delete from bodeul.admin_role_assignments where admin_user_id = ?", actor);
+        owner.update("delete from bodeul.app_users where id in (?, ?, ?)", first, second, actor);
+    }
+}
