@@ -72,14 +72,14 @@ public class CoreApiGuardianBookingDraftRepositoryTest {
             paths.add(path);
             if (path.equals("/api/auth/me")) return me(false);
             assertEquals("POST", method);
-            assertEquals(ROOT + "/drafts", path);
+            assertEquals(ROOT + "/drafts/with-hospital-time", path);
             assertEquals(2, body.length());
             assertEquals(PATIENT.toString(), body.getString("patientUserId"));
             assertEquals(CoreApiGuardianBookingRepository.appointmentBody(request()).toString(),
                     body.getJSONObject("appointment").toString());
             return summary();
         });
-        assertEquals(List.of("/api/auth/me", ROOT + "/drafts"), paths);
+        assertEquals(List.of("/api/auth/me", ROOT + "/drafts/with-hospital-time"), paths);
         assertEquals(reference(), result.getReference());
         assertEquals(NOW, result.getCreatedAt());
         assertEquals(NOW.plusSeconds(3600), result.getExpiresAt());
@@ -90,7 +90,7 @@ public class CoreApiGuardianBookingDraftRepositoryTest {
         List<String> bodies = new ArrayList<>();
         CoreApiGuardianBookingRepository.Sender sender = (method, path, body) -> {
             if (path.equals("/api/auth/me")) return me(false);
-            assertEquals(ROOT + "/drafts", path);
+            assertEquals(ROOT + "/drafts/with-hospital-time", path);
             bodies.add(body.toString());
             if (bodies.size() == 1) throw new IOException("저장 후 응답 유실");
             return summary();

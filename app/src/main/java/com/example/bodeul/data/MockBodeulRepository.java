@@ -1868,7 +1868,7 @@ public class MockBodeulRepository implements BodeulRepository {
             String guardianPhone,
             String guardianEmail
     ) {
-        return new AppointmentRequest(
+        AppointmentRequest request = new AppointmentRequest(
                 requestId,
                 patientUserId,
                 guardianUserId,
@@ -1903,6 +1903,8 @@ public class MockBodeulRepository implements BodeulRepository {
                 normalizeText(bookingRequestDraft.getPaymentApproval().getApprovedAt()),
                 normalizeText(bookingRequestDraft.getPaymentApproval().getProviderLabel())
         );
+        request.setHospitalAppointmentAt(bookingRequestDraft.getHospitalAppointmentAt());
+        return request;
     }
 
     private String resolveInitialPaymentStatus(BookingRequestDraft bookingRequestDraft) {

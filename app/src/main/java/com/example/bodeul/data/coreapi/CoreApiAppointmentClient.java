@@ -29,12 +29,14 @@ import java.util.concurrent.ConcurrentHashMap;
 final class CoreApiAppointmentClient {
     private final CoreApiAuthenticatedClient authenticatedClient;
     private final String priceServerUnavailableMessage;
+    private final String scheduleServerUnavailableMessage;
     private final Map<String, AppointmentReference> references = new ConcurrentHashMap<>();
     private final Map<String, UUID> pendingCreateRequestIds = new ConcurrentHashMap<>();
 
     CoreApiAppointmentClient(Context context) {
         authenticatedClient = new CoreApiAuthenticatedClient(context);
         priceServerUnavailableMessage = context.getString(R.string.booking_price_server_unavailable);
+        scheduleServerUnavailableMessage = context.getString(R.string.booking_schedule_server_unavailable);
     }
 
     void getAppointments(RepositoryCallback<List<AppointmentRequest>> callback) {
@@ -127,7 +129,7 @@ final class CoreApiAppointmentClient {
                     JSONObject response = requestCreateWithRetry(
                             body,
                             (path, request) -> requestJson("POST", path, request, idToken, appCheckToken),
-                            priceServerUnavailableMessage);
+                            body.has("hospitalAppointmentAt") ? scheduleServerUnavailableMessage : priceServerUnavailableMessage);
                     return parseAndRemember(response).request;
                 },
                 new RepositoryCallback<AppointmentRequest>() {
@@ -166,7 +168,7 @@ final class CoreApiAppointmentClient {
                             body.put("version", current.reference.version);
                             return parseAndRemember(requestJson(
                                     "PUT",
-                                    "/api/appointments/" + current.reference.coreId,
+                                    schedulePath("/api/appointments/" + current.reference.coreId, body),
                                     body,
                                     idToken,
                                     appCheckToken)).request;
@@ -308,13 +310,17 @@ final class CoreApiAppointmentClient {
         return body;
     }
 
+    static String schedulePath(String path, JSONObject draft) {
+        return draft.has("hospitalAppointmentAt") ? path + "/with-hospital-time" : path;
+    }
+
     static JSONObject requestCreateWithRetry(
             JSONObject body,
             CreateRequestSender sender,
-            String priceServerUnavailableMessage
+            String unavailableMessage
     ) throws Exception {
         // 구형 서버는 새 경로를 모른다. 실패해도 기존 생성 경로로 우회하지 않는다.
-        String path = "/api/appointments/price-confirmed";
+        String path = schedulePath("/api/appointments/price-confirmed", body);
         try {
             try {
                 return sender.send(path, body);
@@ -324,7 +330,7 @@ final class CoreApiAppointmentClient {
         } catch (CoreApiAuthenticatedClient.ApiException exception) {
             if (exception.getStatusCode() == 404 || exception.getStatusCode() == 405) {
                 throw new CoreApiAuthenticatedClient.ApiException(
-                        exception.getStatusCode(), priceServerUnavailableMessage);
+                        exception.getStatusCode(), unavailableMessage);
             }
             throw exception;
         }
@@ -353,6 +359,9 @@ final class CoreApiAppointmentClient {
         body.put("hospitalLatitude", draft.getHospitalLatitude());
         body.put("hospitalLongitude", draft.getHospitalLongitude());
         body.put("appointmentAt", draft.getAppointmentAt());
+        if (!draft.getHospitalAppointmentAt().isEmpty()) {
+            body.put("hospitalAppointmentAt", draft.getHospitalAppointmentAt());
+        }
         body.put("meetingPlace", draft.getMeetingPlace());
         body.put("specialNotes", draft.getSpecialNotes());
         body.put("mobilitySupportCode", draft.getMobilitySupport().name());
@@ -415,6 +424,7 @@ final class CoreApiAppointmentClient {
                 optText(item, "managerPhone"),
                 optText(item, "managerEmail"));
         request.setPublicCode(optText(item, "publicCode"));
+        request.setHospitalAppointmentAt(optText(item, "hospitalAppointmentAt"));
         AppointmentReference reference = new AppointmentReference(
                 coreId,
                 legacyFirestoreId,

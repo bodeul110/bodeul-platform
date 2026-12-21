@@ -31,7 +31,7 @@ final class BookingMainScreenBinder {
         this.textVisitDate = textVisitDate;
         this.textVisitTime = textVisitTime;
         bindHospitalSelection(new BookingHospitalSelection("", "", 0.0, 0.0));
-        bindAppointment("");
+        bindAppointment("", "");
     }
 
     void bindHospitalSelection(@NonNull BookingHospitalSelection selection) {
@@ -48,15 +48,16 @@ final class BookingMainScreenBinder {
         bindHospitalSearchColor(R.color.final_text_primary);
     }
 
-    void bindAppointment(String appointmentAt) {
+    void bindAppointment(String appointmentAt, String hospitalAt) {
         BookingMainScreenFormatter.DisplayValue displayValue =
                 BookingMainScreenFormatter.formatAppointment(appointmentAt);
         textVisitDate.setText(displayValue.isEmpty()
                 ? context.getString(R.string.booking_main_visit_date_empty)
                 : displayValue.getDateText());
-        textVisitTime.setText(displayValue.isEmpty()
-                ? context.getString(R.string.booking_main_visit_time_empty)
-                : displayValue.getTimeText());
+        if (displayValue.isEmpty()) textVisitTime.setText(R.string.booking_main_visit_time_empty);
+        else if (hospitalAt.isEmpty()) textVisitTime.setText(displayValue.getTimeText());
+        else textVisitTime.setText(context.getString(R.string.final_schedule_pair, displayValue.getTimeText(),
+                BookingMainScreenFormatter.formatAppointment(hospitalAt).getTimeText()));
         textVisitDate.setSelected(!displayValue.isEmpty());
         textVisitTime.setSelected(!displayValue.isEmpty());
         int textColor = ContextCompat.getColor(

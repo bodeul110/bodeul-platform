@@ -350,6 +350,9 @@ public class GuardianBookingInboxCoordinatorTest {
         }
         for (var broken : List.of(request().getDraft().toBuilder().appointmentAt("2026-02-30 09:00").build(),
                 request().getDraft().toBuilder().appointmentAt("2026-10-28 09:00").build(),
+                request().getDraft().toBuilder().hospitalAppointmentAt("").build(),
+                request().getDraft().toBuilder().hospitalAppointmentAt("2026-10-29 09:59").build(),
+                request().getDraft().toBuilder().hospitalAppointmentAt("2026-10-30 00:00").build(),
                 request().getDraft().toBuilder().hospitalName("다른 병원").build(),
                 request().getDraft().toBuilder().patientConditionSummary("").build())) {
             coordinator.review(PATIENT.toString(), broken);

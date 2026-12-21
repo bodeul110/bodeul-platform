@@ -1,31 +1,29 @@
 package com.example.bodeul.ui.booking;
 
 import android.content.Context;
-import android.os.Build;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.NumberPicker;
-import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
 import com.example.bodeul.R;
-import java.util.Locale;
 
 /** 네이티브 시간 휠의 미확정 값을 복원하며 확인할 때만 예약 선택기에 전달한다. */
 public final class BookingTimeSheet extends BookingSelectorSheet {
+    static final int HEIGHT_DP = 464;
     static final String TAG = "bookingTime";
     static final String RESULT = "bookingTimeSelection";
     private int hour;
     private int minute;
+    private BookingTimeWheel wheel;
 
-    static BookingTimeSheet create(int hour, int minute) {
+    static BookingTimeSheet create(int hour, int minute, int meetingMinutes) {
         BookingTimeSheet sheet = new BookingTimeSheet();
         Bundle args = new Bundle();
         args.putInt("hour", hour);
         args.putInt("minute", minute);
+        args.putInt("meetingMinutes", meetingMinutes);
         sheet.setArguments(args);
         return sheet;
     }
@@ -48,57 +46,31 @@ public final class BookingTimeSheet extends BookingSelectorSheet {
     }
 
     @Override public void onViewCreated(@NonNull View root, @Nullable Bundle state) {
-        NumberPicker periodPicker = root.findViewById(R.id.pickerBookingPeriod);
-        NumberPicker hourPicker = root.findViewById(R.id.pickerBookingHour);
-        NumberPicker minutePicker = root.findViewById(R.id.pickerBookingMinute);
-        configure(periodPicker, 0, 1, hour / 12);
-        periodPicker.setDisplayedValues(new String[]{getString(R.string.final_schedule_am), getString(R.string.final_schedule_pm)});
-        configure(hourPicker, 1, 12, hour % 12 == 0 ? 12 : hour % 12);
-        // 기존 10:17 같은 예약을 5분 단위로 반올림하지 않는다.
-        configure(minutePicker, 0, 59, minute);
-        hourPicker.setFormatter(value -> String.format(Locale.KOREA, "%02d", value));
-        minutePicker.setFormatter(value -> String.format(Locale.KOREA, "%02d", value));
-        NumberPicker.OnValueChangeListener change = (picker, oldValue, newValue) -> {
-            hour = periodPicker.getValue() * 12 + hourPicker.getValue() % 12;
-            minute = minutePicker.getValue();
-            render(root);
-        };
-        periodPicker.setOnValueChangedListener(change);
-        hourPicker.setOnValueChangedListener(change);
-        minutePicker.setOnValueChangedListener(change);
-        root.findViewById(R.id.buttonCloseBookingTime).setOnClickListener(v -> dismiss());
-        root.findViewById(R.id.buttonConfirmBookingTime).setOnClickListener(v -> {
-            Bundle result = new Bundle();
-            result.putInt("hour", hour);
-            result.putInt("minute", minute);
-            getParentFragmentManager().setFragmentResult(RESULT, result);
-            dismiss();
-        });
-        render(root);
+        int meeting = requireArguments().getInt("meetingMinutes", -1);
+        wheel = new BookingTimeWheel(root, hour, minute, requireArguments().getInt("minute"), meeting,
+                this::dismiss, (selectedHour, selectedMinute) -> {
+                    Bundle result = new Bundle();
+                    result.putBoolean("hospital", meeting >= 0);
+                    result.putInt("hour", selectedHour);
+                    result.putInt("minute", selectedMinute);
+                    getParentFragmentManager().setFragmentResult(RESULT, result);
+                });
     }
 
-    private void configure(NumberPicker picker, int min, int max, int value) {
-        picker.setMinValue(min);
-        picker.setMaxValue(max);
-        picker.setValue(value);
-        picker.setWrapSelectorWheel(true);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            picker.setTextSize(18 * getResources().getDisplayMetrics().scaledDensity);
-            picker.setTextColor(ContextCompat.getColor(requireContext(), R.color.final_text_primary));
-            picker.setSelectionDividerHeight(0);
+    @Override public void onDestroyView() {
+        if (wheel != null) {
+            hour = wheel.hour();
+            minute = wheel.minute();
+            wheel = null;
         }
-    }
-
-    private void render(View root) {
-        ((TextView) root.findViewById(R.id.buttonConfirmBookingTime)).setText(
-                getString(R.string.final_schedule_time_done, formatTime(requireContext(), hour, minute)));
+        super.onDestroyView();
     }
 
     @Override public void onSaveInstanceState(@NonNull Bundle outState) {
-        outState.putInt("hour", hour);
-        outState.putInt("minute", minute);
+        outState.putInt("hour", wheel == null ? hour : wheel.hour());
+        outState.putInt("minute", wheel == null ? minute : wheel.minute());
         super.onSaveInstanceState(outState);
     }
 
-    @Override protected int preferredHeightDp() { return 430; }
+    @Override protected int preferredHeightDp() { return HEIGHT_DP; }
 }

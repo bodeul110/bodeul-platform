@@ -17,8 +17,9 @@ public class BookingCompletionSnapshotTest {
 
     @Test public void absentValuesDoNotInventPaymentOrPlace() {
         BookingCompletionSnapshot snapshot = new BookingCompletionSnapshot(
-                null, null, 0, 0, null, null, null, null, null, null, null, null, -1, null, null, null, null);
+                null, null, 0, 0, null, null, null, null, null, null, null, null, null, -1, null, null, null, null);
         assertEquals("", snapshot.getRequestId());
+        assertEquals("", snapshot.getHospitalAppointmentAt());
         assertEquals("", snapshot.getMeetingPlace());
         assertEquals("", snapshot.getPaymentStatusCode());
         assertEquals(0, snapshot.getFinalPrice());
@@ -26,7 +27,7 @@ public class BookingCompletionSnapshotTest {
 
     private static BookingCompletionSnapshot snapshot(double latitude, double longitude) {
         return new BookingCompletionSnapshot("request", " 선택 병원 ", latitude, longitude,
-                "내과", "2028-02-29 10:17", "병원 앞", "", "INDEPENDENT", "ONE_WAY",
+                "내과", "2028-02-29 10:17", "2028-02-29 10:40", "병원 앞", "", "INDEPENDENT", "ONE_WAY",
                 "CARD", "NONE", 40000, "PENDING", "", "", "");
     }
 }

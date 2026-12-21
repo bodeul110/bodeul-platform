@@ -40,6 +40,40 @@ public class CoreApiAppointmentClientTest {
     }
 
     @Test
+    public void onlyExplicitHospitalTimesAreSentOnCreateAndEdit() throws Exception {
+        BookingRequestDraft legacy = draft(40_000).toBuilder().appointmentAt("2028-02-29 10:17").build();
+        assertFalse(CoreApiAppointmentClient.buildDraftBody(legacy).has("hospitalAppointmentAt"));
+        assertFalse(CoreApiAppointmentClient.buildCreateDraftBody(legacy).has("hospitalAppointmentAt"));
+        BookingRequestDraft pair = legacy.toBuilder().hospitalAppointmentAt("2028-02-29 10:45").build()
+                .toBuilder().build();
+        for (JSONObject body : List.of(CoreApiAppointmentClient.buildCreateDraftBody(pair),
+                CoreApiAppointmentClient.buildDraftBody(pair))) {
+            assertEquals("2028-02-29 10:17", body.getString("appointmentAt"));
+            assertEquals("2028-02-29 10:45", body.getString("hospitalAppointmentAt"));
+        }
+    }
+
+    @Test
+    public void twoTimeCreationCannotRetryOnAServerThatSilentlyDropsTheSecondTime() throws Exception {
+        JSONObject body = requestBody().put("hospitalAppointmentAt", "2028-02-29 10:45");
+        List<String> paths = new ArrayList<>();
+        try {
+            CoreApiAppointmentClient.requestCreateWithRetry(body, (path, payload) -> {
+                paths.add(path);
+                if (paths.size() == 1) throw new IOException("응답 없음");
+                throw new CoreApiAuthenticatedClient.ApiException(404, "이전 서버");
+            }, "일정 준비 중");
+            fail("구형 경로로 예약을 보내면 안 됩니다.");
+        } catch (CoreApiAuthenticatedClient.ApiException expected) {
+            assertEquals("일정 준비 중", expected.getUserMessage());
+        }
+        String path = "/api/appointments/price-confirmed/with-hospital-time";
+        assertEquals(List.of(path, path), paths);
+        assertEquals("/api/appointments/id/with-hospital-time",
+                CoreApiAppointmentClient.schedulePath("/api/appointments/id", body));
+    }
+
+    @Test
     public void editBodyDoesNotImposeTheNewPriceContractOnLegacyAppointments() throws Exception {
         JSONObject body = CoreApiAppointmentClient.buildDraftBody(draft(96_000));
         assertFalse(body.has("pricePolicyVersion"));

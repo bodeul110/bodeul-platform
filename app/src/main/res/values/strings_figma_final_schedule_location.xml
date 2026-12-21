@@ -1,10 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="final_schedule_title">일정 선택</string>
-    <string name="final_schedule_time_title">예약 희망 시간</string>
+    <string name="final_schedule_time_title">만남 시간</string>
     <string name="final_schedule_time_select">시간 선택</string>
-    <string name="final_schedule_time_sheet_title">예약 희망 시간 선택</string>
-    <string name="final_schedule_time_hint">선택한 시간은 예약 희망 시간입니다. 예약 확정 후 최종 일정을 안내합니다.</string>
+    <string name="final_schedule_time_sheet_title">만남 시간 선택</string>
+    <string name="final_schedule_time_hint">병원 예약시간이 아닌 동행인과 만날 시간을 선택해주세요.</string>
+    <string name="final_schedule_hospital_title">병원 예약 시간</string>
+    <string name="final_schedule_hospital_sheet_title">병원 예약 시간 선택</string>
+    <string name="final_schedule_hospital_hint">동행 시간이 아닌 병원 예약시간을 선택해주세요.\n병원 예약 시간을 확인하고 동행 시간은 조정될 수 있습니다.</string>
+    <string name="final_schedule_hospital_required">병원예약 시간을 입력해주세요.</string>
+    <string name="final_schedule_hospital_early">만남시간보다 빨리 설정할 수 없어요.</string>
+    <string name="final_schedule_hospital_value">병원 예약 시간 : %1$s %2$d시 %3$d분</string>
+    <string name="final_schedule_hospital_done">%1$s에 병원을 예약했어요.</string>
+    <string name="final_schedule_change">변경</string>
+    <string name="final_schedule_pair">만남 %1$s\n병원 예약 %2$s</string>
+    <string name="booking_schedule_server_unavailable">병원 예약 시간 저장을 준비 중입니다. 예약 목록에서 접수 여부를 확인한 뒤 다시 시도해 주세요.</string>
     <string name="final_schedule_today">오늘</string>
     <string name="final_schedule_month">%1$04d년 %2$d월</string>
     <string name="final_schedule_time_value">%1$s %2$02d:%3$02d</string>
@@ -14,7 +24,7 @@
     <string name="final_schedule_hour">시</string>
     <string name="final_schedule_minute">분</string>
     <string name="final_schedule_time_separator" translatable="false">:</string>
-    <string name="final_schedule_time_done">%1$s로 선택</string>
+    <string name="final_schedule_time_done">%1$s에 만날래요.</string>
     <string name="final_schedule_done">%1$s %2$s로 진행</string>
     <string name="final_location_title">만남 장소 선택</string>
     <string name="final_location_heading">만남 장소를 선택해주세요.</string>

@@ -28,6 +28,7 @@ final class GuardianBookingForm {
                 || !UserProfileSanitizer.isValidPhone(draft.getLinkedParticipantPhone())
                 || draft.getLinkedParticipantName().isEmpty() || draft.getMeetingPlace().isEmpty()
                 || draft.getPatientConditionSummary().isEmpty() || !draft.getPaymentMethod().isSelectableForRequest()) return false;
+        if (!BookingAppointmentDateTime.isValidPair(draft.getAppointmentAt(), draft.getHospitalAppointmentAt())) return false;
         try {
             return LocalDateTime.parse(draft.getAppointmentAt(), TIME).atZone(SEOUL).toInstant().isAfter(clock.instant());
         } catch (DateTimeParseException invalid) {

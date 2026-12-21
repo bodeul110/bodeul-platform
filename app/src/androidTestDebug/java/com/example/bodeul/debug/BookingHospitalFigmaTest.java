@@ -85,8 +85,12 @@ public class BookingHospitalFigmaTest {
             field(R.id.guardianFormName, "합성 환자");
             field(R.id.guardianFormPhone, "01000000000");
             onView(withId(R.id.guardianFormWhen)).perform(scrollTo(), click());
-            onView(withId(android.R.id.button1)).perform(click());
-            onView(withId(android.R.id.button1)).perform(click());
+            onView(withId(R.id.buttonBookingAppointmentCustomTime)).perform(scrollTo(), click());
+            onView(withId(R.id.buttonConfirmBookingTime)).perform(click());
+            onView(withId(R.id.textBookingTimeTitle)).check(matches(withText(R.string.final_schedule_hospital_sheet_title)));
+            onView(withId(R.id.buttonConfirmBookingTime)).perform(click());
+            onView(withId(R.id.buttonBookingAppointmentComplete)).perform(click());
+            onView(withId(R.id.guardianFormWhen)).check(matches(withText(containsString("병원 예약"))));
             field(R.id.guardianFormMeeting, "1층");
             field(R.id.guardianFormCondition, "보행 보조");
             scenario.onActivity(a -> ((android.widget.Spinner)a.findViewById(R.id.guardianFormPayment)).setSelection(1));
@@ -100,6 +104,7 @@ public class BookingHospitalFigmaTest {
             onView(withId(R.id.guardianFormName)).check(matches(withText("")));
             onView(withId(R.id.textGuardianBookingInboxRowTitle)).perform(scrollTo(), click());
             onView(withId(R.id.textGuardianBookingSummary)).check(matches(withText(containsString("보행 보조"))));
+            onView(withId(R.id.textGuardianBookingSummary)).check(matches(withText(containsString("병원 예약"))));
             onView(withId(R.id.buttonGuardianBookingCreate)).check(matches(withEffectiveVisibility(Visibility.GONE)));
         }
     }

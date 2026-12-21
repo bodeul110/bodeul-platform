@@ -298,7 +298,7 @@ public final class BookingFormBinder {
         );
         applyMeetingLocationSelection(new BookingMeetingLocationSelection("", request.getMeetingPlace()));
         inputSpecialNotes.setText(request.getSpecialNotes());
-        appointmentSelector.setAppointmentAt(request.getAppointmentAt());
+        appointmentSelector.bindExisting(request.getAppointmentAt(), request.getHospitalAppointmentAt());
 
         mobilityGroupBinder.setSelection(BookingMobilitySupport.fromValue(request.getMobilitySupportCode()));
         tripTypeGroupBinder.setSelection(BookingTripType.fromValue(request.getTripTypeCode()));
@@ -357,6 +357,7 @@ public final class BookingFormBinder {
                 .hospitalLatitude(selectedHospitalLatitude)
                 .hospitalLongitude(selectedHospitalLongitude)
                 .appointmentAt(appointmentSelector.getAppointmentAt())
+                .hospitalAppointmentAt(appointmentSelector.getHospitalAppointmentAt())
                 .meetingPlace(meetingPlace)
                 .specialNotes(valueOf(inputSpecialNotes))
                 .mobilitySupport(mobilityGroupBinder.getSelection())
@@ -398,6 +399,7 @@ public final class BookingFormBinder {
             state.putString(Integer.toString(input.getId()), input.getText() == null ? "" : input.getText().toString());
         }
         state.putString("appointment", appointmentSelector.getAppointmentAt());
+        state.putString("hospitalAt", appointmentSelector.getHospitalAppointmentAt());
         state.putDouble("latitude", selectedHospitalLatitude);
         state.putDouble("longitude", selectedHospitalLongitude);
         state.putString("point", selectedMeetingPointId);
@@ -415,7 +417,7 @@ public final class BookingFormBinder {
         selectedHospitalLatitude = state.getDouble("latitude");
         selectedHospitalLongitude = state.getDouble("longitude");
         selectedMeetingPointId = state.getString("point", "");
-        appointmentSelector.setAppointmentAt(state.getString("appointment", ""));
+        appointmentSelector.setAppointmentAt(state.getString("appointment", ""), state.getString("hospitalAt", ""));
         managerGenderGroupBinder.setSelection(BookingManagerGenderPreference.fromValue(state.getString("gender")));
         // 갱신된 서버 예약의 잠금 조건·금액·쿠폰은 화면 스냅샷으로 덮어쓰지 않는다.
         if (!bankTransferTermsLocked) {
@@ -467,8 +469,8 @@ public final class BookingFormBinder {
         applyHospitalSelection(selection, true);
     }
 
-    public void applyAppointmentAt(String appointmentAt) {
-        appointmentSelector.setAppointmentAt(appointmentAt);
+    public void applyAppointmentAt(String appointmentAt, String hospitalAt) {
+        appointmentSelector.setAppointmentAt(appointmentAt, hospitalAt);
     }
 
     public BookingHealthProfileSelection getHealthProfileSelection() {

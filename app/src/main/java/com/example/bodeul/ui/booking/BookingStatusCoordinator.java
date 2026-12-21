@@ -159,10 +159,15 @@ public final class BookingStatusCoordinator {
         items.add(new BookingStatusLineItem(context.getString(R.string.final_booking_completion_department),
                 request.getDepartmentName(), false));
         items.add(new BookingStatusLineItem(
-                context.getString(R.string.booking_status_line_schedule),
+                context.getString(request.getHospitalAppointmentAt().isEmpty()
+                        ? R.string.booking_status_line_schedule : R.string.final_schedule_time_title),
                 formatAppointmentAt(request.getAppointmentAt()),
                 true
         ));
+        if (!request.getHospitalAppointmentAt().isEmpty()) {
+            items.add(new BookingStatusLineItem(context.getString(R.string.final_schedule_hospital_title),
+                    formatAppointmentAt(request.getHospitalAppointmentAt()), true));
+        }
         items.add(new BookingStatusLineItem(
                 context.getString(R.string.booking_status_line_place),
                 TextUtils.isEmpty(request.getMeetingPlace())

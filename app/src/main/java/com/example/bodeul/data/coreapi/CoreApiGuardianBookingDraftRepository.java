@@ -165,9 +165,11 @@ public final class CoreApiGuardianBookingDraftRepository implements GuardianBook
     static Summary submitRequest(GuardianBookingRequest request, Sender sender) throws Exception {
         GuardianBookingDraftReference reference = GuardianBookingDraftReference.from(request);
         requireActor(reference, false, sender);
-        JSONObject response = sender.send("POST", DRAFTS, new JSONObject()
+        JSONObject appointment = appointmentBody(request);
+        String path = CoreApiAppointmentClient.schedulePath(DRAFTS, appointment);
+        JSONObject response = sender.send("POST", path, new JSONObject()
                 .put("patientUserId", reference.getPatientId().toString())
-                .put("appointment", appointmentBody(request)));
+                .put("appointment", appointment));
         Summary result = parseSummary(response);
         requireSameReference(reference, result.getReference());
         return result;

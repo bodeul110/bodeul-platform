@@ -17,7 +17,11 @@ abstract class BookingSelectorSheet extends BottomSheetDialogFragment {
 
     @Override public void onStart() {
         super.onStart();
-        BottomSheetDialog dialog = (BottomSheetDialog) requireDialog();
+        configure((BottomSheetDialog) requireDialog(), preferredHeightDp());
+    }
+
+    static void configure(BottomSheetDialog dialog, int preferredHeight) {
+        android.util.DisplayMetrics metrics = dialog.getContext().getResources().getDisplayMetrics();
         if (dialog.getWindow() != null) {
             dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
@@ -27,12 +31,13 @@ abstract class BookingSelectorSheet extends BottomSheetDialogFragment {
         sheet.setBackgroundResource(R.drawable.bg_final_department_sheet);
         sheet.setOutlineProvider(new ViewOutlineProvider() {
             @Override public void getOutline(View view, Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight() + dp(20), dp(20));
+                int radius = Math.round(20 * metrics.density);
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight() + radius, radius);
             }
         });
         sheet.setClipToOutline(true);
-        int maxHeight = getResources().getDisplayMetrics().heightPixels - dp(60);
-        int height = dp(Math.round(preferredHeightDp() * Math.max(1f, getResources().getConfiguration().fontScale)));
+        int maxHeight = metrics.heightPixels - Math.round(60 * metrics.density);
+        int height = Math.round(preferredHeight * metrics.density * Math.max(1f, dialog.getContext().getResources().getConfiguration().fontScale));
         sheet.getLayoutParams().height = Math.min(maxHeight, height);
         sheet.requestLayout();
         dialog.getBehavior().setSkipCollapsed(true);

@@ -102,6 +102,7 @@ public class BookingFigmaPreviewTest {
                 assertEquals("검증 병원", draft.getHospitalName());
                 assertEquals("내과", draft.getDepartmentName());
                 assertEquals("2026-12-20 10:30", draft.getAppointmentAt());
+                assertEquals("2026-12-20 10:50", draft.getHospitalAppointmentAt());
                 assertEquals("1층 안내데스크", draft.getMeetingPlace());
                 assertEquals("고혈압, 천천히 보행", draft.getPatientConditionSummary());
                 assertEquals("아침 복용약", draft.getMedicationSummary());
@@ -396,7 +397,7 @@ public class BookingFigmaPreviewTest {
     }
     private static void fillVisit(BookingFormBinder form) {
         form.applyHospitalSelection(new BookingHospitalSelection("검증 병원", "내과", 37.5, 127.0));
-        form.applyAppointmentAt("2026-12-20 10:30");
+        form.applyAppointmentAt("2026-12-20 10:30", "2026-12-20 10:50");
         form.applyMeetingLocationSelection(new BookingMeetingLocationSelection("point-1", "1층 안내데스크"));
     }
     private static void goToPayment(ActivityScenario<BookingFigmaPreviewActivity> scenario) {

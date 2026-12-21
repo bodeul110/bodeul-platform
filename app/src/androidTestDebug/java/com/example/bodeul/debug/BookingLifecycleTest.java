@@ -111,10 +111,13 @@ public class BookingLifecycleTest {
             scenario.onActivity(activity -> {
                 returnSelection(activity, "appointment");
                 assertSelection(activity, "appointment");
-                form(activity).applyAppointmentAt("2026-12-22 14:30");
+                form(activity).applyAppointmentAt("2026-12-22 14:30", "2026-12-22 14:40");
             });
             scenario.recreate();
-            scenario.onActivity(activity -> assertEquals("2026-12-22 14:30", form(activity).saveInputState().getString("appointment")));
+            scenario.onActivity(activity -> {
+                assertEquals("2026-12-22 14:30", form(activity).saveInputState().getString("appointment"));
+                assertEquals("2026-12-22 14:40", form(activity).saveInputState().getString("hospitalAt"));
+            });
         }
     }
 
@@ -263,7 +266,10 @@ public class BookingLifecycleTest {
         switch (kind) {
             case "hospital": data.putExtra("initialHospital", "새 병원").putExtra("initialDepartment", "외과")
                     .putExtra("hospitalLatitude", 37.6).putExtra("hospitalLongitude", 127.1); break;
-            case "appointment": data.putExtra("selectedAppointmentAt", "2026-12-21 11:30"); break;
+            case "appointment":
+                data.putExtra("selectedAppointmentAt", "2026-12-21 11:30");
+                data.putExtra("hospitalAppointmentAt", "2026-12-21 11:55");
+                break;
             case "health": data.putExtra("patientConditionSummary", "새 건강 정보").putExtra("medicationSummary", "새 복약 정보")
                     .putExtra("specialNotes", "새 전달 사항").putExtra("mobilitySupport", "WHEELCHAIR"); break;
             default: data.putExtra("pointId", "new-point").putExtra("meetingPlace", "새 만남 장소");
@@ -280,7 +286,10 @@ public class BookingLifecycleTest {
                 assertEquals(37.6, form.getHospitalSelection().getHospitalLatitude(), 0.00001);
                 assertEquals("", form.getMeetingLocationSelection().getPointId());
                 break;
-            case "appointment": assertEquals("2026-12-21 11:30", form.saveInputState().getString("appointment")); break;
+            case "appointment":
+                assertEquals("2026-12-21 11:30", form.saveInputState().getString("appointment"));
+                assertEquals("2026-12-21 11:55", form.saveInputState().getString("hospitalAt"));
+                break;
             case "health":
                 assertEquals("새 건강 정보", form.getHealthProfileSelection().getPatientConditionSummary());
                 assertEquals("새 복약 정보", form.getHealthProfileSelection().getMedicationSummary());
@@ -298,7 +307,7 @@ public class BookingLifecycleTest {
         set(activity, R.id.inputBookingLinkedEmail, "guardian@example.com");
         set(activity, R.id.inputBookingHealthSummary, "기존 건강 정보");
         form(activity).applyHospitalSelection(new BookingHospitalSelection("기존 병원", "내과", 37.5, 127.0));
-        form(activity).applyAppointmentAt("2026-12-20 10:30");
+        form(activity).applyAppointmentAt("2026-12-20 10:30", "2026-12-20 11:10");
         form(activity).applyMeetingLocationSelection(new BookingMeetingLocationSelection("old-point", "기존 만남 장소"));
     }
 

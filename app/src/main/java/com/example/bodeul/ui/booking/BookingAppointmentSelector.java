@@ -23,7 +23,7 @@ import java.util.TimeZone;
  */
 public final class BookingAppointmentSelector {
     public interface OnAppointmentChangedListener {
-        void onAppointmentChanged(String appointmentAt);
+        void onAppointmentChanged(String appointmentAt, String hospitalAppointmentAt);
     }
 
     private static final String SEOUL_TIME_ZONE = "Asia/Seoul";
@@ -31,6 +31,8 @@ public final class BookingAppointmentSelector {
     private final AppCompatActivity activity;
     private final TextInputLayout layoutAppointmentAt;
     private final TextInputEditText inputAppointmentAt;
+    private String hospitalAppointmentAt = "";
+    private String legacyAppointmentAt = "";
     private final View appointmentSummaryAction;
     private final TextView textAppointmentError;
     private final MaterialButton buttonQuickToday;
@@ -81,7 +83,15 @@ public final class BookingAppointmentSelector {
                 : inputAppointmentAt.getText().toString().trim();
     }
 
-    public void setAppointmentAt(String appointmentAt) {
+    public String getHospitalAppointmentAt() { return hospitalAppointmentAt; }
+
+    void bindExisting(String appointmentAt, String hospitalAt) {
+        legacyAppointmentAt = TextUtils.isEmpty(hospitalAt) ? appointmentAt : "";
+        setAppointmentAt(appointmentAt, hospitalAt);
+    }
+
+    void setAppointmentAt(String appointmentAt, String hospitalAt) {
+        hospitalAppointmentAt = hospitalAt == null ? "" : hospitalAt;
         inputAppointmentAt.setText(appointmentAt);
         layoutAppointmentAt.setError(null);
         textAppointmentError.setVisibility(View.GONE);
@@ -90,6 +100,8 @@ public final class BookingAppointmentSelector {
     }
 
     public void clear() {
+        legacyAppointmentAt = "";
+        hospitalAppointmentAt = "";
         inputAppointmentAt.setText(null);
         layoutAppointmentAt.setError(null);
         textAppointmentError.setVisibility(View.GONE);
@@ -125,6 +137,14 @@ public final class BookingAppointmentSelector {
         if (BookingAppointmentDateTime.parse(appointmentAt) == null) {
             layoutAppointmentAt.setError(activity.getString(R.string.error_booking_appointment_format));
             showAppointmentError(R.string.error_booking_appointment_format);
+            return false;
+        }
+        boolean unchangedLegacy = hospitalAppointmentAt.isEmpty() && appointmentAt.equals(legacyAppointmentAt);
+        if (!unchangedLegacy && !BookingAppointmentDateTime.isValidPair(appointmentAt, hospitalAppointmentAt)) {
+            int error = hospitalAppointmentAt.isEmpty() ? R.string.final_schedule_hospital_required
+                    : R.string.final_schedule_hospital_early;
+            layoutAppointmentAt.setError(activity.getString(error));
+            showAppointmentError(error);
             return false;
         }
         layoutAppointmentAt.setError(null);
@@ -163,11 +183,7 @@ public final class BookingAppointmentSelector {
         baseCalendar.set(Calendar.YEAR, targetCalendar.get(Calendar.YEAR));
         baseCalendar.set(Calendar.MONTH, targetCalendar.get(Calendar.MONTH));
         baseCalendar.set(Calendar.DAY_OF_MONTH, targetCalendar.get(Calendar.DAY_OF_MONTH));
-        inputAppointmentAt.setText(formatAppointmentAt(baseCalendar.getTimeInMillis()));
-        layoutAppointmentAt.setError(null);
-        textAppointmentError.setVisibility(View.GONE);
-        refreshQuickAppointmentButtons();
-        dispatchAppointmentChanged();
+        applyQuickSelection(baseCalendar);
     }
 
     private void applyQuickAppointmentTime(int hourOfDay, int minute) {
@@ -176,11 +192,14 @@ public final class BookingAppointmentSelector {
         baseCalendar.set(Calendar.MINUTE, minute);
         baseCalendar.set(Calendar.SECOND, 0);
         baseCalendar.set(Calendar.MILLISECOND, 0);
-        inputAppointmentAt.setText(formatAppointmentAt(baseCalendar.getTimeInMillis()));
-        layoutAppointmentAt.setError(null);
-        textAppointmentError.setVisibility(View.GONE);
-        refreshQuickAppointmentButtons();
-        dispatchAppointmentChanged();
+        applyQuickSelection(baseCalendar);
+    }
+
+    private void applyQuickSelection(Calendar date) {
+        Calendar previous = BookingAppointmentDateTime.parse(hospitalAppointmentAt);
+        String hospital = previous == null ? "" : BookingAppointmentDateTime.format(date,
+                previous.get(Calendar.HOUR_OF_DAY), previous.get(Calendar.MINUTE));
+        setAppointmentAt(formatAppointmentAt(date.getTimeInMillis()), hospital);
     }
 
     private void refreshQuickAppointmentButtons() {
@@ -283,7 +302,7 @@ public final class BookingAppointmentSelector {
 
     private void dispatchAppointmentChanged() {
         if (appointmentChangedListener != null) {
-            appointmentChangedListener.onAppointmentChanged(getAppointmentAt());
+            appointmentChangedListener.onAppointmentChanged(getAppointmentAt(), hospitalAppointmentAt);
         }
     }
 

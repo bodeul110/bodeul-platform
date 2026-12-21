@@ -36,6 +36,7 @@ public class AppointmentRequest {
     private final String paymentApprovedAt;
     private final String paymentProviderLabel;
     private String publicCode = "";
+    private String hospitalAppointmentAt = "";
     private AppointmentStatus status;
     private String managerUserId;
     private String managerName = "";
@@ -538,6 +539,14 @@ public class AppointmentRequest {
 
     public double getHospitalLongitude() {
         return hospitalLongitude;
+    }
+
+    public String getHospitalAppointmentAt() {
+        return hospitalAppointmentAt;
+    }
+
+    public void setHospitalAppointmentAt(String value) {
+        hospitalAppointmentAt = value == null ? "" : value.trim();
     }
 
     public String getAppointmentAt() {
