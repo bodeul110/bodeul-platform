@@ -5,6 +5,7 @@ import com.example.bodeul.domain.model.PatientFinalCheck;
 import android.net.Uri;
 
 import com.example.bodeul.domain.model.AppointmentRequest;
+import com.example.bodeul.domain.model.ManagerMatchOffer;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
 import com.example.bodeul.domain.model.CompanionChatAttachment;
 import com.example.bodeul.domain.model.ManagerDashboard;
@@ -29,6 +30,7 @@ public interface ManagerRepository {
             PatientFinalCheck input, RepositoryCallback<PatientFinalCheck> callback) {
         callback.onError("최종 확인 서버에 연결할 수 없습니다.");
     }
+    String MESSAGE_MATCH_APPROVAL = "매니저 자격 승인이 필요합니다.";
     String MESSAGE_NO_ACTIVE_SESSION = "현재 배정된 동행 일정이 없습니다.";
     String MESSAGE_STALE_GUIDE_STEP = "진행 단계가 변경되어 다시 확인해야 합니다.";
     String MESSAGE_STALE_CHAT_SESSION = "동행 정보가 변경되었습니다. 채팅을 다시 열어 주세요.";
@@ -331,6 +333,23 @@ public interface ManagerRepository {
     }
 
     void getManagerHomeProfile(String managerUserId, RepositoryCallback<ManagerHomeProfile> callback);
+
+    /** 미지원 환경은 기존 배정 내역으로 바로 연결한다. */
+    default boolean supportsDirectMatching() {
+        return false;
+    }
+
+    default void getMatchOffers(String uid, RepositoryCallback<List<ManagerMatchOffer>> callback) {
+        callback.onError("이 환경에서는 직접 매칭을 사용할 수 없습니다.");
+    }
+
+    default void claimMatch(String uid, ManagerMatchOffer offer, RepositoryCallback<ManagerMatchOffer.Result> callback) {
+        callback.onError("이 환경에서는 직접 매칭을 사용할 수 없습니다.");
+    }
+
+    default void getConfirmedMatch(String uid, ManagerMatchOffer offer, RepositoryCallback<AppointmentRequest> callback) {
+        callback.onError("매칭 상세 정보를 불러오지 못했습니다.");
+    }
 
     /** 인증된 매니저 본인에게 배정된 목록만 반환한다. 미지원 저장소는 0건으로 위장하지 않는다. */
     default void getManagerAppointments(

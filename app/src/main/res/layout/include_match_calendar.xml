@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:paddingStart="12dp" android:paddingEnd="12dp" android:orientation="vertical">
+    <LinearLayout
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center">
+        <ImageButton
+            android:id="@+id/buttonMatchPrevious" style="@style/MatchIcon"
+            android:src="@drawable/ic_final_calendar_previous" android:contentDescription="@string/match_prev" />
+        <TextView
+            android:id="@+id/textMatchMonth" style="@style/FinalHomeTitle"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite" />
+        <ImageButton
+            android:id="@+id/buttonMatchNext" style="@style/MatchIcon"
+            android:src="@drawable/ic_final_calendar_next" android:contentDescription="@string/match_next" />
+    </LinearLayout>
+    <GridLayout
+        android:id="@+id/gridMatchDates"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:columnCount="7" android:alignmentMode="alignBounds" />
+</LinearLayout>

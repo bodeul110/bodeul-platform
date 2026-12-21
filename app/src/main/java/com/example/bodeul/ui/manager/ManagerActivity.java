@@ -18,6 +18,7 @@ import com.example.bodeul.data.AuthRepository;
 import com.example.bodeul.data.ManagerRepository;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.ServiceLocator;
+import com.example.bodeul.data.map.KakaoLocalPlaceSearchClient;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.ManagerDashboard;
 import com.example.bodeul.domain.model.ManagerHomeProfile;
@@ -56,6 +57,8 @@ public class ManagerActivity extends AppCompatActivity {
     private User currentUser;
     private ManagerDashboard dashboard;
     private ManagerMatchingOverview overview;
+    private ManagerMatchController matching;
+    private boolean showingHistory;
     private ManagerHomeProfile profile;
     private boolean appointmentsFailed;
     private boolean sessionLoaded;
@@ -77,6 +80,11 @@ public class ManagerActivity extends AppCompatActivity {
         coordinator = new ManagerHomeCoordinator(this, new ManagerHomePresentationFormatter(this));
         quickNote = new ManagerQuickNoteDialogController(this, getLayoutInflater());
         navigation = findViewById(R.id.layoutManagerHomeBottomNav);
+        matching = new ManagerMatchController(findViewById(R.id.panelMatchBoard), findViewById(R.id.panelMatchDetail),
+                navigation, managerRepository, this::searchMatchHospital, this::openSupport, this::openMatchingHistory, history -> {
+                    showingHistory = history;
+                    reload();
+                });
         ClientHomeInsets.apply(findViewById(R.id.scrollManagerHome), findViewById(R.id.layoutManagerHomeTopBar), navigation);
         EnvironmentModeBadgeHelper.bind(findViewById(R.id.textManagerMode),
                 EnvironmentModeBadgeHelper.resolveUserFacingLabel(this, managerRepository.isFirebaseBacked()));
@@ -87,6 +95,7 @@ public class ManagerActivity extends AppCompatActivity {
         if (initialTab == R.id.navManagerCalendar || initialTab == R.id.navManagerMatching) selectedTab = initialTab;
         if (state != null) {
             selectedTab = state.getInt("managerTab", R.id.navManagerHome);
+            showingHistory = state.getBoolean("managerHistory", false);
             selectedDate = state.getString("managerDate", selectedDate);
             try { filter = ManagerMatchingOverview.Filter.valueOf(state.getString("managerFilter", "ALL")); }
             catch (IllegalArgumentException ignored) { filter = ManagerMatchingOverview.Filter.ALL; }
@@ -113,7 +122,13 @@ public class ManagerActivity extends AppCompatActivity {
             render();
         });
         homeBack = new OnBackPressedCallback(false) {
-            @Override public void handleOnBackPressed() { navigation.setSelectedItemId(R.id.navManagerHome); }
+            @Override public void handleOnBackPressed() {
+                if (selectedTab == R.id.navManagerMatching && managerRepository.supportsDirectMatching()) {
+                    if (showingHistory) { showMatchBoard(); return; }
+                    if (matching.back()) return;
+                }
+                navigation.setSelectedItemId(R.id.navManagerHome);
+            }
         };
         getOnBackPressedDispatcher().addCallback(this, homeBack);
         navigation.setOnItemSelectedListener(item -> {
@@ -126,16 +141,24 @@ public class ManagerActivity extends AppCompatActivity {
                 openProfile();
                 return false;
             }
+            showingHistory = false;
             selectedTab = item.getItemId();
             render();
             ((ScrollView) findViewById(R.id.scrollManagerHome)).scrollTo(0, 0);
             return true;
         });
         navigation.setOnItemReselectedListener(item -> {
-            if (item.getItemId() == R.id.navManagerHome && currentUser != null) reload();
+            if (currentUser == null) return;
+            if (item.getItemId() == R.id.navManagerHome) reload();
+            if (item.getItemId() == R.id.navManagerMatching) {
+                if (!managerRepository.supportsDirectMatching()) reload();
+                else if (showingHistory) showMatchBoard();
+                else matching.refresh();
+            }
         });
         navigation.getMenu().findItem(selectedTab).setChecked(true);
-        click(R.id.buttonManagerMatchingHistory, () -> navigation.setSelectedItemId(R.id.navManagerMatching));
+        click(R.id.buttonManagerMatchingHistory, this::openMatchingHistory);
+        click(R.id.buttonMatchReturn, this::showMatchBoard);
         click(R.id.buttonManagerProfile, this::openProfile);
         click(R.id.buttonManagerDocuments, () -> startActivity(ManagerDocumentRegistrationActivity.createIntent(this)));
         click(R.id.buttonManagerSupport, this::openSupport);
@@ -162,16 +185,22 @@ public class ManagerActivity extends AppCompatActivity {
     protected AuthRepository provideAuthRepository() { return ServiceLocator.provideAuthRepository(this); }
     protected ManagerRepository provideManagerRepository() { return ServiceLocator.provideManagerRepository(this); }
 
+    protected void searchMatchHospital(String hospital, KakaoLocalPlaceSearchClient.KeywordCallback callback) {
+        new KakaoLocalPlaceSearchClient(this).searchHospitalWithAddress(hospital, callback);
+    }
+
     @Override protected void onStart() { super.onStart(); reload(); }
 
     @Override protected void onStop() {
         generation++;
+        matching.clear();
         if (activeDialog != null) { activeDialog.dismiss(); activeDialog = null; }
         super.onStop();
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putInt("managerTab", selectedTab);
+        state.putBoolean("managerHistory", showingHistory);
         state.putString("managerDate", selectedDate);
         state.putString("managerFilter", filter.name());
         super.onSaveInstanceState(state);
@@ -265,17 +294,38 @@ public class ManagerActivity extends AppCompatActivity {
         });
     }
 
+    private void openMatchingHistory() {
+        selectedTab = R.id.navManagerMatching;
+        showingHistory = true;
+        navigation.getMenu().findItem(selectedTab).setChecked(true);
+        render();
+        ((ScrollView) findViewById(R.id.scrollManagerHome)).scrollTo(0, 0);
+    }
+
+    private void showMatchBoard() {
+        showingHistory = false;
+        render();
+    }
+
     private void render() {
         if (currentUser == null) return;
         boolean home = selectedTab == R.id.navManagerHome;
+        boolean direct = managerRepository.supportsDirectMatching();
+        boolean board = direct && selectedTab == R.id.navManagerMatching && !showingHistory;
+        if (board) matching.show(currentUser.getId());
+        else matching.clear();
+        findViewById(R.id.managerHomeGradient).setVisibility(board ? View.GONE : View.VISIBLE);
+        findViewById(R.id.layoutManagerHomeTopBar).setVisibility(board ? View.GONE : View.VISIBLE);
+        findViewById(R.id.scrollManagerHome).setVisibility(board ? View.GONE : View.VISIBLE);
+        findViewById(R.id.buttonMatchReturn).setVisibility(direct && showingHistory ? View.VISIBLE : View.GONE);
         findViewById(R.id.managerContentContainer).setVisibility(home ? View.VISIBLE : View.GONE);
-        findViewById(R.id.managerAppointmentsPanel).setVisibility(home ? View.GONE : View.VISIBLE);
+        findViewById(R.id.managerAppointmentsPanel).setVisibility(home || board ? View.GONE : View.VISIBLE);
         homeBack.setEnabled(!home);
         binder.bindCounts(overview, appointmentsFailed);
         ManagerHomeScreenModel model = dashboard == null ? null : coordinator.createScreenModel(
                 currentUser, profile == null ? new ManagerHomeProfile("", "") : profile, dashboard, managerRepository.isFirebaseBacked());
         binder.bindSession(model, sessionLoaded, sessionFailed);
-        if (!home) binder.bindAppointments(overview, appointmentsFailed, selectedTab == R.id.navManagerCalendar, selectedDate, filter,
+        if (!home && !board) binder.bindAppointments(overview, appointmentsFailed, selectedTab == R.id.navManagerCalendar, selectedDate, filter,
                 dashboard == null ? null : dashboard.getAppointmentRequest().getId(), view -> openGuide());
         ((TextView) findViewById(R.id.textManagerScheduleNote)).setText(profile != null ? profile.getAvailabilitySummary()
                 : getString(profileFailed ? R.string.final_manager_profile_error : R.string.final_manager_schedule_loading));
@@ -283,6 +333,10 @@ public class ManagerActivity extends AppCompatActivity {
     }
 
     private void clearPrivateState() {
+        matching.clear();
+        findViewById(R.id.managerHomeGradient).setVisibility(View.VISIBLE);
+        findViewById(R.id.layoutManagerHomeTopBar).setVisibility(View.VISIBLE);
+        findViewById(R.id.scrollManagerHome).setVisibility(View.VISIBLE);
         currentUser = null;
         dashboard = null;
         overview = null;

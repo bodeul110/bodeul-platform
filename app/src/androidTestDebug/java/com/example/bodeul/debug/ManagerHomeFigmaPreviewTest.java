@@ -148,6 +148,7 @@ public class ManagerHomeFigmaPreviewTest {
             scenario.onActivity(activity -> assertTarget(activity.lastNavigation, ManagerGuideActivity.class));
             capture("active-session");
             onView(withId(R.id.navManagerMatching)).perform(click());
+            onView(withId(R.id.buttonMatchHistory)).perform(click());
             scenario.onActivity(activity -> {
                 LinearLayout list = activity.findViewById(R.id.layoutManagerAppointmentsList);
                 int guideCount = 0;

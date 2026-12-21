@@ -112,8 +112,16 @@ final class CoreApiAuthenticatedClient {
                 String appCheckToken = tokenResult == null ? "" : tokenResult.getToken();
                 executor.execute(() -> {
                     try {
+                        // 토큰 대기나 앞선 요청 처리 중 사용자가 바뀌면 이전 계정의 요청과 화면 갱신을 중단한다.
+                        if (!matchesAccount(expectedUid)) {
+                            postError(callback, "로그인 정보가 변경되었습니다.");
+                            return;
+                        }
                         T result = operation.run(idToken, appCheckToken);
-                        mainHandler.post(() -> callback.onSuccess(result));
+                        mainHandler.post(() -> {
+                            if (matchesAccount(expectedUid)) callback.onSuccess(result);
+                            else callback.onError("로그인 정보가 변경되었습니다.");
+                        });
                     } catch (ApiException exception) {
                         Log.w(TAG, logContext + " 요청 실패: HTTP " + exception.statusCode);
                         postError(callback, exception.userMessage);
@@ -124,6 +132,12 @@ final class CoreApiAuthenticatedClient {
                 });
             });
         });
+    }
+
+    private static boolean matchesAccount(@Nullable String expectedUid) {
+        if (expectedUid == null) return true;
+        FirebaseUser current = FirebaseAuth.getInstance().getCurrentUser();
+        return current != null && expectedUid.equals(current.getUid());
     }
 
     JSONObject requestJson(
@@ -240,7 +254,7 @@ final class CoreApiAuthenticatedClient {
                 String responseBody = responseStream == null
                         ? ""
                         : readAll(responseStream, MAX_RESPONSE_BYTES);
-                throw new ApiException(statusCode, resolveErrorMessage(statusCode, responseBody));
+                throw ApiException.fromResponse(statusCode, responseBody);
             }
             if (responseStream == null) {
                 throw new IOException("Core API attachment response is empty");
@@ -296,7 +310,7 @@ final class CoreApiAuthenticatedClient {
                 ? ""
                 : readAll(responseStream, limit);
         if (statusCode < 200 || statusCode >= 300) {
-            throw new ApiException(statusCode, resolveErrorMessage(statusCode, responseBody));
+            throw ApiException.fromResponse(statusCode, responseBody);
         }
         return responseBody;
     }
@@ -356,15 +370,7 @@ final class CoreApiAuthenticatedClient {
         outputStream.write(value.getBytes(StandardCharsets.UTF_8));
     }
 
-    private static String resolveErrorMessage(int statusCode, String responseBody) {
-        try {
-            String message = optText(new JSONObject(responseBody), "message");
-            if (!message.isEmpty()) {
-                return message;
-            }
-        } catch (JSONException ignored) {
-            // 서버 오류 본문이 JSON이 아니면 상태 코드 기준 안내를 사용한다.
-        }
+    private static String fallbackErrorMessage(int statusCode) {
         if (statusCode == 401) {
             return "로그인이 만료되었습니다. 다시 로그인해 주세요.";
         }
@@ -439,11 +445,33 @@ final class CoreApiAuthenticatedClient {
     static final class ApiException extends Exception {
         private final int statusCode;
         private final String userMessage;
+        private final String errorCode;
 
         ApiException(int statusCode, String userMessage) {
+            this(statusCode, userMessage, "");
+        }
+
+        private ApiException(int statusCode, String userMessage, String errorCode) {
             super("Core API request failed: " + statusCode);
             this.statusCode = statusCode;
             this.userMessage = userMessage;
+            this.errorCode = errorCode;
+        }
+
+        static ApiException fromResponse(int statusCode, String body) {
+            try {
+                JSONObject error = new JSONObject(body);
+                String message = optText(error, "message");
+                return new ApiException(statusCode, message.isEmpty() ? fallbackErrorMessage(statusCode) : message,
+                        optText(error, "error"));
+            } catch (JSONException ignored) {
+                // 프록시 오류 등은 서버의 업무 오류로 판단하지 않는다.
+            }
+            return new ApiException(statusCode, fallbackErrorMessage(statusCode));
+        }
+
+        String getErrorCode() {
+            return errorCode;
         }
 
         int getStatusCode() {

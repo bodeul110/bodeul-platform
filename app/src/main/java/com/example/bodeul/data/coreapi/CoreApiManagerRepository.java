@@ -5,11 +5,13 @@ import com.example.bodeul.domain.model.PatientFinalCheck;
 import android.content.Context;
 import android.net.Uri;
 
+import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
 import com.example.bodeul.data.ManagerRepository;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.firebase.FirebaseManagerRepository;
 import com.example.bodeul.domain.model.AppointmentRequest;
+import com.example.bodeul.domain.model.ManagerMatchOffer;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
 import com.example.bodeul.domain.model.CompanionChatAttachment;
 import com.example.bodeul.domain.model.CompanionLocationAlertStage;
@@ -556,6 +558,26 @@ public final class CoreApiManagerRepository implements ManagerRepository {
             RepositoryCallback<ManagerDocumentOverview> callback
     ) {
         firebaseRepository.getManagerDocumentOverview(managerUserId, callback);
+    }
+
+    @Override
+    public boolean supportsDirectMatching() {
+        return BuildConfig.DEBUG;
+    }
+
+    @Override
+    public void getMatchOffers(String uid, RepositoryCallback<List<ManagerMatchOffer>> callback) {
+        appointmentClient.matches.offers(uid, callback);
+    }
+
+    @Override
+    public void claimMatch(String uid, ManagerMatchOffer offer, RepositoryCallback<ManagerMatchOffer.Result> callback) {
+        appointmentClient.matches.claim(uid, offer, callback);
+    }
+
+    @Override
+    public void getConfirmedMatch(String uid, ManagerMatchOffer offer, RepositoryCallback<AppointmentRequest> callback) {
+        appointmentClient.getConfirmedMatch(uid, offer, callback);
     }
 
     @Override

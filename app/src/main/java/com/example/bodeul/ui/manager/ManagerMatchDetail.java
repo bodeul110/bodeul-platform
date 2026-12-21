@@ -1,0 +1,237 @@
+package com.example.bodeul.ui.manager;
+
+import android.view.View;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import com.example.bodeul.R;
+import com.example.bodeul.data.ManagerRepository;
+import com.example.bodeul.data.RepositoryCallback;
+import com.example.bodeul.domain.model.AppointmentRequest;
+import com.example.bodeul.domain.model.ManagerMatchOffer;
+import com.example.bodeul.domain.model.ManagerMatchOffer.Result;
+import com.example.bodeul.ui.booking.MatchHospitalMap;
+
+import java.util.function.Consumer;
+
+/** 화면에서 선택한 버전만 확정하며, 확정 결과와 그 뒤의 상세 조회 실패를 구분한다. */
+final class ManagerMatchDetail {
+    private final View root;
+    private final ManagerRepository repository;
+    private final ManagerMatchPlaces places;
+    private final Consumer<Boolean> visible;
+    private final Consumer<Boolean> refresh;
+    private ManagerMatchOffer offer;
+    private String uid;
+    private boolean submitting;
+    private boolean resolved;
+    private int generation;
+    private ManagerMatchSheet result;
+    private ManagerMatchSheet overlay;
+    private MatchHospitalMap map;
+
+    ManagerMatchDetail(View root, ManagerRepository repository, ManagerMatchPlaces places, Consumer<Boolean> visible,
+            Consumer<Boolean> refresh) {
+        this.root = root;
+        this.repository = repository;
+        this.places = places;
+        this.visible = visible;
+        this.refresh = refresh;
+        root.findViewById(R.id.buttonMatchBack).setOnClickListener(v -> back());
+        root.findViewById(R.id.buttonMatchLocation).setOnClickListener(v -> location());
+    }
+
+    void open(String uid, ManagerMatchOffer offer) {
+        if (this.offer != null) return;
+        this.uid = uid;
+        this.offer = offer;
+        render(null);
+        root.setVisibility(View.VISIBLE);
+        visible.accept(true);
+    }
+
+    private void render(AppointmentRequest confirmed) {
+        ManagerMatchBinder.detail(root, offer, confirmed);
+        bindAddress(root);
+        ((ScrollView) root.findViewById(R.id.scrollMatchDetail)).scrollTo(0, 0);
+        root.findViewById(R.id.buttonMatchNotes).setOnClickListener(confirmed == null ? null : v -> {
+            if (overlay != null) return;
+            overlay = new ManagerMatchSheet(root.getContext(), R.layout.sheet_match_notes);
+            ManagerMatchBinder.notes(overlay.root.findViewById(R.id.layoutMatchNotes), confirmed);
+            overlay.dialog.setOnDismissListener(dialog -> overlay = null);
+            overlay.dialog.show();
+        });
+        root.findViewById(R.id.buttonMatchSubmit).setOnClickListener(v -> {
+            if (confirmed != null) finish(true);
+            else submit();
+        });
+    }
+
+    private void bindAddress(View card) {
+        ManagerMatchOffer target = offer;
+        places.resolve(target.getHospital(), place -> {
+            if (target == offer && place != null && !place.getAddress().isEmpty()) {
+                ((TextView) card.findViewById(R.id.textMatchTime)).setText(place.getAddress());
+            }
+        });
+    }
+
+    private void submit() {
+        if (offer == null || submitting || resolved) return;
+        submitting = true;
+        int attempt = ++generation;
+        TextView submit = root.findViewById(R.id.buttonMatchSubmit);
+        submit.setEnabled(false);
+        submit.setText(R.string.match_pending);
+        root.findViewById(R.id.buttonMatchLocation).setEnabled(false);
+        repository.claimMatch(uid, offer, new RepositoryCallback<Result>() {
+            @Override public void onSuccess(Result status) {
+                if (attempt != generation || !submitting) return;
+                submitting = false;
+                resolved = true;
+                showResult(status, attempt);
+            }
+            @Override public void onError(String message) {
+                onSuccess(null);
+            }
+        });
+    }
+
+    private void showResult(Result status, int attempt) {
+        result = new ManagerMatchSheet(root.getContext(), R.layout.sheet_match_result);
+        View sheet = result.root;
+        boolean success = status == Result.CONFIRMED;
+        ImageView icon = sheet.findViewById(R.id.imageMatchResult);
+        if (status == null) icon.setVisibility(View.GONE);
+        else icon.setImageResource(success ? R.drawable.bodeul_final_match_done : R.drawable.ic_match_failed);
+        ((TextView) sheet.findViewById(R.id.textMatchResult)).setText(success ? R.string.match_done
+                : status == null ? R.string.match_unknown : R.string.match_fail);
+        TextView body = sheet.findViewById(R.id.textMatchResultBody);
+        body.setText(message(status));
+        ManagerMatchBinder.hospital(sheet, offer);
+        bindAddress(sheet);
+        sheet.findViewById(R.id.buttonMatchLocation).setOnClickListener(v -> location());
+        LinearLayout summary = sheet.findViewById(R.id.layoutMatchMeeting);
+        if (success) ManagerMatchBinder.note(summary, R.string.match_details_loading);
+        else ManagerMatchBinder.meeting(sheet, offer, null, true);
+        TextView confirm = sheet.findViewById(R.id.buttonMatchConfirm);
+        if (status == null) confirm.setText(R.string.match_show_history);
+        confirm.setOnClickListener(v -> finish(status == null));
+        result.dialog.setOnDismissListener(dialog -> {
+            if (attempt == generation) finish(status == null);
+        });
+        result.dialog.show();
+        if (!success) return;
+
+        repository.getConfirmedMatch(uid, offer, new RepositoryCallback<AppointmentRequest>() {
+            @Override public void onSuccess(AppointmentRequest request) {
+                if (attempt != generation || result == null) return;
+                if (request == null) { onError(""); return; }
+                String name = request.getPatientName();
+                if (name != null && !name.trim().isEmpty()) {
+                    body.setText(root.getContext().getString(R.string.match_success_name, name));
+                }
+                ((TextView) sheet.findViewById(R.id.textMatchSummaryTitle)).setText(R.string.match_patient);
+                ManagerMatchBinder.meeting(sheet, offer, request, true);
+                View detail = sheet.findViewById(R.id.buttonMatchResultDetail);
+                detail.setVisibility(View.VISIBLE);
+                detail.setOnClickListener(v -> {
+                    if (result == null || attempt != generation) return;
+                    result.dialog.setOnDismissListener(null);
+                    result.dialog.dismiss();
+                    result = null;
+                    root.findViewById(R.id.buttonMatchLocation).setEnabled(true);
+                    render(request);
+                });
+            }
+
+            @Override public void onError(String ignored) {
+                if (attempt != generation || result == null) return;
+                summary.removeAllViews();
+                ManagerMatchBinder.note(summary, R.string.match_details_unavailable);
+                confirm.setText(R.string.match_show_history);
+                confirm.setOnClickListener(v -> finish(true));
+            }
+        });
+    }
+
+    private int message(Result status) {
+        if (status == null) return R.string.match_check_history;
+        switch (status) {
+            case CONFIRMED: return R.string.match_success;
+            case TAKEN: return R.string.match_taken;
+            case CHANGED: return R.string.match_changed;
+            case FORBIDDEN: return R.string.match_approved_only;
+            default: return R.string.match_withdrawn;
+        }
+    }
+
+    private void location() {
+        if (offer == null || overlay != null || submitting) return;
+        overlay = new ManagerMatchSheet(root.getContext(), R.layout.sheet_match_map);
+        View card = overlay.root.findViewById(R.id.layoutMatchMapCard);
+        ManagerMatchBinder.hospital(card, offer);
+        card.findViewById(R.id.buttonMatchLocation).setVisibility(View.GONE);
+        TextView address = card.findViewById(R.id.textMatchTime);
+        address.setText(R.string.match_map_wait);
+        MatchHospitalMap current = new MatchHospitalMap(overlay.root, offer.getHospital());
+        map = current;
+        overlay.dialog.setOnDismissListener(dialog -> {
+            if (map != null) map.close();
+            map = null;
+            overlay = null;
+        });
+        overlay.dialog.show();
+        places.resolve(offer.getHospital(), place -> {
+            if (map != current) return;
+            if (place == null || place.getAddress().isEmpty()) address.setText(R.string.match_address_missing);
+            else address.setText(place.getAddress());
+            current.show(place);
+        });
+    }
+
+    boolean back() {
+        if (offer == null) return false;
+        if (!submitting) finish(false);
+        return true;
+    }
+
+    private void finish(boolean history) {
+        boolean changed = resolved;
+        clear();
+        if (changed) refresh.accept(history);
+    }
+
+    void clear() {
+        generation++;
+        if (map != null) map.close();
+        map = null;
+        dismiss(overlay);
+        dismiss(result);
+        overlay = null;
+        result = null;
+        submitting = false;
+        resolved = false;
+        uid = null;
+        if (offer == null) return;
+        offer = null;
+        root.setVisibility(View.GONE);
+        ((TextView) root.findViewById(R.id.textMatchHospital)).setText(null);
+        ((TextView) root.findViewById(R.id.textMatchTime)).setText(null);
+        ((ImageView) root.findViewById(R.id.imageMatchHospital)).setImageDrawable(null);
+        root.findViewById(R.id.buttonMatchLocation).setEnabled(true);
+        root.findViewById(R.id.buttonMatchNotes).setOnClickListener(null);
+        root.findViewById(R.id.buttonMatchSubmit).setOnClickListener(null);
+        ((LinearLayout) root.findViewById(R.id.layoutMatchPatient)).removeAllViews();
+        ((LinearLayout) root.findViewById(R.id.layoutMatchMeeting)).removeAllViews();
+        visible.accept(false);
+    }
+
+    private static void dismiss(ManagerMatchSheet sheet) {
+        if (sheet == null) return;
+        sheet.dialog.setOnDismissListener(null);
+        sheet.dialog.dismiss();
+    }
+}

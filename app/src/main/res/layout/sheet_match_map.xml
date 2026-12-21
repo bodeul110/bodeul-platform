@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:background="@drawable/bg_match_sheet" android:orientation="vertical">
+    <LinearLayout
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:minHeight="60dp" android:gravity="center_vertical" android:orientation="horizontal"
+        android:paddingStart="15dp" android:paddingEnd="6dp">
+        <TextView style="@style/MatchHeader" android:text="@string/match_map" />
+        <ImageButton
+            android:id="@+id/buttonMatchClose" style="@style/MatchIcon"
+            android:src="@drawable/bodeul_final_hospital_close" android:contentDescription="@string/match_close" />
+    </LinearLayout>
+    <FrameLayout
+        android:id="@+id/frameMatchMap"
+        android:layout_width="match_parent" android:layout_height="460dp">
+        <LinearLayout
+            android:id="@+id/layoutMatchMapPlaceholder"
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            android:background="@color/final_input_surface" android:orientation="vertical"
+            android:paddingStart="15dp" android:paddingEnd="15dp" android:paddingBottom="80dp" android:gravity="center">
+            <TextView android:id="@+id/textMatchMapTitle" style="@style/MatchHeading"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="center" />
+            <TextView android:id="@+id/textMatchMapState" style="@style/MatchText"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" android:gravity="center"
+                android:accessibilityLiveRegion="polite" android:text="@string/match_map_wait" />
+        </LinearLayout>
+        <include layout="@layout/include_match_hospital" android:id="@+id/layoutMatchMapCard"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_margin="15dp" android:layout_gravity="bottom" />
+    </FrameLayout>
+</LinearLayout>

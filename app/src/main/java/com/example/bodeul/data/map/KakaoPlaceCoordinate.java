@@ -7,15 +7,25 @@ public final class KakaoPlaceCoordinate {
     private final String name;
     private final double latitude;
     private final double longitude;
+    private final String address;
 
     public KakaoPlaceCoordinate(String name, double latitude, double longitude) {
+        this(name, latitude, longitude, "");
+    }
+
+    public KakaoPlaceCoordinate(String name, double latitude, double longitude, String address) {
         this.name = name;
+        this.address = address == null ? "" : address.trim();
         this.latitude = latitude;
         this.longitude = longitude;
     }
 
     public String getName() {
         return name;
+    }
+
+    public String getAddress() {
+        return address;
     }
 
     public double getLatitude() {

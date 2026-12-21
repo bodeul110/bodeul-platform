@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/MatchCard"
+    android:layout_marginStart="15dp" android:layout_marginEnd="15dp"
+    android:layout_marginTop="10dp"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:background="@drawable/bg_match_outline">
+    <ImageView
+        android:id="@+id/imageMatchHospital" android:contentDescription="@null"
+        style="@style/MatchHospitalImage" />
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginEnd="6dp"
+        android:orientation="vertical">
+        <TextView
+            android:id="@+id/textMatchHospital"
+            style="@style/MatchHeading"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="14sp" />
+        <TextView
+            android:id="@+id/textMatchTime"
+            style="@style/MatchLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp" />
+    </LinearLayout>
+    <TextView
+        android:id="@+id/buttonMatchLocation"
+        style="@style/MatchLabel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_match_location"
+        android:paddingStart="10dp" android:paddingEnd="10dp"
+        android:paddingTop="8dp" android:paddingBottom="8dp"
+        android:foreground="?attr/selectableItemBackground"
+        android:gravity="center"
+        android:text="@string/match_where"
+        android:textSize="12sp" />
+</LinearLayout>
