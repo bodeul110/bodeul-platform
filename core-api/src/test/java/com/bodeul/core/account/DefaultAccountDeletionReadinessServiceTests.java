@@ -24,6 +24,10 @@ class DefaultAccountDeletionReadinessServiceTests {
             public Optional<BookingDraftImpact> inspectBookingDrafts(UUID userId) {
                 return Optional.of(new BookingDraftImpact(3, 2, 1));
             }
+            public SessionRecordImpact inspectSessionRecords(UUID userId) {
+                assertThat(userId).isEqualTo(USER_ID);
+                return new SessionRecordImpact(Optional.of(2L), Optional.of(0L));
+            }
         };
         FirebaseAccountDeletionImpactRepository firebaseRepository = firebaseUid -> firestoreImpact();
         var service = new DefaultAccountDeletionReadinessService(
@@ -52,6 +56,8 @@ class DefaultAccountDeletionReadinessServiceTests {
                 .containsEntry("guardianBookingDrafts", 3L)
                 .containsEntry("guardianBookingDraftOriginals", 2L)
                 .containsEntry("activeGuardianBookingDrafts", 1L)
+                .containsEntry("voiceReportDrafts", 2L)
+                .containsEntry("companionFinalChecks", 0L)
                 .doesNotContainKey("activeLegalHolds");
         assertThat(result.sources().get(1).source())
                 .isEqualTo(AccountDeletionReadinessService.Source.FIRESTORE);
@@ -98,6 +104,46 @@ class DefaultAccountDeletionReadinessServiceTests {
                 AccountDeletionReadinessService.ObservationCode.ACTIVE_SESSION_PRESENT);
         assertThat(result.blockerCodes()).containsExactly(
                 AccountDeletionReadinessService.BlockerCode.INVENTORY_INCOMPLETE);
+    }
+
+    @Test
+    void missingFinalChecksKeepKnownCountsButNotAnInventedZero() {
+        AccountDeletionImpactRepository repository = new AccountDeletionImpactRepository() {
+            public PostgreSqlImpact inspect(UUID userId) { return impact(1, 0, 0, 0); }
+            public Optional<BookingApprovalImpact> inspectBookingApprovals(UUID userId) {
+                return Optional.of(new BookingApprovalImpact(1, 0, 1));
+            }
+            public Optional<BookingDraftImpact> inspectBookingDrafts(UUID userId) {
+                return Optional.of(new BookingDraftImpact(0, 0, 0));
+            }
+            public SessionRecordImpact inspectSessionRecords(UUID userId) {
+                return new SessionRecordImpact(Optional.of(1L), Optional.empty());
+            }
+        };
+        var result = new DefaultAccountDeletionReadinessService(Optional.of(repository), Optional.empty())
+                .inspect(USER_ID, FIREBASE_UID);
+        var postgres = result.sources().getFirst();
+        assertThat(postgres.status()).isEqualTo(AccountDeletionReadinessService.SourceStatus.PARTIAL);
+        assertThat(postgres.counts()).containsEntry("guardianBookingApprovals", 1L)
+                .containsEntry("voiceReportDrafts", 1L).doesNotContainKey("companionFinalChecks");
+        assertThat(result.deletionExecuted()).isFalse();
+    }
+
+    @Test
+    void sessionRecordFailureDoesNotReturnPartialPostgresCounts() {
+        AccountDeletionImpactRepository repository = new AccountDeletionImpactRepository() {
+            public PostgreSqlImpact inspect(UUID userId) { return impact(1, 2, 1, 1); }
+            public SessionRecordImpact inspectSessionRecords(UUID userId) {
+                throw new DataAccessResourceFailureException("동행 기록 조회 실패");
+            }
+        };
+        var result = new DefaultAccountDeletionReadinessService(Optional.of(repository), Optional.empty())
+                .inspect(USER_ID, FIREBASE_UID);
+        assertThat(result.sources().getFirst().status()).isEqualTo(AccountDeletionReadinessService.SourceStatus.ERROR);
+        assertThat(result.sources().getFirst().counts()).isEmpty();
+        assertThat(result.observationCodes()).isEmpty();
+        assertThat(result.blockerCodes()).contains(AccountDeletionReadinessService.BlockerCode.SOURCE_UNAVAILABLE);
+        assertThat(result.deletionExecuted()).isFalse();
     }
 
     @Test

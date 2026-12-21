@@ -19,6 +19,16 @@ interface AccountDeletionImpactRepository {
 
     record BookingDraftImpact(long draftCount, long originalCount, long activeDraftCount) { }
 
+    default SessionRecordImpact inspectSessionRecords(UUID userId) {
+        return new SessionRecordImpact(Optional.empty(), Optional.empty());
+    }
+
+    record SessionRecordImpact(Optional<Long> voiceReportDrafts, Optional<Long> companionFinalChecks) {
+        boolean complete() {
+            return voiceReportDrafts.isPresent() && companionFinalChecks.isPresent();
+        }
+    }
+
     record PostgreSqlImpact(
             long profileCount,
             long appointmentCount,

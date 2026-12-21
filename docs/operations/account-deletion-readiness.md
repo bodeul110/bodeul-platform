@@ -1,6 +1,6 @@
 # 계정 탈퇴·삭제 준비 상태
 
-기준일: 2026-09-29
+기준일: 2026-12-21
 
 ## 작업 목적
 
@@ -24,7 +24,7 @@
 
 | 출처 | 현재 상태 | 확인 범위 |
 | --- | --- | --- |
-| PostgreSQL | V24 승인 저장소까지 집계 성공 시 `COMPLETE`, V24 미적용 시 `PARTIAL`, 연결·함수 오류 시 `ERROR` | 프로필, 예약, 세션, 리포트, 후속 처리, 배정 감사, 채팅, 첨부 메타데이터, 읽음, 위치, 무통장입금·이벤트와 예약 생성 승인·감사 건수 |
+| PostgreSQL | 기본 집계와 V24·V26·V28·V29 추가 집계가 모두 성공하면 `COMPLETE`, 추가 테이블 미적용은 `PARTIAL`, 조회 오류는 `ERROR` | 프로필, 예약, 세션, 리포트, 후속 처리, 배정 감사, 채팅·첨부·읽음, 위치, 무통장입금·이벤트, 예약 생성 승인·감사·신청 원문, 음성 초안, 환자 최종 확인 |
 | Firestore | 본인 사용자·지원·필드별 직접 참조 집계 성공 시 `PARTIAL`, 일부 조회라도 실패하면 `ERROR` | `users/{firebaseUid}` 정확 조회, 지원 문의 2개 필드와 예약 4개·동행 세션 3개 UID 필드의 aggregation count 확인 |
 | Firebase Storage | `NOT_EVALUATED` | 첨부·증빙 원본은 아직 미점검 |
 | Firebase Auth | `NOT_EVALUATED` | 최근 재인증, token 폐기와 Auth 사용자 삭제는 아직 미점검 |
@@ -66,15 +66,28 @@ Firebase Admin SDK는 `firestore.rules`가 아니라 런타임 서비스 계정�
 
 ## PostgreSQL 권한 경계
 
-Flyway V15의 `bodeul.account_deletion_postgres_inventory(uuid)` 함수가 집계를 담당한다. 함수는 `bodeul_migration`이 소유하고 `search_path`를 고정한 `SECURITY DEFINER`로 실행한다. Core API와 관리자 서버 runtime에는 함수 실행 권한만 부여하며 배정 감사 테이블의 원문 조회 권한을 Core runtime에 추가하지 않는다.
+Flyway V15에 도입하고 V22에 입금 집계를 추가한 `bodeul.account_deletion_postgres_inventory(uuid)` 함수가 기본 집계를 담당한다. 함수는 `bodeul_migration`이 소유하고 `search_path`를 고정한 `SECURITY DEFINER`로 실행한다. Core API와 관리자 서버 runtime에는 함수 실행 권한만 부여하며 배정 감사 테이블의 원문 조회 권한을 Core runtime에 추가하지 않는다.
 
 집계는 현재 사용자와 직접 연결된 FK뿐 아니라 사용자의 예약·세션을 통해 연결된 행을 포함한다. 과거 배정 매니저처럼 현재 세션 관계에서는 빠질 수 있는 경우를 위해 채팅 발신자, 위치 기록자와 후속 처리 작성자 직접 참조도 별도로 포함한다. 유효한 legal hold는 DB 내부 영향도에는 포함하지만 내부 조사·분쟁 보존 사실의 공개 정책이 정해지기 전까지 본인 API의 건수와 관찰 코드에는 노출하지 않는다.
 
-## 관찰 코드
+## 추가 집계
 
 보호자 예약 생성 승인 저장은 V24의 기존 Core SELECT 권한으로 별도 집계한다. 본인이 환자 또는 지정 보호자인 현재 행 수 `guardianBookingApprovals`, 철회되지 않고 유효기간 안에 있는 행 수 `activeGuardianBookingApprovals`, 감사 수 `guardianBookingApprovalAudits`를 반환한다. 현재 상태와 감사 원문은 반환하지 않는다. 테이블이 없으면 이 세 key를 생략하고 PostgreSQL을 `PARTIAL`로 표시한다. 테이블·집계 오류는 출처 전체를 `ERROR`로 처리한다. 승인 만료는 권한 종료일 뿐 감사 삭제가 아니며 자동 파기나 탈퇴 적용 권한은 추가하지 않는다.
 
 감사 테이블의 환자 조건은 기존 PK, 보호자 조건은 V25의 `ix_guardian_booking_approval_events_guardian` 인덱스로 지원한다. V25는 조회 결과·RLS·권한을 변경하지 않으며 실제 환경에 적용하기 전에는 이 성능 보완도 적용 완료로 간주하지 않는다.
+
+V26은 본인이 환자 또는 보호자인 예약 신청의 보관 행(`guardianBookingDrafts`), 원문이 남은 행(`guardianBookingDraftOriginals`), 만료 전 행(`activeGuardianBookingDrafts`)을 구분한다.
+
+| 항목 | 본인과 연결하는 기준 | 응답에서 제외하는 내용 |
+| --- | --- | --- |
+| V28 `voiceReportDrafts` | 예약 환자 또는 초안 요청자. 요청자 연결이 사라져도 환자 쪽 건수에는 남는다. | 음성·전사문·분석 결과·저장 경로·상태 |
+| V29 `companionFinalChecks` | 예약 환자 또는 최종 확인 기록 작성자 | 컨디션·소지품·보호자 전달 문구·제출 여부 |
+
+현재 매니저나 연결 보호자라는 이유로 두 기록을 세지 않는다. 이 건수는 **DB에 남은 행**의 수다. 만료되거나 원문이 비워진 행도 남아 있으면 포함하며, 실제 파일 보유나 열람 가능 여부를 뜻하지 않는다. V30은 기존 예약, V31은 기존 후속 처리 행에 저장되므로 중복 집계하지 않는다.
+
+[추가 집계](../../core-api/src/main/java/com/bodeul/core/account/JdbcAccountDeletionImpactRepository.java)는 Core의 기존 조회 권한과 본인 UUID만 쓴다. 테이블이 없다면 그 항목만 생략한다. 예를 들어 V28에서는 음성 초안이 없으면 0건이지만 V29 최종 확인 수는 응답에 없다. 조회 실패나 비정상 건수는 PostgreSQL의 모든 건수와 관찰 코드를 비운다.
+
+## 관찰 코드
 
 | 코드 | 의미 |
 | --- | --- |
@@ -102,11 +115,14 @@ Flyway V15의 `bodeul.account_deletion_postgres_inventory(uuid)` 함수가 집�
 
 클라이언트가 사용자 ID를 보내게 하는 방식은 다른 계정의 존재와 건수를 조회할 위험이 있어 제외했다. 실제 삭제 API와 `canDelete` 같은 승인값도 정책이 확정되지 않은 상태에서 클라이언트가 삭제 가능으로 오해할 수 있어 이번 범위에 넣지 않았다.
 
+동행 기록은 세션 참여자 전원에게 같은 건수를 노출하는 대신 환자와 작성자만 대상으로 집계한다. 담당자가 바뀌거나 동의가 철회된 뒤 다른 사람의 초안 유무가 드러나지 않도록 하기 위해서다. 현재는 탈퇴 사전 조회에만 사용한다. 요청량이나 기록이 늘면 환자·작성자 조건의 실행 계획을 점검한 뒤 인덱스가 필요한지 판단한다.
+
 ## 검증 기준
 
 - 인증이 없으면 401이며 다른 사용자 ID를 지정할 입력이 없다.
 - 응답은 읽기 전용·미판정·미완료 상태를 유지하고 민감 식별자를 포함하지 않는다.
 - PostgreSQL 연결 또는 함수 오류는 `SOURCE_UNAVAILABLE`로 닫힌다.
+- [격리 DB 검사](../../core-api/src/test/java/com/bodeul/core/appointment/GuardianBookingTransactionPostgresTests.java)에서 환자·작성자·보호자·다른 매니저·무관한 계정의 음성 초안 및 최종 확인 건수를 비교한다.
 - Firestore는 인증 principal의 Firebase UID로 사용자 문서를 정확 조회하고, 지원·예약·세션은 허용된 직접 UID 필드의 aggregation count만 실행한다.
 - 역할별 건수는 서로 독립적으로 유지하고 예약·세션 문서 총계나 역할 합계를 만들지 않는다.
 - 사용자 문서 또는 집계 중 하나라도 실패하면 원문 없이 `ERROR`, 빈 counts와 `SOURCE_UNAVAILABLE`로 닫힌다.
@@ -127,4 +143,4 @@ Flyway V15의 `bodeul.account_deletion_postgres_inventory(uuid)` 함수가 집�
 - 복원된 백업에 삭제를 재적용하는 삭제 ledger
 - 가상 fixture 기반 정상 탈퇴, 진행 중 예약, legal hold, 부분 실패와 재가입 검증
 
-실제 삭제 기능의 완료 조건과 정책 추적은 [#348](https://github.com/bodeul110/Bodeul/issues/348), 보관·파기 기본값은 [데이터 보관 및 파기 정책](data-retention-policy.md)을 따른다.
+실제 삭제 기능의 완료 조건과 정책 추적은 [#348](https://github.com/bodeul110/bodeul-platform/issues/348), 보관·파기 기본값은 [데이터 보관 및 파기 정책](data-retention-policy.md)을 따른다.
