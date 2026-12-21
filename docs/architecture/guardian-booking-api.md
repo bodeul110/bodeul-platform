@@ -53,6 +53,7 @@ Android [수신함](../design/guardian-booking-inbox.md)은 보호자가 작성�
 | 메서드와 접미사 | 호출자 | 입력과 결과 |
 | --- | --- | --- |
 | `POST /drafts` | 보호자 | `patientUserId`, `appointment`; 불변 초안의 식별자·저장 시각·만료 시각만 반환 |
+| `POST /drafts/with-hospital-time` | 보호자 | [만남·병원 시각](appointment-core-api.md#예약-시각)을 모두 확인한 초안. 승인과 접수는 같은 원문을 사용한다. 병원 시간만 수정해도 다시 승인받는다. |
 | `GET /drafts` | 환자 또는 보호자 | 현재 당사자로 확인된 활성 요청 중 최신 50건의 식별자·시각만 반환. 원문·프로필은 목록에 넣지 않음 |
 | `GET /drafts/guardians/{guardianId}/requests/{requestId}` | 지정 환자 또는 작성 보호자 | `{request, appointment, patient, guardian}`. `appointment`는 정규화된 생성 command, 상대방 표시는 현재 프로필의 `{name, maskedPhone}` |
 | `POST /drafts/guardians/{guardianId}/requests/{requestId}/approvals` | 지정 환자 | `expectedVersion`, `adultPatientConfirmed`; 클라이언트 원문 대신 저장 원문으로 승인 |

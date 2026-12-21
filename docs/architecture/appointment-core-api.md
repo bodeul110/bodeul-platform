@@ -2,7 +2,7 @@
 
 기준일: 2026-07-19
 
-최종 갱신: 2026-09-28
+최종 갱신: 2026-12-21
 
 보호자 예약 생성은 #419에서 [예약 전 생성 승인](adult-patient-guardian-booking-authorization.md)과 [별도 API](guardian-booking-api.md)로 구현한다. 새 API의 기본값은 OFF이며 기존 `/api/appointments`의 보호자 생성·수정·취소 차단은 그대로다. 실제 V24 적용과 Android 환자 승인 화면·DEV 검증 전에는 활성화하지 않는다. 예약 후 정보공유 동의를 생성 권한으로 확대하지 않는다.
 
@@ -36,7 +36,9 @@ Firestore `appointmentRequests`에 직접 쓰던 예약 기본 흐름을 Spring 
 | --- | --- | --- | ---: |
 | `GET` | `/api/appointments` | 환자·배정 매니저 예약 목록. 보호자는 유효한 `APPOINTMENT` 동의가 있는 예약만 포함 | 200 |
 | `GET` | `/api/appointments/{id}` | 예약 상세. 보호자는 `APPOINTMENT` 동의 필수 | 200 |
-| `POST` | `/api/appointments/price-confirmed` | 새 앱의 환자 예약 생성. 현재 가격 계약·확인 금액 필수. 보호자 신규 생성은 거부 | 201 / 403 / 409 |
+| `POST` | `/api/appointments/price-confirmed` | 종전 앱의 단일 시각 예약 생성. 현재 가격 계약·확인 금액 필수. 보호자 신규 생성은 거부 | 201 / 403 / 409 |
+| `POST` | `/api/appointments/price-confirmed/with-hospital-time` | 두 시각을 지정해 환자 예약 생성. 가격·재시도 검증 동일 | 201 |
+| `PUT` | `/api/appointments/{id}/with-hospital-time` | 환자 본인 미배정 건의 두 시각과 요청 버전을 함께 확인 | 200 |
 | `POST` | `/api/appointments` | 기존 앱 호환 경로. 저장된 동일 요청 재시도는 허용하되 가격 계약 없는 신규 생성은 거부 | 201 / 403 / 409 |
 | `PUT` | `/api/appointments/{id}` | 환자 본인의 `REQUESTED` 예약 수정. 보호자 쓰기는 거부 | 200 / 403 |
 | `POST` | `/api/appointments/{id}/cancel` | 환자 본인의 `REQUESTED`, `MATCHED` 예약 취소. 보호자 쓰기는 거부 | 200 / 403 |
@@ -50,7 +52,18 @@ Firestore `appointmentRequests`에 직접 쓰던 예약 기본 흐름을 Spring 
 
 신규 생성은 `pricePolicyVersion: "mvp-fixed-40000-v1"`, `expectedFinalPrice: 40000`을 기존 입력에 추가한다. 금액은 JSON 정수만 허용하고 문자열·소수·정수 범위 초과는 400으로 거부한다. 정책 버전·금액 누락 또는 불일치는 409 `appointment_price_confirmation_required`로 거부하며 DB에 예약을 생성하지 않는다. 서버가 원장 금액을 결정하고 클라이언트 값은 사용자가 확인한 요금과의 일치 검사에만 사용한다.
 
-새 Android는 별도 `price-confirmed` 경로만 사용한다. 구형 서버의 404/405나 통신 오류에도 `/api/appointments` 생성으로 돌아가지 않으므로 서버 롤백 중 다른 요금으로 저장되는 것을 막는다. [배포 순서 판단](../design/mvp-booking-price.md#앱서버-배포-순서-보호)을 따른다. 이 경로는 앱 버전별 인증을 제공하는 것이 아니며 기존 Firebase·App Check·참여자 인가를 대체하지 않는다.
+Android는 가격을 확인한 경로만 사용한다. 404/405나 통신 오류가 나도 기존 생성 경로로 돌아가지 않는다. [가격 계약](../design/mvp-booking-price.md#앱서버-배포-순서-보호)과 Firebase·App Check·참여자 인가는 그대로다.
+
+## 예약 시각
+
+| 필드 | 서울 현지 시각 예시 | 기준 |
+| --- | --- | --- |
+| `appointmentAt` | `2028-02-29 10:17` | 두 시각을 입력한 예약의 만남 시각. 기존 예약은 원래의 단일 일정 그대로다. 목록 정렬·만료·알림과 날짜 키의 기준은 바꾸지 않는다. |
+| `hospitalAppointmentAt` | `2028-02-29 10:40` | 병원 예약 시각. 만남과 같은 서울 날짜, 만남 시각 이상이어야 한다. 종전 예약은 미지정이다. |
+
+- [선택·복원 기준](../design/booking-two-times.md)에 따라 두 시각이 있으면 생성·수정과 [보호자 원문 전송](guardian-booking-api.md#서버-원문-전달) 모두 `/with-hospital-time` 경로를 쓴다. 값 누락·역전·날짜 불일치는 400, V30 미적용 시 새 형식 저장은 503이다. 생성 요청 번호가 같아도 병원 시각이 바뀌면 같은 재시도로 인정하지 않는다.
+- 기존 앱이 다른 항목만 수정할 때는 누락된 병원 시각을 지우지 않는다. 이미 두 시각이 있는 예약에서 만남 시간만 옮기는 요청은 거절한다. 병원 시각이 없던 예약에는 값을 추정해 채우지 않는다.
+- [V30](database-migration-catalog.md)은 `bodeul.appointment_requests.hospital_appointment_at`에 선택적으로 저장한다. 관리자 웹의 배정·정렬·조회 기준은 기존 `appointment_at`이며 이 변경으로 관리자 UI에 두 번째 시간을 노출하지 않는다. 별도 관리자 API나 DB 역할 권한을 추가하지 않는다.
 
 ## 서버 소유 값
 
