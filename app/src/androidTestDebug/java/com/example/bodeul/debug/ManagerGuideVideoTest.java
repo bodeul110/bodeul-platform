@@ -41,6 +41,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
 
 /** 서버 호출 없이 미리보기 활동과 기기의 실제 미디어 디코더를 함께 검사한다. */
@@ -212,7 +213,13 @@ public class ManagerGuideVideoTest {
         }
     }
 
-    @Test public void bothSegments_playOnTap_allowSeekAndRestorePaused() throws IOException {
+    // 복귀 애니메이션 중에도 RESUMED가 먼저 전달된다. 새 창이 입력을 받을 때까지 기다린다.
+    private void awaitRestoredWindow() throws TimeoutException {
+        InstrumentationRegistry.getInstrumentation().getUiAutomation().waitForIdle(450, 5000);
+        onView(withId(R.id.guideVideoClose)).check(matches(isDisplayed()));
+    }
+
+    @Test public void bothSegments_playOnTap_allowSeekAndRestorePaused() throws IOException, TimeoutException {
         boolean originals = "true".equals(InstrumentationRegistry.getArguments().getString("routeReview"));
         if (!originals) {
             requireEmptyDirectory();
@@ -243,13 +250,16 @@ public class ManagerGuideVideoTest {
             int middle = originals ? 28866 : 2500;
             checkStoppedAt(middle);
             scenario.recreate();
+            awaitRestoredWindow();
             checkStoppedAt(middle);
             onView(withId(R.id.guideVideoToggle)).perform(click());
             waitForPlayback();
             scenario.moveToState(Lifecycle.State.CREATED);
             scenario.moveToState(Lifecycle.State.RESUMED);
+            awaitRestoredWindow();
             checkStoppedAt(middle + 500);
             onView(withId(R.id.guideVideoClose)).perform(click());
+            onView(withId(R.id.guideVideoControls)).check(doesNotExist());
             assertStep(scenario, "HOSPITAL_ROUTE");
             onView(withText(R.string.guide_video_path_clinic)).perform(scrollTo(), swipeLeft());
             await("다음 구간이 보이지 않습니다.", () -> {
