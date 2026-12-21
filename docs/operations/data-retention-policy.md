@@ -150,9 +150,9 @@
 
 정책·법률 대조 결과는 [2026-08-25 정책·법률 정합성 점검](../reports/notion-policy-legal-alignment-2026-08-25.md)을 따른다.
 
-## 계정 삭제 구현 상태 (2026-08-25)
+## 계정 삭제 구현 상태 (2026-12-21)
 
-- Core API에 인증된 본인의 PostgreSQL 연관 건수만 조회하는 읽기 전용 점검 경계를 추가했다.
-- 이 점검은 삭제를 실행하거나 가능 여부를 승인하지 않으며 Firestore, Storage, Firebase Auth와 백업을 미점검 상태로 표시한다.
+- Core API는 본인의 PostgreSQL 연관 건수와 Firestore의 직접 참조 일부만 조회한다. 동행 음성 초안과 환자 최종 확인은 DB에 남은 행만 센다. 해당 테이블이 아직 없으면 건수를 생략하고 PostgreSQL을 `PARTIAL`로 표시한다.
+- 이 점검은 삭제를 실행하거나 가능 여부를 승인하지 않는다. 파일 원본, Firebase Auth와 백업은 미점검이다.
 - 실제 탈퇴·법정 보존 분리·재가입 차단은 아직 완료되지 않았다.
 - API와 권한 경계는 [계정 탈퇴·삭제 준비 상태](account-deletion-readiness.md), 검증 기록은 [Issue 348 계정 삭제 영향도 1단계](../reports/issue-348-account-deletion-readiness-2026-08-25.md)를 따른다.

@@ -128,6 +128,45 @@ class JdbcAccountDeletionImpactRepositoryTests {
     }
 
     @Test
+    void missingSessionTablesSkipTheirCounts() throws Exception {
+        stubQuery(mock(ResultSet.class));
+        var impact = repository.inspectSessionRecords(USER_ID);
+        assertThat(impact.voiceReportDrafts()).isEmpty();
+        assertThat(impact.companionFinalChecks()).isEmpty();
+        verify(jdbcTemplate, never()).queryForObject(anyString(), any(MapSqlParameterSource.class), eq(Long.class));
+    }
+
+    @Test
+    void schemaBeforeFinalChecksReadsOnlyTheVoiceCount() throws Exception {
+        ResultSet row = mock(ResultSet.class);
+        when(row.getBoolean("voice")).thenReturn(true);
+        stubQuery(row);
+        when(jdbcTemplate.queryForObject(anyString(), any(MapSqlParameterSource.class), eq(Long.class))).thenReturn(0L);
+        var impact = repository.inspectSessionRecords(USER_ID);
+        assertThat(impact.voiceReportDrafts()).contains(0L);
+        assertThat(impact.companionFinalChecks()).isEmpty();
+        var sql = ArgumentCaptor.forClass(String.class);
+        var params = ArgumentCaptor.forClass(MapSqlParameterSource.class);
+        verify(jdbcTemplate).queryForObject(sql.capture(), params.capture(), eq(Long.class));
+        assertThat(params.getValue().getValue("userId")).isEqualTo(USER_ID);
+        assertThat(sql.getValue()).contains("count(*)", "bodeul.voice_report_drafts")
+                .doesNotContain("companion_final_checks", "audio_storage_path", "result", "guardian_user_id");
+    }
+
+    @Test
+    void missingOrNegativeSessionRecordCountFailsClosed() throws Exception {
+        ResultSet row = mock(ResultSet.class);
+        when(row.getBoolean("final_checks")).thenReturn(true);
+        stubQuery(row);
+        when(jdbcTemplate.queryForObject(anyString(), any(MapSqlParameterSource.class), eq(Long.class)))
+                .thenReturn(null).thenReturn(-1L);
+        assertThatThrownBy(() -> repository.inspectSessionRecords(USER_ID))
+                .isInstanceOf(DataRetrievalFailureException.class);
+        assertThatThrownBy(() -> repository.inspectSessionRecords(USER_ID))
+                .isInstanceOf(DataRetrievalFailureException.class);
+    }
+
+    @Test
     void inspectRejectsNullCountInsteadOfTreatingItAsZero() throws Exception {
         ResultSet resultSet = mock(ResultSet.class);
         when(resultSet.getObject("profile_count", Long.class)).thenReturn(null);

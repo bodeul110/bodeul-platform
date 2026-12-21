@@ -99,6 +99,42 @@ class JdbcAccountDeletionImpactRepository implements AccountDeletionImpactReposi
         return Optional.of(impact);
     }
 
+    @Override
+    public SessionRecordImpact inspectSessionRecords(UUID userId) {
+        var schema = jdbcTemplate.queryForObject("""
+                select to_regclass('bodeul.voice_report_drafts') is not null as voice,
+                       to_regclass('bodeul.companion_final_checks') is not null as final_checks
+                """, new MapSqlParameterSource(), (rs, row) ->
+                new SessionRecordSchema(rs.getBoolean("voice"), rs.getBoolean("final_checks")));
+        if (schema == null) throw new DataRetrievalFailureException("동행 기록 저장소 상태를 확인할 수 없습니다.");
+
+        // 연결 보호자나 재배정된 매니저가 아닌 환자 본인과 실제 작성자의 기록만 센다.
+        var params = new MapSqlParameterSource("userId", userId);
+        Optional<Long> voice = schema.voice() ? countSessionRecords("""
+                select count(*) from bodeul.voice_report_drafts d
+                join bodeul.companion_sessions s on s.id = d.companion_session_id
+                join bodeul.appointment_requests a on a.id = s.appointment_request_id
+                where a.patient_user_id = :userId or d.requested_by_user_id = :userId
+                """, params) : Optional.empty();
+        Optional<Long> checks = schema.finalChecks() ? countSessionRecords("""
+                select count(*) from bodeul.companion_final_checks f
+                join bodeul.companion_sessions s on s.id = f.session_id
+                join bodeul.appointment_requests a on a.id = s.appointment_request_id
+                where a.patient_user_id = :userId or f.manager_user_id = :userId
+                """, params) : Optional.empty();
+        return new SessionRecordImpact(voice, checks);
+    }
+
+    private record SessionRecordSchema(boolean voice, boolean finalChecks) { }
+
+    private Optional<Long> countSessionRecords(String sql, MapSqlParameterSource params) {
+        Long count = jdbcTemplate.queryForObject(sql, params, Long.class);
+        if (count == null || count < 0) {
+            throw new DataRetrievalFailureException("동행 기록 영향도 집계를 확인할 수 없습니다.");
+        }
+        return Optional.of(count);
+    }
+
     private long requiredCount(ResultSet resultSet, String column) throws SQLException {
         Long count = resultSet.getObject(column, Long.class);
         if (count == null || count < 0) {

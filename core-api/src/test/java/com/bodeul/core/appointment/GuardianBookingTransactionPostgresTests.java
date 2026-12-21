@@ -738,6 +738,58 @@ class GuardianBookingTransactionPostgresTests {
     }
 
     @Test
+    void inventoryDoesNotReportZeroForAnUninstalledFinalCheckTable() {
+        // 격리 DB에서만 V29 테이블이 보이지 않는 상태를 재현한다. 행과 Flyway 이력은 건드리지 않는다.
+        owner.execute("alter table bodeul.companion_final_checks rename to final_checks_inventory_test");
+        try {
+            assertThat(BookingInventoryPostgresConfiguration.partialCounts(context, PATIENT.id(), PATIENT.firebaseUid()))
+                    .containsEntry("voiceReportDrafts", 0L)
+                    .containsEntry("guardianBookingDrafts", 0L)
+                    .doesNotContainKey("companionFinalChecks");
+        } finally {
+            owner.execute("alter table bodeul.final_checks_inventory_test rename to companion_final_checks");
+        }
+        assertThat(BookingInventoryPostgresConfiguration.completeCounts(context, PATIENT.id(), PATIENT.firebaseUid()))
+                .containsEntry("companionFinalChecks", 0L);
+    }
+
+    @Test
+    void sessionRecordInventoryIsLimitedToThePatientAndActualAuthor() {
+        command = new AppointmentService.CreateAppointmentCommand(command.clientRequestId(),
+                GuardianBookingTestFixtures.draft(Instant.now().plus(Duration.ofDays(2)), "검증 병원", "BANK_TRANSFER"),
+                command.pricePolicyVersion(), command.expectedFinalPrice());
+        try (var fixture = new GuardianBookingAssignmentFixture(owner, context.getBean(JdbcTemplate.class),
+                new JdbcTemplate(dataSource("bodeul_admin_runtime")), create(grant()).appointmentId())) {
+            fixture.prepareAndConfirm(PATIENT.id(), command.expectedFinalPrice());
+            UUID session = fixture.assign(fixture.second);
+            // 이전 작성자와 현재 담당자가 다른 경우와 작성자 연결이 사라진 행을 함께 확인한다.
+            owner.update("""
+                    insert into bodeul.voice_report_drafts (
+                        companion_session_id, requested_by_user_id, client_request_id, status, expires_at)
+                    values (?, ?, ?, 'UPLOADING', now() + interval '1 hour'),
+                           (?, null, ?, 'DISCARDED', now() + interval '1 hour')
+                    """, session, fixture.first, UUID.randomUUID(), session, UUID.randomUUID());
+            owner.update("""
+                    insert into bodeul.companion_final_checks (
+                        session_id, manager_user_id, revision, condition_code, belongings_checked,
+                        notify_guardian, guardian_note, submitted, expires_at)
+                    values (?, ?, 1, '', false, false, '검증용 메모', false, now() + interval '1 day')
+                    """, session, fixture.first);
+
+            assertSessionCounts(PATIENT.id(), PATIENT.firebaseUid(), 2, 1);
+            assertSessionCounts(fixture.first, fixture.first.toString(), 1, 1);
+            assertSessionCounts(GUARDIAN.id(), GUARDIAN.firebaseUid(), 0, 0);
+            assertSessionCounts(fixture.second, fixture.second.toString(), 0, 0);
+            assertSessionCounts(UUID.randomUUID(), "unrelated", 0, 0);
+        }
+    }
+
+    private void assertSessionCounts(UUID userId, String uid, long drafts, long checks) {
+        assertThat(BookingInventoryPostgresConfiguration.completeCounts(context, userId, uid))
+                .containsEntry("voiceReportDrafts", drafts).containsEntry("companionFinalChecks", checks);
+    }
+
+    @Test
     void inventoryIncludesBothParticipantsAndRetainedRevocationAudit() {
         grant();
         for (var user : new AppUser[]{PATIENT, GUARDIAN}) {

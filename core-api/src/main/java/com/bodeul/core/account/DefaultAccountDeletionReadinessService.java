@@ -115,10 +115,13 @@ class DefaultAccountDeletionReadinessService implements AccountDeletionReadiness
         final AccountDeletionImpactRepository.PostgreSqlImpact impact;
         final Optional<AccountDeletionImpactRepository.BookingApprovalImpact> booking;
         final Optional<AccountDeletionImpactRepository.BookingDraftImpact> drafts;
+        final AccountDeletionImpactRepository.SessionRecordImpact records;
         try {
-            impact = impactRepository.orElseThrow().inspect(userId);
-            booking = impactRepository.orElseThrow().inspectBookingApprovals(userId);
-            drafts = impactRepository.orElseThrow().inspectBookingDrafts(userId);
+            var repository = impactRepository.orElseThrow();
+            impact = repository.inspect(userId);
+            booking = repository.inspectBookingApprovals(userId);
+            drafts = repository.inspectBookingDrafts(userId);
+            records = repository.inspectSessionRecords(userId);
         } catch (DataAccessException exception) {
             blockerCodes.add(BlockerCode.SOURCE_UNAVAILABLE);
             return new SourceInventory(Source.POSTGRESQL, SourceStatus.ERROR, Map.of());
@@ -137,8 +140,10 @@ class DefaultAccountDeletionReadinessService implements AccountDeletionReadiness
             allCounts.put("guardianBookingDraftOriginals", value.originalCount());
             allCounts.put("activeGuardianBookingDrafts", value.activeDraftCount());
         });
-        return new SourceInventory(Source.POSTGRESQL,
-                booking.isPresent() && drafts.isPresent() ? SourceStatus.COMPLETE : SourceStatus.PARTIAL, allCounts);
+        records.voiceReportDrafts().ifPresent(count -> allCounts.put("voiceReportDrafts", count));
+        records.companionFinalChecks().ifPresent(count -> allCounts.put("companionFinalChecks", count));
+        boolean complete = booking.isPresent() && drafts.isPresent() && records.complete();
+        return new SourceInventory(Source.POSTGRESQL, complete ? SourceStatus.COMPLETE : SourceStatus.PARTIAL, allCounts);
     }
 
     private void addPostgresObservations(
