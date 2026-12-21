@@ -1,9 +1,9 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const postgres = require("postgres");
 const {PostgresRetentionRepository, runRetentionJob} = require("../src/retention");
 
 async function withDatabase(run) {
+  const {default: postgres} = await import("postgres");
   const host = process.env.PGHOST;
   assert.ok(["127.0.0.1", "localhost"].includes(host), "로컬 격리 DB에서만 실행합니다.");
   const options = {
@@ -46,9 +46,7 @@ async function withDatabase(run) {
         from (select fixture_id, gen_random_uuid() as request_id
           from generate_series(1, ${expired + active}) fixture_id) fixtures
       `;
-    const repository = Object.create(PostgresRetentionRepository.prototype);
-    repository.sql = runtime;
-    repository.guardianBookingEnabled = true;
+    const repository = new PostgresRetentionRepository(runtime, true);
     // 이 테스트는 원문과 실행 이력만 다룬다. 다른 데이터·Firebase·Storage 파기는 대체한다.
     repository.preview = async () => ({messageCandidates: 0, attachmentCandidates: 0,
       locationCandidates: 0, legalHoldSkips: 0, adminAuditCandidates: 0});
