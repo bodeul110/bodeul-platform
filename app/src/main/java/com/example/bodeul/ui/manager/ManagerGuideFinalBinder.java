@@ -28,6 +28,7 @@ final class ManagerGuideFinalBinder {
     private static final String STATE_KEY = "guide.final.routeKey";
     private static final String STATE_DETAILS = "guide.final.details";
     private final View root;
+    private final ManagerGuideVideoGuidanceBinder videoGuidance;
     private final Context context;
     private final View detailsScroll;
     private final View timelineScroll;
@@ -45,8 +46,10 @@ final class ManagerGuideFinalBinder {
     private boolean initialDetails;
     private ManagerGuideScreenModel model;
 
-    ManagerGuideFinalBinder(View root, Bundle state, boolean initialDetails, Consumer<String> startGuide) {
+    ManagerGuideFinalBinder(View root, ManagerGuideVideoGuidanceBinder videoGuidance,
+                            Bundle state, boolean initialDetails, Consumer<String> startGuide) {
         this.root = root;
+        this.videoGuidance = videoGuidance;
         this.startGuide = startGuide;
         this.context = root.getContext();
         this.initialDetails = initialDetails;
@@ -66,7 +69,7 @@ final class ManagerGuideFinalBinder {
         this.busy = busy;
         available = dashboard != null && dashboard.getSession() != null;
         if (!available) {
-            showState();
+            showState(false);
             return;
         }
         CompanionSession session = dashboard.getSession();
@@ -82,8 +85,9 @@ final class ManagerGuideFinalBinder {
         List<ManagerGuideTimelinePolicy.Item> items = ManagerGuideTimelinePolicy.build(
                 dashboard.getHospitalGuide().getSteps(), screen.getStages());
         timeline.removeAllViews();
+        String hospital = dashboard.getAppointmentRequest().getHospitalName();
         for (int index = 0; index < items.size(); index++) {
-            bindItem(items.get(index), index == items.size() - 1, busy);
+            bindItem(items.get(index), index == items.size() - 1, busy, hospital);
         }
         int group = ManagerGuideTimelinePolicy.groupOf(screen.getCurrentStepCode());
         boolean finalStage = group == 10 || "LEGACY_CORE_RETURN_AND_CLOSE".equals(
@@ -100,10 +104,11 @@ final class ManagerGuideFinalBinder {
             finishButton.setEnabled(finalStage && !busy);
         }
         styleDetails(screen);
+        videoGuidance.bind(screen, dashboard);
         applyRoute();
     }
 
-    private void bindItem(ManagerGuideTimelinePolicy.Item item, boolean last, boolean busy) {
+    private void bindItem(ManagerGuideTimelinePolicy.Item item, boolean last, boolean busy, String hospital) {
         View row = LayoutInflater.from(context).inflate(R.layout.item_final_guide_timeline, timeline, false);
         boolean active = item.state() == ManagerGuideStageState.ACTIVE;
         boolean done = item.state() == ManagerGuideStageState.COMPLETED;
@@ -122,11 +127,16 @@ final class ManagerGuideFinalBinder {
         card.setStrokeColor(color(active ? R.color.final_brand_primary : R.color.final_guide_outline));
         row.findViewById(R.id.finalGuideTimelineBody).setVisibility(done ? View.GONE : View.VISIBLE);
         TextView body = row.findViewById(R.id.finalGuideTimelineDescription);
-        body.setText(description(item));
+        body.setText(description(item, hospital));
         MaterialButton open = row.findViewById(R.id.buttonFinalGuideOpenStep);
         open.setVisibility(active ? View.VISIBLE : View.GONE);
         open.setEnabled(!busy);
-        open.setText(item.group == 6 || item.group == 8 ? R.string.final_guide_resume : R.string.final_guide_open);
+        open.setText(switch (item.group) {
+            case 2 -> R.string.final_guide_hospital_done;
+            case 3 -> R.string.final_guide_reception_send;
+            case 6, 8 -> R.string.final_guide_resume;
+            default -> R.string.final_guide_open;
+        });
         open.setOnClickListener(v -> openDetails());
         header.setEnabled(!busy && (active || done));
         header.setFocusable(active || done);
@@ -144,10 +154,16 @@ final class ManagerGuideFinalBinder {
         timeline.addView(row);
     }
 
-    private String description(ManagerGuideTimelinePolicy.Item item) {
+    private String description(ManagerGuideTimelinePolicy.Item item, String hospital) {
         if (item.group == 1) return model.getMeetingPatient() + "\n" + model.getMeetingPlace();
-        if (item.group == 2) return model.getMeetingDepartment() + "\n"
-                + context.getString(R.string.final_guide_hospital_helper);
+        if (item.group == 2) {
+            String department = model.getMeetingDepartment();
+            String destination = hospital == null || hospital.trim().isEmpty() ? department
+                    : context.getString(R.string.guide_route_timeline_destination, hospital, department);
+            int hint = ManagerGuideVideoGuidancePolicy.matchesRoute(hospital, department)
+                    ? R.string.guide_route_timeline_hint : R.string.final_guide_hospital_helper;
+            return destination + "\n" + context.getString(hint);
+        }
         int help = switch (item.group) {
             case 3 -> R.string.final_guide_reception_helper;
             case 4 -> R.string.guide_vitals_helper_unknown;
@@ -168,9 +184,12 @@ final class ManagerGuideFinalBinder {
         root.findViewById(R.id.guideScrollContent).setPadding(dp(15), dp(20), dp(15), dp(24));
         String step = screen.getPresentationStepCode();
         boolean hospital = "HOSPITAL_ROUTE".equals(step);
+        LinearLayout content = root.findViewById(R.id.guideScrollContent);
+        content.setClipToPadding(!hospital);
         boolean unknown = ManagerGuideTimelinePolicy.groupOf(screen.getCurrentStepCode()) == 0;
         root.findViewById(R.id.finalGuideHospitalIntro).setVisibility(hospital ? View.VISIBLE : View.GONE);
         root.findViewById(R.id.cardGuideLegacyFocus).setVisibility(hospital || unknown ? View.VISIBLE : View.GONE);
+        root.findViewById(R.id.textGuideFocusTitle).setVisibility(hospital ? View.GONE : View.VISIBLE);
         root.findViewById(R.id.viewGuideFocusPreview).setVisibility(View.GONE);
         MaterialCardView map = root.findViewById(R.id.cardGuideMap);
         map.setRadius(dp(15));
@@ -212,6 +231,7 @@ final class ManagerGuideFinalBinder {
 
     private void applyRoute() {
         detailsScroll.setVisibility(details ? View.VISIBLE : View.GONE);
+        videoGuidance.showDetails(details);
         detailsFooter.setVisibility(details ? View.VISIBLE : View.GONE);
         timelineScroll.setVisibility(details ? View.GONE : View.VISIBLE);
         timelineFooter.setVisibility(details ? View.GONE : View.VISIBLE);
@@ -226,7 +246,8 @@ final class ManagerGuideFinalBinder {
                 details ? R.string.final_guide_overview_back : R.string.guide_back));
     }
 
-    void showState() {
+    void showState(boolean loading) {
+        videoGuidance.hide(loading);
         available = false;
         timelineScroll.setVisibility(View.GONE);
         timelineFooter.setVisibility(View.GONE);
@@ -251,6 +272,7 @@ final class ManagerGuideFinalBinder {
     }
 
     void save(Bundle state) {
+        videoGuidance.save(state);
         state.putString(STATE_KEY, routeKey);
         state.putBoolean(STATE_DETAILS, details);
     }

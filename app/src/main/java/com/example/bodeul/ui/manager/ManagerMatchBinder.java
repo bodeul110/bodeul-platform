@@ -37,7 +37,7 @@ final class ManagerMatchBinder {
         }
     }
 
-    private static int thumbnail(String hospital) {
+    static int thumbnail(String hospital) {
         return switch (hospital.replace(" ", "")) {
             case "서울대학교병원" -> R.drawable.bodeul_final_history_hospital;
             case "고려대학교안암병원" -> R.drawable.bodeul_final_match_anam;

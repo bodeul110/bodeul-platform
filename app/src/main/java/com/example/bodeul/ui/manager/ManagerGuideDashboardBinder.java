@@ -44,7 +44,6 @@ public final class ManagerGuideDashboardBinder {
     private final TextView textGuideFocusPreviewLabel;
     private final TextView textGuideFocusPreviewBody;
     private final View viewGuideFocusPreview;
-    private final ManagerGuideVideoGuidanceBinder videoGuidanceBinder;
     private final ManagerGuideStepSectionsBinder stepSectionsBinder;
     private final ManagerGuideMemoSummaryBinder memoSummaryBinder;
     private final TextView textGuideLiveLocationStatus;
@@ -102,7 +101,6 @@ public final class ManagerGuideDashboardBinder {
             TextView textGuideFocusPreviewLabel,
             TextView textGuideFocusPreviewBody,
             View viewGuideFocusPreview,
-            ManagerGuideVideoGuidanceBinder videoGuidanceBinder,
             ManagerGuideStepSectionsBinder stepSectionsBinder,
             ManagerGuideMemoSummaryBinder memoSummaryBinder,
             TextView textGuideLiveLocationStatus,
@@ -159,7 +157,6 @@ public final class ManagerGuideDashboardBinder {
         this.textGuideFocusPreviewLabel = textGuideFocusPreviewLabel;
         this.textGuideFocusPreviewBody = textGuideFocusPreviewBody;
         this.viewGuideFocusPreview = viewGuideFocusPreview;
-        this.videoGuidanceBinder = videoGuidanceBinder;
         this.stepSectionsBinder = stepSectionsBinder;
         this.memoSummaryBinder = memoSummaryBinder;
         this.textGuideLiveLocationStatus = textGuideLiveLocationStatus;
@@ -381,7 +378,6 @@ public final class ManagerGuideDashboardBinder {
         textGuideFocusPreviewLabel.setText(focusModel.getPreviewLabel());
         textGuideFocusPreviewBody.setText(focusModel.getPreviewBody());
         viewGuideFocusPreview.setBackgroundResource(focusModel.getPreviewBackgroundResId());
-        videoGuidanceBinder.bind(focusModel);
     }
 
     private void setTextIfDifferent(TextInputEditText editText, String value) {

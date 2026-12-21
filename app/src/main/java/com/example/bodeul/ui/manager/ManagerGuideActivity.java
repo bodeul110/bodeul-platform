@@ -302,7 +302,6 @@ public class ManagerGuideActivity extends AppCompatActivity {
                 findViewById(R.id.textGuideFocusPreviewLabel),
                 findViewById(R.id.textGuideFocusPreviewBody),
                 findViewById(R.id.viewGuideFocusPreview),
-                new ManagerGuideVideoGuidanceBinder(findViewById(android.R.id.content)),
                 new ManagerGuideStepSectionsBinder(this, findViewById(android.R.id.content)),
                 new ManagerGuideMemoSummaryBinder(
                         LayoutInflater.from(this),
@@ -370,6 +369,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
             voiceController = new ManagerGuideVoiceController(this, this::rememberVoiceJournal);
         }
         finalGuideBinder = new ManagerGuideFinalBinder(findViewById(android.R.id.content),
+                new ManagerGuideVideoGuidanceBinder(this, savedInstanceState),
                 savedInstanceState, shouldOpenGuideDetailsInitially(),
                 sessionId -> viewModel.advanceStep(sessionId, ""));
         findViewById(R.id.buttonFinalGuideBack).setOnClickListener(view -> navigateBack());
@@ -628,6 +628,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
         }
 
         if (state.requireProfileCompletion) {
+            finalGuideBinder.showState(false);
             openProfileCompletion();
             return;
         }
@@ -650,7 +651,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
             clearCurrentLocationMarkerOutsideMeetingStep();
             managerGuideContentContainer.setVisibility(View.GONE);
             managerGuideBottomAction.setVisibility(View.GONE);
-            finalGuideBinder.showState();
+            finalGuideBinder.showState(false);
             switch (state.statePanelType) {
                 case PERMISSION:
                     showPermissionState();
@@ -759,7 +760,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
                 clearCurrentLocationMarkerOutsideMeetingStep();
                 managerGuideContentContainer.setVisibility(View.GONE);
                 managerGuideBottomAction.setVisibility(View.GONE);
-                finalGuideBinder.showState();
+                finalGuideBinder.showState(true);
             }
         }
 
@@ -1013,6 +1014,11 @@ public class ManagerGuideActivity extends AppCompatActivity {
                 ? ""
                 : currentDashboard.getSession().getId();
         String expectedStepCode = currentStepCode == null ? "" : currentStepCode.trim();
+        if (ManagerGuideStepRegistry.isHospitalRoute(expectedStepCode) && currentDashboard != null) {
+            ManagerGuideArrivalDialog.show(this, currentDashboard.getAppointmentRequest(),
+                    () -> advanceRouteIfStillCurrent(expectedSessionId, expectedStepCode));
+            return;
+        }
         new AlertDialog.Builder(this)
                 .setTitle(R.string.guide_route_confirmation_title)
                 .setMessage(R.string.guide_route_confirmation_body)

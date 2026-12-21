@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_route_destination">%1$s · %2$s</string>
+    <string name="guide_route_timeline_destination">[%1$s] %2$s</string>
+    <string name="guide_route_timeline_hint">본관 1층 · 엘리베이터 인근</string>
+    <string name="guide_route_meeting">만남 장소: %1$s</string>
+    <string name="guide_route_snuh_address">서울특별시 종로구 대학로 101 본관 1층</string>
+    <string name="guide_route_snuh_department">%1$s (본관 1층)</string>
+    <string name="guide_route_destination_confirm">%1$s에 도착하셨나요?</string>
+    <string name="guide_route_confirm_action">도착완료</string>
+    <string name="guide_route_cancel_action">취소</string>
+    <string name="guide_video_segment_clinic">구간 2 : 원내 이동</string>
+    <string name="guide_video_segment_entrance">구간 1 : 외부 진입</string>
+    <string name="guide_video_path_clinic">본관 로비 → 신경과 (1층)</string>
+    <string name="guide_video_path_entrance">혜화역 3번 출구 → 본관 로비</string>
+    <string name="guide_video_clinic_hint">엘리베이터 인근</string>
+    <string name="guide_video_entrance_hint">도보 약 3분</string>
+    <string name="guide_video_card_description">%1$s, %2$s, %3$s. 길안내 영상 재생</string>
+    <string name="guide_video_directions">글로 보는 길안내</string>
+    <string name="guide_video_directions_clinic">본관 로비에서 1층 신경과 표지판을 따라 이동해 주세요.</string>
+    <string name="guide_video_directions_entrance">혜화역 3번 출구에서 서울대학교병원 본관 출입구를 지나 로비로 이동해 주세요.</string>
+    <string name="guide_video_play">영상 재생</string>
+    <string name="guide_video_pause">일시정지</string>
+    <string name="guide_video_replay">처음부터 다시 재생</string>
+    <string name="guide_video_seek">영상 재생 위치</string>
+    <string name="guide_video_close">영상 닫기</string>
+    <string name="guide_video_loading">길안내 영상을 불러오는 중입니다.</string>
+    <string name="guide_video_error">영상을 재생하지 못했어요.</string>
+    <string name="guide_video_retry">다시 시도</string>
+    <string name="guide_video_show_map">글과 지도로 보기</string>
+</resources>

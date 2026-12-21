@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <VideoView
+        android:id="@+id/guideVideoSurface"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_gravity="center"
+        android:focusable="false"
+        android:importantForAccessibility="no"
+        android:saveEnabled="false" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="117dp"
+        android:background="@drawable/bg_guide_video_fade" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="117dp"
+        android:layout_gravity="bottom"
+        android:background="@drawable/bg_guide_video_fade"
+        android:rotation="180" />
+
+    <FrameLayout
+        android:id="@+id/guideVideoControls"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <ImageButton
+            android:id="@+id/guideVideoToggle"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:layout_gravity="center"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/guide_video_play"
+            android:scaleType="center"
+            android:src="@drawable/ic_guide_video_play"
+            android:visibility="gone" />
+
+        <ProgressBar
+            android:id="@+id/guideVideoLoading"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_gravity="center"
+            android:contentDescription="@string/guide_video_loading"
+            android:indeterminateTint="@android:color/white" />
+
+        <LinearLayout
+            android:id="@+id/guideVideoTimeline"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="15dp"
+                android:layout_marginEnd="15dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/guideVideoElapsed"
+                    style="@style/TextAppearance.BodeulFinal.Caption"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textColor="@android:color/white" />
+
+                <TextView
+                    android:id="@+id/guideVideoDuration"
+                    style="@style/TextAppearance.BodeulFinal.Caption"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@android:color/white" />
+            </LinearLayout>
+
+            <SeekBar
+                android:id="@+id/guideVideoSeek"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="-12dp"
+                android:contentDescription="@string/guide_video_seek"
+                android:maxHeight="3dp"
+                android:minHeight="3dp"
+                android:paddingStart="15dp"
+                android:paddingEnd="15dp"
+                android:progressDrawable="@drawable/bg_guide_video_progress"
+                android:saveEnabled="false"
+                android:splitTrack="false"
+                android:thumb="@drawable/bg_guide_video_thumb" />
+        </LinearLayout>
+
+        <ScrollView
+            android:id="@+id/guideVideoError"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:layout_marginStart="30dp"
+            android:layout_marginEnd="30dp"
+            android:layout_marginTop="64dp"
+            android:layout_marginBottom="16dp"
+            android:visibility="gone">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/FinalGuideLabel"
+                    android:accessibilityLiveRegion="polite"
+                    android:gravity="center"
+                    android:text="@string/guide_video_error"
+                    android:textColor="@android:color/white" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/guideVideoRetry"
+                    style="@style/FinalGuideButton"
+                    android:text="@string/guide_video_retry" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/guideVideoFallback"
+                    style="@style/FinalGuideSecondaryButton"
+                    android:text="@string/guide_video_show_map" />
+            </LinearLayout>
+        </ScrollView>
+
+        <ImageButton
+            android:id="@+id/guideVideoClose"
+            android:layout_width="60dp"
+            android:layout_height="60dp"
+            android:layout_gravity="top|end"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/guide_video_close"
+            android:scaleType="center"
+            android:src="@drawable/ic_guide_video_close" />
+    </FrameLayout>
+</merge>

@@ -25,7 +25,8 @@ final class ManagerGuideAdvanceConfirmationPolicy {
             @Nullable String activeSessionId,
             @Nullable String activeStepCode
     ) {
-        return normalized(expectedSessionId).equals(normalized(activeSessionId))
+        return !normalized(expectedSessionId).isEmpty()
+                && normalized(expectedSessionId).equals(normalized(activeSessionId))
                 && normalized(expectedStepCode).equals(normalized(activeStepCode))
                 && requiresConfirmation(primaryAction, activeStepCode);
     }

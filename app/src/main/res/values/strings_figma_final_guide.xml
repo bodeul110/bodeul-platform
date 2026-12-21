@@ -23,7 +23,7 @@
     <string name="final_guide_meeting_done">환자와 상봉 완료</string>
     <string name="final_guide_hospital_title">진료실에 도착하셨나요?</string>
     <string name="final_guide_hospital_helper">병원과 진료과를 확인하고 환자분과 이동해 주세요.</string>
-    <string name="final_guide_hospital_done">진료실 도착 완료</string>
+    <string name="final_guide_hospital_done">진료실 도착완료</string>
     <string name="final_guide_reception_title">접수 및 대기 정보</string>
     <string name="final_guide_reception_helper">접수를 마친 뒤 대기 정보를 입력해 주세요.</string>
     <string name="final_guide_reception_send">대기 시간 보호자에게 전달하기</string>
