@@ -132,6 +132,13 @@ final class AppointmentException extends RuntimeException {
                 "MVP에서는 긴급 지원 상태를 새로 저장하지 않습니다.");
     }
 
+    static AppointmentException reviewStarsUnavailable() {
+        return new AppointmentException(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "appointment_review_stars_unavailable",
+                "지금은 별점을 저장할 수 없습니다. 잠시 후 다시 시도해 주세요.");
+    }
+
     static AppointmentException scheduleUnavailable() {
         return new AppointmentException(
                 HttpStatus.SERVICE_UNAVAILABLE,

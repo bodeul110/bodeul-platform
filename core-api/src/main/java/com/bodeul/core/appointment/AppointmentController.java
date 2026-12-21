@@ -112,6 +112,15 @@ class AppointmentController {
         return noStore(appointmentService.getAppointmentFollowUp(appUser, appointmentId));
     }
 
+    @PutMapping("/{appointmentId}/follow-up/stars")
+    ResponseEntity<AppointmentService.AppointmentFollowUpView> saveReviewStars(
+            @AuthenticationPrincipal AppUserRepository.AppUser appUser,
+            @PathVariable UUID appointmentId,
+            @RequestBody ReviewStarsRequest request) {
+        return noStore(appointmentService.updateAppointmentFollowUp(
+                appUser, appointmentId, request.toCommand()));
+    }
+
     @PatchMapping("/{appointmentId}/follow-up")
     ResponseEntity<AppointmentService.AppointmentFollowUpView> updateAppointmentFollowUp(
             @AuthenticationPrincipal AppUserRepository.AppUser appUser,
@@ -235,6 +244,25 @@ class AppointmentController {
         }
     }
 
+    record ReviewStarsRequest(JsonNode version, JsonNode kindness, JsonNode professionalism, JsonNode communication) {
+        AppointmentService.UpdateAppointmentFollowUpCommand toCommand() {
+            if (version == null || !version.isIntegralNumber() || !version.canConvertToLong()) {
+                throw AppointmentException.invalidRequest("후속 기록 버전이 필요합니다.");
+            }
+            var stars = new AppointmentService.ReviewStars(
+                    score(kindness), score(professionalism), score(communication));
+            return new AppointmentService.UpdateAppointmentFollowUpCommand(
+                    version.longValue(), null, null, null, null, stars);
+        }
+
+        private int score(JsonNode value) {
+            if (value == null || !value.isIntegralNumber() || !value.canConvertToInt()) {
+                throw AppointmentException.invalidRequest("세 항목의 별점을 모두 선택해 주세요.");
+            }
+            return value.intValue();
+        }
+    }
+
     record UpdateAppointmentFollowUpRequest(
             Long version,
             String reviewRatingCode,
@@ -248,7 +276,8 @@ class AppointmentController {
                     reviewRatingCode,
                     settlementFollowUpStatus,
                     settlementFollowUpNote,
-                    supportEscalationStatus);
+                    supportEscalationStatus,
+                    null);
         }
     }
 }

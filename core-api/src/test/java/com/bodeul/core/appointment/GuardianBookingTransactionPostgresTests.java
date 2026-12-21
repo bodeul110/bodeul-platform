@@ -144,6 +144,69 @@ class GuardianBookingTransactionPostgresTests {
     }
 
     @Test
+    void starsRoundTripWithTheRuntimeRoleAndKeepLegacyData() throws java.io.IOException {
+        UUID id = appointments.createAppointment(PATIENT, command).id();
+        owner.update("update bodeul.appointment_requests set status = 'COMPLETED' where id = ?", id);
+        var stars = new AppointmentService.ReviewStars(4, 5, 2);
+        var initial = new AppointmentService.UpdateAppointmentFollowUpCommand(0, null, null, null, null, stars);
+        var saved = appointments.updateAppointmentFollowUp(PATIENT, id, initial);
+        assertThat(saved.reviewRatingCode()).isEmpty();
+        assertThat(appointments.getAppointmentFollowUp(PATIENT, id).reviewStars()).isEqualTo(stars);
+        assertThatThrownBy(() -> appointments.updateAppointmentFollowUp(PATIENT, id, initial))
+                .isInstanceOfSatisfying(AppointmentException.class,
+                        error -> assertThat(error.error()).isEqualTo("appointment_version_conflict"));
+        var settlement = appointments.updateAppointmentFollowUp(PATIENT, id,
+                new AppointmentService.UpdateAppointmentFollowUpCommand(1, "good", "NEEDS_HELP", "확인", null, null));
+        assertThat(settlement.reviewStars()).isEqualTo(stars);
+        var revised = new AppointmentService.ReviewStars(5, 2, 1);
+        appointments.updateAppointmentFollowUp(PATIENT, id,
+                new AppointmentService.UpdateAppointmentFollowUpCommand(2, null, null, null, null, revised));
+        var actual = appointments.getAppointmentFollowUp(PATIENT, id);
+        assertThat(actual.reviewRatingCode()).isEqualTo("good");
+        assertThat(actual.settlementFollowUpNote()).isEqualTo("확인");
+        assertThat(actual.reviewStars()).isEqualTo(revised);
+        assertThatThrownBy(() -> owner.update("""
+                update bodeul.appointment_follow_ups set review_kindness = null where appointment_request_id = ?
+                """, id)).hasStackTraceContaining("ck_follow_up_review_stars");
+        assertThatThrownBy(() -> owner.update("""
+                update bodeul.appointment_follow_ups set review_communication = 6 where appointment_request_id = ?
+                """, id)).hasStackTraceContaining("ck_follow_up_review_stars");
+        String rollback = java.nio.file.Files.readString(java.nio.file.Path.of(
+                "db/rollback/V31__remove_follow_up_review_stars.sql"));
+        assertThatThrownBy(() -> owner.execute(rollback)).hasStackTraceContaining("환자가 저장한 별점");
+    }
+
+    @Test
+    void priorSchemaKeepsOldRatingsAndSettlementButRejectsThreeStars() throws java.io.IOException {
+        UUID id = appointments.createAppointment(PATIENT, command).id();
+        owner.update("update bodeul.appointment_requests set status = 'COMPLETED' where id = ?", id);
+        String rollback = java.nio.file.Files.readString(java.nio.file.Path.of(
+                "db/rollback/V31__remove_follow_up_review_stars.sql"));
+        String migration = java.nio.file.Files.readString(java.nio.file.Path.of(
+                "src/main/resources/db/migration/V31__add_follow_up_review_stars.sql"));
+        owner.execute(rollback);
+        try {
+            var old = appointments.updateAppointmentFollowUp(PATIENT, id,
+                    new AppointmentService.UpdateAppointmentFollowUpCommand(0, "excellent", null, null, null, null));
+            assertThat(old.reviewStars()).isNull();
+            var stars = new AppointmentService.ReviewStars(2, 5, 4);
+            var command = new AppointmentService.UpdateAppointmentFollowUpCommand(1, null, null, null, null, stars);
+            assertThatThrownBy(() -> appointments.updateAppointmentFollowUp(PATIENT, id, command))
+                    .isInstanceOfSatisfying(AppointmentException.class,
+                            error -> assertThat(error.error()).isEqualTo("appointment_review_stars_unavailable"));
+            appointments.updateAppointmentFollowUp(PATIENT, id,
+                    new AppointmentService.UpdateAppointmentFollowUpCommand(1, null, "CONFIRMED", "", null, null));
+            assertThat(appointments.getAppointmentFollowUp(PATIENT, id).reviewRatingCode()).isEqualTo("excellent");
+        } finally {
+            owner.execute(migration);
+        }
+        var migrated = appointments.getAppointmentFollowUp(PATIENT, id);
+        assertThat(migrated.reviewStars()).isNull();
+        assertThat(migrated.settlementFollowUpStatus()).isEqualTo("CONFIRMED");
+        assertThat(migrated.version()).isEqualTo(2);
+    }
+
+    @Test
     void twoTimesSurviveLegacyUpdatesAndRollbackCannotDiscardThem() throws java.io.IOException {
         Instant meeting = Instant.now().plus(Duration.ofDays(2)).truncatedTo(java.time.temporal.ChronoUnit.DAYS);
         String rollback = java.nio.file.Files.readString(java.nio.file.Path.of(
@@ -594,6 +657,10 @@ class GuardianBookingTransactionPostgresTests {
     private int bookingCount() { return owner.queryForObject("select count(*) from bodeul.appointment_requests where requester_user_id = ?", Integer.class, GUARDIAN.id()); }
     private int eventCount() { return owner.queryForObject("select count(*) from bodeul.guardian_booking_approval_events where patient_user_id = ?", Integer.class, PATIENT.id()); }
     private void clearFixtures() {
+        owner.update("""
+                delete from bodeul.appointment_follow_ups where appointment_request_id in
+                (select id from bodeul.appointment_requests where requester_user_id in (?, ?))
+                """, GUARDIAN.id(), PATIENT.id());
         owner.update("delete from bodeul.guardian_booking_drafts where patient_user_id = ?", PATIENT.id());
         owner.update("delete from bodeul.guardian_booking_approval_events where patient_user_id = ?", PATIENT.id());
         owner.update("delete from bodeul.guardian_booking_approvals where patient_user_id = ?", PATIENT.id());

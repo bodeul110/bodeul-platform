@@ -286,7 +286,7 @@ class DefaultAppointmentService implements AppointmentService {
         requireParticipantRelationshipOrAssignedManager(appUser, appointment);
         requireGuardianScope(appUser, appointment, InformationScope.REPORT);
         return appointmentRepository.findFollowUpByAppointmentId(appointmentId)
-                .map(this::toFollowUpView)
+                .map(record -> toFollowUpView(record, appUser.role() == AppUserRole.PATIENT))
                 .orElseGet(() -> emptyFollowUpView(appointmentId));
     }
 
@@ -317,7 +317,7 @@ class DefaultAppointmentService implements AppointmentService {
         if (!normalizeText(command.supportEscalationStatus()).isEmpty()) {
             throw AppointmentException.supportEscalationNotSupported();
         }
-        if (reviewRatingCode == null
+        if (reviewRatingCode == null && command.reviewStars() == null
                 && settlementStatus == null) {
             throw AppointmentException.invalidRequest("저장할 후속 기록이 필요합니다.");
         }
@@ -336,11 +336,12 @@ class DefaultAppointmentService implements AppointmentService {
                 command.version(),
                 reviewRatingCode,
                 settlementStatus,
-                settlementNote);
+                settlementNote,
+                command.reviewStars());
         return (existing.isEmpty()
                         ? appointmentRepository.insertFollowUp(mutation)
                         : appointmentRepository.updateFollowUp(mutation))
-                .map(this::toFollowUpView)
+                .map(record -> toFollowUpView(record, true))
                 .orElseThrow(AppointmentException::versionConflict);
     }
 
@@ -669,7 +670,7 @@ class DefaultAppointmentService implements AppointmentService {
                 appointment.version());
     }
 
-    private AppointmentFollowUpView toFollowUpView(AppointmentFollowUpRecord followUp) {
+    private AppointmentFollowUpView toFollowUpView(AppointmentFollowUpRecord followUp, boolean includeStars) {
         return new AppointmentFollowUpView(
                 followUp.appointmentId(),
                 nullToEmpty(followUp.reviewRatingCode()),
@@ -679,12 +680,13 @@ class DefaultAppointmentService implements AppointmentService {
                 instantText(followUp.settlementSavedAt()),
                 nullToEmpty(followUp.supportEscalationStatus()),
                 instantText(followUp.supportEscalatedAt()),
+                includeStars ? followUp.reviewStars() : null,
                 followUp.version());
     }
 
     private AppointmentFollowUpView emptyFollowUpView(UUID appointmentId) {
         return new AppointmentFollowUpView(
-                appointmentId, "", "", "", "", "", "", "", 0L);
+                appointmentId, "", "", "", "", "", "", "", null, 0L);
     }
 
     private String limitText(String value, String label, int maxLength) {

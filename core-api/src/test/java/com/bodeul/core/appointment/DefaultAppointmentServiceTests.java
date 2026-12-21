@@ -851,17 +851,62 @@ class DefaultAppointmentServiceTests {
                 patient(),
                 APPOINTMENT_ID,
                 new AppointmentService.UpdateAppointmentFollowUpCommand(
-                        0, "excellent", null, null, null));
+                        0, "excellent", null, null, null, null));
         var settlement = service.updateAppointmentFollowUp(
                 patient(),
                 APPOINTMENT_ID,
                 new AppointmentService.UpdateAppointmentFollowUpCommand(
-                        review.version(), null, "NEEDS_HELP", "결제 내역 확인 요청", null));
+                        review.version(), null, "NEEDS_HELP", "결제 내역 확인 요청", null, null));
 
         assertThat(settlement.reviewRatingCode()).isEqualTo("excellent");
         assertThat(settlement.settlementFollowUpStatus()).isEqualTo("NEEDS_HELP");
         assertThat(settlement.settlementFollowUpNote()).isEqualTo("결제 내역 확인 요청");
         assertThat(settlement.version()).isEqualTo(2);
+    }
+
+    @Test
+    void patientStarsDoNotCopyOrReplaceTheOverallRatingOrSettlement() {
+        appointmentRepository.current = Optional.of(existingAppointment("COMPLETED", 3, manager().id()));
+        var overall = service.updateAppointmentFollowUp(patient(), APPOINTMENT_ID,
+                new AppointmentService.UpdateAppointmentFollowUpCommand(0, "good", null, null, null, null));
+        assertThat(overall.reviewStars()).isNull();
+        var stars = new AppointmentService.ReviewStars(4, 5, 2);
+        var command = new AppointmentService.UpdateAppointmentFollowUpCommand(
+                overall.version(), null, null, null, null, stars);
+        var updated = service.updateAppointmentFollowUp(patient(), APPOINTMENT_ID, command);
+        assertThat(updated.reviewRatingCode()).isEqualTo("good");
+        assertThat(updated.reviewSavedAt()).isEqualTo(overall.reviewSavedAt());
+        assertThat(updated.reviewStars()).isEqualTo(stars);
+        service.updateAppointmentFollowUp(patient(), APPOINTMENT_ID,
+                new AppointmentService.UpdateAppointmentFollowUpCommand(2, null, "NEEDS_HELP", "문의", null, null));
+        assertThat(service.getAppointmentFollowUp(patient(), APPOINTMENT_ID).reviewStars()).isEqualTo(stars);
+        assertThat(service.getAppointmentFollowUp(manager(), APPOINTMENT_ID).reviewStars()).isNull();
+        assertThat(service.getAppointmentFollowUp(guardian(), APPOINTMENT_ID).reviewStars()).isNull();
+        assertThatThrownBy(() -> service.updateAppointmentFollowUp(patient(), APPOINTMENT_ID, command))
+                .isInstanceOf(AppointmentException.class)
+                .extracting(exception -> ((AppointmentException) exception).error())
+                .isEqualTo("appointment_version_conflict");
+        assertThat(service.getAppointmentFollowUp(patient(), APPOINTMENT_ID).settlementFollowUpNote())
+                .isEqualTo("문의");
+    }
+
+    @Test
+    void starsAreRestrictedToThePatientAndCompletedAppointments() {
+        var stars = new AppointmentService.ReviewStars(1, 3, 5);
+        var command = new AppointmentService.UpdateAppointmentFollowUpCommand(0, null, null, null, null, stars);
+        appointmentRepository.current = Optional.of(existingAppointment("ASSIGNED", 1, manager().id()));
+        assertThatThrownBy(() -> service.updateAppointmentFollowUp(patient(), APPOINTMENT_ID, command))
+                .isInstanceOf(AppointmentException.class);
+        appointmentRepository.current = Optional.of(existingAppointment("COMPLETED", 2, manager().id()));
+        for (var other : java.util.List.of(guardian(), manager(),
+                new AppUserRepository.AppUser(UUID.randomUUID(), "other", AppUserRole.PATIENT))) {
+            assertThatThrownBy(() -> service.updateAppointmentFollowUp(other, APPOINTMENT_ID, command))
+                    .isInstanceOf(AppointmentException.class);
+        }
+        var saved = service.updateAppointmentFollowUp(patient(), APPOINTMENT_ID, command);
+        assertThat(saved.reviewRatingCode()).isEmpty();
+        assertThat(saved.reviewSavedAt()).isEmpty();
+        assertThat(saved.reviewStars()).isEqualTo(stars);
     }
 
     @Test
@@ -876,7 +921,7 @@ class DefaultAppointmentServiceTests {
                 guardian,
                 APPOINTMENT_ID,
                 new AppointmentService.UpdateAppointmentFollowUpCommand(
-                        0, "excellent", null, null, null)))
+                        0, "excellent", null, null, null, null)))
                 .isInstanceOf(AppointmentException.class)
                 .extracting(exception -> ((AppointmentException) exception).error())
                 .isEqualTo("guardian_appointment_mutation_not_supported");
@@ -891,7 +936,7 @@ class DefaultAppointmentServiceTests {
                 patient(),
                 APPOINTMENT_ID,
                 new AppointmentService.UpdateAppointmentFollowUpCommand(
-                        0, "good", null, null, null)))
+                        0, "good", null, null, null, null)))
                 .isInstanceOf(AppointmentException.class)
                 .extracting(exception -> ((AppointmentException) exception).error())
                 .isEqualTo("appointment_state_conflict");
@@ -909,13 +954,14 @@ class DefaultAppointmentServiceTests {
                 null,
                 "",
                 null,
+                null,
                 2));
 
         assertThatThrownBy(() -> service.updateAppointmentFollowUp(
                 patient(),
                 APPOINTMENT_ID,
                 new AppointmentService.UpdateAppointmentFollowUpCommand(
-                        1, "excellent", null, null, null)))
+                        1, "excellent", null, null, null, null)))
                 .isInstanceOf(AppointmentException.class)
                 .extracting(exception -> ((AppointmentException) exception).error())
                 .isEqualTo("appointment_version_conflict");
@@ -933,6 +979,7 @@ class DefaultAppointmentServiceTests {
                 null,
                 "DIALED_119",
                 NOW,
+                null,
                 2));
 
         assertThat(service.getAppointmentFollowUp(patient(), APPOINTMENT_ID)
@@ -941,7 +988,7 @@ class DefaultAppointmentServiceTests {
                 patient(),
                 APPOINTMENT_ID,
                 new AppointmentService.UpdateAppointmentFollowUpCommand(
-                        2, "excellent", null, null, "GUIDE_VIEWED")))
+                        2, "excellent", null, null, "GUIDE_VIEWED", null)))
                 .isInstanceOf(AppointmentException.class)
                 .extracting(exception -> ((AppointmentException) exception).error())
                 .isEqualTo("support_escalation_not_supported");
@@ -965,13 +1012,14 @@ class DefaultAppointmentServiceTests {
                 null,
                 "MANAGER_CALLED",
                 NOW,
+                null,
                 2));
 
         var updated = service.updateAppointmentFollowUp(
                 patient(),
                 APPOINTMENT_ID,
                 new AppointmentService.UpdateAppointmentFollowUpCommand(
-                        2, "excellent", null, null, null));
+                        2, "excellent", null, null, null, null));
 
         assertThat(updated.reviewRatingCode()).isEqualTo("excellent");
         assertThat(updated.supportEscalationStatus()).isEqualTo("MANAGER_CALLED");
@@ -1344,6 +1392,7 @@ class DefaultAppointmentServiceTests {
                     mutation.settlementStatus() == null ? null : NOW,
                     "",
                     null,
+                    mutation.reviewStars(),
                     1));
             return followUp;
         }
@@ -1369,6 +1418,7 @@ class DefaultAppointmentServiceTests {
                     mutation.settlementStatus() == null ? currentFollowUp.settlementSavedAt() : NOW,
                     currentFollowUp.supportEscalationStatus(),
                     currentFollowUp.supportEscalatedAt(),
+                    mutation.reviewStars() == null ? currentFollowUp.reviewStars() : mutation.reviewStars(),
                     currentFollowUp.version() + 1));
             return followUp;
         }
