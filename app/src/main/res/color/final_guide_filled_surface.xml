@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 비활성일 때도 Material이 야간 테마의 어두운 기본 배경으로 바꾸지 않도록 한다. -->
+    <item android:state_enabled="false" android:color="@color/final_input_surface" />
+    <item android:color="@color/final_input_surface" />
+</selector>

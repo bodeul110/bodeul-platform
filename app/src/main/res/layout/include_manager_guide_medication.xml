@@ -31,6 +31,10 @@
             style="@style/FinalGuideHelper"
             android:text="@string/guide_medication_prescription_empty"
             android:gravity="start" />
+        <TextView
+            style="@style/FinalGuideHelper"
+            android:text="@string/guide_medication_prescription_disclaimer"
+            android:gravity="start" />
     </LinearLayout>
     <TextView
         style="@style/FinalGuideSection"
