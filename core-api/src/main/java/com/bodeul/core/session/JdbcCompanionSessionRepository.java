@@ -28,6 +28,13 @@ import org.springframework.transaction.annotation.Transactional;
 class JdbcCompanionSessionRepository implements CompanionSessionRepository {
 
     @Override
+    public boolean hasFinalCheckSchema() {
+        // 미리보기 서버 배포와 별도인 V29 적용 전에도 기존 리포트 조회는 유지한다.
+        return Boolean.TRUE.equals(jdbcTemplate.getJdbcTemplate().queryForObject(
+                "select to_regclass('bodeul.companion_final_checks') is not null", Boolean.class));
+    }
+
+    @Override
     public boolean lockFinalCheckSession(UUID sessionId, UUID managerId) {
         return !jdbcTemplate.queryForList("""
                 select id from bodeul.companion_sessions

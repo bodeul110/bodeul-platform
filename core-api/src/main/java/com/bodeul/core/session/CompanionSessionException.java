@@ -69,6 +69,13 @@ final class CompanionSessionException extends RuntimeException {
                 "현재 동행 상태에서는 요청한 변경을 적용할 수 없습니다.");
     }
 
+    static CompanionSessionException finalCheckUnavailable() {
+        return new CompanionSessionException(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "companion_final_check_unavailable",
+                "환자 최종 확인을 준비 중입니다. 잠시 후 다시 시도해 주세요.");
+    }
+
     static CompanionSessionException locationSharingDisabled() {
         return new CompanionSessionException(
                 HttpStatus.CONFLICT,

@@ -198,3 +198,8 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: bash db/verification/verify_voice_report_draft_migration.sh
+
+      - name: 환자 최종 확인 V29 종료, 리포트 공유, 보존과 롤백 검증
+        env:
+          PGPASSWORD: postgres
+        run: bash db/verification/verify_patient_final_check_migration.sh

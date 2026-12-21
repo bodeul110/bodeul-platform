@@ -189,6 +189,7 @@ class DefaultCompanionSessionService implements CompanionSessionService {
         SessionRecord session = findSession(id);
         requireManagerAssignment(user, session);
         requireFinalCheckStep(session);
+        if (!sessionRepository.hasFinalCheckSchema()) throw CompanionSessionException.finalCheckUnavailable();
         var stored = sessionRepository.findFinalCheck(id)
                 .orElse(new PatientFinalCheck.Stored(0, PatientFinalCheck.EMPTY, false));
         if (stored.submitted()) throw CompanionSessionException.stateConflict();
@@ -215,6 +216,7 @@ class DefaultCompanionSessionService implements CompanionSessionService {
         if (!sessionRepository.lockFinalCheckSession(id, user.id())) throw CompanionSessionException.permissionDenied();
         SessionRecord session = findSession(id);
         requireManagerAssignment(user, session);
+        if (!sessionRepository.hasFinalCheckSchema()) throw CompanionSessionException.finalCheckUnavailable();
         var previous = sessionRepository.findFinalCheck(id)
                 .orElse(new PatientFinalCheck.Stored(0, PatientFinalCheck.EMPTY, false));
         if (previous.submitted()) {
@@ -761,9 +763,9 @@ class DefaultCompanionSessionService implements CompanionSessionService {
                 report.medicationComparisonNote(),
                 nextVisit,
                 report.version(),
-                sessionRepository.findFinalCheck(report.companionSessionId())
+                sessionRepository.hasFinalCheckSchema() ? sessionRepository.findFinalCheck(report.companionSessionId())
                         .filter(PatientFinalCheck.Stored::submitted)
-                        .map(stored -> stored.form().guardianNote()).orElse(""));
+                        .map(stored -> stored.form().guardianNote()).orElse("") : "");
     }
 
     private ReportView toManagerSubmissionView(ReportRecord report) {

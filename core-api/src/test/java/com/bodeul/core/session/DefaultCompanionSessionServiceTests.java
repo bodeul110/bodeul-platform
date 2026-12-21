@@ -1278,6 +1278,7 @@ class DefaultCompanionSessionServiceTests {
 
     private final class FakeCompanionSessionRepository implements CompanionSessionRepository {
         private PatientFinalCheck.Stored finalCheck;
+        @Override public boolean hasFinalCheckSchema() { return true; }
         @Override public boolean lockFinalCheckSession(UUID id, UUID managerId) {
             return SESSION_ID.equals(id) && MANAGER_ID.equals(managerId);
         }

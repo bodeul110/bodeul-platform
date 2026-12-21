@@ -7,7 +7,8 @@ import com.bodeul.core.auth.AppUserRole;
 import com.bodeul.core.consent.AdultPatientGuardianSharingPolicy.InformationScope;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -17,7 +18,9 @@ import static org.assertj.core.api.Assertions.*;
 
 @Tag("postgres-final-check")
 class PatientFinalCheckPostgresTests {
-    @Test void assignedManagerEndsOnceAndAuthorizedReadersReceiveTheSeparateNote() {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void assignedManagerEndsOnceAndAuthorizedReadersReceiveTheSeparateNote(boolean retryReport) {
         String url = System.getenv("FINAL_CHECK_TEST_DB_URL");
         assertThat(url).matches("^jdbc:postgresql://(localhost|127\\.0\\.0\\.1):[0-9]{1,5}/bodeul_finalcheck_test$");
         var ds = new DriverManagerDataSource(url, "postgres", System.getenv("FINAL_CHECK_TEST_DB_PASSWORD"));
@@ -53,22 +56,76 @@ class PatientFinalCheckPostgresTests {
                     from bodeul.hospital_guides where id=?
                     """, session, appointment, manager.id(), guide);
             var props = new CompanionSessionProperties();
-            var repo = new JdbcCompanionSessionRepository(new NamedParameterJdbcTemplate(ds), new ObjectMapper(), props);
+            var repo = new JdbcCompanionSessionRepository(new NamedParameterJdbcTemplate(ds), new ObjectMapper(), props) {
+                private boolean failOnce = retryReport;
+
+                @Override
+                public ReportRecord saveReportAndMarkReady(UUID id, ReportMutation report) {
+                    // 첫 생성만 중단한다. 실패 기록과 재시도는 실제 저장소로 검증한다.
+                    if (failOnce) {
+                        failOnce = false;
+                        throw new IllegalStateException("합성 리포트 생성 실패");
+                    }
+                    return super.saveReportAndMarkReady(id, report);
+                }
+            };
             var scopes = java.util.EnumSet.allOf(InformationScope.class);
-            var service = new DefaultCompanionSessionService(repo, ignored -> {}, props,
+            var events = new java.util.ArrayList<Object>();
+            var service = new DefaultCompanionSessionService(repo, events::add, props,
                     (user, a, p, g, scope) -> scopes.contains(scope));
             sql.execute("set local role bodeul_core_runtime");
-            var form = new PatientFinalCheck("NORMAL", true, false, "별도로 작성한 전달사항");
+            var form = new PatientFinalCheck("NORMAL", true, true, "가".repeat(498) + "\n끝");
+            // V28 서버 호환: 아직 테이블이 없으면 원문 저장도 현장 종료도 하지 않는다.
+            sql.execute("reset role");
+            sql.execute("alter table bodeul.companion_final_checks rename to hidden_final_checks");
+            sql.execute("set local role bodeul_core_runtime");
+            assertThatThrownBy(() -> service.getFinalCheck(manager, session))
+                    .isInstanceOfSatisfying(CompanionSessionException.class,
+                            error -> assertThat(error.error()).isEqualTo("companion_final_check_unavailable"));
+            assertThatThrownBy(() -> service.writeFinalCheck(manager, session, 0, form, true))
+                    .isInstanceOfSatisfying(CompanionSessionException.class,
+                            error -> assertThat(error.error()).isEqualTo("companion_final_check_unavailable"));
+            assertThat(service.getSession(manager, session).careEndedAt()).isBlank();
+            sql.execute("reset role");
+            sql.execute("alter table bodeul.hidden_final_checks rename to companion_final_checks");
+            sql.execute("set local role bodeul_core_runtime");
             var draft = service.writeFinalCheck(manager, session, 0, form, false);
             assertThat(service.getFinalCheck(manager, session)).isEqualTo(draft);
+            var other = new AppUser(UUID.randomUUID(), "qa-not-assigned", AppUserRole.MANAGER);
+            assertThatThrownBy(() -> service.getFinalCheck(other, session)).isInstanceOf(CompanionSessionException.class);
+            assertThatThrownBy(() -> service.writeFinalCheck(other, session, draft.revision(), form, true))
+                    .isInstanceOf(CompanionSessionException.class);
+            scopes.remove(InformationScope.LOCATION);
+            assertThatThrownBy(() -> service.writeFinalCheck(manager, session, draft.revision(), form, true))
+                    .isInstanceOf(CompanionSessionException.class);
+            assertThat(service.getSession(manager, session).careEndedAt()).isBlank();
+            scopes.add(InformationScope.LOCATION);
             var result = service.writeFinalCheck(manager, session, draft.revision(), form, true);
             assertThat(service.writeFinalCheck(manager, session, draft.revision(), form, true)).isEqualTo(result);
+            assertThat(events.stream().filter(CompanionArrivalRequestedEvent.class::isInstance).count()).isOne();
+            assertThatThrownBy(() -> service.getFinalCheck(manager, session)).isInstanceOf(CompanionSessionException.class);
             var ended = service.getSession(manager, session);
             assertThat(ended.currentStepCode()).isEqualTo("MANAGER_JOURNAL");
             assertThat(ended.careEndedAt()).isNotBlank();
-            var receipt = service.submitReport(manager, session, new CompanionSessionService.SubmitReportCommand(
-                    ended.version(), "진료 요약", "", "", "", "", "", "", "", "", "매니저 일지"));
+            assertThat(ended.blockedReason()).isEqualTo("CARE_ENDED_PENDING_COMPLETION");
+            var command = new CompanionSessionService.SubmitReportCommand(
+                    ended.version(), "진료 요약", "", "", "", "", "", "", "", "", "매니저 일지");
+            if (retryReport) {
+                assertThatThrownBy(() -> service.submitReport(manager, session, command))
+                        .isInstanceOf(CompanionSessionException.class);
+                var failed = service.getSession(manager, session);
+                assertThat(failed.reportGenerationStatus()).isEqualTo("FAILED");
+                assertThat(failed.blockedReason()).isEqualTo("REPORT_RETRY_REQUIRED");
+                assertThat(failed.careEndedAt()).isEqualTo(ended.careEndedAt());
+            }
+            var receipt = service.submitReport(manager, session, command);
             assertThat(receipt.guardianFinalNote()).isEmpty();
+            assertThat(service.submitReport(manager, session, command)).isEqualTo(receipt);
+            var completed = service.getSession(manager, session);
+            assertThat(completed.reportGenerationStatus()).isEqualTo("READY");
+            assertThat(completed.reportGenerationAttempts()).isEqualTo(retryReport ? 2 : 1);
+            assertThat(completed.careEndedAt()).isEqualTo(ended.careEndedAt());
+            assertThatThrownBy(() -> service.getReport(manager, session)).isInstanceOf(CompanionSessionException.class);
             assertThat(service.getReport(patient, session).guardianFinalNote()).isEqualTo(form.guardianNote());
             assertThat(service.getSession(patient, session).managerJournal()).isEqualTo("매니저 일지");
             assertThat(service.getReport(guardian, session).guardianFinalNote()).isEqualTo(form.guardianNote());
@@ -92,6 +149,12 @@ class PatientFinalCheckPostgresTests {
             assertThat(sql.queryForObject("select bodeul.process_expired_final_checks(?,false,500)",Long.class,job)).isOne();
             assertThat(sql.queryForObject("select bodeul.process_expired_final_checks(?,true,500)",Long.class,job)).isOne();
             assertThat(sql.queryForObject("select bodeul.process_expired_final_checks(?,true,500)",Long.class,job)).isZero();
+            sql.execute("reset role");
+            sql.execute("alter table bodeul.companion_final_checks rename to hidden_final_checks");
+            sql.execute("set local role bodeul_core_runtime");
+            var legacyReport = service.getReport(patient, session);
+            assertThat(legacyReport.summary()).isEqualTo("진료 요약");
+            assertThat(legacyReport.guardianFinalNote()).isEmpty();
         });
     }
 }

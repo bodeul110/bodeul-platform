@@ -15,6 +15,7 @@ interface CompanionSessionRepository {
 
     Optional<ReportRecord> findReportBySessionId(UUID sessionId);
 
+    default boolean hasFinalCheckSchema() { return false; }
     default boolean lockFinalCheckSession(UUID sessionId, UUID managerId) { return false; }
     default Optional<PatientFinalCheck.Stored> findFinalCheck(UUID sessionId) { return Optional.empty(); }
     default void storeFinalCheck(UUID sessionId, UUID managerId, PatientFinalCheck.Stored value) {
