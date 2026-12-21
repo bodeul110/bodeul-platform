@@ -28,6 +28,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -493,6 +495,48 @@ class GuardianBookingTransactionPostgresTests {
         assertThat(approvals.revoke(PATIENT, GUARDIAN.id(), command.clientRequestId(), 2).version()).isEqualTo(2);
         assertThat(eventCount()).isEqualTo(2);
         assertThat(bookingCount()).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void competingAdminAssignmentsKeepOneConfirmedPaymentAndSession(boolean rollbackFirst) throws Exception {
+        command = new AppointmentService.CreateAppointmentCommand(command.clientRequestId(),
+                GuardianBookingTestFixtures.draft(Instant.now().plus(Duration.ofDays(2)), "검증 병원", "BANK_TRANSFER"),
+                command.pricePolicyVersion(), command.expectedFinalPrice());
+        var admin = dataSource("bodeul_admin_runtime");
+        var adminTx = new TransactionTemplate(new DataSourceTransactionManager(admin));
+        var core = context.getBean(JdbcTemplate.class);
+        var locked = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        try (var fixture = new GuardianBookingAssignmentFixture(owner, core, new JdbcTemplate(admin),
+                create(grant()).appointmentId());
+             var executor = Executors.newFixedThreadPool(2)) {
+            fixture.prepareAndConfirm(PATIENT.id(), command.expectedFinalPrice());
+            var first = executor.submit(() -> adminTx.execute(status -> {
+                UUID id = fixture.assign(fixture.first);
+                locked.countDown();
+                await(release);
+                if (rollbackFirst) status.setRollbackOnly();
+                return id;
+            }));
+            await(locked);
+            var second = executor.submit(() -> fixture.assign(fixture.second));
+            try {
+                // 첫 배정의 커밋/롤백 전에 두 번째 요청이 실제 행 잠금까지 도달해야 한다.
+                awaitBlockedWriter();
+            } finally {
+                release.countDown();
+            }
+            UUID original = first.get(15, TimeUnit.SECONDS);
+            if (rollbackFirst) {
+                UUID replacement = second.get(15, TimeUnit.SECONDS);
+                assertThat(replacement).isNotEqualTo(original);
+                fixture.assertOnlyAssignment(fixture.second, replacement, command.expectedFinalPrice());
+            } else {
+                GuardianBookingAssignmentFixture.assertState("P0001", () -> second.get(15, TimeUnit.SECONDS));
+                fixture.assertOnlyAssignment(fixture.first, original, command.expectedFinalPrice());
+            }
+        }
     }
 
     @Test
