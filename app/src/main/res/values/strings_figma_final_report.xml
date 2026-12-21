@@ -6,4 +6,18 @@
     <string name="final_report_manager_scope">종료된 동행의 진료·처방 정보는 조회할 수 없습니다. 작성한 완료 일지만 확인할 수 있습니다.</string>
     <string name="final_report_missing">이 동행의 리포트를 조회할 수 없습니다.</string>
     <string name="final_report_refresh">리포트 새로고침</string>
+    <string name="final_report_save">PDF 리포트 저장</string>
+    <string name="final_report_share">가족에게 공유</string>
+    <string name="final_report_pdf_name">보들_최종_리포트.pdf</string>
+    <string name="final_report_pdf_page">%1$d쪽</string>
+    <string name="final_report_save_notice">진료·복약 정보가 담긴 PDF입니다. 저장할 위치를 확인해 주세요. 저장한 사본은 보들에서 회수할 수 없습니다.</string>
+    <string name="final_report_share_notice">진료·복약 정보가 담긴 PDF입니다. 공유할 앱과 받는 사람을 확인해 주세요. 전달된 사본은 보들에서 회수할 수 없습니다.</string>
+    <string name="final_report_choose_location">저장 위치 선택</string>
+    <string name="final_report_choose_recipient">공유 대상 선택</string>
+    <string name="final_report_saved">PDF 리포트를 저장했습니다.</string>
+    <string name="final_report_export_access_error">본인 리포트인지 확인할 수 없습니다. 다시 로그인한 뒤 확인해 주세요.</string>
+    <string name="final_report_save_failed">PDF를 저장하지 못했습니다. 저장 위치와 남은 공간을 확인해 주세요.</string>
+    <string name="final_report_share_failed">공유창을 열지 못했습니다. PDF를 받을 수 있는 앱을 확인해 주세요.</string>
+    <string name="final_report_export_failed">PDF를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.</string>
+    <string name="final_report_export_interrupted">화면이 바뀌어 저장을 중단했습니다. 다시 시도해 주세요.</string>
 </resources>

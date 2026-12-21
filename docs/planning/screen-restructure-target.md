@@ -1,6 +1,6 @@
 # 완성본 기능 목표와 현재 앱
 
-기준: 2026-12-09, [보들 어플 완성본 · Page 1](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=0-1), 플랫폼 `dev@a7eb98c2`. 아래 표는 대표 화면의 실제 문구·버튼과 현재 코드를 대조한 결과다. 전체 프로토타입, 실기기 또는 운영에 대한 합격표가 아니다. 예약 일정·매니저 매칭·환자 최종 확인·후기 항목에는 2026-12-22까지 개발 환경에서 확인한 결과를 반영했다.
+기준: 2026-12-09, [보들 어플 완성본 · Page 1](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=0-1), 플랫폼 `dev@a7eb98c2`. 아래 표는 대표 화면의 실제 문구·버튼과 현재 코드를 대조한 결과다. 전체 프로토타입, 실기기 또는 운영에 대한 합격표가 아니다. 예약 일정·매니저 매칭·환자 최종 확인·후기·최종 리포트 항목에는 2026-12-22까지 개발 환경에서 확인한 결과를 반영했다.
 
 **구현할 기능과 사용자가 밟는 순서는 완성본을 따른다.** 화면에 없는 동의·인가·금전 처리 규칙은 [기획·디자인·구현 기준](source-of-truth.md)을 따른다. 시안에 보이는 개인정보, 금액, 일정은 운영 데이터나 정책의 증거가 아니다.
 
@@ -17,15 +17,16 @@
 | 동행 진행 | [동행 진행 1](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-10211)부터 [동행 진행 9](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-10821)까지 9개 그룹이고 [모든 단계 완료](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-10883) 뒤 환자 최종 확인을 안내한다. | [타임라인 매핑](../../app/src/main/java/com/example/bodeul/ui/manager/ManagerGuideTimelinePolicy.java)은 여러 서버 단계를 한 그룹에 표시할 수 있다. 화면 번호는 저장 순번이 아니다. 신규·복원과 기존 7단계 세션의 표시 검증은 [#422](https://github.com/bodeul110/bodeul-platform/issues/422)에서 구분한다. |
 | 병원 입성 | [동행 진행 2](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-10309) → [구간 선택](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-11123) → 재생·일시정지 또는 도착 확인. | [개발용 영상 두 구간](../design/hospital-route-video.md)을 실제 파일로 재생한다. 운영에서는 승인 자산 전달 전까지 글·지도를 유지한다. 영상 재생·종료는 동행 단계를 바꾸지 않는다. |
 | 환자 최종 확인 | [입력 전](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-11282)·[입력 후](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-11394)에 컨디션, 소지품, 귀가 알림, 보호자 전달사항, 서비스 종료가 있다. | [환자 최종 확인](../design/patient-final-check.md)을 복귀 단계에 연결했다. 기존 300자 일지와 500자 전달사항은 별도다. [개발 DB V29와 실기기](../reports/2026-12-21-dev-v31-device.md)에서 초안 복원·종료·리포트 전달을 확인했다. 기기 간 알림 수신은 별도다. |
-| 최종 리포트 | [최종 리포트](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-11317)에 PDF 리포트 저장·공유가 있다. | [조회 화면](../../app/src/main/java/com/example/bodeul/ui/report/FinalReportActivity.java)과 [구현 기록](../design/figma-final-report-2026-11-15.md)은 역할별 읽기까지다. 파일 생성·외부 공유는 별개이며 종료 후 매니저에게 가려진 내용은 다시 노출하지 않는다. |
+| 최종 리포트 | [환자 화면](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-19303)의 PDF 리포트 저장·가족에게 공유와 [공유창](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-16440). | [조회 화면](../../app/src/main/java/com/example/bodeul/ui/report/FinalReportActivity.java)에 [본인 PDF 저장·공유](../design/final-report-pdf.md)를 추가했다. [개발 실기기](../reports/2026-12-22-final-report-export.md)에서 저장 파일과 공유창을 확인했다. 보호자 동의는 조회 전용이며 종료 후 매니저에게 가려진 내용은 내보내지 않는다. |
 | 후기 | [별점 남기기](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-18646)는 친절도·전문성·소통 만족도를 각각 평가한다. | [항목별 별점](../design/booking-review-stars.md)을 완료 상세·이용 내역에서 입력하고 다시 읽는다. 기존 종합 평가는 변환하지 않는다. [개발 DB V31과 실기기](../reports/2026-12-21-dev-v31-device.md)에서 세 점수 저장과 앱 재실행 후 조회를 확인했다. |
 
 ## 개발 검증과 남은 기능
 
-완성본과 다른 여섯 기능의 체크리스트는 [#555](https://github.com/bodeul110/bodeul-platform/issues/555)에서 관리한다. 개발 환경에서 네 기능을 확인했다. 운영 반영과는 구분한다.
+완성본과 다른 여섯 기능의 체크리스트는 [#555](https://github.com/bodeul110/bodeul-platform/issues/555)에서 관리한다. 개발 환경에서 다섯 기능을 확인했다. 운영 반영과는 구분한다.
 
 1. **동행 종료:** 9개 표시 그룹과 서버 7·13단계 이력을 구분한다. [첫 진입·메모 복원](../reports/2026-12-06-manager-guide-first-entry.md)과 [최종 확인·일지·리포트](../reports/2026-12-21-dev-v31-device.md)는 개발 실기기에서 확인했다.
 2. **예약·매칭:** [두 경로의 실기기 결과](../reports/2026-12-22-dev-v32-device.md)에서 변경된 일정으로 직접 매칭하고 별도 예약은 관리자가 배정했다. 두 건 모두 매칭 내역에서 시작해 종료·리포트 조회까지 이어졌다.
-3. **남은 기능:** 리포트 PDF 저장·공유는 참여 역할과 동의 범위를 확인한다. 매칭 후 결제는 카드와 무통장입금을 구분한다. 화면 조회나 현장 후불 예약으로 이 두 항목을 완료 처리하지 않는다.
+3. **후기·최종 리포트:** [항목별 별점](../reports/2026-12-21-dev-v31-device.md)과 [본인 리포트 파일 생성·공유](../reports/2026-12-22-final-report-export.md)를 개발 환경에서 확인했다. 공유창을 열었다고 실제 가족에게 전달됐다고 판단하지 않는다.
+4. **남은 기능:** 매칭 후 자동 카드 결제와 무통장입금 안내·입금 확인은 별도다. 현장 후불 예약으로 결제 기능을 완료 처리하지 않는다.
 
 기존 [보호자 예약·조회 검증 #419](https://github.com/bodeul110/bodeul-platform/issues/419)는 개발에서 완료됐다. 동의 철회 후 같은 리포트는 보호자에게 403, 환자 본인에게 200이었다. 이는 운영 활성화나 별도 자료 공유 허가가 아니다. 다른 화면의 11월 반영 내역은 [디자인 색인](../design/README.md)을 본다.

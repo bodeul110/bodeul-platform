@@ -16,9 +16,11 @@ import androidx.core.view.WindowInsetsCompat;
 import com.example.bodeul.R;
 import com.example.bodeul.data.AuthRepository;
 import com.example.bodeul.data.FinalReportRepository;
+import com.example.bodeul.data.ReportExportAccess;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.RoleScopedFinalReportRepository;
 import com.example.bodeul.data.ServiceLocator;
+import com.example.bodeul.data.coreapi.CoreApiReportExportAccess;
 import com.example.bodeul.domain.model.GuardianReportEntry;
 import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.domain.model.User;
@@ -33,6 +35,7 @@ public class FinalReportActivity extends AppCompatActivity {
     private FinalReportRepository reports;
     private GuardianReportCoordinator coordinator;
     private FinalReportBinder binder;
+    private ReportExportController exports;
     private int generation;
     private boolean started;
 
@@ -56,6 +59,8 @@ public class FinalReportActivity extends AppCompatActivity {
         reports = provideFinalReportRepository();
         coordinator = new GuardianReportCoordinator(this, new GuardianReportPresentationFormatter(this));
         binder = new FinalReportBinder(findViewById(R.id.finalReportContent));
+        exports = new ReportExportController(this, provideExportAccess(), this::reload,
+                () -> fail(getString(R.string.final_report_export_access_error)));
         findViewById(R.id.buttonFinalReportBack).setOnClickListener(view -> finish());
         findViewById(R.id.buttonFinalReportRefresh).setOnClickListener(view -> {
             PopupMenu menu = new PopupMenu(this, view);
@@ -69,6 +74,10 @@ public class FinalReportActivity extends AppCompatActivity {
 
     protected AuthRepository provideAuthRepository() { return ServiceLocator.provideAuthRepository(this); }
 
+    protected ReportExportAccess provideExportAccess() {
+        return new CoreApiReportExportAccess(getApplicationContext());
+    }
+
     protected FinalReportRepository provideFinalReportRepository() {
         return new RoleScopedFinalReportRepository(ServiceLocator.provideBookingRepository(this),
                 ServiceLocator.provideGuardianReportRepository(this), ServiceLocator.provideManagerRepository(this));
@@ -77,18 +86,24 @@ public class FinalReportActivity extends AppCompatActivity {
     @Override protected void onStart() {
         super.onStart();
         started = true;
-        reload();
+        if (!exports.pickingDocument()) reload();
     }
 
     @Override protected void onStop() {
         started = false;
         generation++;
+        exports.reset();
         findViewById(R.id.finalReportScroll).setVisibility(View.GONE);
         super.onStop();
     }
 
     private void reload() {
+        reload(null);
+    }
+
+    private void reload(@Nullable ReportExportController.Request export) {
         int requestGeneration = ++generation;
+        exports.reset();
         findViewById(R.id.finalReportScroll).setVisibility(View.GONE);
         findViewById(R.id.finalReportStateScroll).setVisibility(View.GONE);
         loading(true);
@@ -106,19 +121,29 @@ public class FinalReportActivity extends AppCompatActivity {
                     fail(getString(R.string.state_permission_body));
                     return;
                 }
+                if (export != null && (user.getRole() != UserRole.PATIENT
+                        || !export.target().uid().equals(user.getId()))) {
+                    fail(getString(R.string.final_report_export_access_error));
+                    return;
+                }
                 reports.getReport(user, requestId, new RepositoryCallback<GuardianReportEntry>() {
                     @Override public void onSuccess(GuardianReportEntry entry) {
                         if (!active(requestGeneration)) return;
-                        if (entry == null || !requestId.equals(entry.getAppointmentRequest().getId())
+                        if (entry == null || entry.getAppointmentRequest() == null
+                                || !requestId.equals(entry.getAppointmentRequest().getId())
                                 || entry.getAppointmentRequest().getStatus()
                                 != AppointmentStatus.COMPLETED) {
                             fail(getString(R.string.final_report_missing));
                             return;
                         }
                         boolean managerView = user.getRole() == UserRole.MANAGER;
-                        binder.bind(coordinator.createEntryCardModel(entry, managerView), managerView);
-                        loading(false);
-                        findViewById(R.id.finalReportScroll).setVisibility(View.VISIBLE);
+                        GuardianReportEntryCardModel model = coordinator.createEntryCardModel(entry, managerView);
+                        binder.bind(model, managerView);
+                        if (export == null) {
+                            loading(false);
+                            findViewById(R.id.finalReportScroll).setVisibility(View.VISIBLE);
+                        }
+                        exports.bind(user, entry, model, export);
                     }
                     @Override public void onError(String message) {
                         if (active(requestGeneration)) fail(getString(R.string.final_report_missing));
@@ -141,6 +166,7 @@ public class FinalReportActivity extends AppCompatActivity {
     }
 
     private void fail(String message) {
+        exports.reset();
         loading(false);
         findViewById(R.id.finalReportScroll).setVisibility(View.GONE);
         findViewById(R.id.finalReportStateScroll).setVisibility(View.VISIBLE);
