@@ -194,18 +194,61 @@ public class ManagerGuideVideoTest {
         }
     }
 
+    private void revokeAccess(ActivityScenario<ManagerGuidePreviewActivity> scenario) {
+        scenario.onActivity(activity -> {
+            var model = new ViewModelProvider(activity).get(ManagerGuideViewModel.class);
+            var state = (MutableLiveData<ManagerGuideViewModel.UiState>) model.getUiState();
+            state.setValue(ManagerGuideViewModel.UiState.panel(
+                    ManagerGuideViewModel.StatePanelType.PERMISSION, null));
+        });
+    }
+
+    @Test public void arrivalConfirmation_closesOnLossOfAccess() {
+        try (var scenario = launch()) {
+            onView(withId(R.id.buttonAdvanceGuide)).perform(click());
+            onView(withId(R.id.guideArrivalConfirm)).check(matches(isDisplayed()));
+            scenario.onActivity(activity -> {
+                var model = new ViewModelProvider(activity).get(ManagerGuideViewModel.class);
+                var state = (MutableLiveData<ManagerGuideViewModel.UiState>) model.getUiState();
+                state.setValue(state.getValue());
+            });
+            onView(withId(R.id.guideArrivalConfirm)).check(matches(isDisplayed()));
+            revokeAccess(scenario);
+            onView(withId(R.id.guideArrivalConfirm)).check(doesNotExist());
+            onView(withId(R.id.buttonAdvanceGuide)).check(matches(not(isDisplayed())));
+        }
+    }
+
+    @Test public void arrivalConfirmation_doesNotFollowTheNextStep() {
+        try (var scenario = launch()) {
+            onView(withId(R.id.buttonAdvanceGuide)).perform(click());
+            onView(withId(R.id.guideArrivalConfirm)).check(matches(isDisplayed()));
+            // 확인창을 띄워 둔 동안 다른 곳에서 같은 동행의 다음 단계로 넘어간 경우다.
+            scenario.onActivity(activity -> new ViewModelProvider(activity)
+                    .get(ManagerGuideViewModel.class).advanceStep());
+            assertStep(scenario, "RECEPTION_QUEUE");
+            onView(withId(R.id.guideArrivalConfirm)).check(doesNotExist());
+        }
+    }
+
+    @Test public void arrivalConfirmation_doesNotSurviveLeavingTheGuide() throws TimeoutException {
+        try (var scenario = launch()) {
+            onView(withId(R.id.buttonAdvanceGuide)).perform(click());
+            onView(withId(R.id.guideArrivalConfirm)).check(matches(isDisplayed()));
+            leaveAndReturn(scenario);
+            onView(withId(R.id.guideArrivalConfirm)).check(doesNotExist());
+            onView(withId(R.id.buttonAdvanceGuide)).check(matches(isEnabled()));
+            assertStep(scenario, "HOSPITAL_ROUTE");
+        }
+    }
+
     @Test public void lossOfAccess_dismissesPlayerAndClearsThePreview() throws IOException {
         requireEmptyDirectory();
         install("clinic.mp4", true);
         try (var scenario = launch()) {
             card(R.string.guide_video_path_clinic);
             waitForPlayback();
-            scenario.onActivity(activity -> {
-                var model = new ViewModelProvider(activity).get(ManagerGuideViewModel.class);
-                var state = (MutableLiveData<ManagerGuideViewModel.UiState>) model.getUiState();
-                state.setValue(ManagerGuideViewModel.UiState.panel(
-                        ManagerGuideViewModel.StatePanelType.PERMISSION, null));
-            });
+            revokeAccess(scenario);
             onView(withId(R.id.guideVideoControls)).check(doesNotExist());
             onView(withId(R.id.guideVideoList)).check(matches(not(isDisplayed())));
             scenario.onActivity(activity -> assertEquals(0,
@@ -213,10 +256,20 @@ public class ManagerGuideVideoTest {
         }
     }
 
+    private void leaveAndReturn(ActivityScenario<ManagerGuidePreviewActivity> scenario) throws TimeoutException {
+        // 일부 기기에서 moveToState의 테스트용 빈 창이 입력을 가져가므로 실제 화면을 왕복한다.
+        scenario.onActivity(activity -> activity.startActivity(
+                ManagerGuidePreviewSelectorActivity.createIntent(activity, false)));
+        await("가이드가 중단되지 않았습니다.", () -> scenario.getState() == Lifecycle.State.CREATED);
+        onView(withId(R.id.listManagerGuidePreviewSteps)).check(matches(isDisplayed()));
+        pressBack();
+        await("가이드에 복귀하지 않았습니다.", () -> scenario.getState() == Lifecycle.State.RESUMED);
+        awaitRestoredWindow();
+    }
+
     // 복귀 애니메이션 중에도 RESUMED가 먼저 전달된다. 새 창이 입력을 받을 때까지 기다린다.
     private void awaitRestoredWindow() throws TimeoutException {
         InstrumentationRegistry.getInstrumentation().getUiAutomation().waitForIdle(450, 5000);
-        onView(withId(R.id.guideVideoClose)).check(matches(isDisplayed()));
     }
 
     @Test public void bothSegments_playOnTap_allowSeekAndRestorePaused() throws IOException, TimeoutException {
@@ -251,17 +304,12 @@ public class ManagerGuideVideoTest {
             checkStoppedAt(middle);
             scenario.recreate();
             awaitRestoredWindow();
+            onView(withId(R.id.guideVideoClose)).check(matches(isDisplayed()));
             checkStoppedAt(middle);
             onView(withId(R.id.guideVideoToggle)).perform(click());
             waitForPlayback();
-            // 일부 기기에서 moveToState의 테스트용 빈 창이 입력을 가져가므로 실제 화면을 왕복한다.
-            scenario.onActivity(activity -> activity.startActivity(
-                    ManagerGuidePreviewSelectorActivity.createIntent(activity, false)));
-            await("가이드가 중단되지 않았습니다.", () -> scenario.getState() == Lifecycle.State.CREATED);
-            onView(withId(R.id.listManagerGuidePreviewSteps)).check(matches(isDisplayed()));
-            pressBack();
-            await("가이드에 복귀하지 않았습니다.", () -> scenario.getState() == Lifecycle.State.RESUMED);
-            awaitRestoredWindow();
+            leaveAndReturn(scenario);
+            onView(withId(R.id.guideVideoClose)).check(matches(isDisplayed()));
             checkStoppedAt(middle + 500);
             onView(withId(R.id.guideVideoClose)).perform(click());
             onView(withId(R.id.guideVideoControls)).check(doesNotExist());

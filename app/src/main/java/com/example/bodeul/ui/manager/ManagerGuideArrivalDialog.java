@@ -15,7 +15,7 @@ import com.example.bodeul.domain.model.AppointmentRequest;
 final class ManagerGuideArrivalDialog {
     private ManagerGuideArrivalDialog() {}
 
-    static void show(Activity owner, AppointmentRequest request, Runnable confirm) {
+    static ComponentDialog show(Activity owner, AppointmentRequest request, Runnable confirm) {
         ComponentDialog dialog = new ComponentDialog(owner);
         dialog.setContentView(R.layout.dialog_guide_hospital_arrival);
         TextView message = dialog.findViewById(R.id.guideArrivalDestination);
@@ -42,5 +42,6 @@ final class ManagerGuideArrivalDialog {
             window.setLayout(width > 0 ? width : ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT);
         }
+        return dialog;
     }
 }
