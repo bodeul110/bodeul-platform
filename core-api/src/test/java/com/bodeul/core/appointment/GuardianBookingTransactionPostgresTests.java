@@ -499,6 +499,65 @@ class GuardianBookingTransactionPostgresTests {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
+    void legacyPriceRetryPreservesThePaymentAndAuditTrail(boolean family) {
+        // 요금 변경 전 499069e8에서 산출한 합성 요청 지문을 고정해 현재 정규화 코드와 독립적으로 비교한다.
+        var request = UUID.fromString("a1910000-0000-0000-0000-000000000027");
+        String fingerprint = family
+                ? "c472124334a21157d7b99a66aad069d208f622c4e2159c352f4526ad0a278887"
+                : "8749afe3a5cb6edf86a3818bc181727ecd2155275b9ed36eec03de0b4221c741";
+        int amount = family ? 96_000 : 69_000;
+        var draft = legacyBankDraft(family, family ? "FAMILY" : "NONE");
+        var retry = new AppointmentService.CreateAppointmentCommand(request, draft);
+        var patient = new AppointmentRepository.ParticipantSnapshot("테스트 환자", "010-1234-5678", "patient@example.test");
+        var guardian = new AppointmentRepository.ParticipantSnapshot(draft.linkedParticipantName(),
+                "010-5555-6666", draft.linkedParticipantEmail());
+        Instant at = Instant.parse("2026-10-15T01:00:00Z");
+        var original = new AppointmentRepository.AppointmentMutation(
+                request, PATIENT.id(), GUARDIAN.id(), PATIENT.id(), PATIENT.role(), patient, guardian, patient,
+                draft.hospitalName(), draft.departmentName(), draft.hospitalLatitude(), draft.hospitalLongitude(),
+                at, null, at.toEpochMilli(), "2026-10-15", draft.meetingPlace(), draft.specialNotes(),
+                draft.patientConditionSummary(), draft.medicationSummary(), draft.mobilitySupportCode(),
+                draft.tripTypeCode(), draft.managerGenderPreferenceCode(), 69_000,
+                family ? 37_000 : 0, family ? 10_000 : 0, amount, draft.paymentMethodCode(), draft.couponCode(),
+                "AWAITING_DEPOSIT");
+        var id = context.getBean(AppointmentRepository.class).insert(original,
+                context.getBean(AppointmentPublicCodeGenerator.class).nextCode(), fingerprint).orElseThrow().id();
+
+        try (var fixture = new GuardianBookingAssignmentFixture(owner, context.getBean(JdbcTemplate.class),
+                new JdbcTemplate(dataSource("bodeul_admin_runtime")), id)) {
+            var pending = appointments.getAppointment(PATIENT, id);
+            assertThat(pending.finalPrice()).isEqualTo(amount);
+            assertThat(pending.couponCode()).isEqualTo(draft.couponCode());
+            assertThat(appointments.createAppointment(PATIENT, retry)).isEqualTo(pending);
+
+            fixture.prepareAndConfirm(PATIENT.id(), amount);
+            UUID session = fixture.assign(fixture.first);
+            var matched = appointments.getAppointment(PATIENT, id);
+            assertThat(matched.finalPrice()).isEqualTo(amount);
+            assertThat(matched.couponCode()).isEqualTo(draft.couponCode());
+            var history = fixture.paymentHistory();
+            assertThat(appointments.createAppointment(PATIENT, retry)).isEqualTo(matched);
+            var changedCoupon = legacyBankDraft(family, family ? "NONE" : "FAMILY");
+            assertThatThrownBy(() -> appointments.createAppointment(PATIENT,
+                    new AppointmentService.CreateAppointmentCommand(request, changedCoupon)))
+                    .isInstanceOfSatisfying(AppointmentException.class,
+                            e -> assertThat(e.error()).isEqualTo("appointment_idempotency_conflict"));
+            fixture.assertOnlyAssignment(fixture.first, session, amount);
+            assertThat(fixture.paymentHistory()).isEqualTo(history);
+            assertThat(appointments.getAppointment(PATIENT, id)).isEqualTo(matched);
+        }
+    }
+
+    private static AppointmentService.AppointmentDraft legacyBankDraft(boolean family, String coupon) {
+        return new AppointmentService.AppointmentDraft("테스트 보호자", "01055556666", "guardian@example.test",
+                "검증용 상태", "검증용 복약", "검증 병원", "내과", 37.5, 127.0,
+                "2026-10-15 10:00", null, "1층", "검증용 요청",
+                family ? "WHEELCHAIR" : "INDEPENDENT", family ? "ROUND_TRIP" : "ONE_WAY",
+                "ANY", "BANK_TRANSFER", coupon);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
     void competingAdminAssignmentsKeepOneConfirmedPaymentAndSession(boolean rollbackFirst) throws Exception {
         command = new AppointmentService.CreateAppointmentCommand(command.clientRequestId(),
                 GuardianBookingTestFixtures.draft(Instant.now().plus(Duration.ofDays(2)), "검증 병원", "BANK_TRANSFER"),

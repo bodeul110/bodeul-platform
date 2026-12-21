@@ -30,3 +30,17 @@
 [격리 검증 스크립트](../../core-api/db/verification/verify_guardian_booking_approval_migration.sh)의 `guardianBookingApprovalPostgresTest`에서 [경합 검사](../../core-api/src/test/java/com/bodeul/core/appointment/GuardianBookingTransactionPostgresTests.java)와 [입금·배정 검증 자료](../../core-api/src/test/java/com/bodeul/core/appointment/GuardianBookingAssignmentFixture.java)를 사용한다. 합성 예약에 대한 DB 역할 검사다. 실계좌, 운영자 로그인, 실제 입금·환불 또는 매니저 직접 수락의 증적은 아니다.
 
 2026-12-21 로컬 PostgreSQL 17.12에서 V31까지 적용한 일회용 DB로 위 두 경합을 포함한 예약 검사 65건, 연계 검사 3건을 통과했다. 실제 개발·운영 DB에는 적용하지 않았다.
+
+## 요금 전환 전 예약 재시도
+
+요금 변경 전 `499069e8`의 `AppointmentCreateFingerprint`로 만든 고정 지문 두 개와 당시 금액을 사용한다. 현재 정규화 코드로 기대값까지 만들면 구형 앱 요청의 호환성이 깨져도 검사를 통과할 수 있다.
+
+| 합성 무통장입금 예약 | 기본 | 추가 | 할인 | 보존할 금액 |
+| --- | ---: | ---: | ---: | ---: |
+| 독립 이동·편도 | 69,000 | 0 | 0 | 69,000원 |
+| 휠체어·왕복·가족 쿠폰 | 69,000 | 37,000 | 10,000 | 96,000원 |
+
+- 가격 확인 필드가 없던 요청을 입금 대기 때와 배정 이후에 같은 요청 번호로 다시 보내면 원래 예약과 현재 상태를 그대로 돌려준다. 쿠폰만 바꾼 재사용은 충돌로 거절한다.
+- 배정 직후와 재시도 뒤의 결제 원장·이벤트·결제 감사 전체 행을 대조한다. 입금 확인의 재전송도 포함하며 담당자·세션·배정 감사는 한 건씩만 남는다.
+
+2026-12-21 같은 격리 환경에서 두 사례를 포함한 예약 검사 67건과 연계 검사 3건을 통과했다. [#27](https://github.com/bodeul110/bodeul-platform/issues/27)의 과거 개발 예약 실제 재전송이나 실제 입금 확인은 수행하지 않았다. 신규 견적·쿠폰 정책은 바꾸지 않는다.

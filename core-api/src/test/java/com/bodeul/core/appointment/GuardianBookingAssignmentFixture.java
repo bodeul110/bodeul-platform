@@ -69,6 +69,20 @@ final class GuardianBookingAssignmentFixture implements AutoCloseable {
                 cause -> assertThat(cause.getSQLState()).isEqualTo(state));
     }
 
+    String paymentHistory() {
+        return owner.queryForObject("""
+                select jsonb_build_object(
+                    'payment', to_jsonb(p),
+                    'events', (select jsonb_agg(to_jsonb(e) order by to_jsonb(e))
+                        from bodeul.appointment_payment_events e
+                        where e.appointment_request_id = p.appointment_request_id),
+                    'audits', (select jsonb_agg(to_jsonb(a) order by to_jsonb(a))
+                        from bodeul.admin_access_audits a
+                        where a.resource_type = 'APPOINTMENT_PAYMENT' and a.resource_id = p.appointment_request_id::text)
+                )::text from bodeul.appointment_bank_transfer_payments p where p.appointment_request_id = ?
+                """, String.class, appointment);
+    }
+
     void assertOnlyAssignment(UUID manager, UUID session, int amount) {
         // 입금 확인 응답이 유실돼 매칭 이후 같은 작업을 재시도해도 결제·예약 버전은 유지된다.
         confirm(amount);
