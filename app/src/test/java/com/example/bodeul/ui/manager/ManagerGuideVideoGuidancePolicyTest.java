@@ -4,11 +4,68 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import com.example.bodeul.domain.model.AppointmentRequest;
+import com.example.bodeul.domain.model.AppointmentStatus;
+import com.example.bodeul.domain.model.CompanionSession;
 import com.example.bodeul.domain.model.GuideStep;
+import com.example.bodeul.domain.model.HospitalGuide;
+import com.example.bodeul.domain.model.ManagerDashboard;
+import com.example.bodeul.domain.model.SessionStatus;
+import com.example.bodeul.domain.model.User;
+import com.example.bodeul.domain.model.UserRole;
 
 import org.junit.Test;
 
+import java.util.Collections;
+
 public class ManagerGuideVideoGuidancePolicyTest {
+    private ManagerDashboard dashboard(GuideStep step, String hospital, String department,
+                                       String managerId, AppointmentStatus status) {
+        AppointmentRequest request = new AppointmentRequest("r", "p", "", hospital, department,
+                "", "본관", "", status, managerId);
+        CompanionSession session = new CompanionSession("s", "r", "manager", 2, SessionStatus.MEETING,
+                "", "", "", "", "", false);
+        session.setCurrentStepCode(step.getCode());
+        HospitalGuide guide = new HospitalGuide("g", "서울대학교 병원", "신경과",
+                Collections.singletonList(step));
+        return new ManagerDashboard(new User("manager", UserRole.MANAGER, "매니저", "", ""),
+                null, null, request, session, guide, null);
+    }
+
+    @Test public void routeRequiresMatchingActiveAssignmentAndDepartment() {
+        GuideStep route = new GuideStep("HOSPITAL_ROUTE", 2, "", "");
+        ManagerDashboard active = dashboard(route, "서울대병원 본관", "신경과", "manager",
+                AppointmentStatus.IN_PROGRESS);
+        assertTrue(ManagerGuideVideoGuidancePolicy.canReview(active, route));
+        assertFalse(ManagerGuideVideoGuidancePolicy.canReview(active, null));
+        for (String other : new String[]{"분당서울대학교병원", "서울대학교병원 어린이병원", "", null}) {
+            assertFalse(ManagerGuideVideoGuidancePolicy.canReview(
+                    dashboard(route, other, "신경과", "manager", AppointmentStatus.MATCHED), route));
+        }
+        assertFalse(ManagerGuideVideoGuidancePolicy.canReview(
+                dashboard(route, "서울대병원", "신경외과", "manager", AppointmentStatus.MATCHED), route));
+        assertFalse(ManagerGuideVideoGuidancePolicy.canReview(
+                dashboard(route, "서울대병원", "신경과", "other", AppointmentStatus.MATCHED), route));
+        assertFalse(ManagerGuideVideoGuidancePolicy.canReview(
+                dashboard(route, "서울대병원", "신경과", "manager", AppointmentStatus.CANCELED), route));
+        active.getSession().setStatus(SessionStatus.COMPLETED);
+        assertFalse(ManagerGuideVideoGuidancePolicy.canReview(active, route));
+    }
+
+    @Test public void legacyRouteIsScopedToTheExactStep() {
+        GuideStep step = new GuideStep("LEGACY_CORE_RECEPTION_PREPARATION", 2, "", "");
+        ManagerDashboard active = dashboard(step, "서울대학교병원", "신경과", "manager",
+                AppointmentStatus.MATCHED);
+        active.getSession().setStatus(SessionStatus.WAITING);
+        assertTrue(ManagerGuideVideoGuidancePolicy.canReview(active, step));
+        active.getSession().setCurrentStepOrder(3);
+        assertFalse(ManagerGuideVideoGuidancePolicy.canReview(active, step));
+        active.getSession().setCurrentStepOrder(2);
+        active.getSession().setCurrentStepCode("RECEPTION_QUEUE");
+        assertFalse(ManagerGuideVideoGuidancePolicy.canReview(active, step));
+        assertFalse(ManagerGuideVideoGuidancePolicy.canReview(active, new GuideStep("RECEPTION_QUEUE", 2, "", "")));
+    }
+
     @Test
     public void resolve_hidesVideoGuidanceOutsideHospitalRoute() {
         ManagerGuideVideoGuidancePolicy.Result result =
@@ -105,6 +162,8 @@ public class ManagerGuideVideoGuidancePolicyTest {
 
     @Test
     public void confirmation_appliesOnlyToSameSessionAndStep() {
+        assertFalse(ManagerGuideAdvanceConfirmationPolicy.canApplyConfirmation(
+                ManagerGuidePrimaryAction.ADVANCE, " ", "HOSPITAL_ROUTE", null, "HOSPITAL_ROUTE"));
         assertTrue(ManagerGuideAdvanceConfirmationPolicy.canApplyConfirmation(
                 ManagerGuidePrimaryAction.ADVANCE,
                 "session-1",

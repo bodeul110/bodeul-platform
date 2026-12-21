@@ -586,19 +586,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
-                <LinearLayout
-                    android:id="@+id/finalGuideHospitalIntro"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:visibility="gone">
-                    <TextView
-                        style="@style/FinalGuideHeading"
-                        android:text="@string/final_guide_hospital_title" />
-                    <TextView
-                        style="@style/FinalGuideHelper"
-                        android:text="@string/final_guide_hospital_helper" />
-                </LinearLayout>
+                <include layout="@layout/include_manager_guide_hospital_route" />
                 <include
                     android:id="@+id/managerGuideReceptionContent"
                     layout="@layout/include_manager_guide_reception"

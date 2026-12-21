@@ -18,6 +18,7 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.activity.ComponentDialog;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -102,6 +103,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
     private ManagerGuidePharmacyRouteBinder managerGuidePharmacyRouteBinder;
     private ManagerGuideCareCompletionBinder managerGuideCareCompletionBinder;
     private ManagerGuideJournalBinder managerGuideJournalBinder;
+    @Nullable private ComponentDialog arrivalConfirmation;
 
     private int pendingLocationPermissionAction = LOCATION_ACTION_NONE;
     private boolean liveLocationActivationInFlight;
@@ -302,7 +304,6 @@ public class ManagerGuideActivity extends AppCompatActivity {
                 findViewById(R.id.textGuideFocusPreviewLabel),
                 findViewById(R.id.textGuideFocusPreviewBody),
                 findViewById(R.id.viewGuideFocusPreview),
-                new ManagerGuideVideoGuidanceBinder(findViewById(android.R.id.content)),
                 new ManagerGuideStepSectionsBinder(this, findViewById(android.R.id.content)),
                 new ManagerGuideMemoSummaryBinder(
                         LayoutInflater.from(this),
@@ -370,6 +371,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
             voiceController = new ManagerGuideVoiceController(this, this::rememberVoiceJournal);
         }
         finalGuideBinder = new ManagerGuideFinalBinder(findViewById(android.R.id.content),
+                new ManagerGuideVideoGuidanceBinder(this, savedInstanceState),
                 savedInstanceState, shouldOpenGuideDetailsInitially(),
                 sessionId -> viewModel.advanceStep(sessionId, ""));
         findViewById(R.id.buttonFinalGuideBack).setOnClickListener(view -> navigateBack());
@@ -621,6 +623,15 @@ public class ManagerGuideActivity extends AppCompatActivity {
     }
 
     private void handleUiState(ManagerGuideViewModel.UiState state) {
+        // 같은 동행의 단순 갱신에는 창을 유지하되, 이전 단계의 목적지를 새 화면에 남기지 않는다.
+        if (arrivalConfirmation != null && (state == null || state.requireProfileCompletion
+                || state.statePanelType != ManagerGuideViewModel.StatePanelType.NONE
+                || state.screenModel == null || state.dashboard == null || state.dashboard.getSession() == null
+                || !ManagerGuideAdvanceConfirmationPolicy.canApplyConfirmation(
+                        state.screenModel.getPrimaryAction(), lastRenderedSessionId, lastRenderedStepCode,
+                        state.dashboard.getSession().getId(), state.screenModel.getCurrentStepCode()))) {
+            dismissArrivalConfirmation();
+        }
         if (state == null) return;
         if (voiceController != null && (state.requireProfileCompletion || state.screenModel == null
                 || state.statePanelType != ManagerGuideViewModel.StatePanelType.NONE)) {
@@ -628,6 +639,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
         }
 
         if (state.requireProfileCompletion) {
+            finalGuideBinder.showState(false);
             openProfileCompletion();
             return;
         }
@@ -650,7 +662,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
             clearCurrentLocationMarkerOutsideMeetingStep();
             managerGuideContentContainer.setVisibility(View.GONE);
             managerGuideBottomAction.setVisibility(View.GONE);
-            finalGuideBinder.showState();
+            finalGuideBinder.showState(false);
             switch (state.statePanelType) {
                 case PERMISSION:
                     showPermissionState();
@@ -759,7 +771,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
                 clearCurrentLocationMarkerOutsideMeetingStep();
                 managerGuideContentContainer.setVisibility(View.GONE);
                 managerGuideBottomAction.setVisibility(View.GONE);
-                finalGuideBinder.showState();
+                finalGuideBinder.showState(true);
             }
         }
 
@@ -1007,12 +1019,28 @@ public class ManagerGuideActivity extends AppCompatActivity {
         viewModel.clearPaymentDraft(sessionId);
     }
 
+    private void dismissArrivalConfirmation() {
+        if (arrivalConfirmation != null) {
+            arrivalConfirmation.dismiss();
+            arrivalConfirmation = null;
+        }
+    }
+
     private void showRouteCompletionConfirmation() {
         String expectedSessionId = currentDashboard == null
                 || currentDashboard.getSession() == null
                 ? ""
                 : currentDashboard.getSession().getId();
         String expectedStepCode = currentStepCode == null ? "" : currentStepCode.trim();
+        if (ManagerGuideStepRegistry.isHospitalRoute(expectedStepCode) && currentDashboard != null) {
+            if (arrivalConfirmation != null && arrivalConfirmation.isShowing()) return;
+            arrivalConfirmation = ManagerGuideArrivalDialog.show(this, currentDashboard.getAppointmentRequest(),
+                    () -> advanceRouteIfStillCurrent(expectedSessionId, expectedStepCode));
+            arrivalConfirmation.setOnDismissListener(dialog -> {
+                if (arrivalConfirmation == dialog) arrivalConfirmation = null;
+            });
+            return;
+        }
         new AlertDialog.Builder(this)
                 .setTitle(R.string.guide_route_confirmation_title)
                 .setMessage(R.string.guide_route_confirmation_body)
@@ -1665,6 +1693,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
     @Override
     protected void onStop() {
         activityVisible = false;
+        dismissArrivalConfirmation();
         if (voiceController != null) voiceController.clear();
         super.onStop();
         if (isChangingConfigurations()) {

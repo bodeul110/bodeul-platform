@@ -1,32 +1,237 @@
 package com.example.bodeul.ui.manager;
 
+import android.graphics.Rect;
+import android.os.Bundle;
 import android.view.View;
+import android.view.WindowManager;
+import android.widget.ImageView;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.lifecycle.DefaultLifecycleObserver;
+import androidx.lifecycle.LifecycleOwner;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.PagerSnapHelper;
+import androidx.recyclerview.widget.RecyclerView;
+
 import com.example.bodeul.R;
+import com.example.bodeul.data.guide.HospitalRouteVideoSource;
+import com.example.bodeul.data.guide.HospitalRouteVideoSource.Clip;
+import com.example.bodeul.data.guide.HospitalRouteVideoSource.Segment;
+import com.example.bodeul.domain.model.ManagerDashboard;
 
-/**
- * 승인된 재생 경로가 없을 때 길안내 영상 영역을 안전한 대체 안내로 렌더링한다.
- */
-final class ManagerGuideVideoGuidanceBinder {
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** 영상과 글·지도를 함께 제공하되 재생 상태는 현재 매니저와 동행 단계에만 묶는다. */
+final class ManagerGuideVideoGuidanceBinder implements DefaultLifecycleObserver {
+    private static final String STATE = "guide.video";
+    private static final String KEY = "route";
+    private static final String OPEN = "open";
+    private static final String INDEX = "index";
+    private final AppCompatActivity owner;
+    private final RecyclerView list;
+    private final LinearLayoutManager layout;
     private final View container;
-    private final TextView title;
-    private final TextView body;
+    private final TextView title, body;
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final Bundle playback;
+    private List<Clip> clips = Collections.emptyList();
+    private ManagerGuideVideoPlayer player;
+    private boolean details, resumed, securedForPosters;
 
-    ManagerGuideVideoGuidanceBinder(View root) {
-        container = root.findViewById(R.id.layoutGuideVideoGuidance);
-        title = root.findViewById(R.id.textGuideVideoGuidanceTitle);
-        body = root.findViewById(R.id.textGuideVideoGuidanceBody);
+    ManagerGuideVideoGuidanceBinder(AppCompatActivity owner, Bundle saved) {
+        this.owner = owner;
+        Bundle previous = saved == null ? null : saved.getBundle(STATE);
+        playback = previous == null ? new Bundle() : new Bundle(previous);
+        container = owner.findViewById(R.id.layoutGuideVideoGuidance);
+        title = owner.findViewById(R.id.textGuideVideoGuidanceTitle);
+        body = owner.findViewById(R.id.textGuideVideoGuidanceBody);
+        list = owner.findViewById(R.id.guideVideoList);
+        layout = new LinearLayoutManager(owner, RecyclerView.HORIZONTAL, false);
+        list.setLayoutManager(layout);
+        new PagerSnapHelper().attachToRecyclerView(list);
+        owner.getLifecycle().addObserver(this);
     }
 
-    void bind(ManagerGuideFocusModel model) {
-        container.setVisibility(model.isVideoGuidanceVisible() ? View.VISIBLE : View.GONE);
-        if (!model.isVideoGuidanceVisible()) {
-            title.setText("");
-            body.setText("");
+    void bind(ManagerGuideScreenModel screen, ManagerDashboard dashboard) {
+        ManagerGuideFocusModel focus = screen.getFocusModel();
+        if (!focus.isVideoGuidanceVisible()) {
+            hide(false);
             return;
         }
-        title.setText(model.getVideoGuidanceTitle());
-        body.setText(model.getVideoGuidanceBody());
+        bindHospital(dashboard, screen);
+        var session = dashboard.getSession();
+        var guide = dashboard.getHospitalGuide();
+        var step = ManagerGuideFocusResolver.resolve(guide.getSteps(), session);
+        List<Clip> next = ManagerGuideVideoGuidancePolicy.canReview(dashboard, step)
+                ? HospitalRouteVideoSource.find(owner, step) : Collections.emptyList();
+        StringBuilder key = new StringBuilder().append(session.getManagerUserId())
+                .append(':').append(session.getId()).append(':').append(screen.getCurrentStepCode())
+                .append(':').append(guide.getRevision());
+        for (Clip clip : next) {
+            key.append(':').append(clip.segment()).append(':').append(clip.size()).append(':').append(clip.modified());
+        }
+        String version = key.toString();
+        if (!version.equals(playback.getString(KEY))) {
+            closePlayer(false);
+            playback.clear();
+            playback.putString(KEY, version);
+        }
+        if (!next.equals(clips)) {
+            clips = next;
+            list.setAdapter(clips.isEmpty() ? null : new ManagerGuideVideoAdapter(clips, worker,
+                    clip -> open(clip, true)));
+            if (!clips.isEmpty()) layout.scrollToPositionWithOffset(playback.getInt(INDEX), 0);
+        }
+        list.setVisibility(clips.isEmpty() ? View.GONE : View.VISIBLE);
+        container.setVisibility(View.VISIBLE);
+        if (clips.isEmpty()) {
+            title.setText(focus.getVideoGuidanceTitle());
+            body.setText(focus.getVideoGuidanceBody());
+        } else {
+            title.setText(R.string.guide_video_directions);
+            StringBuilder text = new StringBuilder();
+            for (int i = clips.size() - 1; i >= 0; i--) {
+                if (text.length() != 0) text.append('\n');
+                text.append(owner.getString(clips.get(i).segment() == Segment.CLINIC
+                        ? R.string.guide_video_directions_clinic : R.string.guide_video_directions_entrance));
+            }
+            body.setText(text);
+        }
+    }
+
+    private void bindHospital(ManagerDashboard dashboard, ManagerGuideScreenModel screen) {
+        String hospital = dashboard.getAppointmentRequest().getHospitalName();
+        String department = screen.getMeetingDepartment();
+        boolean main = ManagerGuideVideoGuidancePolicy.isMainHospital(hospital);
+        ImageView image = owner.findViewById(R.id.guideHospitalImage);
+        int resource = main ? R.drawable.bodeul_final_history_hospital
+                : ManagerMatchBinder.thumbnail(hospital == null ? "" : hospital);
+        image.setImageResource(resource);
+        image.setScaleType(resource == R.drawable.ic_map_marker_hospital
+                ? ImageView.ScaleType.CENTER_INSIDE : ImageView.ScaleType.CENTER_CROP);
+        image.setClipToOutline(true);
+        TextView name = owner.findViewById(R.id.guideHospitalName);
+        TextView place = owner.findViewById(R.id.guideHospitalPlace);
+        name.setText(hospital == null || hospital.trim().isEmpty() ? department
+                : owner.getString(R.string.guide_route_destination, hospital, department));
+        place.setText(ManagerGuideVideoGuidancePolicy.matchesRoute(hospital, department)
+                ? owner.getString(R.string.guide_route_snuh_address)
+                : owner.getString(R.string.guide_route_meeting, screen.getMeetingPlace()));
+    }
+
+    void showDetails(boolean visible) {
+        details = visible;
+        protectPosters(visible && !clips.isEmpty());
+        if (!visible) closePlayer(false);
+        else restorePlayer();
+    }
+
+    private void protectPosters(boolean visible) {
+        var window = owner.getWindow();
+        int secure = WindowManager.LayoutParams.FLAG_SECURE;
+        if (visible && (window.getAttributes().flags & secure) == 0) {
+            window.addFlags(secure);
+            securedForPosters = true;
+        } else if (!visible && securedForPosters) {
+            window.clearFlags(secure);
+            securedForPosters = false;
+        }
+    }
+
+    private void restorePlayer() {
+        if (!details || !resumed || player != null || !playback.containsKey(OPEN)) return;
+        for (Clip clip : clips) {
+            if (clip.segment().name().equals(playback.getString(OPEN))) {
+                open(clip, false);
+                return;
+            }
+        }
+    }
+
+    private void open(Clip clip, boolean start) {
+        if (!details || !resumed || player != null || !clips.contains(clip)
+                || owner.isFinishing() || owner.isDestroyed()) return;
+        String segment = clip.segment().name();
+        playback.putString(OPEN, segment);
+        playback.putInt(INDEX, clips.indexOf(clip));
+        ManagerGuideVideoPlayer dialog = new ManagerGuideVideoPlayer(owner, clip,
+                playback.getInt(segment), this::showDirections);
+        player = dialog;
+        dialog.setOnDismissListener(ignored -> {
+            if (player == dialog) {
+                playback.putInt(segment, dialog.position());
+                playback.remove(OPEN);
+                player = null;
+            }
+        });
+        dialog.open(start);
+    }
+
+    private void showDirections() {
+        container.post(() -> {
+            if (!container.isShown()) return;
+            ScrollView scroll = owner.findViewById(R.id.finalGuideDetailScroll);
+            Rect bounds = new Rect();
+            View card = owner.findViewById(R.id.cardGuideLegacyFocus);
+            card.getDrawingRect(bounds);
+            scroll.offsetDescendantRectToMyCoords(card, bounds);
+            scroll.smoothScrollTo(0, bounds.top);
+            title.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED);
+        });
+    }
+
+    private void closePlayer(boolean restore) {
+        if (player != null) {
+            playback.putInt(playback.getString(OPEN), player.position());
+            player.setOnDismissListener(null);
+            player.dismiss();
+            player = null;
+        }
+        if (!restore) playback.remove(OPEN);
+    }
+
+    void hide(boolean loading) {
+        details = false;
+        closePlayer(loading);
+        if (!loading) playback.clear();
+        clips = Collections.emptyList();
+        list.setAdapter(null);
+        list.setVisibility(View.GONE);
+        protectPosters(false);
+        container.setVisibility(View.GONE);
+        title.setText("");
+        body.setText("");
+    }
+
+    void save(Bundle outState) {
+        if (player != null) playback.putInt(playback.getString(OPEN), player.position());
+        int index = layout.findFirstCompletelyVisibleItemPosition();
+        if (index != RecyclerView.NO_POSITION) playback.putInt(INDEX, index);
+        outState.putBundle(STATE, new Bundle(playback));
+    }
+
+    @Override public void onResume(@NonNull LifecycleOwner owner) {
+        resumed = true;
+        restorePlayer();
+    }
+
+    @Override public void onPause(@NonNull LifecycleOwner owner) {
+        resumed = false;
+        if (player != null) player.pause();
+    }
+
+    @Override public void onStop(@NonNull LifecycleOwner owner) {
+        closePlayer(true);
+    }
+
+    @Override public void onDestroy(@NonNull LifecycleOwner owner) {
+        hide(false);
+        worker.shutdownNow();
     }
 }
