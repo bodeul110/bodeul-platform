@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1"
+    android:orientation="vertical" android:minHeight="52dp" android:gravity="center"
+    android:focusable="true" android:foreground="?attr/selectableItemBackgroundBorderless">
+    <TextView
+        android:id="@+id/textMatchDate" style="@style/MatchText"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:minWidth="30dp" android:minHeight="30dp" android:gravity="center" />
+    <TextView
+        android:id="@+id/textMatchCount" style="@style/MatchTag"
+        android:paddingStart="0dp" android:paddingEnd="0dp" android:paddingTop="0dp" android:paddingBottom="0dp"
+        android:gravity="center" android:textColor="@color/final_error" />
+</LinearLayout>

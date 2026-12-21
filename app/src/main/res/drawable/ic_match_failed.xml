@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/bodeul_final_match_error" />
+    <item android:drawable="@drawable/bodeul_final_match_cross" android:gravity="center" />
+    <item android:gravity="center">
+        <rotate android:fromDegrees="90" android:toDegrees="90"
+            android:drawable="@drawable/bodeul_final_match_cross" />
+    </item>
+</layer-list>

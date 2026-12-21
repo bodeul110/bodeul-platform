@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:background="@drawable/bg_match_sheet">
+    <LinearLayout
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:minHeight="60dp" android:gravity="center_vertical" android:orientation="horizontal"
+        android:paddingStart="15dp" android:paddingEnd="6dp">
+        <TextView style="@style/MatchHeader" android:text="@string/match_message" />
+        <ImageButton
+            android:id="@+id/buttonMatchClose" style="@style/MatchIcon"
+            android:src="@drawable/bodeul_final_hospital_close" android:contentDescription="@string/match_close" />
+    </LinearLayout>
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent" android:layout_height="wrap_content">
+        <LinearLayout
+            android:id="@+id/layoutMatchNotes"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:padding="15dp" android:orientation="vertical" />
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clipToPadding="false"
+    android:paddingStart="15dp" android:paddingEnd="15dp"
+    android:paddingTop="5dp" android:paddingBottom="5dp">
+    <LinearLayout
+        style="@style/MatchCard"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:minHeight="104dp"
+        android:foreground="?attr/selectableItemBackground">
+        <ImageView
+            android:id="@+id/imageMatchHospital" android:contentDescription="@null"
+            style="@style/MatchHospitalImage" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/textMatchHospital"
+                style="@style/MatchHeading"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+            <TextView
+                android:id="@+id/textMatchTime"
+                style="@style/MatchLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+                <TextView
+                    style="@style/MatchTag"
+                    android:background="@drawable/bg_match_blue"
+                    android:text="@string/match_tag_offer"
+                    android:textColor="@color/final_text_accent_accessible" />
+                <TextView
+                    android:id="@+id/textMatchHospitalTag"
+                    style="@style/MatchTag"
+                    android:layout_marginStart="5dp"
+                    android:background="@drawable/bg_match_gray" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

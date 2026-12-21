@@ -209,7 +209,7 @@ class FirebaseAuthenticationIntegrationTests {
     @Test
     void authenticatedUserCanSearchHospitalThroughCoreApi() throws Exception {
         placeSearchService.results = List.of(
-                new PlaceSearchResult("서울대학교병원", 37.5796d, 126.9990d));
+                new PlaceSearchResult("서울대학교병원", 37.5796d, 126.9990d, "서울 종로구 검증로 1"));
 
         mockMvc.perform(get("/api/places/search")
                         .queryParam("query", "서울대병원")
@@ -218,11 +218,30 @@ class FirebaseAuthenticationIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.places[0].name").value("서울대학교병원"))
                 .andExpect(jsonPath("$.places[0].latitude").value(37.5796d))
-                .andExpect(jsonPath("$.places[0].longitude").value(126.9990d));
+                .andExpect(jsonPath("$.places[0].longitude").value(126.9990d))
+                .andExpect(jsonPath("$.places[0].address").doesNotExist());
 
         assertThat(placeSearchService.lastUserId).isEqualTo(APP_USER_ID);
         assertThat(placeSearchService.lastQuery).isEqualTo("서울대병원");
         assertThat(placeSearchService.lastCategory).isEqualTo(PlaceSearchCategory.HOSPITAL);
+    }
+
+    @Test
+    void publicAddressOnlyForExplicitHospitalRequests() throws Exception {
+        placeSearchService.results = List.of(new PlaceSearchResult("검증", 37, 127, "서울 종로구 검증로 1"));
+        for (String category : List.of("HOSPITAL", "PHARMACY")) {
+            var response = mockMvc.perform(get("/api/places/search")
+                            .queryParam("query", "검증")
+                            .queryParam("category", category)
+                            .queryParam("includeAddress", "true")
+                            .header("Authorization", "Bearer valid-firebase-token"))
+                    .andExpect(status().isOk());
+            if ("HOSPITAL".equals(category)) {
+                response.andExpect(jsonPath("$.places[0].address").value("서울 종로구 검증로 1"));
+            } else {
+                response.andExpect(jsonPath("$.places[0].address").doesNotExist());
+            }
+        }
     }
 
     @Test

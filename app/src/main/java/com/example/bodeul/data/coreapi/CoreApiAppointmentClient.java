@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 import com.example.bodeul.R;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.domain.model.AppointmentRequest;
+import com.example.bodeul.domain.model.ManagerMatchOffer;
 import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.domain.model.BookingPaymentMethod;
 import com.example.bodeul.domain.model.BookingPricePolicy;
@@ -28,6 +29,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 final class CoreApiAppointmentClient {
     private final CoreApiAuthenticatedClient authenticatedClient;
+    final CoreApiManagerMatchClient matches;
     private final String priceServerUnavailableMessage;
     private final String scheduleServerUnavailableMessage;
     private final Map<String, AppointmentReference> references = new ConcurrentHashMap<>();
@@ -35,6 +37,7 @@ final class CoreApiAppointmentClient {
 
     CoreApiAppointmentClient(Context context) {
         authenticatedClient = new CoreApiAuthenticatedClient(context);
+        matches = new CoreApiManagerMatchClient(authenticatedClient);
         priceServerUnavailableMessage = context.getString(R.string.booking_price_server_unavailable);
         scheduleServerUnavailableMessage = context.getString(R.string.booking_schedule_server_unavailable);
     }
@@ -73,6 +76,17 @@ final class CoreApiAppointmentClient {
             for (int index = 0; index < items.length(); index++) result.add(parseAndRemember(items.getJSONObject(index)).request);
             return result;
         }, callback, "매칭 목록을 불러오지 못했습니다.", "매니저 매칭 목록");
+    }
+
+    void getConfirmedMatch(String uid, ManagerMatchOffer offer, RepositoryCallback<AppointmentRequest> callback) {
+        authenticatedClient.executeForAccount(uid, (idToken, check) -> {
+            JSONObject item = requestJson("GET", "/api/appointments/" + offer.getId(), null, idToken, check);
+            if (!offer.getId().toString().equals(item.getString("id"))
+                    || !AppointmentStatus.MATCHED.name().equals(item.getString("status"))) {
+                throw new JSONException("확정된 예약 정보를 다시 확인해 주세요.");
+            }
+            return parseAndRemember(item).request;
+        }, callback, "매칭 상세 정보를 불러오지 못했습니다.", "확정된 매칭 조회");
     }
 
     static JSONArray requireAppointmentArray(JSONObject response) throws JSONException {

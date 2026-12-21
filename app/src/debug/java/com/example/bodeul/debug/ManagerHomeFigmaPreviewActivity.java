@@ -3,6 +3,8 @@ package com.example.bodeul.debug;
 import android.content.Intent;
 import com.example.bodeul.data.AuthRepository;
 import com.example.bodeul.data.ManagerRepository;
+import com.example.bodeul.data.map.KakaoLocalPlaceSearchClient;
+import com.example.bodeul.data.map.KakaoPlaceCoordinate;
 import com.example.bodeul.data.MockBodeulRepository;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.mock.MockAuthRepository;
@@ -16,6 +18,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
+import java.util.UUID;
 
 /** 운영 레이아웃과 이동 요청을 합성 데이터만으로 검사한다. 실제 인증·DB에는 연결하지 않는다. */
 public class ManagerHomeFigmaPreviewActivity extends ManagerActivity {
@@ -31,8 +34,49 @@ public class ManagerHomeFigmaPreviewActivity extends ManagerActivity {
     public RepositoryCallback<List<AppointmentRequest>> pendingAppointments;
     public RepositoryCallback<ManagerHomeProfile> pendingSave;
     public User user;
+    public int matchSubmissions;
+    public int matchDetailLoads;
+    public int offerLoads;
+    public RepositoryCallback<ManagerMatchOffer.Result> pendingClaim;
+    public RepositoryCallback<List<ManagerMatchOffer>> pendingOffers;
+    private ManagerMatchOffer confirmed;
+
+    public static List<ManagerMatchOffer> offers() {
+        List<ManagerMatchOffer> items = new ArrayList<>();
+        String[] hospitals = {"서울대학교병원", "고려대학교 안암병원", "강북삼성병원", "성바오로 병원",
+                "아주 길게 표시되는 이름의 검증용 대학병원 부속 진료센터", "가천대학교병원"};
+        for (int i = 0; i < hospitals.length; i++) {
+            String clock = String.format(Locale.ROOT, " %02d:", 13 + i);
+            items.add(new ManagerMatchOffer(new UUID(42, i + 1), i, hospitals[i], today() + clock + "00",
+                    i == 1 ? "" : today() + clock + "30"));
+        }
+        return items;
+    }
+
+    private AppointmentRequest matchedRequest() {
+        AppointmentRequest request = new AppointmentRequest(confirmed.getId().toString(), "synthetic-patient", "",
+                confirmed.getHospital(), "신경과", confirmed.getMeetingAt(), "합성 만남 장소", "검증용 전달사항",
+                AppointmentStatus.MATCHED, "synthetic-manager", "합성환자", "010-0000-0000", "", "", "", "");
+        request.setHospitalAppointmentAt(confirmed.getHospitalAt());
+        return request;
+    }
 
     private String mode() { return getIntent().getStringExtra("scenario"); }
+
+    public int hospitalSearches;
+
+    @Override protected void searchMatchHospital(String hospital, KakaoLocalPlaceSearchClient.KeywordCallback callback) {
+        hospitalSearches++;
+        String address = switch (hospital) {
+            case "서울대학교병원" -> "서울 종로구 검증로 1";
+            case "고려대학교 안암병원" -> "서울 성북구 검증로 2";
+            case "강북삼성병원" -> "서울 종로구 검증로 3";
+            case "가천대학교병원" -> "인천 남동구 검증로 5";
+            default -> "";
+        };
+        callback.onSuccess(address.isEmpty() || "match-map-missing".equals(mode()) ? Collections.emptyList()
+                : Collections.singletonList(new KakaoPlaceCoordinate(hospital, 37.5, 127.0, address)));
+    }
 
     @Override protected AuthRepository provideAuthRepository() {
         return new MockAuthRepository(new MockBodeulRepository()) {
@@ -49,8 +93,41 @@ public class ManagerHomeFigmaPreviewActivity extends ManagerActivity {
 
     @Override protected ManagerRepository provideManagerRepository() {
         return new MockManagerRepository(new MockBodeulRepository()) {
+            @Override public boolean supportsDirectMatching() { return !"match-legacy".equals(mode()); }
+            @Override public void getMatchOffers(String uid, RepositoryCallback<List<ManagerMatchOffer>> callback) {
+                offerLoads++;
+                if ("match-denied".equals(mode())) { callback.onError(MESSAGE_MATCH_APPROVAL); return; }
+                if ("match-pending".equals(mode()) && !retrySucceeds) { pendingOffers = callback; return; }
+                if ("match-error".equals(mode()) && !retrySucceeds) { callback.onError("합성 오류"); return; }
+                List<ManagerMatchOffer> items = offers();
+                if (confirmed != null) items.removeIf(item -> item.getId().equals(confirmed.getId()));
+                callback.onSuccess("empty".equals(mode()) ? Collections.emptyList() : items);
+            }
+
+            @Override public void claimMatch(String uid, ManagerMatchOffer offer, RepositoryCallback<ManagerMatchOffer.Result> callback) {
+                matchSubmissions++;
+                if ("match-wait".equals(mode())) { pendingClaim = callback; return; }
+                if ("match-lost".equals(mode())) { callback.onError("결과 미수신"); return; }
+                if ("match-taken".equals(mode())) { callback.onSuccess(ManagerMatchOffer.Result.TAKEN); return; }
+                if ("match-changed".equals(mode())) { callback.onSuccess(ManagerMatchOffer.Result.CHANGED); return; }
+                confirmed = offer;
+                callback.onSuccess(ManagerMatchOffer.Result.CONFIRMED);
+            }
+
+            @Override public void getConfirmedMatch(String uid, ManagerMatchOffer offer, RepositoryCallback<AppointmentRequest> callback) {
+                matchDetailLoads++;
+                if ("match-detail-error".equals(mode()) || confirmed != offer) callback.onError("합성 상세 오류");
+                else callback.onSuccess(matchedRequest());
+            }
+
             @Override public void getManagerAppointments(String uid, RepositoryCallback<List<AppointmentRequest>> callback) {
                 appointmentLoads++;
+                if (confirmed != null) {
+                    List<AppointmentRequest> assigned = requests();
+                    assigned.add(matchedRequest());
+                    callback.onSuccess(assigned);
+                    return;
+                }
                 if ("loading".equals(mode())) { pendingAppointments = callback; return; }
                 if (("error".equals(mode()) || "partial-error".equals(mode())) && !retrySucceeds) {
                     callback.onError("합성 매칭 오류"); return;

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical">
+    <LinearLayout
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:paddingStart="6dp" android:paddingEnd="6dp" android:gravity="center_vertical"
+        android:minHeight="60dp" android:orientation="horizontal">
+        <ImageButton
+            android:id="@+id/buttonMatchBack" style="@style/MatchIcon"
+            android:src="@drawable/bodeul_final_back" android:contentDescription="@string/match_back" />
+        <TextView style="@style/MatchHeader" android:text="@string/match_detail" />
+    </LinearLayout>
+    <ScrollView
+        android:id="@+id/scrollMatchDetail"
+        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:scrollbars="none" android:saveEnabled="false">
+        <LinearLayout
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:clipToPadding="false" android:paddingBottom="20dp">
+            <include layout="@layout/include_match_hospital" />
+            <View style="@style/MatchDivider" />
+            <TextView style="@style/MatchHeading"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_margin="15dp" android:text="@string/match_patient" />
+            <LinearLayout
+                android:id="@+id/layoutMatchPatient" style="@style/MatchCard"
+                android:layout_marginStart="15dp" android:layout_marginEnd="15dp" />
+            <TextView style="@style/MatchHeading"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="30dp" android:layout_marginStart="15dp" android:layout_marginEnd="15dp"
+                android:layout_marginBottom="15dp" android:text="@string/match_meeting" />
+            <LinearLayout
+                android:id="@+id/layoutMatchMeeting" style="@style/MatchCard"
+                android:layout_marginStart="15dp" android:layout_marginEnd="15dp" />
+            <TextView
+                android:id="@+id/buttonMatchNotes" style="@style/MatchText"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="30dp" android:layout_marginStart="15dp" android:layout_marginEnd="15dp"
+                android:background="@drawable/bg_match_muted" android:foreground="?attr/selectableItemBackground"
+                app:drawableEndCompat="@drawable/bodeul_final_booking_dropdown_down" android:padding="15dp"
+                android:text="@string/match_message" />
+        </LinearLayout>
+    </ScrollView>
+    <androidx.appcompat.widget.AppCompatButton
+        android:id="@+id/buttonMatchSubmit" style="@style/MatchAction" android:text="@string/match_submit" />
+</LinearLayout>

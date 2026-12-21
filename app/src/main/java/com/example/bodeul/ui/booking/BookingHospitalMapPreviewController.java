@@ -32,6 +32,7 @@ final class BookingHospitalMapPreviewController {
             new BookingHospitalSelection("", "", 0.0, 0.0);
     private KakaoMap kakaoMap;
     private Label hospitalMarker;
+    private boolean publicHospital;
     private boolean mapFailed;
     private boolean mapStarted;
     private boolean hostResumed;
@@ -53,7 +54,15 @@ final class BookingHospitalMapPreviewController {
     }
 
     void bindSelection(@NonNull BookingHospitalSelection selection) {
+        publicHospital = false;
         currentSelection = selection;
+        render();
+    }
+
+    // 직접 매칭 전에는 병원명으로 검색한 공개 좌표만 있고 진료과는 전달하지 않는다.
+    void bindHospitalLocation(String name, double latitude, double longitude) {
+        publicHospital = true;
+        currentSelection = new BookingHospitalSelection(name, "", latitude, longitude);
         render();
     }
 
@@ -132,7 +141,7 @@ final class BookingHospitalMapPreviewController {
     }
 
     private void render() {
-        if (!currentSelection.isComplete()) {
+        if (!currentSelection.isComplete() && !publicHospital) {
             removeMarker();
             mapView.setVisibility(View.INVISIBLE);
             renderPlaceholder();

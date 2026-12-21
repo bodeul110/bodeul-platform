@@ -15,6 +15,7 @@ final class GuardianBookingAssignmentFixture implements AutoCloseable {
     private final JdbcTemplate core;
     private final JdbcTemplate admin;
     private final UUID appointment;
+    private UUID guide;
     private final UUID actor = UUID.randomUUID();
     private final UUID confirmation = UUID.randomUUID();
     final UUID first = UUID.randomUUID();
@@ -27,7 +28,45 @@ final class GuardianBookingAssignmentFixture implements AutoCloseable {
         this.appointment = appointment;
     }
 
-    void prepareAndConfirm(UUID patient, int amount) {
+    void allowDirectMatching() {
+        guide = owner.queryForObject("""
+                insert into bodeul.hospital_guides (hospital_name, department_name, step_contract_version, steps)
+                select hospital_name, department_name, 1,
+                    '[{"order":1,"code":"CARE_COMPLETION","title":"최종 확인","description":"테스트"}]'::jsonb
+                from bodeul.appointment_requests where id = ? returning id
+                """, UUID.class, appointment);
+    }
+
+    UUID claim(UUID manager, long version) {
+        return core.queryForObject("select bodeul.claim_manager_match(?, ?, ?)", UUID.class,
+                appointment, manager, version);
+    }
+
+    boolean offered(UUID manager) {
+        return Boolean.TRUE.equals(core.queryForObject(
+                "select exists(select 1 from bodeul.manager_match_offers(?) where appointment_id = ?)",
+                Boolean.class, manager, appointment));
+    }
+
+    void verifyDirectAccess(UUID patient) {
+        assertState("42501", () -> admin.queryForObject(
+                "select bodeul.claim_manager_match(?, ?, 1)", UUID.class, appointment, first));
+        assertState("42501", () -> claim(patient, 1));
+        assertState("42501", () -> claim(actor, 1));
+        assertState("40001", () -> claim(first, 0));
+        assertThat(core.queryForObject("""
+                select not has_table_privilege(current_user,
+                    'bodeul.companion_session_assignment_audits', 'INSERT')
+                """, Boolean.class)).isTrue();
+        owner.update("update bodeul.admin_role_assignments set admin_role = 'DEVELOPER' where admin_user_id = ?", actor);
+        try {
+            assertState("42501", () -> assign(first));
+        } finally {
+            owner.update("update bodeul.admin_role_assignments set admin_role = 'OPERATIONS' where admin_user_id = ?", actor);
+        }
+    }
+
+    void createActors() {
         owner.update("""
                 insert into bodeul.app_users (id, firebase_uid, role, name, phone, email) values
                 (?, ?, 'MANAGER', '첫 매니저', '', ''),
@@ -38,8 +77,15 @@ final class GuardianBookingAssignmentFixture implements AutoCloseable {
                 insert into bodeul.admin_role_assignments (admin_user_id, admin_role, grant_reason)
                 values (?, 'OPERATIONS', '격리 DB의 합성 입금과 배정 검증')
                 """, actor);
+    }
 
+    void prepareAndConfirm(UUID patient, int amount) {
+        createActors();
         assertState("P0001", () -> assign(admin, first, 0));
+        if (guide != null) {
+            assertThat(offered(first)).isFalse();
+            assertState("P0002", () -> claim(first, 0));
+        }
         core.queryForMap("select * from bodeul.set_bank_transfer_depositor(?, ?, ?, 0, '테스트 입금자')",
                 appointment, patient, UUID.randomUUID());
         confirm(amount);
@@ -84,6 +130,10 @@ final class GuardianBookingAssignmentFixture implements AutoCloseable {
     }
 
     void assertOnlyAssignment(UUID manager, UUID session, int amount) {
+        assertOnlyAssignment(manager, session, amount, false);
+    }
+
+    void assertOnlyAssignment(UUID manager, UUID session, int amount, boolean direct) {
         // 입금 확인 응답이 유실돼 매칭 이후 같은 작업을 재시도해도 결제·예약 버전은 유지된다.
         confirm(amount);
         assertState("P0003", () -> confirm(amount + 1));
@@ -97,9 +147,20 @@ final class GuardianBookingAssignmentFixture implements AutoCloseable {
                 where appointment_request_id = ?
                 """, Boolean.class, session, manager, appointment)).containsExactly(true);
         assertThat(owner.queryForList("""
-                select companion_session_id = ? and assigned_manager_user_id = ? and actor_admin_user_id = ?
+                select companion_session_id = ? and assigned_manager_user_id = ?
+                    and actor_admin_user_id is not distinct from ?::uuid and assignment_source = ?
                 from bodeul.companion_session_assignment_audits where appointment_request_id = ?
-                """, Boolean.class, session, manager, actor, appointment)).containsExactly(true);
+                """, Boolean.class, session, manager, direct ? null : actor,
+                direct ? "MANAGER" : "ADMIN", appointment)).containsExactly(true);
+        if (guide != null) {
+            assertThat(owner.queryForObject("""
+                    select s.guide_id = g.id and s.guide_revision = g.revision
+                        and s.guide_step_contract_version = 1 and s.guide_steps_snapshot = g.steps
+                        and s.guide_snapshot_source = 'HOSPITAL_GUIDE_STEP_CODE_V1'
+                    from bodeul.companion_sessions s join bodeul.hospital_guides g on g.id = ?
+                    where s.id = ?
+                    """, Boolean.class, guide, session)).isTrue();
+        }
         assertThat(owner.queryForObject("""
                 select expected_amount = ? and received_amount = ? and payment_version = 2
                     and confirmed_by_admin_user_id = ?
@@ -122,6 +183,7 @@ final class GuardianBookingAssignmentFixture implements AutoCloseable {
     public void close() {
         owner.update("delete from bodeul.companion_session_assignment_audits where appointment_request_id = ?", appointment);
         owner.update("delete from bodeul.companion_sessions where appointment_request_id = ?", appointment);
+        if (guide != null) owner.update("delete from bodeul.hospital_guides where id = ?", guide);
         owner.update("delete from bodeul.appointment_payment_events where appointment_request_id = ?", appointment);
         owner.update("delete from bodeul.appointment_bank_transfer_payments where appointment_request_id = ?", appointment);
         owner.update("delete from bodeul.appointment_requests where id = ?", appointment);

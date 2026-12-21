@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:background="@drawable/bg_match_sheet" android:orientation="vertical">
+    <LinearLayout
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:minHeight="60dp" android:gravity="center_vertical" android:orientation="horizontal"
+        android:paddingStart="15dp" android:paddingEnd="6dp">
+        <TextView style="@style/MatchHeader" android:text="@string/match_filter" />
+        <ImageButton
+            android:id="@+id/buttonMatchClose" style="@style/MatchIcon"
+            android:src="@drawable/bodeul_final_hospital_close" android:contentDescription="@string/match_close" />
+    </LinearLayout>
+    <com.google.android.material.tabs.TabLayout
+        xmlns:app="http://schemas.android.com/apk/res-auto"
+        android:id="@+id/tabsMatchFilter"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:background="@color/final_surface"
+        app:tabTextColor="@color/final_text_secondary" app:tabSelectedTextColor="@color/final_text_primary"
+        app:tabIndicatorColor="@color/final_text_primary" app:tabMode="scrollable">
+        <com.google.android.material.tabs.TabItem
+            android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/match_region" />
+        <com.google.android.material.tabs.TabItem
+            android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/match_day" />
+        <com.google.android.material.tabs.TabItem
+            android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/match_time" />
+    </com.google.android.material.tabs.TabLayout>
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scrollMatchFilter" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="380dp">
+            <LinearLayout
+                android:id="@+id/layoutMatchRegion"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:padding="15dp" />
+            <include android:id="@+id/calendarMatchFilter" layout="@layout/include_match_calendar"
+                android:visibility="gone" />
+            <LinearLayout
+                android:id="@+id/layoutMatchTime"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_margin="15dp" android:visibility="gone"
+                android:gravity="center" android:orientation="horizontal">
+                <NumberPicker
+                    android:id="@+id/pickMatchPeriod"
+                    android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:descendantFocusability="blocksDescendants" android:saveEnabled="false" />
+                <NumberPicker
+                    android:id="@+id/pickMatchHour"
+                    android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:contentDescription="@string/match_hour"
+                    android:descendantFocusability="blocksDescendants" android:saveEnabled="false" />
+                <TextView
+                    style="@style/MatchHeading" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:text="@string/match_separator" />
+                <NumberPicker
+                    android:id="@+id/pickMatchMinute"
+                    android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:contentDescription="@string/match_minute"
+                    android:descendantFocusability="blocksDescendants" android:saveEnabled="false" />
+            </LinearLayout>
+        </FrameLayout>
+    </androidx.core.widget.NestedScrollView>
+    <LinearLayout
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:padding="15dp" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView
+            android:id="@+id/buttonMatchReset" style="@style/MatchText"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:minHeight="56dp" android:background="@drawable/bg_match_muted"
+            android:paddingStart="18dp" android:paddingEnd="18dp" android:gravity="center" android:text="@string/match_filter_reset" />
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/buttonMatchApply" style="@style/BodeulFinalPrimaryButton"
+            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_marginStart="10dp" android:text="@string/match_filter_apply" />
+    </LinearLayout>
+</LinearLayout>

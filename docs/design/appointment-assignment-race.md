@@ -1,6 +1,6 @@
 # 관리자 배정과 입금 확인의 경합
 
-[기능 대조](../planning/screen-restructure-target.md)의 매니저 직접 매칭과 [입금 운영 기준](../planning/policy-review-2026-12-21.md)을 연결하기 전에 기존 관리자 배정의 조건을 확인한다.
+[매니저 직접 매칭](manager-direct-matching.md)과 기존 관리자 배정이 같은 예약에 동시에 들어오는 경우를 검증한다. [입금 운영 기준](../planning/policy-review-2026-12-21.md)은 바꾸지 않는다.
 
 - 작업 목적: 동일한 예약을 두 요청이 잡아도 세션·담당자·배정 이력과 입금 원장이 서로 다른 상태로 남지 않도록 검증한다.
 - 선택한 방식: 일회용 로컬 PostgreSQL에서 보호자 예약을 만들고, 환자의 입금자명 등록과 관리자 입금 확인을 거쳐 두 배정 요청을 같은 예약 버전으로 실행한다.
@@ -10,9 +10,9 @@
 
 ## 대상 경계
 
-현재 검증 대상은 관리자 배정이다. [완성본의 매칭하기](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-9594)에 필요한 미배정 목록, 신청 권한이나 결제 대기 상태를 새로 열지 않는다. Core 역할에 관리자 함수를 허용하지 않는다.
+관리자는 기존 V22 함수, 매니저는 V32의 `claim_manager_match`를 호출한다. Core 역할에는 관리자 함수 실행 권한을 주지 않는다.
 
-직접 매칭과 연결할 때에는 미배정 상태에서 허용할 정보, 매니저 신청과 관리자 확정이 같은 예약을 선점하는 규칙, 결제 대기 만료·취소 시 배정을 돌려놓는 시점을 구분해야 한다. 기존 예약에 새 결제 순서를 소급하지 않는다.
+관리자끼리, 관리자와 매니저(양방향), 매니저끼리 총 4개 조합을 각각 선행 트랜잭션 확정·롤백으로 나누어 검사한다. 매칭 후 결제 대기 만료·취소는 별도 계약이다.
 
 ## 확인하는 경우
 
@@ -21,13 +21,13 @@
 | 무통장입금 확인 전 | 배정 거부(`P0001`). 입금자명 등록과 관리자 입금 확인은 구분한다. |
 | 입금 확인 후 이전 예약 버전으로 요청 | 변경 충돌(`40001`). 최신 버전을 읽어야 한다. |
 | 사용자 서버 역할에서 관리자 배정 호출 | 실행 권한 없음(`42501`). |
-| 첫 트랜잭션이 확정됨 | 대기하던 요청은 예약 상태 충돌(`P0001`). 첫 매니저와 세션이 남는다. |
+| 첫 트랜잭션이 확정됨 | 대기하던 관리자 요청은 예약 상태 충돌(`P0001`), 다른 매니저의 직접 신청은 이미 매칭됨(`P0003`). 최초 세션과 담당자가 남는다. |
 | 첫 트랜잭션이 취소됨 | 대기하던 두 번째 매니저에게 배정된다. 첫 세션과 감사 기록은 남지 않는다. |
 | 매칭 뒤 입금 확인을 다시 보냄 | 같은 작업 번호와 본문은 중복 처리하지 않는다. 같은 번호로 금액을 바꾸면 충돌(`P0003`). |
 
-두 경합 모두 세션·담당자·배정 이력은 한 건씩 일치해야 한다. 원장의 금액·처리자·버전, 생성·입금자명 변경·입금 확인 이벤트 각 한 건, 관리자 감사의 작업 번호·처리자·결과·사유·시각을 확인한다. [관리자 웹](https://github.com/bodeul110/bodeul-admin-web/blob/dev/server/admin-companion-assignments.ts)은 예약 상태와 버전 충돌을 각각 다른 사유의 409로 반환한다.
+각 경합에서 세션·담당자·배정 이력은 한 건씩 일치해야 한다. 원장의 금액·처리자·버전, 생성·입금자명 변경·입금 확인 이벤트 각 한 건, 관리자 감사의 작업 번호·처리자·결과·사유·시각을 확인한다. [관리자 웹](https://github.com/bodeul110/bodeul-admin-web/blob/dev/server/admin-companion-assignments.ts)은 예약 상태와 버전 충돌을 각각 다른 사유의 409로 반환한다.
 
-[격리 검증 스크립트](../../core-api/db/verification/verify_guardian_booking_approval_migration.sh)의 `guardianBookingApprovalPostgresTest`에서 [경합 검사](../../core-api/src/test/java/com/bodeul/core/appointment/GuardianBookingTransactionPostgresTests.java)와 [입금·배정 검증 자료](../../core-api/src/test/java/com/bodeul/core/appointment/GuardianBookingAssignmentFixture.java)를 사용한다. 합성 예약에 대한 DB 역할 검사다. 실계좌, 운영자 로그인, 실제 입금·환불 또는 매니저 직접 수락의 증적은 아니다.
+[격리 검증 스크립트](../../core-api/db/verification/verify_guardian_booking_approval_migration.sh)의 `guardianBookingApprovalPostgresTest`에서 [경합 검사](../../core-api/src/test/java/com/bodeul/core/appointment/GuardianBookingTransactionPostgresTests.java)와 [입금·배정 검증 자료](../../core-api/src/test/java/com/bodeul/core/appointment/GuardianBookingAssignmentFixture.java)를 사용한다. 합성 예약에 대한 DB 역할 검사다. 실계좌, 운영자 로그인, 실제 입금·환불 또는 실기기 매칭의 증적은 아니다.
 
 2026-12-21 로컬 PostgreSQL 17.12에서 V31까지 적용한 일회용 DB로 위 두 경합을 포함한 예약 검사 65건, 연계 검사 3건을 통과했다. 실제 개발·운영 DB에는 적용하지 않았다.
 
@@ -44,3 +44,5 @@
 - 배정 직후와 재시도 뒤의 결제 원장·이벤트·결제 감사 전체 행을 대조한다. 입금 확인의 재전송도 포함하며 담당자·세션·배정 감사는 한 건씩만 남는다.
 
 2026-12-21 같은 격리 환경에서 두 사례를 포함한 예약 검사 67건과 연계 검사 3건을 통과했다. [#27](https://github.com/bodeul110/bodeul-platform/issues/27)의 과거 개발 예약 실제 재전송이나 실제 입금 확인은 수행하지 않았다. 신규 견적·쿠폰 정책은 바꾸지 않는다.
+
+V32까지 적용한 2026-12-21 로컬 재검증은 경합 8개 조합을 포함해 84건이 통과했다. V32 이전에 관리자가 배정한 예약의 입금·세션·감사 기록도 재적용 후 원본과 일치했다.

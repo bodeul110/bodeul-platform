@@ -40,14 +40,18 @@ class KakaoLocalClientTests {
                 .andRespond(withSuccess("""
                         {
                           "documents": [
-                            {"place_name":"서울대학교병원","y":"37.5796","x":"126.9990"},
+                            {"place_name":"서울대학교병원","y":"37.5796","x":"126.9990","address_name":"지번",
+                             "road_address_name":"서울 종로구 검증로 1","phone":"비공개"},
+                            {"place_name":"지번만 있는 병원","y":"37.3","x":"127.1","address_name":"경기 성남시 합성동 1"},
+                            {"place_name":"무효 좌표","y":"NaN","x":"127.1"},
                             {"place_name":"좌표 오류","y":"unknown","x":"126.9"}
                           ]
                         }
                         """, MediaType.APPLICATION_JSON));
 
         assertThat(client.search("서울대병원", PlaceSearchCategory.HOSPITAL))
-                .containsExactly(new PlaceSearchResult("서울대학교병원", 37.5796d, 126.9990d));
+                .containsExactly(new PlaceSearchResult("서울대학교병원", 37.5796d, 126.9990d, "서울 종로구 검증로 1"),
+                        new PlaceSearchResult("지번만 있는 병원", 37.3d, 127.1d, "경기 성남시 합성동 1"));
         server.verify();
     }
 

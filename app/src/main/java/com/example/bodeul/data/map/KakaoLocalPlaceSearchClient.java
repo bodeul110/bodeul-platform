@@ -124,6 +124,14 @@ public final class KakaoLocalPlaceSearchClient {
     }
 
     public void searchKeyword(String query, KeywordCallback callback) {
+        searchKeyword(query, false, callback);
+    }
+
+    public void searchHospitalWithAddress(String query, KeywordCallback callback) {
+        searchKeyword(query, true, callback);
+    }
+
+    private void searchKeyword(String query, boolean includeAddress, KeywordCallback callback) {
         if (TextUtils.isEmpty(query)) {
             postKeywordSuccess(callback, Collections.emptyList());
             return;
@@ -138,7 +146,7 @@ public final class KakaoLocalPlaceSearchClient {
                         query,
                         CORE_CATEGORY_HOSPITAL,
                         idToken,
-                        appCheckToken),
+                        appCheckToken, includeAddress),
                 new SearchResultHandler<List<KakaoPlaceCoordinate>>() {
                     @Override
                     public void onSuccess(List<KakaoPlaceCoordinate> result) {
@@ -289,6 +297,12 @@ public final class KakaoLocalPlaceSearchClient {
             String category,
             String idToken,
             @Nullable String appCheckToken) throws Exception {
+        return searchAllFromCore(query, category, idToken, appCheckToken, false);
+    }
+
+    private List<KakaoPlaceCoordinate> searchAllFromCore(
+            String query, String category, String idToken, @Nullable String appCheckToken,
+            boolean includeAddress) throws Exception {
         if (TextUtils.isEmpty(query)) {
             return Collections.emptyList();
         }
@@ -296,7 +310,7 @@ public final class KakaoLocalPlaceSearchClient {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new java.net.URL(
-                    buildCoreSearchUrl(query, category)).openConnection();
+                    buildCoreSearchUrl(query, category) + (includeAddress ? "&includeAddress=true" : "")).openConnection();
             connection.setRequestMethod("GET");
             connection.setConnectTimeout(CONNECT_TIMEOUT_MILLIS);
             connection.setReadTimeout(READ_TIMEOUT_MILLIS);
@@ -327,7 +341,8 @@ public final class KakaoLocalPlaceSearchClient {
                 double latitude = item.optDouble("latitude", 0d);
                 double longitude = item.optDouble("longitude", 0d);
                 if (!TextUtils.isEmpty(name) && (latitude != 0d || longitude != 0d)) {
-                    results.add(new KakaoPlaceCoordinate(name, latitude, longitude));
+                    String address = includeAddress && item.opt("address") instanceof String text ? text : "";
+                    results.add(new KakaoPlaceCoordinate(name, latitude, longitude, address));
                 }
             }
             return results;

@@ -1,6 +1,6 @@
 # Kakao Local Core API 경계
 
-기준일: 2026-09-27
+기준일: 2026-12-21
 
 ## 작업 목적
 
@@ -33,6 +33,7 @@ Android APK에 Kakao Local REST API 키를 넣지 않고, 병원·약국 검색�
 | 역할 | `PATIENT`, `GUARDIAN`, `MANAGER`, `ADMIN` 중 PostgreSQL에 등록된 사용자 |
 | `query` | 공백 제거 후 1~100자 |
 | `category` | `HOSPITAL` 또는 `PHARMACY` |
+| `includeAddress` | 기본 `false`. `HOSPITAL`에서만 `true`일 때 공개 병원 주소 `address`를 추가한다. |
 | 최대 결과 | 15개 |
 | 응답 캐시 | 클라이언트 응답은 `no-store`, Kakao 결과는 서버에서 6시간 캐시 |
 
@@ -57,6 +58,8 @@ X-Firebase-AppCheck: <App Check token>
   ]
 }
 ```
+
+[매니저 직접 매칭](../design/manager-direct-matching.md)에서 공개 병원명을 조회할 때만 주소를 요청한다. [Kakao 키워드 검색 응답](https://developers.kakao.com/docs/ko/local/dev-guide#search-by-keyword-response)의 도로명 주소를 우선하고 없으면 지번 주소를 쓴다. 앱은 후보에서 병원명이 하나로 확정될 때만 위치를 표시한다. 사용자 만남 주소나 환자 좌표를 검색어로 쓰지 않는다.
 
 ## 오류 계약
 
