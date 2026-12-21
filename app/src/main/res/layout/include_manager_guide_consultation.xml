@@ -10,6 +10,7 @@
         style="@style/FinalGuideHeading"
         android:text="@string/final_guide_group_6" />
     <TextView
+        android:id="@+id/guideConsultationHelper"
         style="@style/FinalGuideHelper"
         android:text="@string/final_guide_consultation_helper" />
     <TextView
@@ -23,57 +24,83 @@
         android:layout_height="4dp"
         android:visibility="gone" />
     <TextView
+        android:id="@+id/guideManualOnly"
         style="@style/FinalGuideHelper"
         android:text="@string/final_guide_manual"
         android:layout_marginTop="30dp"
         android:padding="10dp"
         android:background="@drawable/bg_final_guide_input" />
-    <TextView
-        android:id="@+id/textGuideConsultationFieldNoteLabel"
-        style="@style/FinalGuideSection"
-        android:text="@string/final_guide_consultation_note" />
-    <com.google.android.material.textfield.TextInputLayout
+    <RadioGroup
+        android:id="@+id/voiceModes"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="30dp"
+        android:orientation="horizontal"
+        android:padding="3dp"
+        android:background="@drawable/bg_voice_modes"
+        android:visibility="gone">
+        <RadioButton
+            android:id="@+id/voiceRecordMode"
+            style="@style/VoiceMode"
+            android:text="@string/voice_record" />
+        <RadioButton
+            android:id="@+id/voiceManualMode"
+            style="@style/VoiceMode"
+            android:text="@string/final_guide_manual" />
+    </RadioGroup>
+    <LinearLayout
+        android:id="@+id/guideManualFields"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        app:hintEnabled="false"
-        app:counterEnabled="true"
-        app:counterMaxLength="2000"
-        app:counterTextColor="@color/final_text_secondary"
-        app:boxBackgroundMode="none">
-        <com.google.android.material.textfield.TextInputEditText
-            android:id="@+id/inputGuideConsultationFieldNote"
-            android:saveEnabled="false"
-            style="@style/FinalGuideTextArea"
-            android:hint="@string/guide_consultation_field_hint"
-            android:maxLength="2000" />
-    </com.google.android.material.textfield.TextInputLayout>
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/buttonGuideConsultationSaveFieldNote"
-        style="@style/FinalGuideSecondaryButton"
-        android:text="@string/guide_consultation_field_save" />
-    <TextView
-        android:id="@+id/textGuideConsultationGuardianLabel"
-        style="@style/FinalGuideSection"
-        android:text="@string/final_guide_guardian_note" />
-    <com.google.android.material.textfield.TextInputLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        app:hintEnabled="false"
-        app:counterEnabled="true"
-        app:counterMaxLength="1000"
-        app:counterTextColor="@color/final_text_secondary"
-        app:boxBackgroundMode="none">
-        <com.google.android.material.textfield.TextInputEditText
-            android:id="@+id/inputGuideConsultationGuardian"
-            android:saveEnabled="false"
-            style="@style/FinalGuideTextArea"
-            android:hint="@string/guide_consultation_guardian_hint"
-            android:maxLength="1000" />
-    </com.google.android.material.textfield.TextInputLayout>
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/buttonGuideConsultationSaveGuardian"
-        style="@style/FinalGuideSecondaryButton"
-        android:text="@string/guide_consultation_guardian_save" />
+        android:orientation="vertical">
+        <TextView
+            android:id="@+id/textGuideConsultationFieldNoteLabel"
+            style="@style/FinalGuideSection"
+            android:text="@string/final_guide_consultation_note" />
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:hintEnabled="false"
+            app:counterEnabled="true"
+            app:counterMaxLength="2000"
+            app:counterTextColor="@color/final_text_secondary"
+            app:boxBackgroundMode="none">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/inputGuideConsultationFieldNote"
+                android:saveEnabled="false"
+                style="@style/FinalGuideTextArea"
+                android:hint="@string/guide_consultation_field_hint"
+                android:maxLength="2000" />
+        </com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/buttonGuideConsultationSaveFieldNote"
+            style="@style/FinalGuideSecondaryButton"
+            android:text="@string/guide_consultation_field_save" />
+        <TextView
+            android:id="@+id/textGuideConsultationGuardianLabel"
+            style="@style/FinalGuideSection"
+            android:text="@string/final_guide_guardian_note" />
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:hintEnabled="false"
+            app:counterEnabled="true"
+            app:counterMaxLength="1000"
+            app:counterTextColor="@color/final_text_secondary"
+            app:boxBackgroundMode="none">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/inputGuideConsultationGuardian"
+                android:saveEnabled="false"
+                style="@style/FinalGuideTextArea"
+                android:hint="@string/guide_consultation_guardian_hint"
+                android:maxLength="1000" />
+        </com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/buttonGuideConsultationSaveGuardian"
+            style="@style/FinalGuideSecondaryButton"
+            android:text="@string/guide_consultation_guardian_save" />
+    </LinearLayout>
     <LinearLayout
         android:id="@+id/layoutGuideConsultationRecordingPreview"
         android:layout_width="match_parent"

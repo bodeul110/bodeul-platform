@@ -28,6 +28,8 @@ Android 앱, 관리자 웹, Core API, PostgreSQL, Firebase와 운영 도구의 �
   - 공개 코드 발급·충돌·불변성, 역할별 표시와 관리자 정확 검색·감사 경계
 - [매칭·동행·리포트 PostgreSQL 전환 계약](companion-session-core-api.md)
   - 세션·리포트·후속 처리, 관리자 배정 함수와 단계별 cutover 경계
+- [진료 녹음 리포트 초안 계약](voice-analysis-worker-contract.md)
+  - 매니저 API, 분석 작업기 창구, 24시간 보관·파기와 켜기 전 준비 사항. 실제 환경 미적용
 - [성인 환자·보호자 정보공유 동의 계약](adult-patient-guardian-sharing-consent.md)
   - 예약별 저장, Core API 범위 인가, Android 동의·철회와 Firebase 직접 접근 차단 경계
 - [성인 환자·보호자 예약 생성 승인 계약](adult-patient-guardian-booking-authorization.md)

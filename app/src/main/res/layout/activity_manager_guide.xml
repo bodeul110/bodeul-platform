@@ -643,6 +643,7 @@
                     android:id="@+id/managerGuideJournalContent"
                     layout="@layout/include_manager_guide_journal"
                     android:visibility="gone" />
+                <include layout="@layout/include_manager_voice_draft" />
                 <include
                     android:id="@+id/managerGuideMeetingOverview"
                     layout="@layout/include_manager_guide_meeting_overview" />

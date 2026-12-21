@@ -1,0 +1,17 @@
+<resources>
+    <style name="VoiceMode" parent="Widget.AppCompat.CompoundButton.RadioButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:minWidth">80dp</item>
+        <item name="android:paddingHorizontal">12dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:button">@null</item>
+        <item name="buttonCompat">@null</item>
+        <item name="android:saveEnabled">false</item>
+        <item name="android:background">@drawable/bg_voice_mode</item>
+        <item name="android:textAppearance">@style/TextAppearance.BodeulFinal.Body</item>
+        <item name="android:textColor">@color/final_text_primary</item>
+        <item name="android:fontFamily">@font/pretendard_semibold</item>
+    </style>
+</resources>

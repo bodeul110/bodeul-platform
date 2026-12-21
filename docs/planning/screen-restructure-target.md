@@ -1,115 +1,28 @@
-# 화면 개편 목표
+# 완성본 기능 목표와 현재 앱
 
-기준일: 2026-09-21
+기준: 2026-12-09, [보들 어플 완성본 · Page 1](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=0-1), 플랫폼 `dev@a7eb98c2`. 아래 표는 대표 화면의 실제 문구·버튼과 현재 코드를 대조한 결과다. 전체 프로토타입, 실기기 또는 운영에 대한 합격표가 아니다.
 
-## 기준 자료
+**구현할 기능과 사용자가 밟는 순서는 완성본을 따른다.** 화면에 없는 동의·인가·금전 처리 규칙은 [기획·디자인·구현 기준](source-of-truth.md)을 따른다. 시안에 보이는 개인정보, 금액, 일정은 운영 데이터나 정책의 증거가 아니다.
 
-- 기준 분리: [기획·디자인·구현 기준](source-of-truth.md)
-- 제품 범위: [Notion 제품 기준 정합성](notion-product-alignment.md)
-- 화면 구조: [Figma MVP 구현 매핑](../design/figma-mvp-implementation-map-2026-08-29.md)
-- 매니저 구현 흐름: [매니저 화면 흐름 지도](../design/manager-screen-flow-map.md)
-- 실제 구현: [현재 구현 상태](../status/implementation-status.md)
+## 기능별 대조
 
-이 문서는 현재 제품 흐름을 화면 단위로 묶는 목표 정보 구조다. 서버·DB 계약이나 구현 완료 여부를 정의하지 않는다.
-
-## 목표 정보 구조
-
-### 1. 진입·인증
-
-1. 첫 화면
-2. 권한 안내
-3. 로그인·회원가입
-4. 사용자 유형 선택
-5. 매니저 자격 인증
-6. 매니저 승인 대기·보완 요청
-
-권한은 Figma의 일괄 필수 표기를 그대로 따르지 않고 실제 기능 진입 시 최소 범위로 요청한다. 로그인 제공자는 실제 활성화·검증 상태를 기준으로 노출한다.
-
-### 2. 환자·보호자 예약
-
-1. 환자·보호자 홈
-2. 병원·진료과 검색
-3. 방문 날짜·시간
-4. 환자 건강·이동 정보
-5. 요청사항과 결제 요약
-6. 예약 신청 완료와 매칭 대기
-
-보호자 대리예약 생성은 #419의 제품 목표다. 현재 Core API 쓰기는 환자 본인만 허용하며, 이미 구현한 성인 환자의 범위별 정보공유 동의·철회를 대리예약 권한과 혼동하지 않는다.
-
-### 3. 매니저 매칭
-
-1. 매니저 홈
-2. 관리자 배정 결과
-3. 배정된 예약·동행 상세
-4. 확정 일정과 동행 시작
-
-현재 PostgreSQL 배정 함수는 관리자 runtime만 실행할 수 있고 매니저 self-accept API는 없다. 현재 MVP에서 self-accept·선착순 공고는 제외했으며, Figma의 `선착순` 문구만으로 개인정보 공개 범위나 DB 권한을 바꾸지 않는다.
-
-### 4. 동행 수행
-
-Figma는 아래 13개 화면을 제시한다.
-
-1. 매칭·상봉
-2. 병원 이동
-3. 접수·대기
-4. 기초 측정 기록
-5. 문진 준비
-6. 진료 보조·기록
-7. 진료 리포트 확인
-8. 수납·결제 증빙
-9. 약국 이동
-10. 처방 관련 자료 등록
-11. 복약 확인
-12. 환자 최종 확인·동행 종료
-13. 매니저 일지·후기 진입
-
-현재 서버는 병원 가이드 데이터의 단계 수를 사용한다. Figma 13개 화면은 화면 목표이며 `currentStepOrder=1..13` 고정 계약이 아니다. 녹음·Naver Cloud STT는 #420 내부 개발 범위다. 실제 환자 음성의 운영 처리와 구분하며 OCR·AI 요약은 제외한다.
-
-### 5. 진행 공유·채팅
-
-1. 현재 제품 기준인 참여자 직접 메시지
-2. 환자·배정 매니저와 CHAT 동의가 유효한 보호자의 권한
-3. 읽음 상태와 FCM 보조 알림
-4. 이미지·PDF 첨부
-5. 환자 GPS 1분 공유 목표(후속 구현). legacy 매니저 위치 경로는 기본 OFF
-6. 재연결 시 API snapshot 복구
-
-Figma의 채팅형 화면 6개는 시각 시안이며 prototype 연결은 없다. 현재 DB는 참여자가 직접 보낸 메시지만 저장하고 가이드 시스템 이벤트를 채팅 메시지로 생성하지 않는다. 실제 참여자·권한·보관 계약은 Core API와 운영 문서를 따른다.
-
-### 6. 종료·후속 처리
-
-1. 최종 동행 리포트
-2. 만족도·후기
-3. 정산·결제 후속 문의
-4. 일반 고객지원. 별도 SOS·자동119·사고 전용 상태는 MVP 제외
-5. 매니저 이력·정산 화면
-
-실제 PG 승인, 환불, 노쇼, 초과 시간 추가 결제와 매니저 출금은 화면과 저장 상태만으로 운영 완료로 보지 않는다.
-
-## 현재 구현 해석
-
-| 화면 축 | 현재 상태 | 남은 핵심 |
+| 기능 | 완성본에서 확인한 동작 | 현재 구현과 남은 차이 |
 | --- | --- | --- |
-| 진입·역할·자격 인증 | 기본 사용자 흐름 구현 | Figma 문구와 실제 권한·로그인 제공자 정합성 |
-| 예약·매칭 | Core API·PostgreSQL과 관리자 배정 경로 구현 | 보호자 예약 생성 #419와 실제 무통장입금 운영 게이트 |
-| 동행 가이드·리포트 | 데이터 기반 단계와 리포트 구현 | Figma 1~13 명칭·이벤트 정규화 |
-| 채팅·위치 | 직접 채팅·위치의 Core API·Realtime·FCM 실기기 검증 | 직접 채팅 유지, 환자 위치 경로와 production 게이트 |
-| 첨부 | Core API 중계 업로드·다운로드와 파기 리허설 | production 적용과 법률 문서 대조 |
-| 내부 STT | #420 개발 목표, 미구현 | 비식별 음성으로 녹음·저장·Naver Cloud 연동. OCR·AI 자동 요약 제외 |
-| 결제·정산 | 무통장입금 원장·사용자 입력·관리자 상태 처리 구현 | 실제 계좌·수취·환불 운영 검증. PG는 현재 MVP 제외 |
+| 환자·보호자 홈 | [홈](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-6666)의 하단 메뉴는 홈·캘린더·이용내역·채팅·마이로 나뉜다. | [Android 메뉴](../../app/src/main/res/menu/menu_client_bottom_navigation.xml)도 5개다. 이전 공통 4탭 설명으로 되돌리지 않는다. |
+| 예약 일정 | [만남 시간](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-1692)과 [병원 예약 시간](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-1959)을 별도로 입력한다. 병원 예약 시간이 만남 시간보다 이르면 오류를 표시한다. | [예약 생성·수정 요청](../../core-api/src/main/java/com/bodeul/core/appointment/AppointmentController.java)은 `appointmentAt` 한 값만 받는다. 둘을 독립 저장·복원하고, 한 값만 있는 기존 예약에 다른 시각을 지어내지 않아야 한다. |
+| 매니저 매칭 | [매칭 목록](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-8430) → [매칭 상세의 매칭하기](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-9594). [완료](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-21591)와 [실패](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-21639) 화면이 있다. | [매니저 앱](../../app/src/main/java/com/example/bodeul/ui/manager/ManagerMatchingOverview.java)은 이미 배정된 건을 보여주고 관리자 웹에서 배정한다. 매니저가 직접 매칭하는 API는 별도 구현 대상이다. 공개할 필드, 중복 배정 방지, 관리자 배정과의 경합을 먼저 정한다. 선착순이나 AI 알고리즘을 시안에서 추정하지 않는다. |
+| 예약 완료·결제 | [카드](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-7289)는 매칭 후 자동 결제, [무통장입금](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-7467)은 매칭 후 입금 안내로 갈린다. | [신청 완료 구현 기록](../design/figma-final-booking-completion-2026-11-13.md)과 [결제 이슈](https://github.com/bodeul110/bodeul-platform/issues/27)를 구분한다. 신청 완료는 승인·입금 완료가 아니다. 두 갈래 모두 제품 목표이며, 실제 수취·환불·카드 승인은 별도 검증이 필요하다. |
+| 동행 진행 | [동행 진행 1](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-10211)부터 [동행 진행 9](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-10821)까지 9개 그룹이고 [모든 단계 완료](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-10883) 뒤 환자 최종 확인을 안내한다. | [타임라인 매핑](../../app/src/main/java/com/example/bodeul/ui/manager/ManagerGuideTimelinePolicy.java)은 여러 서버 단계를 한 그룹에 표시할 수 있다. 화면 번호는 저장 순번이 아니다. 신규·복원과 기존 7단계 세션의 표시 검증은 [#422](https://github.com/bodeul110/bodeul-platform/issues/422)에서 구분한다. |
+| 환자 최종 확인 | [입력 전](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-11282)·[입력 후](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-11394)에 컨디션, 소지품, 귀가 알림, 보호자 전달사항, 서비스 종료가 있다. | [현재 종료 버튼](../../app/src/main/java/com/example/bodeul/ui/manager/ManagerGuideFinalBinder.java)은 기존 단계 입력·일지로 연결한다. 종료 전 메모와 300자 일지는 위 최종 확인을 대신하지 않는다([#423](https://github.com/bodeul110/bodeul-platform/issues/423)). 실제 알림은 수신 대상·동의·중복 전송을 검증해야 한다. |
+| 최종 리포트 | [최종 리포트](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-11317)에 PDF 리포트 저장·공유가 있다. | [조회 화면](../../app/src/main/java/com/example/bodeul/ui/report/FinalReportActivity.java)과 [구현 기록](../design/figma-final-report-2026-11-15.md)은 역할별 읽기까지다. 파일 생성·외부 공유는 별개이며 종료 후 매니저에게 가려진 내용은 다시 노출하지 않는다. |
+| 후기 | [별점 남기기](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-18646)는 친절도·전문성·소통 만족도를 각각 평가한다. | [현재 평가 모델](../../app/src/main/java/com/example/bodeul/domain/model/AppointmentFollowUpReviewRating.java)은 종합 평가 한 개다. 기존 후기를 세 항목으로 복제하지 않고 항목별 입력·저장·재조회가 일치해야 한다. |
 
-## 화면 정리 우선순위
+## 다음 구현 순서
 
-1. 역할이 섞인 환자·매니저 홈 카드와 호칭 교정
-2. 권한 안내를 Android 최소 권한 정책에 맞게 수정
-3. 동행 가이드 1~13 frame 이름과 내부 단계 번호 정규화
-4. 하단 내비게이션과 제품 용어 통일
-5. Figma 샘플 사용자·날짜·성별 fixture 통일
-6. AI·OCR를 실제 동작으로 오해하지 않는 비활성·후속 표현 확정
+완성본과 다른 여섯 기능의 체크리스트는 [#555](https://github.com/bodeul110/bodeul-platform/issues/555)에서 관리한다. 아래 순서는 구현 제안이며 완료·배포를 뜻하지 않는다.
 
-## 운영 원칙
+1. **동행 종료:** 9개 표시 그룹과 서버 7·13단계 이력을 구분한 채 최종 확인 입력을 연결한다. 저장 실패·재진입·중복 종료를 검사하고 환자·동의한 보호자의 리포트 조회를 유지한다. [12월 6일 개발 검증](../reports/2026-12-06-manager-guide-first-entry.md)은 첫 진입·메모 복원·환자 리포트까지의 근거이지, 최종 확인 전체 통과가 아니다.
+2. **예약·매칭:** 두 시각을 생성·수정·상세에서 왕복 검증한 뒤 매니저 직접 매칭을 연결한다. 관리자 배정을 유지하고 한 예약의 동시 수락은 한 명만 성공해야 한다.
+3. **종료 후 기능·결제:** 세 항목 후기, 인가된 리포트 PDF·공유, 매칭 후 수단별 결제를 각각 검증한다. 동의 없는 공유나 실제 청구를 시연용 버튼으로 대체하지 않는다.
 
-- Figma 화면이 추가됐다는 이유만으로 기능 범위를 자동 확대하지 않는다.
-- Notion의 `실제 구현` 표기는 저장소 코드와 검증 기록으로 다시 확인한다.
-- 구현되지 않은 항목은 화면에서 제거하거나 `후속 기능`으로 명확히 표시한다.
-- 정책 결정이 필요한 항목은 [Notion 제품 기준 정합성](notion-product-alignment.md)에 남긴다.
+기존 [보호자 예약·조회 검증 #419](https://github.com/bodeul110/bodeul-platform/issues/419)는 개발에서 완료됐다. 동의 철회 후 같은 리포트는 보호자에게 403, 환자 본인에게 200이었다. 이는 운영 활성화나 별도 자료 공유 허가가 아니다. 다른 화면의 11월 반영 내역은 [디자인 색인](../design/README.md)을 본다.

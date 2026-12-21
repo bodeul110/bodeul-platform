@@ -3,6 +3,7 @@ package com.bodeul.core.config;
 import com.bodeul.core.auth.ApiErrorWriter;
 import com.bodeul.core.auth.FirebaseAppCheckFilter;
 import com.bodeul.core.auth.FirebaseAuthenticationFilter;
+import com.bodeul.core.auth.VoiceWorkerAuthenticationFilter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -22,6 +23,7 @@ public class SecurityConfig {
             HttpSecurity http,
             FirebaseAuthenticationFilter firebaseAuthenticationFilter,
             FirebaseAppCheckFilter firebaseAppCheckFilter,
+            VoiceWorkerAuthenticationFilter voiceWorkerAuthenticationFilter,
             ApiErrorWriter errorWriter) throws Exception {
         return http
                 .csrf(AbstractHttpConfigurer::disable)
@@ -41,6 +43,9 @@ public class SecurityConfig {
                                 "요청한 기능을 사용할 권한이 없습니다.")))
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers("/health", "/health/**").permitAll()
+                        // 작업기 열쇠로만 들어온다. 로그인한 사용자도 이 경로에는 들어오지 못한다.
+                        .requestMatchers(VoiceWorkerAuthenticationFilter.PATH_PREFIX + "**")
+                                .hasRole(VoiceWorkerAuthenticationFilter.ROLE)
                         .requestMatchers(
                                 "/api/auth/me",
                                 "/api/account/deletion-readiness",
@@ -49,6 +54,7 @@ public class SecurityConfig {
                                 "/api/companion-sessions/**").authenticated()
                         .anyRequest().denyAll())
                 .addFilterBefore(firebaseAuthenticationFilter, AnonymousAuthenticationFilter.class)
+                .addFilterBefore(voiceWorkerAuthenticationFilter, FirebaseAuthenticationFilter.class)
                 .addFilterAfter(firebaseAppCheckFilter, FirebaseAuthenticationFilter.class)
                 .cors(Customizer.withDefaults())
                 .build();

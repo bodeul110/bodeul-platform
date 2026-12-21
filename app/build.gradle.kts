@@ -283,6 +283,7 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("boolean", "VOICE_PREVIEW", "false")
         manifestPlaceholders["kakaoScheme"] = "kakao$kakaoNativeAppKey"
         resValue("string", "kakao_native_app_key", kakaoNativeAppKey)
         resValue("string", "naver_client_id", naverClientId)
@@ -306,6 +307,8 @@ android {
 
     buildTypes {
         debug {
+            buildConfigField("boolean", "VOICE_PREVIEW",
+                localOrGradleProperty("bodeulVoicePreviewEnabled").equals("true", ignoreCase = true).toString())
             resValue("bool", "bodeul_guardian_booking_inbox_enabled", bodeulGuardianBookingInboxEnabled.toString())
             resValue("string", "bodeul_supabase_url", bodeulSupabaseDebugUrl)
             resValue("string", "bodeul_supabase_publishable_key", bodeulSupabaseDebugKey)

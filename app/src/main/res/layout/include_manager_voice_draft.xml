@@ -1,0 +1,50 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/voicePanel"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+    <LinearLayout
+        android:id="@+id/voiceQuestions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+        <TextView
+            style="@style/FinalGuideSection"
+            android:text="@string/voice_questions" />
+        <TextView
+            android:id="@+id/voiceRequest"
+            style="@style/FinalGuideLabel"
+            android:background="@drawable/bg_final_guide_input"
+            android:padding="15dp" />
+    </LinearLayout>
+    <Chronometer
+        android:id="@+id/voiceTime"
+        style="@style/FinalGuideSection"
+        android:gravity="center"
+        android:visibility="gone" />
+    <TextView
+        android:id="@+id/voiceStatus"
+        style="@style/FinalGuideHelper"
+        android:layout_marginTop="24dp"
+        android:accessibilityLiveRegion="polite" />
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/voiceRecord"
+        android:layout_width="70dp"
+        android:layout_height="70dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="22dp"
+        android:scaleType="center"
+        android:background="@drawable/bg_voice_record"
+        android:contentDescription="@string/voice_start"
+        android:src="@drawable/ic_figma_consultation_microphone" />
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/voiceAction"
+        style="@style/FinalGuideButton"
+        android:visibility="gone" />
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/voiceDiscard"
+        style="@style/FinalGuideSecondaryButton"
+        android:text="@string/voice_discard"
+        android:visibility="gone" />
+</LinearLayout>

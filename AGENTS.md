@@ -2,6 +2,8 @@
 
 ## 기본 원칙
 
+- 앱 기능·화면·사용자 흐름은 최신 Figma [보들 어플 완성본](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=0-1)을 우선한다. 구현·리뷰에는 해당 화면의 node와 코드·테스트 근거를 남긴다. 과거 MVP·내부 테스트는 참고 자료이며, 시안만으로 개인정보 접근·실제 결제 권한을 열지 않는다. [기능별 차이와 다음 순서](docs/planning/screen-restructure-target.md)를 확인한다.
+
 - UI 문구, 사용자에게 보이는 오류/안내 문구, 주석, 문서의 설명 문장은 한국어로 작성한다.
 - 파일 인코딩은 UTF-8을 유지한다. 깨진 한글이나 mojibake를 발견하면 해당 파일을 수정할 때 함께 바로잡는다.
 - 사용자 승인 없이 의존성 버전, Gradle/Android SDK 버전, Node 런타임 버전, Firebase 패키지 버전을 올리지 않는다.

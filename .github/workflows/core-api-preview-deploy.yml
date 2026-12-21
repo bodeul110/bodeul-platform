@@ -53,6 +53,9 @@ jobs:
       FIREBASE_PROJECT_NUMBER: ${{ vars.FIREBASE_PROJECT_NUMBER }}
       BODEUL_SESSION_PRE_CONSULTATION_ENFORCEMENT: ${{ vars.BODEUL_SESSION_PRE_CONSULTATION_ENFORCEMENT || 'false' }}
       BODEUL_SESSION_COMPLETION_ENFORCEMENT: ${{ vars.BODEUL_SESSION_COMPLETION_ENFORCEMENT || 'false' }}
+      BODEUL_VOICE_ANALYSIS_ENABLED: ${{ vars.BODEUL_VOICE_ANALYSIS_ENABLED || 'false' }}
+      VOICE_WORKER_KEY_VERSION: ${{ vars.VOICE_WORKER_KEY_VERSION }}
+      VOICE_RECORDING_BUCKET: ${{ vars.VOICE_RECORDING_BUCKET }}
       BODEUL_SESSION_LEGACY_MANAGER_LOCATION_ENABLED: ${{ vars.BODEUL_SESSION_LEGACY_MANAGER_LOCATION_ENABLED || 'false' }}
 
     steps:
@@ -126,6 +129,20 @@ jobs:
 
           if [[ "${BODEUL_SESSION_PRE_CONSULTATION_ENFORCEMENT}" != "false" && "${BODEUL_SESSION_PRE_CONSULTATION_ENFORCEMENT}" != "true" ]]; then
             echo "진료 전 확인 서버 차단 설정은 false 또는 true여야 합니다." >&2
+            exit 1
+          fi
+
+          if [[ "${BODEUL_VOICE_ANALYSIS_ENABLED}" == "true" ]]; then
+            if [[ "${GCP_PROJECT_ID}" != "bodeul-dev" || "${FIREBASE_PROJECT_ID}" != "bodeul-dev" ||
+                  ! "${VOICE_WORKER_KEY_VERSION}" =~ ^[1-9][0-9]*$ ||
+                  ! "${VOICE_RECORDING_BUCKET}" =~ ^bodeul-dev-voice-[a-z0-9-]+$ ]]; then
+              echo "개발 음성 분석 전용 버킷과 고정된 작업기 비밀 버전을 확인해 주세요." >&2
+              exit 1
+            fi
+            echo "voice_bucket=BODEUL_VOICE_RECORDING_BUCKET=${VOICE_RECORDING_BUCKET}" >> "$GITHUB_OUTPUT"
+            echo "voice_secret=BODEUL_VOICE_WORKER_KEY=bodeul-core-api-preview-voice-worker-key:${VOICE_WORKER_KEY_VERSION}" >> "$GITHUB_OUTPUT"
+          elif [[ "${BODEUL_VOICE_ANALYSIS_ENABLED}" != "false" ]]; then
+            echo "음성 분석 설정은 false 또는 true여야 합니다." >&2
             exit 1
           fi
 
@@ -231,12 +248,15 @@ jobs:
             BODEUL_SESSION_COMPLETION_ENFORCEMENT=${{ env.BODEUL_SESSION_COMPLETION_ENFORCEMENT }}
             BODEUL_SESSION_LEGACY_MANAGER_LOCATION_ENABLED=${{ env.BODEUL_SESSION_LEGACY_MANAGER_LOCATION_ENABLED }}
             CORE_DB_POOL_MAX=5
+            BODEUL_VOICE_ANALYSIS_ENABLED=${{ env.BODEUL_VOICE_ANALYSIS_ENABLED }}
+            ${{ steps.config.outputs.voice_bucket }}
           env_vars_update_strategy: overwrite
           secrets: |-
             CORE_DB_JDBC_URL=bodeul-core-api-preview-db-jdbc-url:${{ env.CORE_DB_JDBC_URL_SECRET_VERSION }}
             CORE_DB_USERNAME=bodeul-core-api-preview-db-username:${{ env.CORE_DB_USERNAME_SECRET_VERSION }}
             CORE_DB_PASSWORD=bodeul-core-api-preview-db-password:${{ env.CORE_DB_PASSWORD_SECRET_VERSION }}
             KAKAO_LOCAL_REST_API_KEY=bodeul-core-api-preview-kakao-local-rest-api-key:${{ env.KAKAO_LOCAL_REST_API_KEY_SECRET_VERSION }}
+            ${{ steps.config.outputs.voice_secret }}
           secrets_update_strategy: overwrite
           labels: |-
             environment=preview
