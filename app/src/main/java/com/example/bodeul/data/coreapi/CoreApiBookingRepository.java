@@ -12,6 +12,7 @@ import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.firebase.FirebaseBookingRepository;
 import com.example.bodeul.domain.model.AppointmentFollowUpRecord;
 import com.example.bodeul.domain.model.AppointmentFollowUpReviewRating;
+import com.example.bodeul.domain.model.AppointmentReviewStars;
 import com.example.bodeul.domain.model.AppointmentFollowUpSettlementStatus;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
@@ -233,7 +234,23 @@ public final class CoreApiBookingRepository implements BookingRepository {
             RepositoryCallback<AppointmentFollowUpRecord> callback
     ) {
         withCoreId(requestId, callback, coreId ->
-                followUpClient.getFollowUp(coreId, requestId, callback));
+                followUpClient.getFollowUp(currentUser.getId(), coreId, requestId, callback));
+    }
+
+    @Override
+    public void saveAppointmentReviewStars(
+            User currentUser,
+            String requestId,
+            long version,
+            AppointmentReviewStars stars,
+            RepositoryCallback<AppointmentFollowUpRecord> callback
+    ) {
+        if (currentUser == null || currentUser.getRole() != UserRole.PATIENT || stars == null || version < 0) {
+            callback.onError("완료된 본인 예약에만 별점을 남길 수 있습니다.");
+            return;
+        }
+        withCoreId(requestId, callback, coreId ->
+                followUpClient.saveStars(currentUser.getId(), coreId, requestId, version, stars, callback));
     }
 
     @Override

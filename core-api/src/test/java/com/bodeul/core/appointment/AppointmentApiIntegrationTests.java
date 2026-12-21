@@ -331,6 +331,41 @@ class AppointmentApiIntegrationTests {
                 .isEqualTo("NEEDS_HELP");
     }
 
+    @Test
+    void patientSendsThreeIndependentStarsWithVersion() throws Exception {
+        appointmentService.followUpResult = followUp();
+        mockMvc.perform(put("/api/appointments/{appointmentId}/follow-up/stars", APPOINTMENT_ID)
+                        .header("Authorization", "Bearer valid-token")
+                        .contentType("application/json")
+                        .content("""
+                                {"version":1,"kindness":4,"professionalism":5,"communication":1}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reviewStars.kindness").value(4))
+                .andExpect(jsonPath("$.reviewStars.professionalism").value(5))
+                .andExpect(jsonPath("$.reviewStars.communication").value(1));
+        assertThat(appointmentService.lastFollowUpCommand.reviewStars())
+                .isEqualTo(new AppointmentService.ReviewStars(4, 5, 1));
+        assertThat(appointmentService.lastFollowUpCommand.reviewRatingCode()).isNull();
+        assertThat(appointmentService.lastFollowUpCommand.version()).isEqualTo(1);
+    }
+
+    @Test
+    void incompleteOrCoercedStarsAreRejectedBeforeSaving() throws Exception {
+        for (String body : List.of(
+                "{\"kindness\":3,\"professionalism\":4,\"communication\":5}",
+                "{\"version\":0,\"kindness\":3,\"communication\":5}",
+                "{\"version\":0,\"kindness\":0,\"professionalism\":4,\"communication\":5}",
+                "{\"version\":0,\"kindness\":4,\"professionalism\":6,\"communication\":5}",
+                "{\"version\":0,\"kindness\":4,\"professionalism\":4,\"communication\":4.5}",
+                "{\"version\":0,\"kindness\":4,\"professionalism\":4,\"communication\":\"5\"}")) {
+            mockMvc.perform(put("/api/appointments/{appointmentId}/follow-up/stars", APPOINTMENT_ID)
+                            .header("Authorization", "Bearer valid-token")
+                            .contentType("application/json").content(body))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
     private String validCreateJson(UUID clientRequestId) {
         return """
                 {
@@ -416,6 +451,7 @@ class AppointmentApiIntegrationTests {
                 "2026-07-18T00:01:00Z",
                 "",
                 "",
+                new AppointmentService.ReviewStars(4, 5, 1),
                 2);
     }
 

@@ -36,6 +36,7 @@ DDL의 원본은 메인 저장소의 [Flyway migration](../../core-api/src/main/
 | V28 | 진료 녹음 리포트 초안과 분석 작업(`voice_report_drafts`). [개발 V27 → V28 실행](https://github.com/bodeul110/bodeul-platform/actions/runs/48965815633) |
 | V29 | 환자 최종 확인과 종료·리포트 전달사항. 소스와 격리 DB 검증 |
 | V30 | 만남과 별도인 병원 예약 시각. 소스와 격리 DB 검증 |
+| V31 | 환자 본인의 완료 예약 세 항목 별점. 소스와 격리 DB 검증 |
 
 ## 적용 상태 확인
 
@@ -49,6 +50,7 @@ DDL의 원본은 메인 저장소의 [Flyway migration](../../core-api/src/main/
 - [V28](../../core-api/src/main/resources/db/migration/V28__add_voice_report_drafts.sql)은 [진료 녹음 리포트 초안](voice-analysis-worker-contract.md)을 지원한다. 확정 리포트 표는 바꾸지 않는다. [롤백](../../core-api/db/rollback/V28__remove_voice_report_drafts.sql)은 파기되지 않은 초안이 있으면 중단한다. 개발 버킷·작업기 키 설정과 실제 DB 적용은 별도다.
 - [V29](../../core-api/src/main/resources/db/migration/V29__add_companion_final_checks.sql)는 [환자 최종 확인](../design/patient-final-check.md)을 위한 별도 표를 추가한다. [롤백](../../core-api/db/rollback/V29__remove_companion_final_checks.sql)은 보존할 기록이 남으면 중단한다.
 - [V30](../../core-api/src/main/resources/db/migration/V30__add_hospital_appointment_time.sql)은 [두 시각 계약](appointment-core-api.md#예약-시각)을 지원한다. [롤백](../../core-api/db/rollback/V30__remove_hospital_appointment_time.sql)은 저장된 병원 시각이 하나라도 있으면 중단한다.
+- [V31](../../core-api/src/main/resources/db/migration/V31__add_follow_up_review_stars.sql)은 [별점](../design/booking-review-stars.md)을 기존 종합 평가와 별도 열에 보관한다. [롤백](../../core-api/db/rollback/V31__remove_follow_up_review_stars.sql)은 별점이 하나라도 남아 있으면 중단한다.
 - [production 사전 점검](../operations/production-database-migration-readiness.md)은 연결·V14/V15 영향도에 한정된 검사다. 성공만으로 V16~V23 적용·호환성을 보장하지 않는다.
 - [bootstrap](../../core-api/db/bootstrap/), Realtime RLS와 [검증 SQL](../../core-api/db/verification/)도 함께 확인한다. Flyway 버전만 맞추고 환경별 인증·권한 설정을 생략하지 않는다.
 - 적용은 [Core API 런북](../operations/core-api-infrastructure-runbook.md)의 수동 workflow 경계를 따른다. 전체 DB reset이나 다른 환경에 대한 일괄 push를 하지 않는다.

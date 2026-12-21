@@ -4,6 +4,7 @@ import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
 import com.example.bodeul.domain.model.AppointmentFollowUpRecord;
 import com.example.bodeul.domain.model.AppointmentFollowUpReviewRating;
+import com.example.bodeul.domain.model.AppointmentReviewStars;
 import com.example.bodeul.domain.model.AppointmentFollowUpSettlementStatus;
 import com.example.bodeul.domain.model.BookingHospitalOption;
 import com.example.bodeul.domain.model.BookingRequestDraft;
@@ -54,6 +55,14 @@ public interface BookingRepository {
     void getAppointmentFollowUp(
             User currentUser,
             String requestId,
+            RepositoryCallback<AppointmentFollowUpRecord> callback
+    );
+
+    void saveAppointmentReviewStars(
+            User currentUser,
+            String requestId,
+            long version,
+            AppointmentReviewStars stars,
             RepositoryCallback<AppointmentFollowUpRecord> callback
     );
 

@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.domain.model.AppointmentFollowUpRecord;
 import com.example.bodeul.domain.model.AppointmentFollowUpReviewRating;
+import com.example.bodeul.domain.model.AppointmentReviewStars;
 import com.example.bodeul.domain.model.AppointmentFollowUpSettlementStatus;
 import com.example.bodeul.domain.model.AppointmentFollowUpSupportEscalationStatus;
 
@@ -28,11 +29,12 @@ final class CoreApiFollowUpClient {
     }
 
     void getFollowUp(
+            String expectedUid,
             String coreAppointmentId,
             String externalAppointmentId,
             RepositoryCallback<AppointmentFollowUpRecord> callback
     ) {
-        authenticatedClient.execute(
+        authenticatedClient.executeForAccount(expectedUid,
                 (idToken, appCheckToken) -> parse(
                         authenticatedClient.requestJson(
                                 "GET",
@@ -45,6 +47,34 @@ final class CoreApiFollowUpClient {
                 "예약 후속 기록을 불러오지 못했습니다.",
                 "예약 후속 API"
         );
+    }
+
+    void saveStars(
+            String expectedUid,
+            String coreAppointmentId,
+            String externalAppointmentId,
+            long version,
+            AppointmentReviewStars stars,
+            RepositoryCallback<AppointmentFollowUpRecord> callback
+    ) {
+        // 화면에서 확인한 버전만 보낸다. 저장 직전 조회한 최신 버전으로 덮어쓰지 않는다.
+        authenticatedClient.executeForAccount(expectedUid, (idToken, appCheckToken) -> {
+            JSONObject response = authenticatedClient.requestJson("PUT", path(coreAppointmentId) + "/stars",
+                    starsBody(version, stars), idToken, appCheckToken);
+            AppointmentFollowUpRecord result = parse(response, externalAppointmentId);
+            if (!coreAppointmentId.equals(response.optString("appointmentRequestId"))
+                    || result.getVersion() != version + 1 || !stars.equals(result.getReviewStars())) {
+                throw new JSONException("저장 결과의 예약 또는 별점이 요청과 다릅니다.");
+            }
+            return result;
+        }, callback, "별점을 저장하지 못했습니다. 예약을 다시 확인해 주세요.", "예약 별점 API");
+    }
+
+    static JSONObject starsBody(long version, AppointmentReviewStars stars) throws JSONException {
+        return new JSONObject().put("version", version)
+                .put("kindness", stars.kindness())
+                .put("professionalism", stars.professionalism())
+                .put("communication", stars.communication());
     }
 
     void saveReview(
@@ -115,8 +145,12 @@ final class CoreApiFollowUpClient {
         );
     }
 
-    private AppointmentFollowUpRecord parse(JSONObject item, String externalAppointmentId)
+    static AppointmentFollowUpRecord parse(JSONObject item, String externalAppointmentId)
             throws JSONException {
+        Object version = item.get("version");
+        if (!(version instanceof Integer || version instanceof Long) || ((Number) version).longValue() < 0) {
+            throw new JSONException("예약 후속 기록 버전을 확인할 수 없습니다.");
+        }
         return new AppointmentFollowUpRecord(
                 externalAppointmentId,
                 AppointmentFollowUpReviewRating.fromValue(item.optString("reviewRatingCode", "")),
@@ -127,14 +161,31 @@ final class CoreApiFollowUpClient {
                 parseInstantMillis(item.optString("settlementFollowUpSavedAt", "")),
                 AppointmentFollowUpSupportEscalationStatus.fromValue(
                         item.optString("supportEscalationStatus", "")),
-                parseInstantMillis(item.optString("supportEscalatedAt", "")));
+                parseInstantMillis(item.optString("supportEscalatedAt", "")),
+                parseStars(item), ((Number) version).longValue());
+    }
+
+    @Nullable
+    private static AppointmentReviewStars parseStars(JSONObject item) throws JSONException {
+        if (item.isNull("reviewStars")) return null;
+        JSONObject value = item.getJSONObject("reviewStars");
+        return new AppointmentReviewStars(score(value, "kindness"), score(value, "professionalism"),
+                score(value, "communication"));
+    }
+
+    private static int score(JSONObject item, String key) throws JSONException {
+        Object value = item.get(key);
+        if (!(value instanceof Integer) || (Integer) value < 1 || (Integer) value > 5) {
+            throw new JSONException("항목별 별점을 확인할 수 없습니다.");
+        }
+        return (Integer) value;
     }
 
     private String path(String coreAppointmentId) {
         return "/api/appointments/" + coreAppointmentId + "/follow-up";
     }
 
-    private long parseInstantMillis(String rawValue) {
+    private static long parseInstantMillis(String rawValue) {
         String value = rawValue == null ? "" : rawValue.trim();
         if (value.isEmpty()) {
             return 0L;
@@ -154,7 +205,7 @@ final class CoreApiFollowUpClient {
         }
     }
 
-    private String normalizeFraction(String value) {
+    private static String normalizeFraction(String value) {
         int dot = value.indexOf('.');
         if (dot < 0) {
             return value;

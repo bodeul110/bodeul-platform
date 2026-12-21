@@ -6,6 +6,7 @@ import com.example.bodeul.data.MockBodeulRepository;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.domain.model.AppointmentFollowUpRecord;
 import com.example.bodeul.domain.model.AppointmentFollowUpReviewRating;
+import com.example.bodeul.domain.model.AppointmentReviewStars;
 import com.example.bodeul.domain.model.AppointmentFollowUpSettlementStatus;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
@@ -159,7 +160,31 @@ public class MockBookingRepository implements BookingRepository {
             callback.onError("후속 정보 조회 권한이 없습니다.");
             return;
         }
-        callback.onSuccess(repository.getAppointmentFollowUpRecord(requestId));
+        AppointmentFollowUpRecord record = repository.getAppointmentFollowUpRecord(requestId);
+        callback.onSuccess(currentUser.getRole() == UserRole.PATIENT
+                ? record : record.withoutReviewStars());
+    }
+
+    @Override
+    public void saveAppointmentReviewStars(
+            User currentUser,
+            String requestId,
+            long version,
+            AppointmentReviewStars stars,
+            RepositoryCallback<AppointmentFollowUpRecord> callback
+    ) {
+        AppointmentRequestDetail detail = repository.getAppointmentRequestDetail(requestId);
+        if (currentUser == null || currentUser.getRole() != UserRole.PATIENT || detail == null
+                || !isRequestOwner(currentUser, detail.getAppointmentRequest())) {
+            callback.onError("완료된 본인 예약에만 별점을 남길 수 있습니다.");
+            return;
+        }
+        AppointmentFollowUpRecord saved = repository.saveAppointmentReviewStars(requestId, version, stars);
+        if (saved == null) {
+            callback.onError("별점을 저장하지 못했습니다. 예약을 다시 확인해 주세요.");
+            return;
+        }
+        callback.onSuccess(saved);
     }
 
     @Override
@@ -189,7 +214,7 @@ public class MockBookingRepository implements BookingRepository {
             callback.onError("후기 내용을 저장하지 못했습니다.");
             return;
         }
-        callback.onSuccess(record);
+        callback.onSuccess(currentUser.getRole() == UserRole.PATIENT ? record : record.withoutReviewStars());
     }
 
     @Override
@@ -224,7 +249,7 @@ public class MockBookingRepository implements BookingRepository {
             callback.onError("정산 후속 상태를 저장하지 못했습니다.");
             return;
         }
-        callback.onSuccess(record);
+        callback.onSuccess(currentUser.getRole() == UserRole.PATIENT ? record : record.withoutReviewStars());
     }
 
     @Override

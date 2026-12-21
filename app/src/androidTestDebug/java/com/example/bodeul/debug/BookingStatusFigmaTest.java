@@ -3,6 +3,7 @@ package com.example.bodeul.debug;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.junit.Assert.*;
@@ -201,6 +202,122 @@ public class BookingStatusFigmaTest {
                 assertVisible(a, R.id.buttonBookingStatusEdit, false);
             });
             assertEquals(1, fixture.cancelCalls);
+        }
+    }
+
+    @Test public void reviewNeedsAllThreeScoresAndRestoresThemAfterSave() {
+        fixture.detail = detail(AppointmentStatus.COMPLETED, "AUTHORIZED", false);
+        try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
+            onView(withId(R.id.buttonBookingReview)).perform(scrollTo(), click());
+            onView(withId(R.id.reviewSheet)).check((view, error) -> assertTextFits(view));
+            onView(withId(R.id.confirmBookingReview)).check((view, error) -> assertFalse(view.isEnabled()));
+            onView(withId(R.id.confirmBookingReview)).check((view, error) -> assertSafe(view));
+            onView(withContentDescription("소통 만족도 2점")).check((view, error) -> {
+                android.content.res.Configuration config = view.getResources().getConfiguration();
+                if (config.screenHeightDp >= 790 && config.fontScale <= 1f && config.screenWidthDp >= 375) {
+                    assertSafe(view);
+                }
+            });
+            capture("review-empty");
+            onView(withId(R.id.reviewManager)).perform(click());
+            onView(withId(R.id.closeReviewManager)).perform(click());
+            giveStars();
+            onView(withId(R.id.confirmBookingReview)).check((view, error) -> assertTrue(view.isEnabled()));
+            capture("review-selected");
+            onView(withId(R.id.confirmBookingReview)).perform(click());
+            scenario.onActivity(a -> {
+                assertEquals(1, fixture.starCalls);
+                assertEquals("완료", text(a, R.id.buttonBookingReview));
+                assertEquals("친절도 4점 · 전문성 5점 · 소통 만족도 2점", text(a, R.id.textReviewScores));
+                assertEquals(new AppointmentReviewStars(4, 5, 2), fixture.record.getReviewStars());
+                fixture.followUps.get(0).onSuccess(AppointmentFollowUpRecord.empty("synthetic-request"));
+                assertEquals("완료", text(a, R.id.buttonBookingReview));
+            });
+            scenario.recreate();
+            onView(withId(R.id.buttonBookingReview)).perform(scrollTo(), click());
+            for (String score : Arrays.asList("친절도 4점", "전문성 5점", "소통 만족도 2점")) {
+                onView(withContentDescription(score)).check((view, error) -> assertTrue(view.isSelected()));
+            }
+            onView(withId(R.id.closeReviewSheet)).perform(click());
+            assertEquals(1, fixture.starCalls);
+        }
+    }
+
+    private void giveStars() {
+        onView(withContentDescription("친절도 4점")).perform(scrollTo(), click());
+        onView(withContentDescription("전문성 5점")).perform(scrollTo(), click());
+        onView(withId(R.id.confirmBookingReview)).check((view, error) -> assertFalse(view.isEnabled()));
+        onView(withContentDescription("소통 만족도 2점")).perform(scrollTo(), click());
+    }
+
+    @Test public void legacyReviewDoesNotPreselectStarsAndRotationKeepsDraft() {
+        fixture.detail = detail(AppointmentStatus.COMPLETED, "AUTHORIZED", true);
+        fixture.record = new AppointmentFollowUpRecord("synthetic-request", AppointmentFollowUpReviewRating.GOOD,
+                100L, null, "", 0L, null, 0L, null, 7L);
+        try (ActivityScenario<BookingStatusPreviewActivity> scenario = ActivityScenario.launch(
+                BookingStatusActivity.createReviewIntent(context(), "synthetic-request")
+                        .setClass(context(), BookingStatusPreviewActivity.class))) {
+            onView(withId(R.id.confirmBookingReview)).check((view, error) -> assertFalse(view.isEnabled()));
+            onView(withContentDescription("친절도 4점")).perform(scrollTo(), click());
+            scenario.recreate();
+            onView(withContentDescription("친절도 4점")).check((view, error) -> assertTrue(view.isSelected()));
+            onView(withContentDescription("전문성 4점")).check((view, error) -> assertFalse(view.isSelected()));
+            onView(withId(R.id.confirmBookingReview)).check((view, error) -> assertFalse(view.isEnabled()));
+            onView(withId(R.id.closeReviewSheet)).perform(click());
+            assertEquals(0, fixture.starCalls);
+        }
+    }
+
+    @Test public void failedReadOrWriteCannotMarkStarsComplete() {
+        fixture.detail = detail(AppointmentStatus.COMPLETED, "AUTHORIZED", false);
+        fixture.failFollowUp = true;
+        try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
+            scenario.onActivity(a -> assertEquals("다시 불러오기", text(a, R.id.buttonBookingReview)));
+            fixture.failFollowUp = false;
+            fixture.failSave = true;
+            onView(withId(R.id.buttonBookingReview)).perform(scrollTo(), click());
+            giveStars();
+            onView(withId(R.id.confirmBookingReview)).perform(click());
+            onView(withId(R.id.confirmBookingReview)).check((view, error) ->
+                    assertEquals("다시 불러오기", ((TextView) view).getText().toString()));
+            onView(withId(R.id.confirmBookingReview)).perform(click());
+            onView(withId(R.id.confirmBookingReview)).check((view, error) -> assertFalse(view.isEnabled()));
+            onView(withId(R.id.closeReviewSheet)).perform(click());
+            scenario.onActivity(a -> assertEquals("별점 남기기", text(a, R.id.buttonBookingReview)));
+            assertEquals(1, fixture.starCalls);
+        }
+    }
+
+    @Test public void guardianCannotSeeOrReopenPatientStars() {
+        fixture.detail = detail(AppointmentStatus.COMPLETED, "AUTHORIZED", false);
+        try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
+            onView(withId(R.id.buttonBookingReview)).perform(scrollTo(), click());
+            onView(withContentDescription("친절도 4점")).perform(scrollTo(), click());
+            scenario.moveToState(Lifecycle.State.CREATED);
+            fixture.user = user(UserRole.GUARDIAN);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            scenario.onActivity(a -> assertVisible(a, R.id.bookingReviewSummary, false));
+            onView(withId(R.id.buttonBookingStatusFinalReport)).perform(scrollTo());
+            assertEquals(0, fixture.starCalls);
+        }
+    }
+
+    @Test public void lateWriteAfterLeavingCannotRestoreThePreviousAccount() {
+        fixture.detail = detail(AppointmentStatus.COMPLETED, "AUTHORIZED", false);
+        fixture.delaySave = true;
+        try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
+            onView(withId(R.id.buttonBookingReview)).perform(scrollTo(), click());
+            giveStars();
+            onView(withId(R.id.confirmBookingReview)).perform(click());
+            onView(withId(R.id.confirmBookingReview)).check((view, error) -> assertFalse(view.isEnabled()));
+            scenario.moveToState(Lifecycle.State.CREATED);
+            fixture.user = user(UserRole.GUARDIAN);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            scenario.onActivity(a -> {
+                fixture.delayed.onSuccess(fixture.record.withReviewStars(new AppointmentReviewStars(4, 5, 2), 1));
+                assertVisible(a, R.id.bookingReviewSummary, false);
+            });
+            assertEquals(1, fixture.starCalls);
         }
     }
 
@@ -519,7 +636,10 @@ public class BookingStatusFigmaTest {
         User user = user(UserRole.PATIENT);
         AppointmentRequestDetail detail = detail(AppointmentStatus.REQUESTED, "PENDING", false);
         boolean failAuth, failDetail, delayFollowUp;
-        int cancelCalls, unsubscribeCalls;
+        int cancelCalls, unsubscribeCalls, starCalls;
+        boolean failFollowUp, failSave, delaySave;
+        AppointmentFollowUpRecord record = AppointmentFollowUpRecord.empty("synthetic-request");
+        RepositoryCallback<AppointmentFollowUpRecord> delayed;
         final List<RepositoryCallback<AppointmentRequestDetail>> observers = new ArrayList<>();
         final List<RepositoryCallback<AppointmentFollowUpRecord>> followUps = new ArrayList<>();
         final AuthRepository auth = (AuthRepository) Proxy.newProxyInstance(AuthRepository.class.getClassLoader(), new Class<?>[]{AuthRepository.class},
@@ -545,7 +665,22 @@ public class BookingStatusFigmaTest {
                         case "getAppointmentFollowUp": {
                             RepositoryCallback<AppointmentFollowUpRecord> callback = (RepositoryCallback<AppointmentFollowUpRecord>) args[2];
                             followUps.add(callback);
-                            if (!delayFollowUp) callback.onSuccess(AppointmentFollowUpRecord.empty("synthetic-request"));
+                            if (failFollowUp) callback.onError("조회 실패");
+                            else if (!delayFollowUp) callback.onSuccess(record);
+                            return null;
+                        }
+                        case "saveAppointmentReviewStars": {
+                            starCalls++;
+                            assertEquals(UserRole.PATIENT, ((User) args[0]).getRole());
+                            assertEquals("synthetic-request", args[1]);
+                            assertEquals(record.getVersion(), ((Long) args[2]).longValue());
+                            RepositoryCallback<AppointmentFollowUpRecord> callback = (RepositoryCallback<AppointmentFollowUpRecord>) args[4];
+                            if (delaySave) delayed = callback;
+                            else if (failSave) callback.onError("서버 오류");
+                            else {
+                                record = record.withReviewStars((AppointmentReviewStars) args[3], record.getVersion() + 1);
+                                callback.onSuccess(record);
+                            }
                             return null;
                         }
                         case "cancelAppointmentRequest": {

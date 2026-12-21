@@ -15,7 +15,7 @@
 | 동행 진행 | [동행 진행 1](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-10211)부터 [동행 진행 9](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-10821)까지 9개 그룹이고 [모든 단계 완료](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-10883) 뒤 환자 최종 확인을 안내한다. | [타임라인 매핑](../../app/src/main/java/com/example/bodeul/ui/manager/ManagerGuideTimelinePolicy.java)은 여러 서버 단계를 한 그룹에 표시할 수 있다. 화면 번호는 저장 순번이 아니다. 신규·복원과 기존 7단계 세션의 표시 검증은 [#422](https://github.com/bodeul110/bodeul-platform/issues/422)에서 구분한다. |
 | 환자 최종 확인 | [입력 전](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-11282)·[입력 후](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-11394)에 컨디션, 소지품, 귀가 알림, 보호자 전달사항, 서비스 종료가 있다. | [환자 최종 확인](../design/patient-final-check.md)을 복귀 단계에 연결했다. 기존 300자 일지와 500자 전달사항은 별도다. 로컬 저장·종료 재시도와 동의 철회는 검증했고, 개발 DB V29 적용과 기기 간 알림 수신은 남아 있다. |
 | 최종 리포트 | [최종 리포트](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-11317)에 PDF 리포트 저장·공유가 있다. | [조회 화면](../../app/src/main/java/com/example/bodeul/ui/report/FinalReportActivity.java)과 [구현 기록](../design/figma-final-report-2026-11-15.md)은 역할별 읽기까지다. 파일 생성·외부 공유는 별개이며 종료 후 매니저에게 가려진 내용은 다시 노출하지 않는다. |
-| 후기 | [별점 남기기](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-18646)는 친절도·전문성·소통 만족도를 각각 평가한다. | [현재 평가 모델](../../app/src/main/java/com/example/bodeul/domain/model/AppointmentFollowUpReviewRating.java)은 종합 평가 한 개다. 기존 후기를 세 항목으로 복제하지 않고 항목별 입력·저장·재조회가 일치해야 한다. |
+| 후기 | [별점 남기기](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-18646)는 친절도·전문성·소통 만족도를 각각 평가한다. | [항목별 별점](../design/booking-review-stars.md)을 완료 상세·이용 내역에서 입력하고 다시 읽는다. 기존 종합 평가는 변환하지 않는다. 개발 DB V31 적용과 대응 앱 연동 확인은 별도다. |
 
 ## 다음 구현 순서
 

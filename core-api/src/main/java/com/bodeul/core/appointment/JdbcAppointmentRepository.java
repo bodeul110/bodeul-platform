@@ -100,6 +100,22 @@ class JdbcAppointmentRepository implements AppointmentRepository {
             support_escalated_at,
             version
             """;
+    private static final String REVIEW_STARS = "review_kindness, review_professionalism, review_communication";
+    private static final String EMPTY_STARS =
+            "null::smallint as review_kindness, null::smallint as review_professionalism, "
+                    + "null::smallint as review_communication";
+
+    // 이전 스키마에서도 종합 평가·정산 조회와 수정이 계속 가능해야 한다.
+    private String followUpColumns(boolean writingStars) {
+        boolean available = Boolean.TRUE.equals(jdbcTemplate.getJdbcTemplate().queryForObject("""
+                select count(*) = 3 from pg_catalog.pg_attribute
+                where attrelid = 'bodeul.appointment_follow_ups'::regclass and not attisdropped
+                  and attname in ('review_kindness', 'review_professionalism', 'review_communication')
+                """, Boolean.class));
+        if (writingStars && !available) throw AppointmentException.reviewStarsUnavailable();
+        return FOLLOW_UP_COLUMNS + ", " + (available ? REVIEW_STARS : EMPTY_STARS);
+    }
+
     private static final RowMapper<AppointmentFollowUpRecord> FOLLOW_UP_ROW_MAPPER =
             (resultSet, rowNumber) -> mapFollowUp(resultSet);
 
@@ -407,7 +423,7 @@ class JdbcAppointmentRepository implements AppointmentRepository {
 
     @Override
     public Optional<AppointmentFollowUpRecord> findFollowUpByAppointmentId(UUID appointmentId) {
-        String sql = "select " + FOLLOW_UP_COLUMNS
+        String sql = "select " + followUpColumns(false)
                 + " from bodeul.appointment_follow_ups "
                 + "where appointment_request_id = :appointmentId limit 1";
         return queryFollowUp(
@@ -418,9 +434,11 @@ class JdbcAppointmentRepository implements AppointmentRepository {
     @Override
     public Optional<AppointmentFollowUpRecord> insertFollowUp(
             AppointmentFollowUpMutation mutation) {
+        boolean stars = mutation.reviewStars() != null;
         String sql = """
                 insert into bodeul.appointment_follow_ups (
                     appointment_request_id,
+                    %s
                     review_rating_code,
                     review_saved_by_user_id,
                     review_saved_at,
@@ -432,6 +450,7 @@ class JdbcAppointmentRepository implements AppointmentRepository {
                     updated_at
                 ) values (
                     :appointmentId,
+                    %s
                     coalesce(:reviewRatingCode, ''),
                     case when :reviewProvided then :actorUserId else null end,
                     case when :reviewProvided then now() else null end,
@@ -444,16 +463,20 @@ class JdbcAppointmentRepository implements AppointmentRepository {
                 )
                 on conflict (appointment_request_id) do nothing
                 returning
-                """ + FOLLOW_UP_COLUMNS;
+                """.formatted(stars ? REVIEW_STARS + "," : "",
+                        stars ? ":kindness, :professionalism, :communication," : "")
+                + followUpColumns(stars);
         return queryFollowUp(sql, followUpParameters(mutation));
     }
 
     @Override
     public Optional<AppointmentFollowUpRecord> updateFollowUp(
             AppointmentFollowUpMutation mutation) {
+        boolean stars = mutation.reviewStars() != null;
         String sql = """
                 update bodeul.appointment_follow_ups
                 set review_rating_code = coalesce(:reviewRatingCode, review_rating_code),
+                    %s
                     review_saved_by_user_id = case
                         when not :reviewProvided then review_saved_by_user_id
                         else :actorUserId
@@ -483,7 +506,11 @@ class JdbcAppointmentRepository implements AppointmentRepository {
                 where appointment_request_id = :appointmentId
                   and version = :expectedVersion
                 returning
-                """ + FOLLOW_UP_COLUMNS;
+                """.formatted(stars
+                        ? "review_kindness = :kindness, review_professionalism = :professionalism, "
+                                + "review_communication = :communication,"
+                        : "")
+                + followUpColumns(stars);
         return queryFollowUp(sql, followUpParameters(mutation));
     }
 
@@ -546,6 +573,9 @@ class JdbcAppointmentRepository implements AppointmentRepository {
                 .addValue("appointmentId", mutation.appointmentId())
                 .addValue("actorUserId", mutation.actorUserId())
                 .addValue("expectedVersion", mutation.expectedVersion())
+                .addValue("kindness", mutation.reviewStars() == null ? null : mutation.reviewStars().kindness())
+                .addValue("professionalism", mutation.reviewStars() == null ? null : mutation.reviewStars().professionalism())
+                .addValue("communication", mutation.reviewStars() == null ? null : mutation.reviewStars().communication())
                 .addValue("reviewRatingCode", mutation.reviewRatingCode())
                 .addValue("reviewProvided", mutation.reviewRatingCode() != null)
                 .addValue("settlementStatus", mutation.settlementStatus())
@@ -608,6 +638,10 @@ class JdbcAppointmentRepository implements AppointmentRepository {
                 nullableInstant(resultSet, "settlement_follow_up_saved_at"),
                 resultSet.getString("support_escalation_status"),
                 nullableInstant(resultSet, "support_escalated_at"),
+                resultSet.getObject("review_kindness") == null ? null : new AppointmentService.ReviewStars(
+                        resultSet.getInt("review_kindness"),
+                        resultSet.getInt("review_professionalism"),
+                        resultSet.getInt("review_communication")),
                 resultSet.getLong("version"));
     }
 

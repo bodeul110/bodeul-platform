@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 완성본 Star_on과 Star_off의 공통 윤곽. 미선택은 final_line 색으로 표시한다. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="36dp" android:height="36dp" android:viewportWidth="36" android:viewportHeight="36">
+    <path android:pathData="M16.1501 4.90534C16.9209 3.39489 19.0791 3.39489 19.8499 4.90534L22.9156 10.9125C23.2174 11.5038 23.7837 11.9153 24.4393 12.0195L31.0998 13.0788C32.7745 13.3452 33.4414 15.3978 32.2431 16.5976L27.4773 21.3695C27.0082 21.8393 26.7919 22.505 26.8953 23.1608L27.9461 29.8226C28.2103 31.4977 26.4642 32.7663 24.9528 31.9974L18.9417 28.9394C18.35 28.6384 17.65 28.6384 17.0583 28.9394L11.0472 31.9974C9.53578 32.7663 7.78973 31.4977 8.05394 29.8226L9.10469 23.1608C9.20812 22.505 8.99182 21.8393 8.52267 21.3695L3.75688 16.5976C2.55856 15.3978 3.22549 13.3452 4.90021 13.0788L11.5607 12.0195C12.2163 11.9153 12.7826 11.5038 13.0844 10.9125L16.1501 4.90534Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="17.9999" android:startY="1.28032"
+                android:endX="17.9999" android:endY="37.2803"
+                android:startColor="#FFCE63" android:endColor="#FFB512" />
+        </aapt:attr>
+    </path>
+</vector>

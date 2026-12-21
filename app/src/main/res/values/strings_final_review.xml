@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="final_review_heading">%1$s와의 동행은 어떠셨나요?</string>
+    <string name="final_review_body">다른 보들 회원들을 위해 별점을 남겨주세요.</string>
+    <string name="final_review_done">완료</string>
+    <color name="final_review_disabled">#B3E3FF</color>
+    <string name="final_review_kindness">친절도</string>
+    <string name="final_review_professionalism">전문성</string>
+    <string name="final_review_communication">소통 만족도</string>
+    <string name="final_review_kindness_prompt">환자를 친절하고 세심하게 돌봐주셨나요?</string>
+    <string name="final_review_professionalism_prompt">병원 동행을 능숙하고 원활하게 진행했나요?</string>
+    <string name="final_review_communication_prompt">동행 과정과 결과를 충분히 안내받으셨나요?</string>
+    <string name="final_review_score">%1$s %2$d점</string>
+    <string name="final_review_saved">별점이 저장되었습니다.</string>
+    <string name="final_review_loading">별점을 저장하고 있습니다.</string>
+    <string name="final_review_retry">저장 결과를 확인하지 못했습니다. 예약을 다시 불러온 후 확인해 주세요.</string>
+    <string name="final_review_reload">다시 불러오기</string>
+    <string name="final_review_failed">별점을 불러오지 못했습니다.</string>
+    <string name="final_review_manager_info">%1$s 정보 보기</string>
+    <string name="final_review_summary">친절도 %1$d점 · 전문성 %2$d점 · 소통 만족도 %3$d점</string>
+</resources>

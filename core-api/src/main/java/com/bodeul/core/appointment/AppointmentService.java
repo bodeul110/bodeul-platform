@@ -69,12 +69,22 @@ public interface AppointmentService {
     record UpdateAppointmentCommand(long version, AppointmentDraft draft) {
     }
 
+    record ReviewStars(int kindness, int professionalism, int communication) {
+        public ReviewStars {
+            if (kindness < 1 || kindness > 5 || professionalism < 1 || professionalism > 5
+                    || communication < 1 || communication > 5) {
+                throw AppointmentException.invalidRequest("별점은 항목마다 1~5점으로 선택해 주세요.");
+            }
+        }
+    }
+
     record UpdateAppointmentFollowUpCommand(
             long version,
             String reviewRatingCode,
             String settlementStatus,
             String settlementNote,
-            String supportEscalationStatus) {
+            String supportEscalationStatus,
+            ReviewStars reviewStars) {
     }
 
     record AppointmentView(
@@ -129,6 +139,7 @@ public interface AppointmentService {
             String settlementFollowUpSavedAt,
             String supportEscalationStatus,
             String supportEscalatedAt,
+            ReviewStars reviewStars,
             long version) {
     }
 }

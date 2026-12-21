@@ -31,6 +31,7 @@ import com.example.bodeul.domain.model.AdminRequestActionOverview;
 import com.example.bodeul.domain.model.AdminSettlementStatus;
 import com.example.bodeul.domain.model.AppointmentFollowUpRecord;
 import com.example.bodeul.domain.model.AppointmentFollowUpReviewRating;
+import com.example.bodeul.domain.model.AppointmentReviewStars;
 import com.example.bodeul.domain.model.AppointmentFollowUpSettlementStatus;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
@@ -1086,6 +1087,25 @@ public class MockBodeulRepositoryTest {
         assertNotNull(savedRecordRef.get());
         assertTrue(savedRecordRef.get().hasSavedReview());
         assertEquals(AppointmentFollowUpReviewRating.GOOD, savedRecordRef.get().getReviewRating());
+        assertNull(savedRecordRef.get().getReviewStars());
+        var stars = new AppointmentReviewStars(5, 4, 3);
+        long version = savedRecordRef.get().getVersion();
+        assertNull(repository.saveAppointmentReviewStars(completedRequest.getId(), version - 1, stars));
+        assertNotNull(repository.saveAppointmentReviewStars(completedRequest.getId(), version, stars));
+        assertNull(repository.saveAppointmentReviewStars(completedRequest.getId(), version, stars));
+        var settled = repository.saveAppointmentFollowUpSettlement(completedRequest.getId(),
+                AppointmentFollowUpSettlementStatus.CONFIRMED, "");
+        assertEquals(stars, settled.getReviewStars());
+        assertNull(repository.getAppointmentRequestDetail(completedRequest.getId()).getFollowUpRecord().getReviewStars());
+        var result = new RepositoryCallback<AppointmentFollowUpRecord>() {
+            @Override public void onSuccess(AppointmentFollowUpRecord record) { savedRecordRef.set(record); }
+            @Override public void onError(String message) { throw new AssertionError(message); }
+        };
+        bookingRepository.getAppointmentFollowUp(patient, completedRequest.getId(), result);
+        assertEquals(stars, savedRecordRef.get().getReviewStars());
+        bookingRepository.getAppointmentFollowUp(guardian, completedRequest.getId(), result);
+        assertNull(savedRecordRef.get().getReviewStars());
+        assertEquals(AppointmentFollowUpReviewRating.GOOD, settled.getReviewRating());
     }
 
     @Test

@@ -43,6 +43,8 @@ import com.google.android.material.button.MaterialButton;
  */
 public class BookingStatusActivity extends AppCompatActivity {
     private static final String EXTRA_REQUEST_ID = "requestId";
+    private static final String EXTRA_REVIEW = "openReviewStars";
+    private BookingReviewController reviews;
 
     private AuthRepository authRepository;
     private BookingRepository bookingRepository;
@@ -75,6 +77,10 @@ public class BookingStatusActivity extends AppCompatActivity {
         return intent;
     }
 
+    public static Intent createReviewIntent(Context context, String requestId) {
+        return createIntent(context, requestId).putExtra(EXTRA_REVIEW, true);
+    }
+
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -105,6 +111,8 @@ public class BookingStatusActivity extends AppCompatActivity {
                 R.id.buttonBookingStatusGuardianSharingConsent);
 
         bookingStatusBinder = new BookingStatusBinder(root, savedInstanceState);
+        reviews = new BookingReviewController(root, bookingRepository, this::reloadDetail,
+                getIntent().getBooleanExtra(EXTRA_REVIEW, false), savedInstanceState);
 
         findViewById(R.id.buttonBackBookingStatus).setOnClickListener(view -> finish());
         buttonPrimary.setOnClickListener(view -> handleAction(
@@ -131,6 +139,7 @@ public class BookingStatusActivity extends AppCompatActivity {
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         bookingStatusBinder.saveState(outState);
+        reviews.saveState(outState);
         super.onSaveInstanceState(outState);
     }
 
@@ -143,6 +152,7 @@ public class BookingStatusActivity extends AppCompatActivity {
 
     @Override
     protected void onStop() {
+        reviews.stop();
         detailObservationActive = false;
         detailLoadGeneration++;
         stopObservingDetail();
@@ -291,10 +301,7 @@ public class BookingStatusActivity extends AppCompatActivity {
                         if (!isCurrentDetailLoad(loadGeneration) || currentDetail != detail) {
                             return;
                         }
-                        renderDetail(
-                                detail,
-                                AppointmentFollowUpRecord.empty(detail.getAppointmentRequest().getId())
-                        );
+                        renderDetail(detail, null);
                     }
                 }
         );
@@ -311,6 +318,7 @@ public class BookingStatusActivity extends AppCompatActivity {
                 followUpRecord
         );
         bookingStatusBinder.bindScreen(currentScreenModel);
+        reviews.bind(currentUser, detail.getAppointmentRequest(), currentScreenModel, followUpRecord);
         findViewById(R.id.buttonBookingStatusTimeline).setVisibility(currentUser != null && currentUser.getRole() != UserRole.MANAGER
                 && ClientProgressBinder.hasSession(detail) ? View.VISIBLE : View.GONE);
         findViewById(R.id.buttonBookingStatusFinalReport).setVisibility(

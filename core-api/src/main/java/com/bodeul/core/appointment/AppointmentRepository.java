@@ -125,7 +125,8 @@ interface AppointmentRepository {
             long expectedVersion,
             String reviewRatingCode,
             String settlementStatus,
-            String settlementNote) {
+            String settlementNote,
+            AppointmentService.ReviewStars reviewStars) {
     }
 
     record AppointmentFollowUpRecord(
@@ -137,6 +138,7 @@ interface AppointmentRepository {
             Instant settlementSavedAt,
             String supportEscalationStatus,
             Instant supportEscalatedAt,
+            AppointmentService.ReviewStars reviewStars,
             long version) {
     }
 }
