@@ -42,18 +42,28 @@ DDL의 원본은 메인 저장소의 [Flyway migration](../../core-api/src/main/
 
 - 대상 프로젝트와 DB를 먼저 식별하고 `flyway_schema_history`의 성공 버전을 읽기 전용으로 확인한다. 앱 commit, migration 소스 버전과 실제 DB 버전을 별도로 기록한다.
 - **개발 DB**: 2026년 11월 26일 [V24~V27 적용](https://github.com/bodeul110/bodeul-platform/actions/runs/45780906057) 후 V1~V27의 파일명·체크섬 27개가 `dev@7cca1db7`과 일치했다. [#419 검증 기록](https://github.com/bodeul110/bodeul-platform/issues/419#issuecomment-7186341012)에서 역할별 테이블 권한 189개, 함수 실행 권한 27개와 실제 로그인 역할의 상속 권한을 확인할 수 있다.
-- **운영 DB**: [9월 27일 실행 기록](../reports/dev-production-separation-2026-09-27.md)은 당시 V23·실패 이력 0건, 운영 V16~V23 적용(`36310121342`)과 V23 백업·격리 복원(`36316057495`)을 확인한 결과다. 이후 운영 DB의 V24~V27 적용 여부는 이번 확인 범위 밖이다.
+- **운영 DB**: [9월 27일 실행 기록](../reports/dev-production-separation-2026-09-27.md)은 당시 V23·실패 이력 0건, 운영 V16~V23 적용(`36310121342`)과 V23 백업·격리 복원(`36316057495`)을 확인한 결과다. 이후 운영 DB의 V24~V31 적용 여부는 이번 확인 범위 밖이다.
 - V24는 [#419 저장 기반](guardian-booking-approval-storage.md) 후속이다. 코드 추가나 CI 격리 DB 검증을 실제 DEV·production 적용으로 기록하지 않는다.
 - V25는 [#477 API 연결](guardian-booking-api.md#감사-집계-인덱스)의 보호자 감사 집계를 지원한다. V24 checksum은 유지하며 rollback은 새 인덱스만 제거한다.
 - V26은 [원문 전달 API](guardian-booking-api.md#서버-원문-전달)를 지원한다. 파기 함수는 만료 JSON만 제거하고 재사용 방지용 식별 기록을 남긴다. rollback은 원문 또는 식별 기록이 있으면 중단한다.
 - [V27](../../core-api/src/main/resources/db/migration/V27__add_guardian_booking_retention_counts.sql)은 파기 실행 이력에 집계 항목을 추가한다. 마이그레이션 적용만으로 실제 삭제가 활성화되지는 않는다.
-- [V28](../../core-api/src/main/resources/db/migration/V28__add_voice_report_drafts.sql)은 [진료 녹음 리포트 초안](voice-analysis-worker-contract.md)을 지원한다. 확정 리포트 표는 바꾸지 않는다. [롤백](../../core-api/db/rollback/V28__remove_voice_report_drafts.sql)은 파기되지 않은 초안이 있으면 중단한다. 개발 버킷·작업기 키 설정과 실제 DB 적용은 별도다.
+- [V28](../../core-api/src/main/resources/db/migration/V28__add_voice_report_drafts.sql)은 [진료 녹음 리포트 초안](voice-analysis-worker-contract.md)을 지원한다. 확정 리포트 표는 바꾸지 않는다. [롤백](../../core-api/db/rollback/V28__remove_voice_report_drafts.sql)은 파기되지 않은 초안이 있으면 중단한다. 개발 DB의 [12월 12일 V28 적용 기록](https://github.com/bodeul110/bodeul-platform/actions/runs/48965815633)과 버킷·작업기 연결 검증은 구분한다.
 - [V29](../../core-api/src/main/resources/db/migration/V29__add_companion_final_checks.sql)는 [환자 최종 확인](../design/patient-final-check.md)을 위한 별도 표를 추가한다. [롤백](../../core-api/db/rollback/V29__remove_companion_final_checks.sql)은 보존할 기록이 남으면 중단한다.
 - [V30](../../core-api/src/main/resources/db/migration/V30__add_hospital_appointment_time.sql)은 [두 시각 계약](appointment-core-api.md#예약-시각)을 지원한다. [롤백](../../core-api/db/rollback/V30__remove_hospital_appointment_time.sql)은 저장된 병원 시각이 하나라도 있으면 중단한다.
 - [V31](../../core-api/src/main/resources/db/migration/V31__add_follow_up_review_stars.sql)은 [별점](../design/booking-review-stars.md)을 기존 종합 평가와 별도 열에 보관한다. [롤백](../../core-api/db/rollback/V31__remove_follow_up_review_stars.sql)은 별점이 하나라도 남아 있으면 중단한다.
 - [production 사전 점검](../operations/production-database-migration-readiness.md)은 연결·V14/V15 영향도에 한정된 검사다. 성공만으로 V16~V23 적용·호환성을 보장하지 않는다.
 - [bootstrap](../../core-api/db/bootstrap/), Realtime RLS와 [검증 SQL](../../core-api/db/verification/)도 함께 확인한다. Flyway 버전만 맞추고 환경별 인증·권한 설정을 생략하지 않는다.
 - 적용은 [Core API 런북](../operations/core-api-infrastructure-runbook.md)의 수동 workflow 경계를 따른다. 전체 DB reset이나 다른 환경에 대한 일괄 push를 하지 않는다.
+
+## V28 → V31 격리 검증
+
+2026-12-21 PostgreSQL 17.12의 일회용 로컬 DB에 `migrateDatabase`로 V28까지 적용하고 합성 예약 5건·종합 후기 및 정산 1건·무통장 원장 5건·결제 이벤트 5건을 준비했다. 원격 데이터나 운영 백업을 사용하지 않았다.
+
+- V31까지 올린 뒤 기존 열의 값이 16행 모두 일치했다. 병원 시각과 세 항목 별점은 비어 있었다. 관리자 DB 역할에 최종 확인 표 조회 권한이 없었다. 친절도 열의 수정 권한은 Core 역할에 있고 관리자 역할에는 없었다.
+- 새 입력이 없는 DB에서 V31 → V30 → V29 순으로 롤백 SQL을 실행했다. 새 객체는 사라지고 기존 16행은 그대로였지만 **Flyway 성공 이력은 V31로 남았다.** DDL만 되돌린 DB를 V28이라고 판단하거나 이력을 임의로 지우지 않는다. 사전에 따로 복제한 V28 DB에서 V31 재적용과 같은 비교를 통과했다.
+- 별도 복제본에 별점·병원 예약 시각과 진행 중인 파기 모의 실행을 넣었다. 세 롤백이 각각 중단됐고 해당 값이 남았다. 실제 파기는 실행하지 않았다.
+
+원격 적용 전에는 대상과 실제 이전 버전, 적용할 변경 전체, 쓰기 중단·복원 범위와 백업을 별도로 확인한다. [기존 배정과 입금 확인의 경합](../design/appointment-assignment-race.md)과 앱·서버의 정상 거래 검증도 구분한다.
 
 ## 복구와 소유권
 
