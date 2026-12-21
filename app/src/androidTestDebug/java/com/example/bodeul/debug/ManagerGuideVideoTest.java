@@ -254,8 +254,13 @@ public class ManagerGuideVideoTest {
             checkStoppedAt(middle);
             onView(withId(R.id.guideVideoToggle)).perform(click());
             waitForPlayback();
-            scenario.moveToState(Lifecycle.State.CREATED);
-            scenario.moveToState(Lifecycle.State.RESUMED);
+            // 일부 기기에서 moveToState의 테스트용 빈 창이 입력을 가져가므로 실제 화면을 왕복한다.
+            scenario.onActivity(activity -> activity.startActivity(
+                    ManagerGuidePreviewSelectorActivity.createIntent(activity, false)));
+            await("가이드가 중단되지 않았습니다.", () -> scenario.getState() == Lifecycle.State.CREATED);
+            onView(withId(R.id.listManagerGuidePreviewSteps)).check(matches(isDisplayed()));
+            pressBack();
+            await("가이드에 복귀하지 않았습니다.", () -> scenario.getState() == Lifecycle.State.RESUMED);
             awaitRestoredWindow();
             checkStoppedAt(middle + 500);
             onView(withId(R.id.guideVideoClose)).perform(click());
