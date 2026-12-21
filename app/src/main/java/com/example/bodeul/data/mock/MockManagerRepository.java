@@ -549,7 +549,7 @@ public class MockManagerRepository implements ManagerRepository {
                             request.getHospitalName(),
                             request.getDepartmentName()
                     ),
-                    repository.getAppointmentFollowUpRecord(request.getId())
+                    repository.getAppointmentFollowUpRecord(request.getId()).withoutReviewStars()
             ));
         }
         callback.onSuccess(historyDetails);

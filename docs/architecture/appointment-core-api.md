@@ -42,6 +42,9 @@ Firestore `appointmentRequests`에 직접 쓰던 예약 기본 흐름을 Spring 
 | `POST` | `/api/appointments` | 기존 앱 호환 경로. 저장된 동일 요청 재시도는 허용하되 가격 계약 없는 신규 생성은 거부 | 201 / 403 / 409 |
 | `PUT` | `/api/appointments/{id}` | 환자 본인의 `REQUESTED` 예약 수정. 보호자 쓰기는 거부 | 200 / 403 |
 | `POST` | `/api/appointments/{id}/cancel` | 환자 본인의 `REQUESTED`, `MATCHED` 예약 취소. 보호자 쓰기는 거부 | 200 / 403 |
+| `GET` | `/api/appointments/{id}/follow-up` | 후속 기록과 버전. `reviewStars` 세부 점수는 환자 본인에게만 반환 | 200 |
+| `PATCH` | `/api/appointments/{id}/follow-up` | 기존 종합 평가·정산. 세부 별점은 변경하지 않음 | 200 / 409 |
+| `PUT` | `/api/appointments/{id}/follow-up/stars` | 환자 본인이 완료 예약에 [세 가지 별점](../design/booking-review-stars.md)을 함께 저장 | 200 / 400 / 403 / 409 / 503 |
 | `GET` | `/api/appointments/{id}/guardian-sharing-consent` | 해당 환자·지정 보호자의 동의 상태 조회 | 200 |
 | `PUT` | `/api/appointments/{id}/guardian-sharing-consent` | 성인 환자 본인의 범위별 동의 생성·갱신 | 200 |
 | `DELETE` | `/api/appointments/{id}/guardian-sharing-consent` | 성인 환자 본인의 즉시 철회 | 200 |

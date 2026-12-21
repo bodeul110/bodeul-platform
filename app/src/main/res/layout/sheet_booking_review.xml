@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/reviewSheet" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/bg_final_department_sheet">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:minHeight="60dp" android:gravity="center_vertical" android:paddingStart="15dp" android:paddingEnd="6dp">
+        <TextView style="@style/FinalHospitalTitle" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="@string/final_history_review_action" />
+        <ImageButton android:id="@+id/closeReviewSheet" android:layout_width="48dp" android:layout_height="48dp"
+            android:padding="9dp" android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/common_close" android:src="@drawable/bodeul_final_document_close" />
+    </LinearLayout>
+    <androidx.core.widget.NestedScrollView android:id="@+id/scrollBookingReview" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:clipToPadding="false" android:scrollbars="none">
+        <LinearLayout android:id="@+id/reviewQuestions" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical" android:clipToPadding="false"
+            android:clipChildren="false" android:paddingHorizontal="15dp" android:paddingBottom="16dp">
+            <TextView android:id="@+id/reviewHeading" style="@style/FinalBookingBody"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textColor="@color/final_text_secondary" android:textSize="14sp" />
+            <TextView style="@style/FinalBookingBody" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:text="@string/final_review_body"
+                android:textColor="@color/final_text_secondary" android:textSize="14sp" />
+            <LinearLayout android:id="@+id/reviewManager" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:gravity="center_vertical" android:minHeight="56dp"
+                android:paddingHorizontal="15dp" android:paddingVertical="10dp" android:layout_marginTop="30dp"
+                android:background="@drawable/bg_booking_review_manager" android:foreground="?attr/selectableItemBackground">
+                <ImageView android:layout_width="30dp" android:layout_height="30dp"
+                    android:src="@drawable/bodeul_final_profile_avatar" android:importantForAccessibility="no" />
+                <TextView android:id="@+id/reviewManagerName" android:layout_width="0dp" android:layout_weight="1"
+                    android:layout_height="wrap_content" android:layout_marginHorizontal="10dp"
+                    android:textColor="@color/final_text_primary" android:fontFamily="@font/pretendard_semibold" android:textSize="15sp" />
+                <ImageView android:id="@+id/reviewManagerArrow" android:layout_width="14dp" android:layout_height="14dp"
+                    android:importantForAccessibility="no" android:src="@drawable/final_settings_arrow_next_black" />
+            </LinearLayout>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+    <TextView android:id="@+id/reviewMessage" style="@style/FinalBookingCaption"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center"
+        android:textColor="@color/final_text_error" android:paddingHorizontal="15dp"
+        android:accessibilityLiveRegion="polite" android:visibility="gone" />
+    <com.google.android.material.button.MaterialButton android:id="@+id/confirmBookingReview"
+        style="@style/FinalBookingButton" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_margin="15dp" app:backgroundTint="@color/final_brand_primary"
+        android:text="@string/final_booking_completion_confirm" android:enabled="false" />
+</LinearLayout>

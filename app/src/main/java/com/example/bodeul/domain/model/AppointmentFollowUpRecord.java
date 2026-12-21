@@ -17,6 +17,9 @@ public final class AppointmentFollowUpRecord {
     @Nullable
     private final AppointmentFollowUpSupportEscalationStatus supportEscalationStatus;
     private final long supportEscalatedAtMillis;
+    @Nullable
+    private final AppointmentReviewStars reviewStars;
+    private final long version;
 
     public AppointmentFollowUpRecord(
             String requestId,
@@ -28,6 +31,24 @@ public final class AppointmentFollowUpRecord {
             @Nullable AppointmentFollowUpSupportEscalationStatus supportEscalationStatus,
             long supportEscalatedAtMillis
     ) {
+        this(requestId, reviewRating, reviewSavedAtMillis, settlementStatus, settlementNote, settlementSavedAtMillis,
+                supportEscalationStatus, supportEscalatedAtMillis, null, 0L);
+    }
+
+    public AppointmentFollowUpRecord(
+            String requestId,
+            @Nullable AppointmentFollowUpReviewRating reviewRating,
+            long reviewSavedAtMillis,
+            @Nullable AppointmentFollowUpSettlementStatus settlementStatus,
+            String settlementNote,
+            long settlementSavedAtMillis,
+            @Nullable AppointmentFollowUpSupportEscalationStatus supportEscalationStatus,
+            long supportEscalatedAtMillis,
+            @Nullable AppointmentReviewStars reviewStars,
+            long version
+    ) {
+        this.reviewStars = reviewStars;
+        this.version = version;
         this.requestId = requestId == null ? "" : requestId;
         this.reviewRating = reviewRating;
         this.reviewSavedAtMillis = reviewSavedAtMillis;
@@ -77,6 +98,25 @@ public final class AppointmentFollowUpRecord {
         return supportEscalatedAtMillis;
     }
 
+    @Nullable
+    public AppointmentReviewStars getReviewStars() {
+        return reviewStars;
+    }
+
+    public long getVersion() {
+        return version;
+    }
+
+    public AppointmentFollowUpRecord withReviewStars(@Nullable AppointmentReviewStars stars, long nextVersion) {
+        return new AppointmentFollowUpRecord(requestId, reviewRating, reviewSavedAtMillis,
+                settlementStatus, settlementNote, settlementSavedAtMillis, supportEscalationStatus,
+                supportEscalatedAtMillis, stars, nextVersion);
+    }
+
+    public AppointmentFollowUpRecord withoutReviewStars() {
+        return reviewStars == null ? this : withReviewStars(null, version);
+    }
+
     public boolean hasSavedReview() {
         return reviewRating != null && reviewSavedAtMillis > 0L;
     }
@@ -90,6 +130,6 @@ public final class AppointmentFollowUpRecord {
     }
 
     public boolean hasAnySavedAction() {
-        return hasSavedReview() || hasSavedSettlement() || hasSavedSupportEscalation();
+        return reviewStars != null || hasSavedReview() || hasSavedSettlement() || hasSavedSupportEscalation();
     }
 }

@@ -60,7 +60,7 @@ public final class MockBookingStore {
                 request.getDepartmentName()
         );
         AppointmentFollowUpRecord followUpRecord = request.getStatus() == AppointmentStatus.COMPLETED
-                ? repository.getAppointmentFollowUpRecord(requestId)
+                ? repository.getAppointmentFollowUpRecord(requestId).withoutReviewStars()
                 : null;
         return new AppointmentRequestDetail(
                 request,

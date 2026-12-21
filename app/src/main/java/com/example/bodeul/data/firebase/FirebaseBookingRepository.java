@@ -6,6 +6,7 @@ import com.example.bodeul.data.BookingRepository;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.domain.model.AppointmentFollowUpRecord;
 import com.example.bodeul.domain.model.AppointmentFollowUpReviewRating;
+import com.example.bodeul.domain.model.AppointmentReviewStars;
 import com.example.bodeul.domain.model.AppointmentFollowUpSettlementStatus;
 import com.example.bodeul.domain.model.AppointmentFollowUpSupportEscalationStatus;
 import com.example.bodeul.domain.model.AppointmentRequest;
@@ -389,6 +390,17 @@ public class FirebaseBookingRepository implements BookingRepository {
                 })
                 .addOnFailureListener(exception ->
                         callback.onError("후속 정보를 불러오지 못했습니다."));
+    }
+
+    @Override
+    public void saveAppointmentReviewStars(
+            User currentUser,
+            String requestId,
+            long version,
+            AppointmentReviewStars stars,
+            RepositoryCallback<AppointmentFollowUpRecord> callback
+    ) {
+        callback.onError("항목별 별점은 Core API 연결이 필요합니다.");
     }
 
     @Override

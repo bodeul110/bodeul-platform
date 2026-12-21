@@ -346,7 +346,7 @@ public class ClientBookingHistoryActivity extends AppCompatActivity {
 
                     @Override
                     public void onOpenReview(String requestId) {
-                        startActivity(BookingFollowUpActivity.createIntent(
+                        startActivity(BookingStatusActivity.createReviewIntent(
                                 ClientBookingHistoryActivity.this,
                                 requestId
                         ));

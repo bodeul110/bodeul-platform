@@ -21,6 +21,10 @@ abstract class BookingSelectorSheet extends BottomSheetDialogFragment {
     }
 
     static void configure(BottomSheetDialog dialog, int preferredHeight) {
+        configure(dialog, preferredHeight, 60);
+    }
+
+    static void configure(BottomSheetDialog dialog, int preferredHeight, int topGapDp) {
         android.util.DisplayMetrics metrics = dialog.getContext().getResources().getDisplayMetrics();
         if (dialog.getWindow() != null) {
             dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
@@ -36,7 +40,7 @@ abstract class BookingSelectorSheet extends BottomSheetDialogFragment {
             }
         });
         sheet.setClipToOutline(true);
-        int maxHeight = metrics.heightPixels - Math.round(60 * metrics.density);
+        int maxHeight = metrics.heightPixels - Math.round(topGapDp * metrics.density);
         int height = Math.round(preferredHeight * metrics.density * Math.max(1f, dialog.getContext().getResources().getConfiguration().fontScale));
         sheet.getLayoutParams().height = Math.min(maxHeight, height);
         sheet.requestLayout();

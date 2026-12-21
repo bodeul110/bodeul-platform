@@ -18,6 +18,7 @@ import com.example.bodeul.domain.model.AdminSettlementRecord;
 import com.example.bodeul.domain.model.AdminSettlementStatus;
 import com.example.bodeul.domain.model.AppointmentFollowUpRecord;
 import com.example.bodeul.domain.model.AppointmentFollowUpReviewRating;
+import com.example.bodeul.domain.model.AppointmentReviewStars;
 import com.example.bodeul.domain.model.AppointmentFollowUpSettlementStatus;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
@@ -156,7 +157,7 @@ public class MockBodeulRepository implements BodeulRepository {
                 request.getDepartmentName()
         );
         AppointmentFollowUpRecord followUpRecord = request.getStatus() == AppointmentStatus.COMPLETED
-                ? getAppointmentFollowUpRecord(requestId)
+                ? getAppointmentFollowUpRecord(requestId).withoutReviewStars()
                 : null;
         return new AppointmentRequestDetail(
                 request,
@@ -264,7 +265,7 @@ public class MockBodeulRepository implements BodeulRepository {
                     request.getId(),
                     settlementRecord,
                     emergencyIssueRecord,
-                    followUpRecord
+                    followUpRecord == null ? null : followUpRecord.withoutReviewStars()
             ));
         }
         return Collections.unmodifiableList(overviews);
@@ -435,6 +436,21 @@ public class MockBodeulRepository implements BodeulRepository {
     }
 
     @Nullable
+    public synchronized AppointmentFollowUpRecord saveAppointmentReviewStars(
+            String requestId, long version, AppointmentReviewStars stars
+    ) {
+        AppointmentRequest request = findAppointmentRequest(requestId);
+        AppointmentFollowUpRecord current = getAppointmentFollowUpRecord(requestId);
+        if (request == null || request.getStatus() != AppointmentStatus.COMPLETED
+                || stars == null || current.getVersion() != version) {
+            return null;
+        }
+        AppointmentFollowUpRecord saved = current.withReviewStars(stars, version + 1);
+        followUpRecordsByRequestId.put(requestId, saved);
+        return saved;
+    }
+
+    @Nullable
     public synchronized AppointmentFollowUpRecord saveAppointmentFollowUpReview(
             String requestId,
             AppointmentFollowUpReviewRating reviewRating
@@ -452,7 +468,9 @@ public class MockBodeulRepository implements BodeulRepository {
                 currentRecord.getSettlementNote(),
                 currentRecord.getSettlementSavedAtMillis(),
                 currentRecord.getSupportEscalationStatus(),
-                currentRecord.getSupportEscalatedAtMillis()
+                currentRecord.getSupportEscalatedAtMillis(),
+                currentRecord.getReviewStars(),
+                currentRecord.getVersion() + 1L
         );
         followUpRecordsByRequestId.put(requestId, record);
         return record;
@@ -477,7 +495,9 @@ public class MockBodeulRepository implements BodeulRepository {
                 normalizeText(settlementNote),
                 System.currentTimeMillis(),
                 currentRecord.getSupportEscalationStatus(),
-                currentRecord.getSupportEscalatedAtMillis()
+                currentRecord.getSupportEscalatedAtMillis(),
+                currentRecord.getReviewStars(),
+                currentRecord.getVersion() + 1L
         );
         followUpRecordsByRequestId.put(requestId, record);
         return record;
