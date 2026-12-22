@@ -1229,6 +1229,7 @@ class DefaultAppointmentServiceTests {
                 "",
                 null,
                 "",
+                null,
                 version);
     }
 
@@ -1356,6 +1357,7 @@ class DefaultAppointmentServiceTests {
                     appointment.paymentApprovalCode(),
                     appointment.paymentApprovedAt(),
                     appointment.paymentProviderLabel(),
+                    appointment.previewPaymentUntil(),
                     expectedVersion + 1));
             return current;
         }
@@ -1467,6 +1469,7 @@ class DefaultAppointmentServiceTests {
                     "",
                     null,
                     "",
+                    null,
                     version);
         }
     }

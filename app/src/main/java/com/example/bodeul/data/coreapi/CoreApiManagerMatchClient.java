@@ -75,6 +75,11 @@ final class CoreApiManagerMatchClient {
 
     static Result parseReceipt(ManagerMatchOffer offer, JSONObject receipt) throws JSONException {
         if (!offer.getId().equals(id(receipt, "appointmentId"))) throw new JSONException("예약이 일치하지 않습니다.");
+        if (receipt.has("depositPending")) {
+            if (!Boolean.TRUE.equals(receipt.opt("depositPending")) || !receipt.has("sessionId")
+                    || !receipt.isNull("sessionId")) throw new JSONException("입금 대기 응답이 올바르지 않습니다.");
+            return Result.DEPOSIT_PENDING;
+        }
         id(receipt, "sessionId");
         return Result.CONFIRMED;
     }

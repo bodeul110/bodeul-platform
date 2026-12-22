@@ -74,11 +74,13 @@ public final class ClientBookingHistoryCoordinator {
         List<ClientBookingHistoryEntryModel> items = new ArrayList<>();
         for (AppointmentRequest request : requests) {
             boolean completed = request.getStatus() == AppointmentStatus.COMPLETED;
+            boolean deposit = request.isPreviewDepositDue() && currentUser.getRole() == UserRole.PATIENT;
             items.add(new ClientBookingHistoryEntryModel(
                     request.getId(),
-                    formatter.toStatusLabel(request.getStatus()),
+                    deposit ? context.getString(R.string.final_booking_status_awaiting_deposit)
+                            : formatter.toStatusLabel(request.getStatus()),
                     resolveStatusBackgroundColor(request.getStatus()),
-                    resolveStatusTextColor(request.getStatus()),
+                    deposit ? R.color.final_text_error : resolveStatusTextColor(request.getStatus()),
                     resolveStatusStrokeColor(request.getStatus()),
                     valueOrFallback(request.getHospitalName(), R.string.final_history_hospital_unknown),
                     formatAppointmentAt(request.getAppointmentAt()),

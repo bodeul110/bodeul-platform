@@ -103,11 +103,12 @@ final class ManagerMatchDetail {
         result = new ManagerMatchSheet(root.getContext(), R.layout.sheet_match_result);
         View sheet = result.root;
         boolean success = status == Result.CONFIRMED;
+        boolean pending = status == Result.DEPOSIT_PENDING;
         ImageView icon = sheet.findViewById(R.id.imageMatchResult);
         if (status == null) icon.setVisibility(View.GONE);
-        else icon.setImageResource(success ? R.drawable.bodeul_final_match_done : R.drawable.ic_match_failed);
+        else icon.setImageResource(success || pending ? R.drawable.bodeul_final_match_done : R.drawable.ic_match_failed);
         ((TextView) sheet.findViewById(R.id.textMatchResult)).setText(success ? R.string.match_done
-                : status == null ? R.string.match_unknown : R.string.match_fail);
+                : pending ? R.string.match_deposit_pending : status == null ? R.string.match_unknown : R.string.match_fail);
         TextView body = sheet.findViewById(R.id.textMatchResultBody);
         body.setText(message(status));
         ManagerMatchBinder.hospital(sheet, offer);
@@ -160,6 +161,7 @@ final class ManagerMatchDetail {
     private int message(Result status) {
         if (status == null) return R.string.match_check_history;
         switch (status) {
+            case DEPOSIT_PENDING: return R.string.match_deposit_pending_message;
             case CONFIRMED: return R.string.match_success;
             case TAKEN: return R.string.match_taken;
             case CHANGED: return R.string.match_changed;

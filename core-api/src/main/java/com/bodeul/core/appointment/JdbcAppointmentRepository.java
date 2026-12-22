@@ -59,6 +59,7 @@ class JdbcAppointmentRepository implements AppointmentRepository {
                 payment_approval_code,
                 payment_approved_at,
                 payment_provider_label,
+                %s as preview_payment_until,
                 version
             from bodeul.appointment_requests
             """;
@@ -67,24 +68,41 @@ class JdbcAppointmentRepository implements AppointmentRepository {
             SELECT_COLUMNS.indexOf("select") + "select".length(),
             SELECT_COLUMNS.lastIndexOf("from bodeul.appointment_requests"));
 
-    // 서버는 dev 병합 시 먼저 배포될 수 있다. V30 적용 전에는 종전 요청과 조회만 허용한다.
+    // 서버가 DB보다 먼저 배포될 수 있다. 목록의 모든 예약은 한 번의 조회로 같은 시점의 상태와 기한을 읽는다.
+    private record Columns(boolean schedule, boolean previewPayment) {
+        String project(String sql) {
+            return sql.formatted(schedule ? "hospital_appointment_at" : "null::timestamptz",
+                    previewPayment ? "preview_payment_until" : "null::timestamptz");
+        }
+    }
+
+    private Columns columns() {
+        return jdbcTemplate.getJdbcTemplate().queryForObject("""
+                select count(*) filter (where attname = 'hospital_appointment_at') > 0,
+                       count(*) filter (where attname = 'preview_payment_until') > 0
+                  from pg_catalog.pg_attribute where attrelid = 'bodeul.appointment_requests'::regclass
+                   and not attisdropped
+                """, (rs, n) -> new Columns(rs.getBoolean(1), rs.getBoolean(2)));
+    }
+
     @Override
     public boolean hasHospitalTime() {
-        return Boolean.TRUE.equals(jdbcTemplate.getJdbcTemplate().queryForObject("""
-                select exists (select from pg_catalog.pg_attribute
-                    where attrelid = 'bodeul.appointment_requests'::regclass
-                      and attname = 'hospital_appointment_at' and not attisdropped)
-                """, Boolean.class));
+        return columns().schedule();
     }
 
     private String selectColumns() {
-        return SELECT_COLUMNS.formatted(hasHospitalTime() ? "hospital_appointment_at" : "null::timestamptz");
+        return columns().project(SELECT_COLUMNS);
     }
 
-    private boolean checkSchedule(AppointmentMutation mutation) {
-        boolean present = hasHospitalTime();
-        if (!present && mutation.hospitalAppointmentAt() != null) throw AppointmentException.scheduleUnavailable();
-        return present;
+    private Columns checkSchedule(AppointmentMutation mutation) {
+        Columns columns = columns();
+        if (!columns.schedule() && mutation.hospitalAppointmentAt() != null) {
+            throw AppointmentException.scheduleUnavailable();
+        }
+        if (!columns.previewPayment() && "PREVIEW_MATCHING".equals(mutation.paymentStatusCode())) {
+            throw AppointmentException.matchingUnavailable();
+        }
+        return columns;
     }
 
     private static final RowMapper<AppointmentRecord> ROW_MAPPER =
@@ -198,7 +216,8 @@ class JdbcAppointmentRepository implements AppointmentRepository {
             AppointmentMutation mutation,
             String publicCode,
             String createRequestFingerprint) {
-        boolean schedule = checkSchedule(mutation);
+        Columns columns = checkSchedule(mutation);
+        boolean schedule = columns.schedule();
         String sql = """
                 insert into bodeul.appointment_requests (
                     client_request_id,
@@ -292,7 +311,7 @@ class JdbcAppointmentRepository implements AppointmentRepository {
                 on conflict do nothing
                 returning
                 """.formatted(schedule ? "hospital_appointment_at," : "", schedule ? ":hospitalAppointmentAt," : "")
-                + RETURNING_COLUMNS.formatted(schedule ? "hospital_appointment_at" : "null::timestamptz");
+                + columns.project(RETURNING_COLUMNS);
         return queryOne(
                 sql,
                 parameters(mutation)
@@ -305,7 +324,8 @@ class JdbcAppointmentRepository implements AppointmentRepository {
             UUID appointmentId,
             long expectedVersion,
             AppointmentMutation mutation) {
-        boolean schedule = checkSchedule(mutation);
+        Columns columns = checkSchedule(mutation);
+        boolean schedule = columns.schedule();
         String sql = """
                 update bodeul.appointment_requests
                 set patient_user_id = :patientUserId,
@@ -361,7 +381,7 @@ class JdbcAppointmentRepository implements AppointmentRepository {
                 returning
                 """.formatted(schedule
                         ? "hospital_appointment_at = coalesce(:hospitalAppointmentAt, hospital_appointment_at)," : "")
-                + RETURNING_COLUMNS.formatted(schedule ? "hospital_appointment_at" : "null::timestamptz");
+                + columns.project(RETURNING_COLUMNS);
         MapSqlParameterSource parameters = parameters(mutation)
                 .addValue("appointmentId", appointmentId)
                 .addValue("expectedVersion", expectedVersion);
@@ -625,6 +645,7 @@ class JdbcAppointmentRepository implements AppointmentRepository {
                 resultSet.getString("payment_approval_code"),
                 nullableInstant(resultSet, "payment_approved_at"),
                 resultSet.getString("payment_provider_label"),
+                nullableInstant(resultSet, "preview_payment_until"),
                 resultSet.getLong("version"));
     }
 

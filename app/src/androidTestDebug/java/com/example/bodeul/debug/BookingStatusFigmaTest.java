@@ -3,7 +3,9 @@ package com.example.bodeul.debug;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
@@ -128,8 +130,89 @@ public class BookingStatusFigmaTest {
             assertFalse(model(detail(status, "AWAITING_DEPOSIT", false)).isAwaitingDeposit());
         }
         for (BookingPaymentStatus payment : BookingPaymentStatus.values()) {
-            assertEquals(payment == BookingPaymentStatus.AWAITING_DEPOSIT,
+            assertEquals(payment == BookingPaymentStatus.AWAITING_DEPOSIT || payment == BookingPaymentStatus.PREVIEW_DEPOSIT_DUE,
                     model(detail(AppointmentStatus.REQUESTED, payment.name(), false)).isAwaitingDeposit());
+        }
+    }
+
+    @Test public void previewDepositUsesShownVersionAndRefreshesOnlyAfterConfirmation() {
+        fixture.preview = true;
+        fixture.detail = detail(AppointmentStatus.REQUESTED, "PREVIEW_DEPOSIT_DUE", false);
+        fixture.detail.getAppointmentRequest().setPreviewPayment("2028-02-28T02:30:00.123456Z", 7);
+        try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
+            scenario.recreate();
+            scenario.onActivity(a -> {
+                assertEquals("입금대기", text(a, R.id.textBookingStatusHeroBadge));
+                assertEquals("입금 정보", text(a, R.id.textBookingStatusPaymentTitle));
+                assertContains(a.findViewById(R.id.bookingStatusPaymentContainer), "40,000원");
+                assertContains(a.findViewById(R.id.bookingStatusPaymentContainer), "28.02.28 (월) 11:30");
+                assertVisible(a, R.id.buttonBookingStatusBankTransferPayment, false);
+                assertVisible(a, R.id.buttonBookingStatusEdit, false);
+                assertVisible(a, R.id.buttonBookingStatusSecondary, true);
+                assertTextFits(a.findViewById(R.id.bookingStatusRoot));
+            });
+            capture("preview-deposit");
+            onView(withId(R.id.buttonBookingStatusPreviewDeposit)).perform(scrollTo(), click());
+            capture("preview-deposit-confirm");
+            onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click());
+            assertEquals(0, fixture.deposits);
+            onView(withId(R.id.buttonBookingStatusPreviewDeposit)).perform(scrollTo(), click());
+            onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+            assertEquals(1, fixture.deposits);
+            scenario.recreate();
+            scenario.onActivity(a -> {
+                assertVisible(a, R.id.buttonBookingStatusPreviewDeposit, false);
+                assertVisible(a, R.id.buttonBookingStatusBankTransferPayment, false);
+                assertContains(a.findViewById(R.id.bookingStatusPaymentContainer), "모의 입금 확인 완료");
+                assertTextFits(a.findViewById(R.id.bookingStatusRoot));
+            });
+        }
+    }
+
+    @Test public void malformedDeadlineBlocksConfirmationAndExpiryClosesTheOpenDialog() {
+        fixture.preview = true;
+        fixture.detail = detail(AppointmentStatus.REQUESTED, "PREVIEW_DEPOSIT_DUE", false);
+        fixture.detail.getAppointmentRequest().setPreviewPayment("invalid", 7);
+        try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
+            scenario.onActivity(a -> {
+                assertVisible(a, R.id.buttonBookingStatusPreviewDeposit, false);
+                assertContains(a.findViewById(R.id.bookingStatusPaymentContainer), "기한을 다시 확인");
+                fixture.detail = detail(AppointmentStatus.REQUESTED, "PREVIEW_DEPOSIT_DUE", false);
+                fixture.detail.getAppointmentRequest().setPreviewPayment("2028-02-28T02:30:00Z", 7);
+                fixture.latest().onSuccess(fixture.detail);
+            });
+            onView(withId(R.id.buttonBookingStatusPreviewDeposit)).perform(scrollTo(), click());
+            scenario.onActivity(a -> fixture.latest().onSuccess(fixture.detail));
+            onView(withId(android.R.id.button1)).inRoot(isDialog()).check(matches(isDisplayed()));
+            scenario.onActivity(a -> {
+                fixture.detail = detail(AppointmentStatus.CANCELED, "PREVIEW_EXPIRED", false);
+                fixture.latest().onSuccess(fixture.detail);
+            });
+            onView(withId(R.id.textBookingStatusHeroBadge)).perform(scrollTo()).check(matches(isDisplayed()));
+            scenario.onActivity(a -> {
+                assertVisible(a, R.id.buttonBookingStatusPreviewDeposit, false);
+                assertContains(a.findViewById(R.id.bookingStatusPaymentContainer), "기한 만료");
+            });
+            assertEquals(0, fixture.deposits);
+        }
+    }
+
+    @Test public void ordinaryBuildAndGuardianCannotConfirmPreviewDeposit() {
+        fixture.detail = detail(AppointmentStatus.REQUESTED, "PREVIEW_DEPOSIT_DUE", false);
+        try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
+            scenario.onActivity(a -> {
+                assertVisible(a, R.id.buttonBookingStatusPreviewDeposit, false);
+                assertVisible(a, R.id.textBookingStatusDepositReadOnly, true);
+                assertVisible(a, R.id.buttonBookingStatusBankTransferPayment, false);
+            });
+            fixture.user = user(UserRole.GUARDIAN);
+            fixture.preview = true;
+            scenario.recreate();
+            scenario.onActivity(a -> {
+                assertVisible(a, R.id.buttonBookingStatusPreviewDeposit, false);
+                assertVisible(a, R.id.bookingStatusPreviewAccount, false);
+                assertVisible(a, R.id.buttonBookingStatusBankTransferPayment, false);
+            });
         }
     }
 
@@ -637,7 +720,8 @@ public class BookingStatusFigmaTest {
     private static final class Fixture {
         User user = user(UserRole.PATIENT);
         AppointmentRequestDetail detail = detail(AppointmentStatus.REQUESTED, "PENDING", false);
-        boolean failAuth, failDetail, delayFollowUp;
+        boolean failAuth, failDetail, delayFollowUp, preview;
+        int deposits;
         int cancelCalls, unsubscribeCalls, starCalls;
         boolean failFollowUp, failSave, delaySave;
         AppointmentFollowUpRecord record = AppointmentFollowUpRecord.empty("synthetic-request");
@@ -657,6 +741,15 @@ public class BookingStatusFigmaTest {
                 (proxy, method, args) -> {
                     switch (method.getName()) {
                         case "isFirebaseBacked": return false;
+                        case "isMatchPaymentPreviewEnabled": return preview;
+                        case "confirmPreviewDeposit": {
+                            assertEquals(UserRole.PATIENT, ((User) args[0]).getRole());
+                            assertEquals(7, ((AppointmentRequest) args[1]).getPreviewPaymentVersion());
+                            deposits++;
+                            detail = detail(AppointmentStatus.MATCHED, "PREVIEW_DEPOSIT_SIMULATED", false);
+                            ((RepositoryCallback<Void>) args[2]).onSuccess(null);
+                            return null;
+                        }
                         case "observeAppointmentRequestDetail": {
                             assertEquals("synthetic-request", args[1]);
                             RepositoryCallback<AppointmentRequestDetail> callback = (RepositoryCallback<AppointmentRequestDetail>) args[2];

@@ -18,6 +18,10 @@ public final class BookingPaymentApprovalCoordinator {
     }
 
     public BookingPaymentApprovalScreenModel createScreenModel(BookingPaymentCheckoutSnapshot snapshot) {
+        return createScreenModel(snapshot, false);
+    }
+
+    BookingPaymentApprovalScreenModel createScreenModel(BookingPaymentCheckoutSnapshot snapshot, boolean preview) {
         BookingPaymentConfirmationMode confirmationMode = BookingPaymentConfirmationMode.fromPaymentMethod(
                 snapshot.getPaymentMethod()
         );
@@ -63,6 +67,15 @@ public final class BookingPaymentApprovalCoordinator {
                         providerLabel
                 );
                 break;
+        }
+        if (preview && snapshot.getPaymentMethod().supportsMatchPaymentPreview()) {
+            boolean card = snapshot.getPaymentMethod() == BookingPaymentMethod.CARD;
+            badge = context.getString(R.string.match_payment_badge);
+            title = context.getString(card ? R.string.match_payment_card_title : R.string.match_payment_transfer_title);
+            body = context.getString(card ? R.string.match_payment_card_body : R.string.match_payment_transfer_body,
+                    formatter.formatPrice(snapshot.getFinalPrice()));
+            approvalButtonText = context.getString(R.string.match_payment_submit);
+            consentText = context.getString(R.string.match_payment_consent);
         }
         return new BookingPaymentApprovalScreenModel(
                 badge,

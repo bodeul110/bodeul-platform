@@ -4,6 +4,8 @@ import android.content.Context;
 import android.text.TextUtils;
 
 import com.example.bodeul.R;
+import com.example.bodeul.domain.model.BookingPaymentMethod;
+import com.example.bodeul.domain.model.BookingPaymentStatus;
 
 import java.util.Locale;
 
@@ -43,6 +45,17 @@ public final class BookingCompletionCoordinator {
         );
 
         BookingPresentationFormatter formatter = new BookingPresentationFormatter(context);
+        String amount = formatter.formatPrice(snapshot.getFinalPrice());
+        BookingPaymentMethod method = BookingPaymentMethod.fromValue(snapshot.getPaymentMethodCode());
+        boolean awaitingMatch = !isUpdated && method.supportsMatchPaymentPreview()
+                && BookingPaymentStatus.fromValue(snapshot.getPaymentStatusCode()) == BookingPaymentStatus.PREVIEW_MATCHING;
+        String body = awaitingMatch
+                ? context.getString(method == BookingPaymentMethod.CARD
+                        ? R.string.match_payment_card_complete : R.string.match_payment_transfer_complete, amount)
+                : context.getString(isUpdated ? R.string.booking_completion_body_updated : R.string.final_booking_completion_body);
+        String visit = awaitingMatch ? BookingCompletionDateTime.compact(snapshot.getHospitalAppointmentAt()) : "";
+        String meeting = BookingCompletionDateTime.compact(snapshot.getAppointmentAt());
+        boolean paired = !visit.isEmpty() && !meeting.isEmpty();
         return new BookingCompletionScreenModel(
                 context.getString(isUpdated
                         ? R.string.booking_completion_screen_title_updated
@@ -50,19 +63,18 @@ public final class BookingCompletionCoordinator {
                 context.getString(isUpdated
                         ? R.string.final_booking_completion_updated_title
                         : R.string.final_booking_completion_title),
-                context.getString(isUpdated
-                        ? R.string.booking_completion_body_updated
-                        : R.string.final_booking_completion_body),
+                body,
                 hospital,
                 department,
-                date,
-                BookingCompletionDateTime.schedule(context, dateTime.getTime(), snapshot.getHospitalAppointmentAt()),
+                paired ? context.getString(R.string.match_payment_meeting, meeting) : date,
+                paired ? "" : BookingCompletionDateTime.schedule(context, dateTime.getTime(), snapshot.getHospitalAppointmentAt()),
                 note,
                 valueOrFallback(snapshot.getMeetingPlace(), R.string.final_booking_completion_meeting_pending),
                 context.getString(R.string.final_booking_completion_payment_summary,
                         formatter.toPaymentMethodLabel(snapshot.getPaymentMethodCode()),
                         formatter.toPaymentStatusLabel(snapshot.getPaymentStatusCode())),
-                formatter.formatPrice(snapshot.getFinalPrice())
+                amount,
+                paired ? context.getString(R.string.match_payment_hospital_time, visit) : ""
         );
     }
 

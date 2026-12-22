@@ -33,11 +33,17 @@
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:layout_marginHorizontal="15dp" android:layout_marginTop="30dp" android:padding="15dp"
                     android:gravity="center_vertical" android:background="@drawable/bg_final_booking_hospital_summary">
+                    <ImageView android:id="@+id/imageBookingCompletionHospital"
+                        android:layout_width="60dp" android:layout_height="60dp" android:layout_marginEnd="15dp"
+                        android:padding="18dp" android:src="@drawable/ic_figma_hospital_search_section"
+                        android:background="@drawable/bg_final_hospital_thumbnail" app:tint="@color/final_text_accent_accessible"
+                        android:importantForAccessibility="no" android:visibility="gone" />
                     <TextView android:id="@+id/textBookingCompletionHospital" style="@style/FinalBookingLabel"
                         android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" />
                     <TextView android:id="@+id/buttonBookingCompletionMap" style="@style/BodeulFinalLink"
                         android:layout_width="wrap_content" android:layout_height="wrap_content"
                         android:layout_marginStart="10dp" android:paddingHorizontal="10dp"
+                        android:background="@drawable/bg_final_booking_status_map"
                         android:text="@string/final_booking_completion_map" android:textColor="@color/final_text_secondary" />
                 </LinearLayout>
                 <View android:layout_width="match_parent" android:layout_height="5dp"
@@ -60,11 +66,15 @@
                         <TextView style="@style/FinalBookingReviewLabel" android:layout_width="70dp" android:layout_height="wrap_content" android:text="@string/final_booking_completion_department" />
                         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="20dp" android:orientation="vertical">
                             <TextView android:id="@+id/textBookingCompletionDepartment" style="@style/FinalBookingReviewBody" android:layout_width="match_parent" android:layout_height="wrap_content" />
+                            <TextView android:id="@+id/textBookingCompletionHospitalTime" style="@style/FinalBookingCaption"
+                                android:layout_width="match_parent" android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp" android:textColor="@color/final_text_accent_accessible"
+                                android:visibility="gone" />
 
                         </LinearLayout>
                     </LinearLayout>
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="15dp">
-                        <TextView style="@style/FinalBookingReviewLabel" android:layout_width="70dp" android:layout_height="wrap_content" android:text="@string/booking_completion_date_time_label" />
+                        <TextView android:id="@+id/textBookingCompletionDateLabel" style="@style/FinalBookingReviewLabel" android:layout_width="70dp" android:layout_height="wrap_content" android:text="@string/booking_completion_date_time_label" />
                         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="20dp" android:orientation="vertical">
                             <TextView android:id="@+id/textBookingCompletionDate" style="@style/FinalBookingReviewBody" android:layout_width="match_parent" android:layout_height="wrap_content" />
                             <TextView android:id="@+id/textBookingCompletionTime" style="@style/FinalBookingReviewBody" android:layout_width="match_parent" android:layout_height="wrap_content" />
@@ -85,15 +95,18 @@
                         </LinearLayout>
                     </LinearLayout>
                 </LinearLayout>
-                <TextView android:id="@+id/textBookingCompletionPaymentTitle" style="@style/FinalBookingLabel" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="30dp" android:layout_marginTop="20dp" android:text="@string/final_booking_completion_payment_label" />
-                <TextView android:id="@+id/textBookingCompletionPayment" style="@style/FinalBookingReviewBody"
-                    android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="30dp" android:layout_marginTop="8dp" />
-                <TextView android:id="@+id/textBookingCompletionAmount" style="@style/FinalBookingReviewBody"
-                    android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="30dp" android:layout_marginTop="4dp" />
-                <TextView style="@style/FinalBookingCaption" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="30dp" android:layout_marginTop="8dp" android:layout_marginBottom="20dp"
-                    android:text="@string/final_booking_completion_payment_notice" android:textColor="@color/final_text_secondary" />
+                <LinearLayout android:id="@+id/bookingCompletionPaymentInfo" android:orientation="vertical"
+                    android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <TextView android:id="@+id/textBookingCompletionPaymentTitle" style="@style/FinalBookingLabel" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="30dp" android:layout_marginTop="20dp" android:text="@string/final_booking_completion_payment_label" />
+                    <TextView android:id="@+id/textBookingCompletionPayment" style="@style/FinalBookingReviewBody"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="30dp" android:layout_marginTop="8dp" />
+                    <TextView android:id="@+id/textBookingCompletionAmount" style="@style/FinalBookingReviewBody"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="30dp" android:layout_marginTop="4dp" />
+                    <TextView style="@style/FinalBookingCaption" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="30dp" android:layout_marginTop="8dp" android:layout_marginBottom="20dp"
+                        android:text="@string/final_booking_completion_payment_notice" android:textColor="@color/final_text_secondary" />
+                </LinearLayout>
             </LinearLayout>
         </ScrollView>
         <FrameLayout android:id="@+id/bookingCompletionBottomAction"

@@ -120,6 +120,16 @@ public final class BookingPresentationFormatter {
 
     public String toPaymentStatusLabel(String code) {
         switch (BookingPaymentStatus.fromValue(code)) {
+            case PREVIEW_MATCHING:
+                return context.getString(R.string.match_payment_waiting);
+            case PREVIEW_DEPOSIT_DUE:
+                return context.getString(R.string.match_payment_deposit_due);
+            case PREVIEW_CARD_SIMULATED:
+                return context.getString(R.string.match_payment_card_done);
+            case PREVIEW_DEPOSIT_SIMULATED:
+                return context.getString(R.string.match_payment_transfer_done);
+            case PREVIEW_EXPIRED:
+                return context.getString(R.string.match_payment_expired);
             case AWAITING_DEPOSIT:
                 return context.getString(R.string.booking_payment_status_awaiting_deposit);
             case DEPOSIT_CONFIRMED:
@@ -285,6 +295,7 @@ public final class BookingPresentationFormatter {
         if (paymentMethod == BookingPaymentMethod.UNKNOWN || paymentStatus == BookingPaymentStatus.UNKNOWN) {
             return context.getString(R.string.booking_follow_up_settlement_note_unknown);
         }
+        if (paymentStatus.isPreview()) return context.getString(R.string.match_payment_settlement);
         switch (paymentStatus) {
             case REVIEW_REQUIRED:
                 return context.getString(R.string.booking_follow_up_settlement_note_review_required);

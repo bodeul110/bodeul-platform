@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.bodeul.core.auth.AppUserRepository.AppUser;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.CacheControl;
@@ -40,9 +41,11 @@ class ManagerMatchController {
             throw AppointmentException.invalidRequest("목록에서 확인한 예약 버전만 보내 주세요.");
         }
         UUID session = service.claim(user, appointmentId, body.get("version").longValue());
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Claim(appointmentId, session));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(new Claim(appointmentId, session, session == null));
     }
 
     record Offers(List<ManagerMatchService.Offer> offers) {}
-    record Claim(UUID appointmentId, UUID sessionId) {}
+    record Claim(UUID appointmentId, UUID sessionId,
+            @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean depositPending) {}
 }

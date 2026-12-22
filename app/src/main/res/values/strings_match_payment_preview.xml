@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="match_payment_unavailable">이 서버에서는 매칭 후 모의 결제를 사용할 수 없습니다. 예약은 접수되지 않았어요.</string>
+    <string name="match_payment_badge">개발용 모의 결제</string>
+    <string name="match_payment_card_title">매칭 후 카드 결제</string>
+    <string name="match_payment_transfer_title">매칭 후 무통장입금</string>
+    <string name="match_payment_card_body">매칭되면 %1$s이 자동으로 모의 결제돼요.\n실제 청구는 없어요.</string>
+    <string name="match_payment_transfer_body">매칭 후 예약 상세에서 %1$s의 모의 입금을 확인해 주세요.\n실제 송금은 하지 마세요.</string>
+    <string name="match_payment_consent">실제 과금이 없는 개발용 예약임을 확인했어요.</string>
+    <string name="match_payment_submit">동행 신청하기</string>
+    <string name="match_payment_card_complete">매칭까지 최대 2일 걸려요.\n매칭되면 카드로 %1$s이 모의 결제돼요.\n실제 청구는 없어요.</string>
+    <string name="match_payment_transfer_complete">매칭까지 최대 2일 걸려요.\n매칭 후 %1$s 모의 입금을 확인해 주세요.\n실제 송금은 하지 마세요.</string>
+    <string name="match_payment_edit_method_locked">매칭 대기 중에는 결제 수단을 변경할 수 없어요.</string>
+    <string name="match_payment_waiting">매칭 대기 · 모의 결제 전</string>
+    <string name="match_payment_waiting_until">매칭 기한</string>
+    <string name="match_payment_deposit_due">모의 입금 대기</string>
+    <string name="match_payment_card_done">카드 모의 결제 완료</string>
+    <string name="match_payment_transfer_done">모의 입금 확인 완료</string>
+    <string name="match_payment_expired">기한 만료 · 매칭 취소</string>
+    <string name="match_payment_canceled">예약 취소 · 실제 결제 없음</string>
+    <string name="match_payment_settlement">개발용 예약으로 실제 결제·환불·정산은 없습니다.</string>
+    <string name="match_payment_deposit_title">입금 정보</string>
+    <string name="match_payment_deposit_guide">매칭 후 최대 3시간 안에 모의 입금을 확인해 주세요.\n기한이 지나면 매칭이 취소돼요.</string>
+    <string name="match_payment_deposit_account">입금 계좌</string>
+    <string name="match_payment_deposit_safe">모의 계좌 · 실제 송금 불가</string>
+    <string name="match_payment_deposit_amount">입금금액</string>
+    <string name="match_payment_deposit_until">입금기한</string>
+    <string name="match_payment_deposit_unknown">기한을 다시 확인해 주세요.</string>
+    <string name="match_payment_deposit_button">모의 입금 확인</string>
+    <string name="match_payment_deposit_prompt">%1$s 모의 입금을 확인할까요?</string>
+    <string name="match_payment_deposit_note">확인하면 매니저 배정이 완료됩니다. 실제 송금이나 출금은 없어요.</string>
+    <string name="match_payment_deposit_back">돌아가기</string>
+    <string name="match_payment_deposit_success">모의 입금이 확인되어 매니저 배정이 완료됐어요.</string>
+    <string name="match_payment_deposit_changed">예약 상태가 바뀌어 모의 입금 확인을 닫았어요.</string>
+    <string name="match_payment_deposit_failure">모의 입금을 확인하지 못했습니다. 최신 예약 상태를 확인해 주세요.</string>
+    <string name="match_payment_deposit_readonly">개발용 앱에서만 모의 입금을 확인할 수 있어요.</string>
+    <string name="match_deposit_pending">입금 대기</string>
+    <string name="match_deposit_pending_message">모의 입금을 기다리고 있어요. 입금 확인 후 내 동행에서 환자 정보를 확인할 수 있어요.</string>
+    <string name="match_payment_hospital_time">%1$s 예약됨</string>
+    <string name="match_payment_meeting">%1$s 만남</string>
+    <string name="match_payment_meeting_label">만남 일시</string>
+</resources>

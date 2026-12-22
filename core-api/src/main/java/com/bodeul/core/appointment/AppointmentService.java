@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.bodeul.core.auth.AppUserRepository;
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 public interface AppointmentService {
 
@@ -59,7 +60,13 @@ public interface AppointmentService {
             UUID clientRequestId,
             AppointmentDraft draft,
             String pricePolicyVersion,
-            Integer expectedFinalPrice) {
+            Integer expectedFinalPrice,
+            boolean previewPayment) {
+
+        public CreateAppointmentCommand(UUID clientRequestId, AppointmentDraft draft,
+                String pricePolicyVersion, Integer expectedFinalPrice) {
+            this(clientRequestId, draft, pricePolicyVersion, expectedFinalPrice, false);
+        }
 
         public CreateAppointmentCommand(UUID clientRequestId, AppointmentDraft draft) {
             this(clientRequestId, draft, null, null);
@@ -127,6 +134,7 @@ public interface AppointmentService {
             String paymentApprovalCode,
             String paymentApprovedAt,
             String paymentProviderLabel,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String previewPaymentUntil,
             long version) {
     }
 

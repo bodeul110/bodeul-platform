@@ -126,6 +126,10 @@ class DefaultAppointmentService implements AppointmentService {
         }
 
         NormalizedDraft draft = AppointmentDraftNormalizer.normalize(command.draft());
+        if (command.previewPayment() && (!Set.of("CARD", "BANK_TRANSFER").contains(draft.paymentMethodCode())
+                || appUser.role() != AppUserRole.PATIENT || draft.hospitalAppointmentAt() == null)) {
+            throw AppointmentException.invalidRequest("환자 본인의 카드·무통장입금 예약만 모의 결제를 이용할 수 있습니다.");
+        }
         String createRequestFingerprint = AppointmentCreateFingerprint.from(
                 toCreateFingerprintRequest(
                         appUser,
@@ -136,7 +140,7 @@ class DefaultAppointmentService implements AppointmentService {
                 command.clientRequestId());
         if (existing.isPresent()) {
             requireIdempotentCreateFingerprintMatches(
-                    existing.get().id(),
+                    existing.get(), command.previewPayment(),
                     createRequestFingerprint);
             return toViewForReader(appUser, existing.get());
         }
@@ -155,7 +159,9 @@ class DefaultAppointmentService implements AppointmentService {
                 appUser.role(),
                 participants,
                 draft,
-                price);
+                price,
+                participants.patient(),
+                command.previewPayment());
 
         for (int attempt = 0; attempt < PUBLIC_CODE_MAX_ATTEMPTS; attempt++) {
             var inserted = appointmentRepository.insert(
@@ -170,7 +176,7 @@ class DefaultAppointmentService implements AppointmentService {
                     appUser.id(), command.clientRequestId());
             if (idempotentResult.isPresent()) {
                 requireIdempotentCreateFingerprintMatches(
-                        idempotentResult.get().id(),
+                        idempotentResult.get(), command.previewPayment(),
                         createRequestFingerprint);
                 return toViewForReader(appUser, idempotentResult.get());
             }
@@ -203,6 +209,11 @@ class DefaultAppointmentService implements AppointmentService {
 
         NormalizedDraft draft = AppointmentDraftNormalizer.normalize(command.draft());
         requireFutureAppointment(draft);
+        if (existing.previewPayment() && (!"PREVIEW_MATCHING".equals(existing.paymentStatusCode())
+                || !existing.paymentMethodCode().equals(draft.paymentMethodCode())
+                || existing.previewExpired(clock.instant()))) {
+            throw AppointmentException.stateConflict();
+        }
         if (existing.hospitalAppointmentAt() != null && draft.hospitalAppointmentAt() == null
                 && !existing.appointmentAt().equals(draft.appointmentAt())) {
             throw AppointmentException.invalidRequest("일정을 바꿀 때는 병원 예약 시간도 함께 확인해 주세요.");
@@ -234,7 +245,8 @@ class DefaultAppointmentService implements AppointmentService {
                 participants,
                 draft,
                 price,
-                requester);
+                requester,
+                existing.previewPayment());
 
         return appointmentRepository.update(appointmentId, command.version(), mutation)
                 .map(appointment -> toViewForReader(appUser, appointment))
@@ -531,10 +543,10 @@ class DefaultAppointmentService implements AppointmentService {
     }
 
     private void requireIdempotentCreateFingerprintMatches(
-            UUID appointmentId,
-            String createRequestFingerprint) {
+            AppointmentRecord existing, boolean previewPayment, String createRequestFingerprint) {
+        if (existing.previewPayment() != previewPayment) throw AppointmentException.idempotencyConflict();
         String storedFingerprint = appointmentRepository
-                .findCreateRequestFingerprint(appointmentId)
+                .findCreateRequestFingerprint(existing.id())
                 .orElseThrow(AppointmentException::idempotencyConflict);
         if (!storedFingerprint.equals(createRequestFingerprint)) {
             throw AppointmentException.idempotencyConflict();
@@ -552,28 +564,9 @@ class DefaultAppointmentService implements AppointmentService {
             AppUserRole requesterRole,
             ParticipantPair participants,
             NormalizedDraft draft,
-            Price price) {
-        ParticipantSnapshot requester = requesterRole == AppUserRole.PATIENT
-                ? participants.patient()
-                : participants.guardian();
-        return toMutation(
-                clientRequestId,
-                requesterUserId,
-                requesterRole,
-                participants,
-                draft,
-                price,
-                requester);
-    }
-
-    private AppointmentMutation toMutation(
-            UUID clientRequestId,
-            UUID requesterUserId,
-            AppUserRole requesterRole,
-            ParticipantPair participants,
-            NormalizedDraft draft,
             Price price,
-            ParticipantSnapshot requester) {
+            ParticipantSnapshot requester,
+            boolean previewPayment) {
         return new AppointmentMutation(
                 clientRequestId,
                 participants.patientUserId(),
@@ -604,7 +597,7 @@ class DefaultAppointmentService implements AppointmentService {
                 price.finalPrice(),
                 draft.paymentMethodCode(),
                 draft.couponCode(),
-                switch (draft.paymentMethodCode()) {
+                previewPayment ? "PREVIEW_MATCHING" : switch (draft.paymentMethodCode()) {
                     case "ON_SITE" -> "DEFERRED";
                     case "BANK_TRANSFER" -> "AWAITING_DEPOSIT";
                     default -> "PENDING";
@@ -624,6 +617,9 @@ class DefaultAppointmentService implements AppointmentService {
         AppUserProfile manager = guardianView || appointment.managerUserId() == null
                 ? null
                 : profileRepository.findById(appointment.managerUserId()).orElse(null);
+        boolean expired = appointment.previewExpired(clock.instant());
+        boolean showDeadline = appUser.role() == AppUserRole.PATIENT && !expired
+                && appointment.previewPaymentUntil() != null;
         return new AppointmentView(
                 appointment.id(),
                 guardianView ? "" : nullToEmpty(appointment.firestoreId()),
@@ -654,19 +650,20 @@ class DefaultAppointmentService implements AppointmentService {
                 redactCareDetails ? "" : appointment.mobilitySupportCode(),
                 guardianView ? "" : appointment.tripTypeCode(),
                 guardianView ? "" : appointment.managerGenderPreferenceCode(),
-                appointment.status(),
+                expired ? "CANCELED" : appointment.status(),
                 guardianView ? 0 : appointment.basePrice(),
                 guardianView ? 0 : appointment.optionSurchargePrice(),
                 guardianView ? 0 : appointment.couponDiscountPrice(),
                 guardianView ? 0 : appointment.finalPrice(),
                 guardianView ? "" : appointment.paymentMethodCode(),
                 guardianView ? "" : appointment.couponCode(),
-                guardianView ? "" : appointment.paymentStatusCode(),
+                guardianView ? "" : expired ? "PREVIEW_EXPIRED" : appointment.paymentStatusCode(),
                 guardianView ? "" : appointment.paymentApprovalCode(),
                 guardianView || appointment.paymentApprovedAt() == null
                         ? ""
                         : appointment.paymentApprovedAt().toString(),
                 guardianView ? "" : appointment.paymentProviderLabel(),
+                showDeadline ? appointment.previewPaymentUntil().toString() : null,
                 appointment.version());
     }
 

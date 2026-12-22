@@ -24,8 +24,10 @@ import com.bodeul.core.consent.GuardianBookingApprovalService.ApprovalView;
 import com.bodeul.core.consent.GuardianBookingException;
 import com.bodeul.core.consent.GuardianBookingPostgresConfiguration;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -38,12 +40,20 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.mock.env.MockEnvironment;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** localhost의 일회용 테스트 DB에서 운영 코드와 Core role의 트랜잭션 경계를 검증한다. */
 @Tag("postgres-booking-approval")
@@ -557,6 +567,281 @@ class GuardianBookingTransactionPostgresTests {
                 "ANY", "BANK_TRANSFER", coupon);
     }
 
+    @Nested
+    class PreviewPayment {
+        JdbcTemplate core;
+        JdbcTemplate admin = new JdbcTemplate(dataSource("bodeul_admin_runtime"));
+        ManagerMatchRepository repository;
+        ManagerMatchService matches;
+        PreviewPaymentService payments;
+        Instant start = Instant.now().plus(Duration.ofDays(3));
+        int amount;
+
+        @BeforeEach
+        void preparePreview() {
+            core = context.getBean(JdbcTemplate.class);
+            amount = command.expectedFinalPrice();
+            var preview = new MockEnvironment().withProperty(PreviewPaymentService.PROPERTY, "true")
+                    .withProperty("FIREBASE_PROJECT_ID", "bodeul-dev");
+            preview.setActiveProfiles("database", "preview");
+            repository = new ManagerMatchRepository(core, preview);
+            var approval = org.mockito.Mockito.mock(com.bodeul.core.auth.ManagerDocumentApproval.class);
+            org.mockito.Mockito.when(approval.approved(org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
+            matches = new ManagerMatchService(repository, context.getBean(FirebaseAccountStatus.class), approval, true);
+            payments = new PreviewPaymentService(appointments, repository, matches, context.getBean(AppUserRepository.class));
+        }
+
+        private AppointmentService.CreateAppointmentCommand request(String method) {
+            var draft = GuardianBookingTestFixtures.draft(start, start.plus(Duration.ofHours(1)), "검증 병원", method);
+            return new AppointmentService.CreateAppointmentCommand(UUID.randomUUID(), draft,
+                    command.pricePolicyVersion(), amount, true);
+        }
+
+        private GuardianBookingAssignmentFixture actors(UUID id) {
+            var fixture = new GuardianBookingAssignmentFixture(owner, core, admin, id);
+            fixture.createActors();
+            fixture.allowDirectMatching();
+            return fixture;
+        }
+
+        private void assertNoCharge(UUID id, int assignments) {
+            for (String table : new String[]{"appointment_bank_transfer_payments", "appointment_payment_events",
+                    "companion_sessions", "companion_session_assignment_audits"}) {
+                assertThat(owner.queryForObject("select count(*) from bodeul." + table
+                        + " where appointment_request_id = ?", Integer.class, id))
+                        .as(table).isEqualTo(table.startsWith("companion_") ? assignments : 0);
+            }
+            var view = appointments.getAppointment(PATIENT, id);
+            assertThat(view.paymentApprovalCode()).isEmpty();
+            assertThat(view.paymentApprovedAt()).isEmpty();
+            assertThat(view.paymentProviderLabel()).isEmpty();
+            assertThat(view.finalPrice()).isEqualTo(amount);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"CARD", "BANK_TRANSFER"})
+        void previewIsOptInAndSettlementIsIdempotent(String method) throws Exception {
+            var input = request(method);
+            var pending = payments.create(PATIENT, input);
+            UUID id = pending.id();
+            try (var fixture = actors(id)) {
+                assertThat(pending.paymentStatusCode()).isEqualTo("PREVIEW_MATCHING");
+                assertThat(Instant.parse(pending.previewPaymentUntil())).isBetween(
+                        Instant.now().plusSeconds(172740), Instant.now().plusSeconds(172801));
+                assertThat(payments.create(PATIENT, input)).isEqualTo(pending);
+                assertThatThrownBy(() -> appointments.createAppointment(PATIENT,
+                        new AppointmentService.CreateAppointmentCommand(input.clientRequestId(), input.draft(),
+                                input.pricePolicyVersion(), amount))).isInstanceOf(AppointmentException.class);
+                assertThat(fixture.offered(fixture.first)).isFalse();
+                GuardianBookingAssignmentFixture.assertState("P0002", () -> fixture.claim(fixture.first, 0));
+                GuardianBookingAssignmentFixture.assertState("42501", () -> admin.queryForObject(
+                        "select bodeul.claim_match_with_preview(?, ?, 0)", UUID.class, id, fixture.first));
+                GuardianBookingAssignmentFixture.assertState("42501", () -> core.update(
+                        "update bodeul.appointment_requests set payment_status_code = 'AUTHORIZED' where id = ?", id));
+                var manager = new AppUser(fixture.first, fixture.first.toString(), AppUserRole.MANAGER);
+                assertThat(matches.list(manager)).extracting(ManagerMatchService.Offer::id).contains(id);
+                assertNoCharge(id, 0);
+                UUID session = matches.claim(manager, id, 0);
+                assertThat(matches.claim(manager, id, 0)).isEqualTo(session);
+                assertThatThrownBy(() -> repository.claim(id, fixture.second, 0)).isInstanceOf(AppointmentException.class);
+                if (method.equals("BANK_TRANSFER")) {
+                    assertThat(session).isNull();
+                    var due = appointments.getAppointment(PATIENT, id);
+                    assertThat(due.paymentStatusCode()).isEqualTo("PREVIEW_DEPOSIT_DUE");
+                    assertThat(due.managerUserId()).isNull();
+                    assertThat(Instant.parse(due.previewPaymentUntil())).isBetween(
+                            Instant.now().plusSeconds(10740), Instant.now().plusSeconds(10801));
+                    assertThat(matches.list(manager)).extracting(ManagerMatchService.Offer::id).doesNotContain(id);
+                    assertThatThrownBy(() -> appointments.getAppointment(manager, id)).isInstanceOf(AppointmentException.class);
+                    assertThatThrownBy(() -> payments.confirm(GUARDIAN, id, 1, amount)).isInstanceOf(AppointmentException.class);
+                    var other = new AppUser(UUID.randomUUID(), "other", AppUserRole.PATIENT);
+                    assertThatThrownBy(() -> payments.confirm(other, id, 1, amount)).isInstanceOf(AppointmentException.class);
+                    assertThatThrownBy(() -> payments.confirm(PATIENT, id, 1, amount + 1)).isInstanceOf(AppointmentException.class);
+                    assertThatThrownBy(() -> payments.confirm(PATIENT, id, 0, amount)).isInstanceOf(AppointmentException.class);
+                    inactiveAccounts.add(manager.firebaseUid());
+                    assertThatThrownBy(() -> payments.confirm(PATIENT, id, 1, amount)).isInstanceOf(AppointmentException.class);
+                    inactiveAccounts.clear();
+                    assertNoCharge(id, 0);
+                    payments.confirm(PATIENT, id, 1, amount);
+                    payments.confirm(PATIENT, id, 1, amount);
+                } else {
+                    assertThat(session).isNotNull();
+                    assertThatThrownBy(() -> payments.confirm(PATIENT, id, 1, amount)).isInstanceOf(AppointmentException.class);
+                }
+                var result = appointments.getAppointment(PATIENT, id);
+                assertThat(result.paymentStatusCode()).isEqualTo(method.equals("CARD")
+                        ? "PREVIEW_CARD_SIMULATED" : "PREVIEW_DEPOSIT_SIMULATED");
+                assertThat(result.previewPaymentUntil()).isNull();
+                assertThat(result.status()).isEqualTo("MATCHED");
+                assertThat(result.managerUserId()).isEqualTo(manager.id());
+                assertThat(appointments.getAppointment(manager, id).patientName()).isEqualTo("테스트 환자");
+                assertThat(payments.create(PATIENT, input)).isEqualTo(result);
+                assertNoCharge(id, 1);
+                var rollback = java.nio.file.Files.readString(java.nio.file.Path.of(
+                        "db/rollback/V33__remove_preview_after_match_payment.sql"));
+                assertThatThrownBy(() -> owner.execute(rollback)).hasStackTraceContaining("모의 결제 예약");
+            }
+        }
+
+        @Test
+        void depositReceiptAndFreshDetailUseTheDatabaseVersionNotClientState() throws Exception {
+            // 인증 필터는 별도 API 테스트에서 검증한다. 여기서는 실제 컨트롤러와 DB 사이의 계약을 검증한다.
+            var mvc = MockMvcBuilders.standaloneSetup(new PreviewPaymentController(payments),
+                            new ManagerMatchController(matches), new AppointmentController(appointments))
+                    .defaultRequest(get("/").accept("application/json"))
+                    .alwaysExpect(content().contentTypeCompatibleWith("application/json"))
+                    .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
+            var input = request("BANK_TRANSFER");
+            var mapper = context.getBean(ObjectMapper.class);
+            ObjectNode body = mapper.valueToTree(input.draft());
+            body.put("clientRequestId", input.clientRequestId().toString())
+                    .put("pricePolicyVersion", input.pricePolicyVersion()).put("expectedFinalPrice", amount);
+            String path = "/api/appointments/match-payment-preview";
+            var previous = SecurityContextHolder.getContext();
+            var auth = SecurityContextHolder.createEmptyContext();
+            SecurityContextHolder.setContext(auth);
+            try {
+                auth.setAuthentication(new TestingAuthenticationToken(PATIENT, null));
+                var result = mvc.perform(post(path).contentType("application/json").content(body.toString()))
+                        .andExpect(status().isCreated()).andExpect(header().string("Cache-Control", "no-store"))
+                        .andExpect(jsonPath("$.paymentStatusCode").value("PREVIEW_MATCHING"))
+                        .andExpect(jsonPath("$.version").value(0)).andReturn();
+                var id = UUID.fromString(mapper.readTree(result.getResponse().getContentAsByteArray()).path("id").asText());
+                try (var fixture = actors(id)) {
+                    var manager = new AppUser(fixture.first, fixture.first.toString(), AppUserRole.MANAGER);
+                    auth.setAuthentication(new TestingAuthenticationToken(manager, null));
+                    mvc.perform(post("/api/appointments/manager-matches/{id}", id)
+                                    .contentType("application/json").content("{\"version\":0}"))
+                            .andExpect(status().isOk()).andExpect(jsonPath("$.appointmentId").value(id.toString()))
+                            .andExpect(jsonPath("$.sessionId").isEmpty()).andExpect(jsonPath("$.depositPending").value(true));
+                    assertNoCharge(id, 0);
+                    auth.setAuthentication(new TestingAuthenticationToken(PATIENT, null));
+                    var due = mvc.perform(get("/api/appointments/{id}", id)).andExpect(status().isOk())
+                            .andExpect(jsonPath("$.paymentStatusCode").value("PREVIEW_DEPOSIT_DUE"))
+                            .andExpect(jsonPath("$.managerUserId").isEmpty()).andExpect(jsonPath("$.version").value(1))
+                            .andExpect(jsonPath("$.previewPaymentUntil").isNotEmpty()).andReturn();
+                    var read = mapper.readTree(due.getResponse().getContentAsByteArray());
+                    var confirm = mapper.createObjectNode().put("version", read.get("version").longValue())
+                            .put("expectedFinalPrice", read.get("finalPrice").intValue());
+                    for (int attempt = 0; attempt < 2; attempt++) {
+                        mvc.perform(post(path + "/{id}/deposit", id).contentType("application/json").content(confirm.toString()))
+                                .andExpect(status().isOk()).andExpect(jsonPath("$.appointmentId").value(id.toString()));
+                    }
+                    mvc.perform(get("/api/appointments/{id}", id)).andExpect(status().isOk())
+                            .andExpect(jsonPath("$.status").value("MATCHED"))
+                            .andExpect(jsonPath("$.paymentStatusCode").value("PREVIEW_DEPOSIT_SIMULATED"))
+                            .andExpect(jsonPath("$.previewPaymentUntil").doesNotHaveJsonPath())
+                            .andExpect(jsonPath("$.managerUserId").value(fixture.first.toString()));
+                    assertNoCharge(id, 1);
+                }
+            } finally {
+                SecurityContextHolder.setContext(previous);
+            }
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"CARD", "BANK_TRANSFER"})
+        void editsKeepTheSelectedMethodAndInvalidateStaleOffers(String method) {
+            var pending = payments.create(PATIENT, request(method));
+            var id = pending.id();
+            try (var fixture = actors(id)) {
+                var changed = request(method.equals("CARD") ? "BANK_TRANSFER" : "CARD").draft();
+                assertThatThrownBy(() -> appointments.updateAppointment(PATIENT, id,
+                        new AppointmentService.UpdateAppointmentCommand(0, changed))).isInstanceOf(AppointmentException.class);
+                var edited = appointments.updateAppointment(PATIENT, id,
+                        new AppointmentService.UpdateAppointmentCommand(0, request(method).draft()));
+                assertThat(edited.paymentStatusCode()).isEqualTo("PREVIEW_MATCHING");
+                assertThat(edited.previewPaymentUntil()).isEqualTo(pending.previewPaymentUntil());
+                GuardianBookingAssignmentFixture.assertState("P0001", () -> fixture.assign(fixture.first));
+                assertThatThrownBy(() -> repository.claim(id, fixture.first, 0)).isInstanceOf(AppointmentException.class);
+                assertNoCharge(id, 0);
+                repository.claim(id, fixture.first, edited.version());
+                if (method.equals("BANK_TRANSFER")) {
+                    var due = appointments.getAppointment(PATIENT, id);
+                    assertThatThrownBy(() -> appointments.updateAppointment(PATIENT, id,
+                            new AppointmentService.UpdateAppointmentCommand(due.version(), request(method).draft())))
+                            .isInstanceOf(AppointmentException.class);
+                    payments.confirm(PATIENT, id, due.version(), amount);
+                }
+                assertNoCharge(id, 1);
+            }
+        }
+
+        @Test
+        void expiredCardOfferCannotBeClaimedOrMovedToASecondDeadline() {
+            var input = request("CARD");
+            var id = payments.create(PATIENT, input).id();
+            try (var fixture = actors(id)) {
+                new JdbcTemplate(dataSource("bodeul_migration")).update(
+                        "update bodeul.appointment_requests set preview_payment_until = now() where id = ?", id);
+                assertThat(repository.list(fixture.first)).extracting(ManagerMatchService.Offer::id).doesNotContain(id);
+                assertThatThrownBy(() -> repository.claim(id, fixture.first, 0)).isInstanceOf(AppointmentException.class);
+                assertThatThrownBy(() -> appointments.updateAppointment(PATIENT, id,
+                        new AppointmentService.UpdateAppointmentCommand(0, input.draft()))).isInstanceOf(AppointmentException.class);
+                var replay = payments.create(PATIENT, input);
+                assertThat(replay.status()).isEqualTo("CANCELED");
+                assertThat(replay.paymentStatusCode()).isEqualTo("PREVIEW_EXPIRED");
+                assertThat(replay.previewPaymentUntil()).isNull();
+                assertNoCharge(id, 0);
+            }
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = {true, false})
+        void cancelOrExpiryReleasesTheHeldSlotAndCannotBeConfirmed(boolean cancel) {
+            var id = payments.create(PATIENT, request("BANK_TRANSFER")).id();
+            var other = appointments.createAppointment(PATIENT, GuardianBookingTestFixtures.command(
+                    UUID.randomUUID(), start.plusSeconds(600))).id();
+            try (var fixture = actors(id);
+                 var overlapping = new GuardianBookingAssignmentFixture(owner, core, admin, other)) {
+                assertThat(repository.claim(id, fixture.first, 0)).isNull();
+                assertThat(overlapping.offered(fixture.first)).isFalse();
+                assertThat(overlapping.offered(fixture.second)).isTrue();
+                if (cancel) {
+                    appointments.cancelAppointment(PATIENT, id, 1);
+                } else {
+                    GuardianBookingAssignmentFixture.assertState("42501", () -> core.update(
+                            "update bodeul.appointment_requests set preview_payment_until = now() where id = ?", id));
+                    new JdbcTemplate(dataSource("bodeul_migration")).update(
+                            "update bodeul.appointment_requests set preview_payment_until = now() where id = ?", id);
+                    assertThat(appointments.getAppointment(PATIENT, id).paymentStatusCode()).isEqualTo("PREVIEW_EXPIRED");
+                }
+                assertThat(appointments.getAppointment(PATIENT, id).status()).isEqualTo("CANCELED");
+                assertThatThrownBy(() -> payments.confirm(PATIENT, id, 1, amount)).isInstanceOf(AppointmentException.class);
+                assertThat(overlapping.offered(fixture.first)).isTrue();
+                assertNoCharge(id, 0);
+            }
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"CARD", "BANK_TRANSFER"})
+        void concurrentManagersCannotBothClaim(String method) throws Exception {
+            var id = payments.create(PATIENT, request(method)).id();
+            var locked = new CountDownLatch(1);
+            var release = new CountDownLatch(1);
+            try (var fixture = actors(id); var executor = Executors.newFixedThreadPool(2)) {
+                var first = executor.submit(() -> transaction.execute(status -> {
+                    UUID session = repository.claim(id, fixture.first, 0);
+                    locked.countDown();
+                    await(release);
+                    return session;
+                }));
+                await(locked);
+                var other = executor.submit(() -> repository.claim(id, fixture.second, 0));
+                try {
+                    awaitBlockedWriter();
+                } finally {
+                    release.countDown();
+                }
+                first.get(15, TimeUnit.SECONDS);
+                assertThatThrownBy(() -> other.get(15, TimeUnit.SECONDS)).hasCauseInstanceOf(AppointmentException.class);
+                if (method.equals("BANK_TRANSFER")) payments.confirm(PATIENT, id, 1, amount);
+                assertThat(appointments.getAppointment(PATIENT, id).managerUserId()).isEqualTo(fixture.first);
+                assertNoCharge(id, 1);
+            }
+        }
+    }
+
     @Test
     void directMatchingRequiresEligibilityAndKeepsAuditAndPaymentBoundaries() throws Exception {
         command = new AppointmentService.CreateAppointmentCommand(command.clientRequestId(),
@@ -570,7 +855,7 @@ class GuardianBookingTransactionPostgresTests {
             assertThat(fixture.offered(fixture.first)).isFalse();
             fixture.allowDirectMatching();
             fixture.verifyDirectAccess(PATIENT.id());
-            var repository = new ManagerMatchRepository(core);
+            var repository = new ManagerMatchRepository(core, new MockEnvironment());
             var offer = repository.list(fixture.first).stream().filter(it -> it.id().equals(id)).findFirst().orElseThrow();
             assertThat(offer.hospitalName()).isEqualTo("검증 병원");
             assertThat(offer.hospitalAppointmentAt()).isNull();
@@ -637,7 +922,7 @@ class GuardianBookingTransactionPostgresTests {
              var next = new GuardianBookingAssignmentFixture(owner, core, admin, overlapping)) {
             first.createActors();
             first.allowDirectMatching();
-            var offer = new ManagerMatchRepository(core).list(first.first).stream()
+            var offer = new ManagerMatchRepository(core, new MockEnvironment()).list(first.first).stream()
                     .filter(row -> row.id().equals(id)).findFirst().orElseThrow();
             assertThat(offer.hospitalAppointmentAt()).isEqualTo(draft.hospitalAppointmentAt());
             first.claim(first.first, 0);
@@ -703,6 +988,8 @@ class GuardianBookingTransactionPostgresTests {
                 new JdbcTemplate(dataSource("bodeul_admin_runtime")), create(grant()).appointmentId())) {
             UUID session;
             String payment;
+            owner.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
+                    "db/rollback/V33__remove_preview_after_match_payment.sql")));
             owner.execute(rollback);
             try {
                 assertThat(owner.queryForObject("""
@@ -719,6 +1006,8 @@ class GuardianBookingTransactionPostgresTests {
                 payment = fixture.paymentHistory();
             } finally {
                 owner.execute(migration);
+                owner.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
+                        "src/main/resources/db/migration/V33__preview_after_match_payment.sql")));
             }
             fixture.assertOnlyAssignment(fixture.first, session, command.expectedFinalPrice());
             assertThat(fixture.paymentHistory()).isEqualTo(payment);

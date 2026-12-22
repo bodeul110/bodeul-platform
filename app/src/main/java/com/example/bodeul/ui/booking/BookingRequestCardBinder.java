@@ -174,7 +174,7 @@ public final class BookingRequestCardBinder {
 
     private boolean canEditRequest(AppointmentRequest request, UserRole currentUserRole) {
         return currentUserRole == UserRole.PATIENT
-                && request.getStatus() == AppointmentStatus.REQUESTED;
+                && request.getStatus() == AppointmentStatus.REQUESTED && !request.isPreviewDepositDue();
     }
 
     private boolean canCancelRequest(AppointmentRequest request, UserRole currentUserRole) {

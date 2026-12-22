@@ -48,6 +48,19 @@ public class CoreApiManagerMatchClientTest {
         assertThrows(JSONException.class, () -> read(offer().put("hospitalAppointmentAt", "2032-02-29 25:00")));
     }
 
+    @Test public void heldDepositNeverOpensTheConfirmedSession() throws Exception {
+        var valid = read(offer());
+        var receipt = new JSONObject().put("appointmentId", ID).put("sessionId", JSONObject.NULL)
+                .put("depositPending", true);
+        assertEquals(Result.DEPOSIT_PENDING, CoreApiManagerMatchClient.parseReceipt(valid, receipt));
+        assertThrows(JSONException.class, () -> CoreApiManagerMatchClient.parseReceipt(valid,
+                receipt.put("depositPending", "true")));
+        assertThrows(JSONException.class, () -> CoreApiManagerMatchClient.parseReceipt(valid,
+                receipt.put("depositPending", true).put("sessionId", UUID.randomUUID().toString())));
+        assertThrows(JSONException.class, () -> CoreApiManagerMatchClient.parseReceipt(valid,
+                receipt.put("sessionId", JSONObject.NULL).put("appointmentId", UUID.randomUUID().toString())));
+    }
+
     @Test public void onlyAcceptsAReceiptForThisOfferWithAValidSession() throws Exception {
         var valid = read(offer());
         var receipt = new JSONObject().put("appointmentId", ID).put("sessionId", UUID.randomUUID().toString());

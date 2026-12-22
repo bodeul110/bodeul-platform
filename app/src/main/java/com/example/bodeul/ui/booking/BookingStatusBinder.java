@@ -98,6 +98,12 @@ public final class BookingStatusBinder {
         text(R.id.textBookingStatusNote, model.getManagerNote());
         bindLines(root.findViewById(R.id.bookingStatusParticipantContainer), model.getParticipantLines());
         bindLines(root.findViewById(R.id.bookingStatusSummaryContainer), model.getSummaryLines());
+        ((TextView) root.findViewById(R.id.textBookingStatusPaymentTitle)).setText(model.isPreviewDeposit()
+                ? R.string.match_payment_deposit_title : R.string.final_booking_status_payment);
+        text(R.id.textBookingStatusDepositGuide, model.isPreviewDeposit()
+                ? context.getString(R.string.match_payment_deposit_guide) : "");
+        visible(R.id.textBookingStatusDepositGuide, model.isPreviewDeposit());
+        visible(R.id.bookingStatusPreviewAccount, model.isPreviewDeposit());
         bindLines(root.findViewById(R.id.bookingStatusPaymentContainer), model.getPaymentLines());
         LinearLayout information = root.findViewById(R.id.bookingStatusInformation);
         View payment = root.findViewById(R.id.bookingStatusPaymentSection);

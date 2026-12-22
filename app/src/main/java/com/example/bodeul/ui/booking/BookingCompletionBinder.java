@@ -22,6 +22,14 @@ public final class BookingCompletionBinder {
         text(R.id.textBookingCompletionBody, model.getBody());
         text(R.id.textBookingCompletionHospital, model.getHospital());
         text(R.id.textBookingCompletionDepartment, model.getDepartment());
+        boolean paired = !model.getMatchedPaymentHospitalTime().isEmpty();
+        boolean thumbnail = paired && root.getResources().getConfiguration().fontScale < 1.5f;
+        root.findViewById(R.id.imageBookingCompletionHospital).setVisibility(thumbnail ? View.VISIBLE : View.GONE);
+        text(R.id.textBookingCompletionHospitalTime, model.getMatchedPaymentHospitalTime());
+        root.findViewById(R.id.textBookingCompletionHospitalTime).setVisibility(paired ? View.VISIBLE : View.GONE);
+        root.findViewById(R.id.bookingCompletionPaymentInfo).setVisibility(paired ? View.GONE : View.VISIBLE);
+        ((TextView) root.findViewById(R.id.textBookingCompletionDateLabel)).setText(
+                paired ? R.string.match_payment_meeting_label : R.string.booking_completion_date_time_label);
         text(R.id.textBookingCompletionDate, model.getDate());
         text(R.id.textBookingCompletionTime, model.getTime());
         root.findViewById(R.id.textBookingCompletionTime).setVisibility(

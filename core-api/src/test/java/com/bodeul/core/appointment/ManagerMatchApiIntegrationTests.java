@@ -66,6 +66,15 @@ class ManagerMatchApiIntegrationTests {
     }
 
     @Test
+    void pendingDepositDoesNotReturnASession() throws Exception {
+        when(matches.claim(BOOKING, MANAGER, 4)).thenReturn(null);
+        mvc.perform(claim("{\"version\":4}")).andExpect(status().isOk())
+                .andExpect(content().json("""
+                        {"appointmentId":"%s","sessionId":null,"depositPending":true}
+                        """.formatted(BOOKING), JsonCompareMode.STRICT));
+    }
+
+    @Test
     void evenInObserveModeBothOperationsRequireAUserAndAppCheck() throws Exception {
         mvc.perform(get(PATH)).andExpect(status().isUnauthorized());
         mvc.perform(get(PATH).header("Authorization", "Bearer valid"))

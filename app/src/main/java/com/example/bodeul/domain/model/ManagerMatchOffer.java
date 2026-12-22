@@ -4,7 +4,7 @@ import java.util.UUID;
 
 /** 배정 전 목록과 상세에서 함께 쓰는 공개 일정. 환자나 요청자 정보는 담지 않는다. */
 public final class ManagerMatchOffer {
-    public enum Result { CONFIRMED, TAKEN, CHANGED, UNAVAILABLE, FORBIDDEN }
+    public enum Result { CONFIRMED, DEPOSIT_PENDING, TAKEN, CHANGED, UNAVAILABLE, FORBIDDEN }
 
     private final UUID id;
     private final long version;

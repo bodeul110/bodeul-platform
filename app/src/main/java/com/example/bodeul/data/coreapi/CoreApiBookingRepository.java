@@ -7,6 +7,7 @@ import android.text.TextUtils;
 
 import androidx.annotation.Nullable;
 
+import com.example.bodeul.BuildConfig;
 import com.example.bodeul.data.BookingRepository;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.firebase.FirebaseBookingRepository;
@@ -205,7 +206,25 @@ public final class CoreApiBookingRepository implements BookingRepository {
             BookingRequestDraft bookingRequestDraft,
             RepositoryCallback<AppointmentRequest> callback
     ) {
-        appointmentClient.createAppointment(bookingRequestDraft, callback);
+        if (currentUser == null || currentUser.getRole() != UserRole.PATIENT) {
+            callback.onError("환자 본인으로 로그인해 주세요.");
+            return;
+        }
+        appointmentClient.createAppointment(currentUser.getId(), bookingRequestDraft, isMatchPaymentPreviewEnabled(), callback);
+    }
+
+    @Override
+    public boolean isMatchPaymentPreviewEnabled() {
+        return BuildConfig.DEBUG && BuildConfig.MATCH_PAYMENT_PREVIEW;
+    }
+
+    @Override
+    public void confirmPreviewDeposit(User currentUser, AppointmentRequest request, RepositoryCallback<Void> callback) {
+        if (!isMatchPaymentPreviewEnabled() || currentUser == null || currentUser.getRole() != UserRole.PATIENT) {
+            callback.onError("이 계정에서는 모의 입금을 확인할 수 없습니다.");
+            return;
+        }
+        appointmentClient.confirmPreviewDeposit(currentUser.getId(), request, callback);
     }
 
     @Override
