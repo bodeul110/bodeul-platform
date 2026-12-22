@@ -64,7 +64,11 @@ JDK 21, Android API 34 에뮬레이터와 합성 저장소로 검증했다. 개�
 
 로컬 증적은 `.tmp/status-validation/`의 `build-final.log`, `lint-final.log`, `booking-regression.log`, `standard-final.log`, `compact-final.log`, `wide-final.log`다. 각 `*-final/` 폴더에 9개씩 총 27개 PNG를 보관한다. 합성 미리보기 Activity는 `debug` 전용이며 외부로 노출하지 않는다. 로그·캡처·APK는 Git에 포함하지 않는다.
 
-## 남은 범위
+## 후속 반영
+
+[매니저 전달사항](booking-manager-instructions.md)에서 환자는 예약의 건강 상태·복약·주의사항을 함께 읽고 배정 전에 수정할 수 있다. 예약 본문의 긴 주의사항 펼침과 달리, 수정창은 화면을 떠날 때 복원하지 않는다. 보호자 응답에는 이들 항목이 포함되지 않으므로 수정창 진입점도 표시하지 않는다.
+
+## 당시 남은 범위
 
 이번 변경은 예약 상세 UI 범위다. 이 문서는 로컬 구현·검증 기록이며, 개발 브랜치의 실제 반영 여부는 해당 PR의 병합 상태를 따른다. 배포는 별도 단계다. 동행 진행·리포트·채팅·프로필 화면 전체의 완성본 적용은 [전체 계획](figma-final-app-gap-plan-2026-11-07.md)의 후속 범위다.
 

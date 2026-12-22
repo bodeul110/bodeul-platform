@@ -735,6 +735,38 @@ class DefaultAppointmentServiceTests {
     }
 
     @Test
+    void instructionsRejectNonOwnersLateWritesAndInvalidFields() {
+        appointmentRepository.current = Optional.of(existingAppointment("REQUESTED", 4));
+        var command = new AppointmentService.UpdateInstructionsCommand(4, "요약", "", "");
+        for (AppUserRole role : new AppUserRole[]{AppUserRole.PATIENT, AppUserRole.GUARDIAN, AppUserRole.MANAGER}) {
+            var other = new AppUserRepository.AppUser(GUARDIAN_ID, "not-patient", role);
+            assertThatThrownBy(() -> service.updateInstructions(other, APPOINTMENT_ID, command))
+                    .isInstanceOf(AppointmentException.class);
+        }
+        for (var invalid : java.util.List.of(
+                new AppointmentService.UpdateInstructionsCommand(4, "  ", "", ""),
+                new AppointmentService.UpdateInstructionsCommand(4, "요약", null, ""),
+                new AppointmentService.UpdateInstructionsCommand(4, "요약", "약".repeat(2001), ""),
+                new AppointmentService.UpdateInstructionsCommand(4, "요약", "", "긴".repeat(2001)))) {
+            assertThatThrownBy(() -> service.updateInstructions(patient(), APPOINTMENT_ID, invalid))
+                    .isInstanceOfSatisfying(AppointmentException.class,
+                            e -> assertThat(e.error()).isEqualTo("invalid_appointment_request"));
+        }
+        for (String state : new String[]{"MATCHED", "IN_PROGRESS", "COMPLETED", "CANCELED"}) {
+            appointmentRepository.current = Optional.of(existingAppointment(state, 4));
+            assertThatThrownBy(() -> service.updateInstructions(patient(), APPOINTMENT_ID, command))
+                    .isInstanceOfSatisfying(AppointmentException.class,
+                            e -> assertThat(e.error()).isEqualTo("appointment_state_conflict"));
+        }
+        assertThat(appointmentRepository.attemptedInstructions).isNull();
+        appointmentRepository.current = Optional.of(existingAppointment("REQUESTED", 4));
+        assertThatThrownBy(() -> service.updateInstructions(patient(), APPOINTMENT_ID, command))
+                .isInstanceOfSatisfying(AppointmentException.class,
+                        e -> assertThat(e.error()).isEqualTo("appointment_version_conflict"));
+        assertThat(appointmentRepository.attemptedInstructions).isEqualTo(command);
+    }
+
+    @Test
     void matchedAppointmentCancellationAlsoCancelsTheActiveSession() {
         appointmentRepository.current = Optional.of(existingAppointment("MATCHED", 1));
 
@@ -1309,6 +1341,16 @@ class DefaultAppointmentServiceTests {
             byClientRequest.replaceAll((key, appointment) ->
                     appointment.id().equals(updated.id()) ? updated : appointment);
             return current;
+        }
+
+        private AppointmentService.UpdateInstructionsCommand attemptedInstructions;
+
+        @Override
+        public Optional<AppointmentRecord> updateInstructions(UUID id, UUID patientId,
+                AppointmentService.UpdateInstructionsCommand command) {
+            attemptedInstructions = command;
+            // 조회와 수정 사이에 다른 요청이 먼저 반영된 경우를 재현한다.
+            return Optional.empty();
         }
 
         void putLegacyClientRequest(UUID clientRequestId, AppointmentRecord appointment) {

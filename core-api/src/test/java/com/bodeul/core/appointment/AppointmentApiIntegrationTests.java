@@ -332,6 +332,39 @@ class AppointmentApiIntegrationTests {
     }
 
     @Test
+    void instructionsAcceptOnlyTheDisplayedVersionAndThreeTextFields() throws Exception {
+        appointmentService.result = appointment();
+        String path = "/api/appointments/{appointmentId}/instructions";
+        String body = """
+                {"version":5,"patientConditionSummary":"요약","medicationSummary":"","specialNotes":"전달"}
+                """;
+        mockMvc.perform(put(path, APPOINTMENT_ID).contentType("application/json").content(body))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(put(path, APPOINTMENT_ID).header("Authorization", "Bearer valid-token")
+                        .contentType("application/json").content(body))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("missing_app_check"));
+        for (String invalid : List.of(body.replace("\"version\":5", "\"version\":5.5"),
+                body.replace("\"specialNotes\":\"전달\"", "\"specialNotes\":null"),
+                body.replace("\"medicationSummary\":\"\",", ""),
+                body.replace("\"요약\"", "true"), body.replace("}", ",\"appointmentAt\":\"변경\"}"))) {
+            mockMvc.perform(put(path, APPOINTMENT_ID).header("Authorization", "Bearer valid-token")
+                            .header("X-Firebase-AppCheck", "valid-app-check")
+                            .contentType("application/json").content(invalid))
+                    .andExpect(status().isBadRequest());
+        }
+        assertThat(appointmentService.lastInstructions).isNull();
+        mockMvc.perform(put(path, APPOINTMENT_ID).header("Authorization", "Bearer valid-token")
+                        .header("X-Firebase-AppCheck", "valid-app-check")
+                        .contentType("application/json").content(body))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"));
+        assertThat(appointmentService.lastInstructions)
+                .isEqualTo(new AppointmentService.UpdateInstructionsCommand(5L, "요약", "", "전달"));
+        assertThat(appointmentService.lastAppointmentId).isEqualTo(APPOINTMENT_ID);
+        assertThat(appointmentService.lastUpdateCommand).isNull();
+    }
+
+    @Test
     void patientSendsThreeIndependentStarsWithVersion() throws Exception {
         appointmentService.followUpResult = followUp();
         mockMvc.perform(put("/api/appointments/{appointmentId}/follow-up/stars", APPOINTMENT_ID)
@@ -548,6 +581,7 @@ class AppointmentApiIntegrationTests {
         private UUID lastAppointmentId;
         private CreateAppointmentCommand lastCreateCommand;
         private UpdateAppointmentCommand lastUpdateCommand;
+        private UpdateInstructionsCommand lastInstructions;
         private AppointmentFollowUpView followUpResult;
         private UpdateAppointmentFollowUpCommand lastFollowUpCommand;
 
@@ -581,6 +615,14 @@ class AppointmentApiIntegrationTests {
                 UpdateAppointmentCommand command) {
             recordCall(appUser, appointmentId);
             lastUpdateCommand = command;
+            return result;
+        }
+
+        @Override
+        public AppointmentView updateInstructions(AppUserRepository.AppUser appUser,
+                UUID appointmentId, UpdateInstructionsCommand command) {
+            recordCall(appUser, appointmentId);
+            lastInstructions = command;
             return result;
         }
 
@@ -619,6 +661,7 @@ class AppointmentApiIntegrationTests {
             lastAppointmentId = null;
             lastCreateCommand = null;
             lastUpdateCommand = null;
+            lastInstructions = null;
             followUpResult = null;
             lastFollowUpCommand = null;
         }

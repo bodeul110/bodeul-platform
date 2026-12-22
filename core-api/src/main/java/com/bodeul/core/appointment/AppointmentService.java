@@ -21,6 +21,11 @@ public interface AppointmentService {
             UUID appointmentId,
             UpdateAppointmentCommand command);
 
+    AppointmentView updateInstructions(
+            AppUserRepository.AppUser appUser,
+            UUID appointmentId,
+            UpdateInstructionsCommand command);
+
     AppointmentView cancelAppointment(
             AppUserRepository.AppUser appUser,
             UUID appointmentId,
@@ -71,6 +76,10 @@ public interface AppointmentService {
         public CreateAppointmentCommand(UUID clientRequestId, AppointmentDraft draft) {
             this(clientRequestId, draft, null, null);
         }
+    }
+
+    record UpdateInstructionsCommand(long version, String patientConditionSummary,
+                                     String medicationSummary, String specialNotes) {
     }
 
     record UpdateAppointmentCommand(long version, AppointmentDraft draft) {

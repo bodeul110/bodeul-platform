@@ -6,6 +6,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.fail;
 
+import com.example.bodeul.domain.model.BookingInstructions;
 import com.example.bodeul.domain.model.BookingPaymentMethod;
 import com.example.bodeul.domain.model.BookingPriceSummary;
 import com.example.bodeul.domain.model.BookingRequestDraft;
@@ -219,6 +220,35 @@ public class CoreApiAppointmentClientTest {
         for (String state : List.of("AWAITING_DEPOSIT", "PREVIEW_MATCHING", "PREVIEW_EXPIRED", "AUTHORIZED")) {
             var request = CoreApiAppointmentClient.parseRequest(data.put("paymentStatusCode", state), "test-id", 1);
             assertThrows(JSONException.class, () -> CoreApiAppointmentClient.previewDepositBody(request));
+        }
+    }
+
+    @Test public void instructionsSendOnlyThreeFieldsAndTheShownVersion() throws Exception {
+        var shown = CoreApiAppointmentClient.parseRequest(new JSONObject().put("status", "REQUESTED")
+                .put("patientConditionSummary", " 합성 상태 ").put("medicationSummary", "합성 복약")
+                .put("specialNotes", "첫 줄\n두 번째 줄").put("finalPrice", 40000), "sample", 13);
+        var instructions = BookingInstructions.from(shown);
+        assertFalse(instructions.toString().contains("합성"));
+        var body = CoreApiAppointmentClient.instructionsBody(instructions);
+        assertEquals(4, body.length());
+        assertEquals(13L, body.getLong("version"));
+        assertEquals("합성 상태", body.getString("patientConditionSummary"));
+        assertEquals("합성 복약", body.getString("medicationSummary"));
+        assertEquals("첫 줄\n두 번째 줄", body.getString("specialNotes"));
+        var empty = CoreApiAppointmentClient.instructionsBody(new BookingInstructions(0, "없음", null, ""));
+        assertEquals("", empty.getString("specialNotes"));
+        assertEquals("", empty.getString("medicationSummary"));
+    }
+
+    @Test public void instructionsRejectMissingVersionBlankConditionAndOverflow() {
+        String full = "가".repeat(2000);
+        assertEquals(true, new BookingInstructions(0, full, full, full).valid());
+        for (var input : List.of(new BookingInstructions(-1, "정상", "", ""),
+                new BookingInstructions(0, "\n  ", "합성", "예시"),
+                new BookingInstructions(0, full + "가", "", ""),
+                new BookingInstructions(0, "합성", full + "가", ""),
+                new BookingInstructions(0, "합성", "", full + "가"))) {
+            assertThrows(JSONException.class, () -> CoreApiAppointmentClient.instructionsBody(input));
         }
     }
 

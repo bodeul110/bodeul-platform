@@ -17,6 +17,7 @@ import com.example.bodeul.domain.model.AppointmentReviewStars;
 import com.example.bodeul.domain.model.AppointmentFollowUpSettlementStatus;
 import com.example.bodeul.domain.model.AppointmentNotice;
 import com.example.bodeul.domain.model.AppointmentRequest;
+import com.example.bodeul.domain.model.BookingInstructions;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
 import com.example.bodeul.domain.model.BookingHospitalOption;
 import com.example.bodeul.domain.model.BookingRequestDraft;
@@ -240,6 +241,17 @@ public final class CoreApiBookingRepository implements BookingRepository {
             return;
         }
         appointmentClient.confirmPreviewDeposit(currentUser.getId(), request, callback);
+    }
+
+    @Override
+    public void updateInstructions(User currentUser, String requestId, BookingInstructions change,
+                                   RepositoryCallback<Void> callback) {
+        if (currentUser == null || currentUser.getRole() != UserRole.PATIENT || TextUtils.isEmpty(requestId)
+                || change == null || !change.valid()) {
+            callback.onError("환자 본인 계정과 전달사항을 확인해 주세요.");
+            return;
+        }
+        appointmentClient.updateInstructions(currentUser.getId(), requestId, change, callback);
     }
 
     @Override

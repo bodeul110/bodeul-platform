@@ -25,6 +25,18 @@ final class AppointmentDraftNormalizer {
     private AppointmentDraftNormalizer() {
     }
 
+    static AppointmentService.UpdateInstructionsCommand normalizeInstructions(
+            AppointmentService.UpdateInstructionsCommand command) {
+        if (command == null || command.version() < 0 || command.medicationSummary() == null
+                || command.specialNotes() == null) {
+            throw AppointmentException.invalidRequest("전달사항과 예약 버전을 확인해 주세요.");
+        }
+        return new AppointmentService.UpdateInstructionsCommand(command.version(),
+                requireText(command.patientConditionSummary(), "환자 상태", 2_000),
+                limitText(normalizeText(command.medicationSummary()), "복약 정보", 2_000),
+                limitText(normalizeText(command.specialNotes()), "특이사항", 2_000));
+    }
+
     static NormalizedDraft normalize(AppointmentDraft draft) {
         if (draft == null) {
             throw AppointmentException.invalidRequest("예약 입력값이 필요합니다.");
