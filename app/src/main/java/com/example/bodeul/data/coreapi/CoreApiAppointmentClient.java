@@ -8,6 +8,7 @@ import com.example.bodeul.R;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.domain.model.AppointmentNotice;
 import com.example.bodeul.domain.model.AppointmentRequest;
+import com.example.bodeul.domain.model.BookingInstructions;
 import com.example.bodeul.domain.model.ManagerMatchOffer;
 import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.domain.model.BookingPaymentMethod;
@@ -225,6 +226,29 @@ final class CoreApiAppointmentClient {
         }
         return new JSONObject().put("version", request.getPreviewPaymentVersion())
                 .put("expectedFinalPrice", request.getFinalPrice());
+    }
+
+    void updateInstructions(String uid, String requestId, BookingInstructions change,
+                            RepositoryCallback<Void> callback) {
+        authenticatedClient.executeForAccount(uid, (token, check) -> {
+            String id = getKnownCoreId(requestId);
+            if (id.isEmpty()) throw new JSONException("예약을 다시 불러와 주세요.");
+            JSONObject result = requestJson("PUT", "/api/appointments/" + UUID.fromString(id) + "/instructions",
+                    instructionsBody(change), token, check);
+            if (!id.equals(result.getString("id")) || result.getLong("version") != change.version() + 1
+                    || !change.condition().equals(result.getString("patientConditionSummary"))
+                    || !change.medication().equals(result.getString("medicationSummary"))
+                    || !change.notes().equals(result.getString("specialNotes"))) {
+                throw new JSONException("저장된 전달사항을 확인하지 못했습니다.");
+            }
+            return null;
+        }, callback, "전달사항을 저장하지 못했습니다. 예약을 새로고침해 주세요.", "전달사항 수정");
+    }
+
+    static JSONObject instructionsBody(BookingInstructions change) throws JSONException {
+        if (change == null || !change.valid()) throw new JSONException("전달사항을 확인해 주세요.");
+        return new JSONObject().put("version", change.version()).put("patientConditionSummary", change.condition())
+                .put("medicationSummary", change.medication()).put("specialNotes", change.notes());
     }
 
     void updateAppointment(
@@ -521,6 +545,7 @@ final class CoreApiAppointmentClient {
                 optText(item, "managerName"),
                 optText(item, "managerPhone"),
                 optText(item, "managerEmail"));
+        request.setServerVersion(version);
         request.setPublicCode(optText(item, "publicCode"));
         request.setHospitalAppointmentAt(optText(item, "hospitalAppointmentAt"));
         if (BookingPaymentStatus.fromValue(request.getPaymentStatusCode()).isPreview()) {

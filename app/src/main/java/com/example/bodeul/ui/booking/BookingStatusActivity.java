@@ -47,6 +47,7 @@ public class BookingStatusActivity extends AppCompatActivity {
     private static final String EXTRA_REQUEST_ID = "requestId";
     private static final String EXTRA_REVIEW = "openReviewStars";
     private BookingReviewController reviews;
+    private BookingInstructionsController instructions;
 
     private AuthRepository authRepository;
     private BookingRepository bookingRepository;
@@ -114,6 +115,7 @@ public class BookingStatusActivity extends AppCompatActivity {
                 R.id.buttonBookingStatusGuardianSharingConsent);
 
         bookingStatusBinder = new BookingStatusBinder(root, savedInstanceState);
+        instructions = new BookingInstructionsController(root, bookingRepository, this::reloadDetail);
         reviews = new BookingReviewController(root, bookingRepository, this::reloadDetail,
                 getIntent().getBooleanExtra(EXTRA_REVIEW, false), savedInstanceState);
 
@@ -157,6 +159,7 @@ public class BookingStatusActivity extends AppCompatActivity {
     @Override
     protected void onStop() {
         if (previewDialog != null) previewDialog.dismiss();
+        instructions.stop();
         reviews.stop();
         detailObservationActive = false;
         detailLoadGeneration++;
@@ -178,6 +181,7 @@ public class BookingStatusActivity extends AppCompatActivity {
     }
 
     private void clearDetail() {
+        instructions.stop();
         hasRenderedDetail = false;
         currentDetail = null;
         currentScreenModel = null;
@@ -186,6 +190,7 @@ public class BookingStatusActivity extends AppCompatActivity {
     }
 
     private void reloadDetail() {
+        instructions.stop();
         stopObservingDetail();
         int loadGeneration = ++detailLoadGeneration;
         if (TextUtils.isEmpty(requestId)) {
@@ -246,6 +251,7 @@ public class BookingStatusActivity extends AppCompatActivity {
                                     return;
                                 }
                                 setLoading(false);
+                                instructions.stop();
                                 if (isGuardian()) clearDetail();
                                 if (hasRenderedDetail
                                         && bookingStatusContentContainer.getVisibility()
@@ -341,6 +347,7 @@ public class BookingStatusActivity extends AppCompatActivity {
                 followUpRecord
         );
         bookingStatusBinder.bindScreen(currentScreenModel);
+        instructions.bind(currentUser, detail.getAppointmentRequest());
         reviews.bind(currentUser, detail.getAppointmentRequest(), currentScreenModel, followUpRecord);
         findViewById(R.id.buttonBookingStatusTimeline).setVisibility(currentUser != null && currentUser.getRole() != UserRole.MANAGER
                 && ClientProgressBinder.hasSession(detail) ? View.VISIBLE : View.GONE);
@@ -618,6 +625,7 @@ public class BookingStatusActivity extends AppCompatActivity {
     private void setLoading(boolean loading) {
         this.loading = loading;
         progressBookingStatus.setVisibility(loading ? View.VISIBLE : View.GONE);
+        findViewById(R.id.buttonOpenInstructions).setEnabled(!loading && !refreshFailureNotified);
         buttonPrimary.setEnabled(!loading);
         buttonSecondary.setEnabled(!loading);
         buttonBankTransferPayment.setEnabled(!loading);
@@ -683,6 +691,7 @@ public class BookingStatusActivity extends AppCompatActivity {
         hasRenderedDetail = false;
         currentDetail = null;
         currentScreenModel = null;
+        instructions.stop();
         StatePanelHelper.show(
                 bookingStatusStatePanel,
                 tone,

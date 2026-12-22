@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:orientation="vertical" android:importantForAutofill="noExcludeDescendants">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
+        android:gravity="center_vertical" android:paddingStart="15dp" android:paddingEnd="6dp" android:minHeight="60dp">
+        <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:textSize="18sp" android:fontFamily="@font/pretendard_bold" android:textColor="@color/final_text_primary"
+            android:text="@string/final_booking_status_note" />
+        <ImageButton android:id="@+id/closeInstructions" android:layout_width="48dp" android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/bodeul_final_document_close"
+            android:contentDescription="@string/common_close" />
+    </LinearLayout>
+    <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:clipToPadding="false" android:paddingHorizontal="15dp" android:paddingBottom="28dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:layout_marginTop="10dp" android:paddingStart="15dp"
+                android:paddingEnd="7dp" android:paddingBottom="17dp" android:background="@drawable/bg_instruction_card">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:gravity="center_vertical" android:minHeight="52dp">
+                    <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                        android:paddingVertical="10dp" android:fontFamily="@font/pretendard_semibold"
+                        android:textColor="@color/final_text_primary" android:textSize="14sp" android:text="@string/instructions_medical" />
+                    <ImageButton android:id="@+id/editInstructionsMedical" android:layout_width="48dp" android:layout_height="48dp"
+                        android:visibility="invisible" android:background="?attr/selectableItemBackgroundBorderless"
+                        android:src="@drawable/ic_figma_consultation_pencil" app:tint="@color/final_text_secondary"
+                        android:contentDescription="@string/instructions_edit_medical" />
+                </LinearLayout>
+                <TextView android:id="@+id/readInstructionsMedical" style="@style/FinalBookingReviewBody"
+                    android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginEnd="8dp" />
+                <LinearLayout android:id="@+id/formInstructionsMedical" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone"
+                    android:layout_marginEnd="8dp">
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginVertical="6dp" android:labelFor="@id/inputInstructionsCondition"
+                        style="@style/FinalBookingCaption" android:text="@string/instructions_condition" />
+                    <EditText android:id="@+id/inputInstructionsCondition" style="@style/InstructionsInput"
+                        android:hint="@string/instructions_condition" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginVertical="6dp" android:labelFor="@id/inputInstructionsMedication"
+                        style="@style/FinalBookingCaption" android:text="@string/instructions_medication" />
+                    <EditText android:id="@+id/inputInstructionsMedication" style="@style/InstructionsInput"
+                        android:hint="@string/instructions_medication" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp" android:orientation="horizontal">
+                        <com.google.android.material.button.MaterialButton android:id="@+id/applyInstructionsMedical"
+                            style="@style/FinalBookingButton" android:layout_width="wrap_content"
+                            android:minHeight="48dp" android:text="@string/instructions_apply"
+                            app:backgroundTint="@color/final_text_primary" android:textColor="@color/final_surface"
+                            app:cornerRadius="6dp" android:textSize="13sp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/cancelInstructionsMedical"
+                            style="@style/Widget.MaterialComponents.Button.TextButton" android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/instructions_cancel"
+                            android:fontFamily="@font/pretendard_medium" android:textColor="@color/final_text_secondary" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:layout_marginTop="10dp" android:paddingStart="15dp"
+                android:paddingEnd="7dp" android:paddingBottom="17dp" android:background="@drawable/bg_instruction_card">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:gravity="center_vertical" android:minHeight="52dp">
+                    <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                        android:paddingVertical="10dp" android:fontFamily="@font/pretendard_semibold"
+                        android:textColor="@color/final_text_primary" android:textSize="14sp" android:text="@string/instructions_notes" />
+                    <ImageButton android:id="@+id/editInstructionsNotes" android:layout_width="48dp" android:layout_height="48dp"
+                        android:visibility="invisible" android:background="?attr/selectableItemBackgroundBorderless"
+                        android:src="@drawable/ic_figma_consultation_pencil" app:tint="@color/final_text_secondary"
+                        android:contentDescription="@string/instructions_edit_notes" />
+                </LinearLayout>
+                <TextView android:id="@+id/readInstructionsNotes" style="@style/FinalBookingReviewBody"
+                    android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginEnd="8dp" />
+                <LinearLayout android:id="@+id/formInstructionsNotes" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone"
+                    android:layout_marginEnd="8dp">
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginVertical="6dp" android:labelFor="@id/inputInstructionsNotes"
+                        style="@style/FinalBookingCaption" android:text="@string/instructions_notes" />
+                    <EditText android:id="@+id/inputInstructionsNotes" style="@style/InstructionsInput"
+                        android:hint="@string/instructions_notes" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp" android:orientation="horizontal">
+                        <com.google.android.material.button.MaterialButton android:id="@+id/applyInstructionsNotes"
+                            style="@style/FinalBookingButton" android:layout_width="wrap_content"
+                            android:minHeight="48dp" android:text="@string/instructions_apply"
+                            app:backgroundTint="@color/final_text_primary" android:textColor="@color/final_surface"
+                            app:cornerRadius="6dp" android:textSize="13sp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/cancelInstructionsNotes"
+                            style="@style/Widget.MaterialComponents.Button.TextButton" android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/instructions_cancel"
+                            android:fontFamily="@font/pretendard_medium" android:textColor="@color/final_text_secondary" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

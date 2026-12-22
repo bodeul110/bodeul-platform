@@ -220,6 +220,21 @@ class GuardianBookingTransactionPostgresTests {
     }
 
     @Test
+    void instructionsAllowClearingOptionalTextOnAnOrdinaryBooking() {
+        var created = appointments.createAppointment(PATIENT, command);
+        var populated = appointments.updateInstructions(PATIENT, created.id(),
+                new AppointmentService.UpdateInstructionsCommand(created.version(), "환자 상태", "복약", "전달"));
+        var cleared = appointments.updateInstructions(PATIENT, created.id(),
+                new AppointmentService.UpdateInstructionsCommand(populated.version(), "환자 상태", " ", ""));
+        assertThat(cleared.medicationSummary()).isEmpty();
+        assertThat(cleared.specialNotes()).isEmpty();
+        assertThat(cleared.version()).isEqualTo(created.version() + 2);
+        assertThat(cleared).usingRecursiveComparison()
+                .ignoringFields("version", "patientConditionSummary", "medicationSummary", "specialNotes")
+                .isEqualTo(created);
+    }
+
+    @Test
     void twoTimesSurviveLegacyUpdatesAndRollbackCannotDiscardThem() throws java.io.IOException {
         Instant meeting = Instant.now().plus(Duration.ofDays(2)).truncatedTo(java.time.temporal.ChronoUnit.DAYS);
         String rollback = java.nio.file.Files.readString(java.nio.file.Path.of(
@@ -589,7 +604,9 @@ class GuardianBookingTransactionPostgresTests {
         ManagerMatchRepository repository;
         ManagerMatchService matches;
         PreviewPaymentService payments;
-        Instant start = Instant.now().plus(Duration.ofDays(3));
+        // 실행 시각이 한국 시간 밤 11시여도 만남(09시)과 진료(10시)는 같은 날이어야 한다.
+        private final Instant start = Instant.now().plus(Duration.ofDays(3))
+                .truncatedTo(java.time.temporal.ChronoUnit.DAYS);
         int amount;
 
         @BeforeEach
@@ -623,6 +640,36 @@ class GuardianBookingTransactionPostgresTests {
             assertThat(BookingInventoryPostgresConfiguration.completeCounts(context, userId, userId.toString()))
                     .containsEntry("previewManagerHolds", references)
                     .containsEntry("activePreviewManagerHolds", active);
+        }
+
+        @Test
+        void instructionsKeepTheQuoteAndDeadlineAndStopAfterClaim() {
+            var row = payments.create(PATIENT, request("BANK_TRANSFER"));
+            var id = row.id();
+            try (var fixture = actors(id)) {
+                var update = new AppointmentService.UpdateInstructionsCommand(
+                        0, "  확인할 내용  ", "약".repeat(2000), "첫 줄\n둘째 줄");
+                var changed = appointments.updateInstructions(PATIENT, id, update);
+                assertThat(changed.version()).isEqualTo(1);
+                assertThat(changed.patientConditionSummary()).isEqualTo("확인할 내용");
+                assertThat(changed.medicationSummary()).isEqualTo(update.medicationSummary());
+                assertThat(changed.specialNotes()).isEqualTo(update.specialNotes());
+                assertThat(changed).usingRecursiveComparison()
+                        .ignoringFields("version", "patientConditionSummary", "medicationSummary", "specialNotes")
+                        .isEqualTo(row);
+                assertThatThrownBy(() -> appointments.updateInstructions(PATIENT, id, update))
+                        .isInstanceOfSatisfying(AppointmentException.class,
+                                e -> assertThat(e.error()).isEqualTo("appointment_version_conflict"));
+                assertThatThrownBy(() -> repository.claim(id, fixture.first, 0)).isInstanceOf(AppointmentException.class);
+                assertThat(repository.claim(id, fixture.first, 1)).isNull();
+                var due = appointments.getAppointment(PATIENT, id);
+                assertThatThrownBy(() -> appointments.updateInstructions(PATIENT, id,
+                        new AppointmentService.UpdateInstructionsCommand(due.version(), "변경", "", "")))
+                        .isInstanceOfSatisfying(AppointmentException.class,
+                                e -> assertThat(e.error()).isEqualTo("appointment_state_conflict"));
+                assertThat(appointments.getAppointment(PATIENT, id)).isEqualTo(due);
+                assertNoCharge(id, 0);
+            }
         }
 
         private void assertNoCharge(UUID id, int assignments) {
@@ -803,6 +850,10 @@ class GuardianBookingTransactionPostgresTests {
                 assertThatThrownBy(() -> repository.claim(id, fixture.first, 0)).isInstanceOf(AppointmentException.class);
                 assertThatThrownBy(() -> appointments.updateAppointment(PATIENT, id,
                         new AppointmentService.UpdateAppointmentCommand(0, input.draft()))).isInstanceOf(AppointmentException.class);
+                assertThatThrownBy(() -> appointments.updateInstructions(PATIENT, id,
+                        new AppointmentService.UpdateInstructionsCommand(0, "수정", "", "")))
+                        .isInstanceOfSatisfying(AppointmentException.class,
+                                e -> assertThat(e.error()).isEqualTo("appointment_state_conflict"));
                 var replay = payments.create(PATIENT, input);
                 assertThat(replay.status()).isEqualTo("CANCELED");
                 assertThat(replay.paymentStatusCode()).isEqualTo("PREVIEW_EXPIRED");

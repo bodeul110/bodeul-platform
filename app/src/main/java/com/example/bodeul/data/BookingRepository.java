@@ -2,6 +2,7 @@ package com.example.bodeul.data;
 
 import com.example.bodeul.domain.model.AppointmentNotice;
 import com.example.bodeul.domain.model.AppointmentRequest;
+import com.example.bodeul.domain.model.BookingInstructions;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
 import com.example.bodeul.domain.model.AppointmentFollowUpRecord;
 import com.example.bodeul.domain.model.AppointmentFollowUpReviewRating;
@@ -51,6 +52,11 @@ public interface BookingRepository {
     default void confirmPreviewDeposit(User currentUser, AppointmentRequest request,
             RepositoryCallback<Void> callback) {
         callback.onError("이 환경에서는 모의 입금을 확인할 수 없습니다.");
+    }
+
+    default void updateInstructions(User currentUser, String requestId, BookingInstructions change,
+                                    RepositoryCallback<Void> callback) {
+        callback.onError("이 환경에서는 전달사항만 수정할 수 없습니다.");
     }
 
     void updateAppointmentRequest(

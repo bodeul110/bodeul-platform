@@ -255,6 +255,30 @@ class DefaultAppointmentService implements AppointmentService {
 
     @Override
     @Transactional
+    public AppointmentView updateInstructions(AppUserRepository.AppUser appUser, UUID appointmentId,
+                                               UpdateInstructionsCommand command) {
+        requireSupportedRole(appUser);
+        if (appUser.role() != AppUserRole.PATIENT) {
+            throw AppointmentException.guardianMutationNotSupported();
+        }
+        AppointmentRecord existing = findAppointment(appointmentId);
+        requireParticipant(appUser, existing);
+        if (!"REQUESTED".equals(existing.status()) || existing.managerUserId() != null
+                || !existing.appointmentAt().isAfter(clock.instant())
+                || "AWAITING_DEPOSIT".equals(existing.paymentStatusCode())
+                || (existing.previewPayment() && (!"PREVIEW_MATCHING".equals(existing.paymentStatusCode())
+                    || existing.previewExpired(clock.instant())))) {
+            throw AppointmentException.stateConflict();
+        }
+        var normalized = AppointmentDraftNormalizer.normalizeInstructions(command);
+        if (existing.version() != normalized.version()) throw AppointmentException.versionConflict();
+        return appointmentRepository.updateInstructions(appointmentId, appUser.id(), normalized)
+                .map(appointment -> toViewForReader(appUser, appointment))
+                .orElseThrow(AppointmentException::versionConflict);
+    }
+
+    @Override
+    @Transactional
     public AppointmentView cancelAppointment(
             AppUserRepository.AppUser appUser,
             UUID appointmentId,

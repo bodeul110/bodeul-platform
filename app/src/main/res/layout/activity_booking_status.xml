@@ -123,7 +123,7 @@
                             style="@style/FinalBookingChoice" android:layout_width="match_parent" android:layout_height="wrap_content"
                             android:layout_marginTop="15dp" android:text="@string/booking_status_action_bank_transfer" android:visibility="gone" />
                     </LinearLayout>
-                    <LinearLayout style="@style/FinalBookingStatusSection">
+                    <LinearLayout android:id="@+id/bookingInstructionsSummary" style="@style/FinalBookingStatusSection">
                         <com.google.android.material.button.MaterialButton android:id="@+id/buttonBookingStatusNote"
                             style="@style/FinalBookingStatusAccordion" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/final_booking_status_note" />
                         <TextView android:id="@+id/textBookingStatusNote" style="@style/FinalBookingReviewBody"
@@ -164,6 +164,11 @@
                         style="@style/FinalBookingButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="30dp" android:visibility="gone" />
                     <com.google.android.material.button.MaterialButton android:id="@+id/buttonBookingStatusSecondary"
                         style="@style/FinalBookingChoice" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:visibility="gone" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/buttonOpenInstructions"
+                        style="@style/FinalBookingButton" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_gravity="center_horizontal" android:layout_marginTop="12dp" android:minHeight="48dp"
+                        android:insetTop="4dp" android:insetBottom="4dp" app:cornerRadius="32dp" android:textSize="14sp"
+                        android:text="@string/final_booking_status_note" />
                     <TextView android:id="@+id/textBookingStatusMode" style="@style/FinalBookingCaption" android:layout_width="wrap_content" android:layout_height="wrap_content"
                         android:layout_gravity="center_horizontal" android:layout_marginTop="20dp" android:padding="8dp" />
                 </LinearLayout>

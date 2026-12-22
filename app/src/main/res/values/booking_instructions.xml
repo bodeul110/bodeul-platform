@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="instructions_medical">기저질환 및 복용하고 있는 약</string>
+    <string name="instructions_condition">기저질환 및 건강 상태</string>
+    <string name="instructions_medication">복용하고 있는 약</string>
+    <string name="instructions_notes">주의사항</string>
+    <string name="instructions_edit_medical">건강 상태와 복약 정보 수정</string>
+    <string name="instructions_edit_notes">주의사항 수정</string>
+    <string name="instructions_apply">적용</string>
+    <string name="instructions_saving">저장 중</string>
+    <string name="instructions_cancel">수정 취소</string>
+    <string name="instructions_saved">전달사항을 저장했습니다.</string>
+    <string name="instructions_reload">예약이 변경되었습니다. 전달사항을 다시 확인해 주세요.</string>
+    <string name="instructions_check">저장 여부를 확인하지 못했습니다. 최신 예약을 확인한 뒤 다시 시도해 주세요.</string>
+    <string name="instructions_required">건강 상태를 입력해 주세요.</string>
+    <string name="instructions_length">%1$d자 이내로 입력해 주세요.</string>
+
+    <style name="InstructionsInput" parent="Widget.AppCompat.EditText">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@color/final_surface</item>
+        <item name="android:inputType">textMultiLine|textNoSuggestions</item>
+        <item name="android:imeOptions">flagNoPersonalizedLearning|flagNoExtractUi</item>
+        <item name="android:saveEnabled">false</item>
+        <item name="android:padding">10dp</item>
+        <item name="android:minHeight">@dimen/final_touch_target</item>
+        <item name="android:gravity">top|start</item>
+        <item name="android:fontFamily">@font/pretendard_medium</item>
+        <item name="android:textSize">@dimen/final_body_size</item>
+        <item name="android:textColor">@color/final_text_primary</item>
+        <item name="android:textColorHint">@color/final_text_hint</item>
+    </style>
+</resources>

@@ -41,6 +41,7 @@ Firestore `appointmentRequests`에 직접 쓰던 예약 기본 흐름을 Spring 
 | `PUT` | `/api/appointments/{id}/with-hospital-time` | 환자 본인 미배정 건의 두 시각과 요청 버전을 함께 확인 | 200 |
 | `POST` | `/api/appointments` | 기존 앱 호환 경로. 저장된 동일 요청 재시도는 허용하되 가격 계약 없는 신규 생성은 거부 | 201 / 403 / 409 |
 | `PUT` | `/api/appointments/{id}` | 환자 본인의 `REQUESTED` 예약 수정. 보호자 쓰기는 거부 | 200 / 403 |
+| `PUT` | `/api/appointments/{id}/instructions` | 환자 본인의 배정 전 전달사항만 수정. [표시·충돌 처리](../design/booking-manager-instructions.md) | 200 / 400 / 401 / 403 / 404 / 409 |
 | `POST` | `/api/appointments/{id}/cancel` | 환자 본인의 `REQUESTED`, `MATCHED` 예약 취소. 보호자 쓰기는 거부 | 200 / 403 |
 | `GET` | `/api/appointments/{id}/follow-up` | 후속 기록과 버전. `reviewStars` 세부 점수는 환자 본인에게만 반환 | 200 |
 | `PATCH` | `/api/appointments/{id}/follow-up` | 기존 종합 평가·정산. 세부 별점은 변경하지 않음 | 200 / 409 |
@@ -56,6 +57,13 @@ Firestore `appointmentRequests`에 직접 쓰던 예약 기본 흐름을 Spring 
 신규 생성은 `pricePolicyVersion: "mvp-fixed-40000-v1"`, `expectedFinalPrice: 40000`을 기존 입력에 추가한다. 금액은 JSON 정수만 허용하고 문자열·소수·정수 범위 초과는 400으로 거부한다. 정책 버전·금액 누락 또는 불일치는 409 `appointment_price_confirmation_required`로 거부하며 DB에 예약을 생성하지 않는다. 서버가 원장 금액을 결정하고 클라이언트 값은 사용자가 확인한 요금과의 일치 검사에만 사용한다.
 
 Android는 가격을 확인한 경로만 사용한다. 404/405나 통신 오류가 나도 기존 생성 경로로 돌아가지 않는다. [가격 계약](../design/mvp-booking-price.md#앱서버-배포-순서-보호)과 Firebase·App Check·참여자 인가는 그대로다.
+
+## 매니저 전달사항 수정
+
+- Firebase 본인 인증 및 App Check가 모두 필요하다. 관찰 모드도 예외가 없다. 응답은 기존 예약 상세 형식과 `Cache-Control: no-store`를 사용한다.
+- 요청은 조회한 정수 `version`과 세 문자열 `patientConditionSummary`, `medicationSummary`, `specialNotes`만 받는다. 각 2,000자까지이며 건강 상태는 필수다. 복약과 주의사항을 지울 때는 빈 문자열을 보낸다. 일정·금액·인적사항 등 추가 필드가 있으면 거절한다.
+- 본인 미래 예약, `REQUESTED`, 매니저 미배정, 입금 대기 아님을 확인한다. 모의 결제 예약은 기한이 남은 `PREVIEW_MATCHING`에서만 수정한다. 갱신 시점에도 동일 조건과 버전을 대조한다. 충돌 시 기존 값을 덮지 말고 상세를 새로 불러온다.
+- 일반 예약 전체 수정, 매니저 수락, 입금 확인, 취소와 별도 요청이다. 기한·신청자·생성 요청 식별자·가격은 바꾸지 않는다. 관리자 웹 계약 변경은 없다.
 
 ## 예약 시각
 

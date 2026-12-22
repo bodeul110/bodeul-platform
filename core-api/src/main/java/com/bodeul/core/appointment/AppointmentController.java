@@ -96,6 +96,23 @@ class AppointmentController {
                         request == null ? null : request.toDraft())));
     }
 
+    @PutMapping("/{appointmentId}/instructions")
+    ResponseEntity<AppointmentService.AppointmentView> updateInstructions(
+            @AuthenticationPrincipal AppUserRepository.AppUser appUser,
+            @PathVariable UUID appointmentId,
+            @RequestBody JsonNode body) {
+        JsonNode version = body.path("version");
+        if (!body.isObject() || body.size() != 4 || !version.isIntegralNumber() || !version.canConvertToLong()
+                || !body.path("patientConditionSummary").isTextual() || !body.path("medicationSummary").isTextual()
+                || !body.path("specialNotes").isTextual()) {
+            throw AppointmentException.invalidRequest("전달사항과 예약 버전을 확인해 주세요.");
+        }
+        return noStore(appointmentService.updateInstructions(appUser, appointmentId,
+                new AppointmentService.UpdateInstructionsCommand(version.longValue(),
+                        body.get("patientConditionSummary").textValue(), body.get("medicationSummary").textValue(),
+                        body.get("specialNotes").textValue())));
+    }
+
     @PostMapping("/{appointmentId}/cancel")
     ResponseEntity<AppointmentService.AppointmentView> cancelAppointment(
             @AuthenticationPrincipal AppUserRepository.AppUser appUser,

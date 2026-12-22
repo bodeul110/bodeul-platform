@@ -419,6 +419,35 @@ class JdbcAppointmentRepository implements AppointmentRepository, AppointmentNot
     }
 
     @Override
+    public Optional<AppointmentRecord> updateInstructions(UUID appointmentId, UUID patientId,
+            AppointmentService.UpdateInstructionsCommand command) {
+        Columns columns = columns();
+        // 수락과 전달사항 수정이 경합해도 이전 버전으로 배정 및 결제 정보를 바꾸지 않는다.
+        String preview = columns.previewPayment()
+                ? "or (payment_status_code = 'PREVIEW_MATCHING' and preview_payment_until > clock_timestamp())"
+                : "";
+        String sql = """
+                update bodeul.appointment_requests
+                set patient_condition_summary = :condition,
+                    medication_summary = :medication,
+                    special_notes = :notes,
+                    updated_at = now(),
+                    version = version + 1
+                where id = :appointmentId and patient_user_id = :patientId
+                  and status = 'REQUESTED' and manager_user_id is null
+                  and version = :version and appointment_at > clock_timestamp()
+                  and payment_status_code <> 'AWAITING_DEPOSIT'
+                  and (left(payment_status_code, 8) <> 'PREVIEW_' %s)
+                returning
+                """.formatted(preview) + columns.project(RETURNING_COLUMNS);
+        return queryOne(sql, new MapSqlParameterSource("appointmentId", appointmentId)
+                .addValue("patientId", patientId).addValue("version", command.version())
+                .addValue("condition", command.patientConditionSummary())
+                .addValue("medication", command.medicationSummary())
+                .addValue("notes", command.specialNotes()));
+    }
+
+    @Override
     public Optional<AppointmentRecord> cancel(UUID appointmentId, long expectedVersion) {
         String sql = """
                 update bodeul.appointment_requests

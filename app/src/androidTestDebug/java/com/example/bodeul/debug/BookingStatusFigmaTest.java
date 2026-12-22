@@ -2,6 +2,11 @@ package com.example.bodeul.debug;
 
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
+import static androidx.test.espresso.action.ViewActions.replaceText;
+import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
+import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
+import static org.hamcrest.Matchers.not;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
@@ -69,6 +74,127 @@ public class BookingStatusFigmaTest {
         BookingStatusPreviewActivity.testBooking = null;
         // 앞선 오류 안내 토스트가 다음 화면 캡처에 남지 않게 한다.
         android.os.SystemClock.sleep(2200);
+    }
+
+    @Test public void instructionsSubmitDisplayedVersionOnceAndKeepOtherFields() {
+        fixture.detail = editableDetail("PREVIEW_MATCHING");
+        try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
+            openInstructions();
+            onView(withId(R.id.editInstructionsMedical)).perform(click());
+            onView(withId(R.id.inputInstructionsCondition)).perform(replaceText("  "), closeSoftKeyboard());
+            onView(withId(R.id.applyInstructionsMedical)).perform(click());
+            assertNull(fixture.sent);
+            onView(withId(R.id.inputInstructionsCondition)).perform(replaceText("수정한 건강 정보"), closeSoftKeyboard());
+            scenario.onActivity(a -> fixture.latest().onSuccess(fixture.detail));
+            onView(withId(R.id.applyInstructionsMedical)).perform(click());
+            assertEquals(new BookingInstructions(23, "수정한 건강 정보", "합성 복약 정보", "합성 전달사항"), fixture.sent);
+            onView(withId(R.id.applyInstructionsMedical)).check(matches(not(isEnabled())));
+            scenario.onActivity(a -> {
+                fixture.detail.getAppointmentRequest().setServerVersion(24);
+                fixture.saved.onSuccess(null);
+                assertEquals(2, fixture.observers.size());
+                assertEquals(1, fixture.instructionWrites);
+            });
+            onView(withId(R.id.closeInstructions)).check(doesNotExist());
+        }
+    }
+
+    @Test public void instructionsNotesCancelAndConflictNeverRetryWithNewerVersion() {
+        fixture.detail = editableDetail("PENDING");
+        try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
+            openInstructions();
+            onView(withId(R.id.editInstructionsNotes)).perform(click());
+            onView(withId(R.id.inputInstructionsNotes)).perform(replaceText("임시"), closeSoftKeyboard());
+            onView(withId(R.id.cancelInstructionsNotes)).perform(click());
+            onView(withId(R.id.readInstructionsNotes)).check(matches(withText("합성 전달사항")));
+            assertNull(fixture.sent);
+            onView(withId(R.id.editInstructionsNotes)).perform(click());
+            onView(withId(R.id.inputInstructionsNotes)).perform(replaceText("첫째 줄\n둘째 줄"), closeSoftKeyboard());
+            onView(withId(R.id.applyInstructionsNotes)).perform(click());
+            assertEquals(new BookingInstructions(23, "합성 건강 정보", "합성 복약 정보", "첫째 줄\n둘째 줄"), fixture.sent);
+            scenario.onActivity(a -> {
+                fixture.detail = detail(AppointmentStatus.MATCHED, "AUTHORIZED", false);
+                fixture.saved.onError("합성 충돌");
+                assertEquals(2, fixture.observers.size());
+                assertEquals(1, fixture.instructionWrites);
+            });
+            openInstructions();
+            onView(withId(R.id.editInstructionsNotes)).check(matches(not(isDisplayed())));
+        }
+    }
+
+    @Test public void instructionsDismissOnNewVersionRefreshFailureAndRecreation() {
+        fixture.detail = editableDetail("PENDING");
+        try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
+            openInstructions();
+            onView(withId(R.id.editInstructionsMedical)).perform(click());
+            onView(withId(R.id.inputInstructionsMedication)).perform(closeSoftKeyboard(), scrollTo(),
+                    replaceText("복원 금지"), closeSoftKeyboard());
+            scenario.recreate();
+            onView(withId(R.id.inputInstructionsMedication)).check(doesNotExist());
+            openInstructions();
+            onView(withId(R.id.editInstructionsMedical)).perform(click());
+            onView(withId(R.id.inputInstructionsMedication)).check(matches(withText("합성 복약 정보")));
+            scenario.onActivity(a -> {
+                fixture.detail.getAppointmentRequest().setServerVersion(24);
+                fixture.latest().onSuccess(fixture.detail);
+            });
+            onView(withId(R.id.closeInstructions)).check(doesNotExist());
+            openInstructions();
+            scenario.onActivity(a -> fixture.latest().onError("합성 오류"));
+            onView(withId(R.id.closeInstructions)).check(doesNotExist());
+            onView(withId(R.id.buttonOpenInstructions)).check(matches(not(isDisplayed())));
+            assertEquals(0, fixture.instructionWrites);
+        }
+    }
+
+    @Test public void instructionsReadOnlyForGuardianExpiredMatchedLegacyAndDeposit() {
+        fixture.user = user(UserRole.GUARDIAN);
+        fixture.detail = editableDetail("PENDING");
+        try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
+            scenario.onActivity(a -> {
+                assertVisible(a, R.id.buttonOpenInstructions, false);
+                assertVisible(a, R.id.bookingInstructionsSummary, false);
+            });
+            fixture.user = user(UserRole.PATIENT);
+            scenario.recreate();
+            for (String status : new String[]{"PREVIEW_DEPOSIT_DUE", "PREVIEW_MATCHING", "AWAITING_DEPOSIT"}) {
+                fixture.detail = editableDetail(status);
+                fixture.detail.getAppointmentRequest().setPreviewPayment("2020-01-01T01:30:00Z", 23);
+                scenario.onActivity(a -> fixture.latest().onSuccess(fixture.detail));
+                assertInstructionsReadOnly();
+            }
+            fixture.detail = editableDetail("PENDING");
+            fixture.detail.getAppointmentRequest().setServerVersion(-1);
+            scenario.onActivity(a -> fixture.latest().onSuccess(fixture.detail));
+            assertInstructionsReadOnly();
+            fixture.detail = detail(AppointmentStatus.IN_PROGRESS, "AUTHORIZED", true);
+            scenario.onActivity(a -> fixture.latest().onSuccess(fixture.detail));
+            openInstructions();
+            onView(withId(R.id.readInstructionsNotes)).check(matches(withText(LONG_NOTE)));
+            onView(withId(R.id.editInstructionsMedical)).check(matches(not(isDisplayed())));
+            assertEquals(0, fixture.instructionWrites);
+        }
+    }
+
+    private static AppointmentRequestDetail editableDetail(String payment) {
+        AppointmentRequestDetail detail = detail(AppointmentStatus.REQUESTED, payment, false, true);
+        detail.getAppointmentRequest().setServerVersion(23);
+        detail.getAppointmentRequest().setPreviewPayment("2098-02-28T01:00:00Z", 23);
+        return detail;
+    }
+
+    private static void openInstructions() {
+        onView(withId(R.id.buttonOpenInstructions)).perform(scrollTo(), click());
+        onView(withId(R.id.closeInstructions)).inRoot(isDialog()).check(matches(isDisplayed()));
+    }
+
+    private static void assertInstructionsReadOnly() {
+        openInstructions();
+        onView(withId(R.id.readInstructionsNotes)).check(matches(withText("합성 전달사항")));
+        onView(withId(R.id.editInstructionsMedical)).check(matches(not(isDisplayed())));
+        onView(withId(R.id.editInstructionsNotes)).check(matches(not(isDisplayed())));
+        onView(withId(R.id.closeInstructions)).perform(click());
     }
 
     @Test public void allStatusesKeepActualDataAndRoleSpecificActions() {
@@ -734,10 +860,13 @@ public class BookingStatusFigmaTest {
     private static Context context() { return InstrumentationRegistry.getInstrumentation().getTargetContext(); }
     private static User user(UserRole role) { return new User(role.name(), role, "합성 " + (role == UserRole.PATIENT ? "환자" : "보호자"), "synthetic@example.invalid", "01000000000"); }
     private static AppointmentRequestDetail detail(AppointmentStatus status, String payment, boolean longText) {
+        return detail(status, payment, longText, false);
+    }
+    private static AppointmentRequestDetail detail(AppointmentStatus status, String payment, boolean longText, boolean editable) {
         AppointmentRequest request = new AppointmentRequest("synthetic-request", "PATIENT", "GUARDIAN",
                 longText ? "합성 검증용 이름이 긴 대학병원 본관 재활의학센터" : "합성 검증 병원", "내과", 37.5, 127.1,
-                "2028-02-29 10:17", longText ? LONG_NOTE : "병원 정문 안내 데스크", longText ? LONG_NOTE : "합성 전달사항",
-                status, "MANAGER", "합성 환자", "01000000000", "synthetic@example.invalid", "합성 보호자", "01000000001", "guardian@example.invalid",
+                editable ? "2098-03-01 10:17" : "2028-02-29 10:17", longText ? LONG_NOTE : "병원 정문 안내 데스크", longText ? LONG_NOTE : "합성 전달사항",
+                status, editable ? "" : "MANAGER", "합성 환자", "01000000000", "synthetic@example.invalid", "합성 보호자", "01000000001", "guardian@example.invalid",
                 "합성 건강 정보", "합성 복약 정보", "INDEPENDENT", "ONE_WAY", "ANY", "BANK_TRANSFER", "NONE",
                 40000, 0, 0, 40000, payment, "synthetic-approval", "2028-02-28 11:30", "합성 검증");
         request.setPublicCode("TEST-ONLY");
@@ -768,7 +897,9 @@ public class BookingStatusFigmaTest {
         User user = user(UserRole.PATIENT);
         AppointmentRequestDetail detail = detail(AppointmentStatus.REQUESTED, "PENDING", false);
         boolean failAuth, failDetail, delayFollowUp, preview;
-        int deposits;
+        int deposits, instructionWrites;
+        RepositoryCallback<Void> saved;
+        BookingInstructions sent;
         int cancelCalls, unsubscribeCalls, starCalls;
         boolean failFollowUp, failSave, delaySave;
         AppointmentFollowUpRecord record = AppointmentFollowUpRecord.empty("synthetic-request");
@@ -789,6 +920,14 @@ public class BookingStatusFigmaTest {
                     switch (method.getName()) {
                         case "isFirebaseBacked": return false;
                         case "isMatchPaymentPreviewEnabled": return preview;
+                        case "updateInstructions": {
+                            assertEquals(user, args[0]);
+                            assertEquals("synthetic-request", args[1]);
+                            instructionWrites++;
+                            sent = (BookingInstructions) args[2];
+                            saved = (RepositoryCallback<Void>) args[3];
+                            return null;
+                        }
                         case "confirmPreviewDeposit": {
                             assertEquals(UserRole.PATIENT, ((User) args[0]).getRole());
                             assertEquals(7, ((AppointmentRequest) args[1]).getPreviewPaymentVersion());

@@ -31,6 +31,9 @@ interface AppointmentRepository {
             long expectedVersion,
             AppointmentMutation mutation);
 
+    Optional<AppointmentRecord> updateInstructions(
+            UUID appointmentId, UUID patientId, AppointmentService.UpdateInstructionsCommand command);
+
     Optional<AppointmentRecord> cancel(
             UUID appointmentId,
             long expectedVersion);
