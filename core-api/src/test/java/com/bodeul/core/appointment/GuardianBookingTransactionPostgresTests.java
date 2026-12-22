@@ -619,6 +619,12 @@ class GuardianBookingTransactionPostgresTests {
             return fixture;
         }
 
+        private void assertPreviewHolds(UUID userId, long references, long active) {
+            assertThat(BookingInventoryPostgresConfiguration.completeCounts(context, userId, userId.toString()))
+                    .containsEntry("previewManagerHolds", references)
+                    .containsEntry("activePreviewManagerHolds", active);
+        }
+
         private void assertNoCharge(UUID id, int assignments) {
             for (String table : new String[]{"appointment_bank_transfer_payments", "appointment_payment_events",
                     "companion_sessions", "companion_session_assignment_audits"}) {
@@ -664,6 +670,9 @@ class GuardianBookingTransactionPostgresTests {
                     var due = appointments.getAppointment(PATIENT, id);
                     assertThat(due.paymentStatusCode()).isEqualTo("PREVIEW_DEPOSIT_DUE");
                     assertThat(due.managerUserId()).isNull();
+                    assertPreviewHolds(fixture.first, 1L, 1L);
+                    assertPreviewHolds(fixture.second, 0L, 0L);
+                    assertPreviewHolds(PATIENT.id(), 0L, 0L);
                     assertThat(Instant.parse(due.previewPaymentUntil())).isBetween(
                             Instant.now().plusSeconds(10740), Instant.now().plusSeconds(10801));
                     assertThat(matches.list(manager)).extracting(ManagerMatchService.Offer::id).doesNotContain(id);
@@ -683,6 +692,7 @@ class GuardianBookingTransactionPostgresTests {
                     assertThat(session).isNotNull();
                     assertThatThrownBy(() -> payments.confirm(PATIENT, id, 1, amount)).isInstanceOf(AppointmentException.class);
                 }
+                assertPreviewHolds(fixture.first, 0L, 0L);
                 var result = appointments.getAppointment(PATIENT, id);
                 assertThat(result.paymentStatusCode()).isEqualTo(method.equals("CARD")
                         ? "PREVIEW_CARD_SIMULATED" : "PREVIEW_DEPOSIT_SIMULATED");
@@ -812,13 +822,16 @@ class GuardianBookingTransactionPostgresTests {
                 assertThat(repository.claim(id, fixture.first, 0)).isNull();
                 assertThat(overlapping.offered(fixture.first)).isFalse();
                 assertThat(overlapping.offered(fixture.second)).isTrue();
+                assertPreviewHolds(fixture.first, 1L, 1L);
                 if (cancel) {
                     appointments.cancelAppointment(PATIENT, id, 1);
+                    assertPreviewHolds(fixture.first, 0L, 0L);
                 } else {
                     GuardianBookingAssignmentFixture.assertState("42501", () -> core.update(
                             "update bodeul.appointment_requests set preview_payment_until = now() where id = ?", id));
                     new JdbcTemplate(dataSource("bodeul_migration")).update(
                             "update bodeul.appointment_requests set preview_payment_until = now() where id = ?", id);
+                    assertPreviewHolds(fixture.first, 1L, 0L);
                     assertThat(appointments.getAppointment(PATIENT, id).paymentStatusCode()).isEqualTo("PREVIEW_EXPIRED");
                 }
                 assertThat(appointments.getAppointment(PATIENT, id).status()).isEqualTo("CANCELED");
@@ -1220,6 +1233,21 @@ class GuardianBookingTransactionPostgresTests {
         var grant = grant();
         assertThatThrownBy(() -> approvals.lockForCreation(GUARDIAN, PATIENT.id(), command.clientRequestId(), grant.grantId(), 1, "a".repeat(64)))
                 .isInstanceOf(IllegalTransactionStateException.class);
+    }
+
+    @Test
+    void missingHoldColumnDoesNotHideExistingInventoryOrInventZero() {
+        // 격리 DB에서만 V33 열이 없는 상태를 재현한 후 원래 이름으로 돌려놓는다.
+        owner.execute("alter table bodeul.appointment_requests rename column preview_payment_until to hidden_hold_until");
+        try {
+            assertThat(BookingInventoryPostgresConfiguration.partialCounts(context, PATIENT.id(), PATIENT.firebaseUid()))
+                    .containsKeys("appointments", "companionFinalChecks")
+                    .doesNotContainKeys("previewManagerHolds", "activePreviewManagerHolds");
+        } finally {
+            owner.execute("alter table bodeul.appointment_requests rename column hidden_hold_until to preview_payment_until");
+        }
+        assertThat(BookingInventoryPostgresConfiguration.completeCounts(context, PATIENT.id(), PATIENT.firebaseUid()))
+                .containsEntry("previewManagerHolds", 0L).containsEntry("activePreviewManagerHolds", 0L);
     }
 
     @Test

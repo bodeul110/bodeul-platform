@@ -19,6 +19,12 @@ interface AccountDeletionImpactRepository {
 
     record BookingDraftImpact(long draftCount, long originalCount, long activeDraftCount) { }
 
+    default Optional<PreviewManagerImpact> inspectPreviewManagerHolds(UUID userId) {
+        return Optional.empty();
+    }
+
+    record PreviewManagerImpact(long holdCount, long activeHoldCount) { }
+
     default SessionRecordImpact inspectSessionRecords(UUID userId) {
         return new SessionRecordImpact(Optional.empty(), Optional.empty());
     }
