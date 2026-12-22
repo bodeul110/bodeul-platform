@@ -27,6 +27,7 @@ import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
 import com.example.bodeul.ui.auth.AuthFlowRouter;
 import com.example.bodeul.ui.auth.ProfileCompletionActivity;
+import com.example.bodeul.ui.profile.ProfileInfoActivity;
 import com.example.bodeul.ui.auth.RoleSelectionActivity;
 import com.example.bodeul.ui.chat.ChatRoomsActivity;
 import com.example.bodeul.ui.chat.CompanionChatActivity;
@@ -35,7 +36,6 @@ import com.example.bodeul.ui.notifications.AppointmentInboxActivity;
 import com.example.bodeul.util.EnvironmentModeBadgeHelper;
 import com.example.bodeul.util.StatePanelHelper;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.util.Calendar;
 import java.util.Locale;
 import java.util.TimeZone;
@@ -188,11 +188,8 @@ public class ManagerActivity extends AppCompatActivity {
             else reload();
         });
         click(R.id.buttonManagerScheduleNote, this::editSchedule);
-        click(R.id.buttonManagerNoticeMore, () -> {
-            activeDialog = new MaterialAlertDialogBuilder(this).setTitle(R.string.final_home_book)
-                    .setMessage(R.string.final_manager_overview_body)
-                    .setPositiveButton(R.string.permission_guide_confirm, null).show();
-        });
+        click(R.id.buttonManagerNoticeMore, () ->
+                startActivity(ProfileInfoActivity.createIntent(this, ProfileInfoActivity.Page.GUIDEBOOK)));
         click(R.id.buttonManagerLogout, () -> {
             generation++;
             authRepository.signOut();

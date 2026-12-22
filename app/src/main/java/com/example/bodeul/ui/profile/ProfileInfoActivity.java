@@ -21,7 +21,7 @@ import com.example.bodeul.ui.support.ClientSupportActivity;
 /** 앱 정보·안내 화면. 원문이나 사용자 변경을 제공할 수 없는 경우 그 상태를 명시한다. */
 public class ProfileInfoActivity extends SettingsDetailActivity {
     public enum Page {
-        VERSION(R.string.batch_version), NOTICE(R.string.final_profile_notice),
+        GUIDEBOOK(R.string.final_home_book), VERSION(R.string.batch_version), NOTICE(R.string.final_profile_notice),
         TERMS(R.string.final_profile_terms), EDIT(R.string.batch_edit);
         final int title;
         Page(int title) { this.title = title; }
@@ -32,6 +32,7 @@ public class ProfileInfoActivity extends SettingsDetailActivity {
     private static final int[] TERMS = {R.string.batch_policy_privacy, R.string.batch_policy_terms};
     private Page page;
     private ProfileActionRouter accountActions;
+    private GuidebookPage guidebook;
     @Override protected void onPrivateStateCleared() { if (accountActions != null) accountActions.dismiss(); }
     private int tab;
     public static Intent createIntent(Context c, Page page) {
@@ -42,12 +43,25 @@ public class ProfileInfoActivity extends SettingsDetailActivity {
         super.onCreate(state);
         if (page == null) { finish(); return; }
         tab = state == null ? 0 : state.getInt(TAB);
+        if (page == Page.GUIDEBOOK) guidebook = new GuidebookPage(this, state);
     }
     @Override protected int titleResource() { return page == null ? R.string.final_profile_settings : page.title; }
-    @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); out.putInt(TAB, tab); }
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putInt(TAB, tab);
+        if (guidebook != null) guidebook.save(out);
+    }
+    @Override protected void onStop() {
+        if (guidebook != null) guidebook.pause();
+        super.onStop();
+    }
     @Override protected void showUser(User current, int attempt) {
         if (page == null) return;
         ready();
+        if (guidebook != null) {
+            guidebook.show(current.getRole());
+            return;
+        }
         if (page == Page.EDIT) {
             showProfile(current);
             return;

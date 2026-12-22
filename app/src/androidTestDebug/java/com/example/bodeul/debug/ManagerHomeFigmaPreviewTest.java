@@ -369,16 +369,18 @@ public class ManagerHomeFigmaPreviewTest {
         }
     }
 
-    @Test public void noticesAndMoreUseReadableConfirmationDialogs() {
+    @Test public void noticeIsReadableAndMoreOpensGuidebook() {
         try (ActivityScenario<ManagerHomeFigmaPreviewActivity> scenario = launch("empty")) {
             scenario.onActivity(activity -> ((LinearLayout) activity.findViewById(R.id.layoutManagerNoticeContainer)).getChildAt(0).performClick());
             checkDialogContrast();
             capture("notice-dialog");
             onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
             onView(withId(R.id.buttonManagerNoticeMore)).perform(scrollTo(), click());
-            checkDialogContrast();
-            capture("more-dialog");
-            onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+            scenario.onActivity(activity -> {
+                assertTarget(activity.lastNavigation, com.example.bodeul.ui.profile.ProfileInfoActivity.class);
+                assertEquals("GUIDEBOOK", activity.lastNavigation.getStringExtra("profile_info_page"));
+                assertEquals(1, activity.lastNavigation.getExtras().size());
+            });
         }
     }
 

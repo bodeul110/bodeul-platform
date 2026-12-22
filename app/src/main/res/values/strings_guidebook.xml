@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guidebook_price_label">이용 요금</string>
+    <string name="guidebook_price_title">보들 이용 요금은\n어떻게 계산되나요?</string>
+    <string name="guidebook_price_body">새 예약의 예상 금액은 기본 2시간 요금으로 계산해요. 이미 신청한 건은 예약 상세에 표시된 금액을 확인해 주세요. 신청 접수나 매니저 배정만으로 입금이 확인되지는 않아요.\n\n결제 상태는 예약 상세에서 확인할 수 있어요. 표시된 금액이나 상태가 예상과 다르면 결제를 반복하지 말고 문의해 주세요.</string>
+    <string name="guidebook_packing_label">동행 준비</string>
+    <string name="guidebook_packing_title">병원 가기 전 무엇을 준비하나요?\n동행 전 준비물을 알려드려요.</string>
+    <string name="guidebook_packing_body">예약 상세에서 병원과 진료과, 만남 시간과 장소를 먼저 확인해 주세요. 병원 예약 시간과 매니저를 만나는 시간은 다를 수 있어요.\n\n병원에서 안내한 서류를 챙기고, 진료 때 확인하고 싶은 질문을 미리 정리하면 편해요. 만날 때 도움이 필요한 부분은 담당 매니저에게 알려 주세요.</string>
+    <string name="guidebook_packing_manager">매칭내역에서 담당 예약의 병원과 진료과, 만남 시간과 장소를 확인해 주세요. 병원 예약 시간과 만남 시간을 구분해 두세요.\n\n출발 전에 전달사항을 확인하고, 장소가 불분명하다면 해당 예약의 채팅으로 조율해 주세요.</string>
+    <string name="guidebook_review_label">자격 심사</string>
+    <string name="guidebook_review_title">보들 매니저의 자격 확인 절차와 안전을\n위한 운영 기준을 안내해요</string>
+    <string name="guidebook_review_body">매니저는 자격 서류를 제출하고 심사 결과를 확인해요. 서류를 제출한 것만으로는 직접 매칭할 수 없으며, 보완 요청이 있으면 해당 서류를 다시 제출해야 해요.\n\n동행 전에는 예약 상세에서 배정 정보를 확인하세요. 실제 만난 분과 정보가 다르면 동행을 시작하기 전에 고객센터로 문의해 주세요.</string>
+</resources>
