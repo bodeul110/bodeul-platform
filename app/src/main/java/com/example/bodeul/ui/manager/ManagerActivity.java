@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.CalendarView;
+import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -14,29 +15,28 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import com.example.bodeul.MainActivity;
 import com.example.bodeul.R;
-import com.example.bodeul.ui.notifications.AppointmentInboxActivity;
 import com.example.bodeul.data.AuthRepository;
 import com.example.bodeul.data.ManagerRepository;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.ServiceLocator;
 import com.example.bodeul.data.map.KakaoLocalPlaceSearchClient;
-import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.ManagerDashboard;
 import com.example.bodeul.domain.model.ManagerHomeProfile;
+import com.example.bodeul.domain.model.ManagerSchedule;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
 import com.example.bodeul.ui.auth.AuthFlowRouter;
 import com.example.bodeul.ui.auth.ProfileCompletionActivity;
 import com.example.bodeul.ui.auth.RoleSelectionActivity;
 import com.example.bodeul.ui.chat.ChatRoomsActivity;
+import com.example.bodeul.ui.chat.CompanionChatActivity;
 import com.example.bodeul.ui.home.ClientHomeInsets;
+import com.example.bodeul.ui.notifications.AppointmentInboxActivity;
 import com.example.bodeul.util.EnvironmentModeBadgeHelper;
 import com.example.bodeul.util.StatePanelHelper;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
-import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.util.Calendar;
-import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
 
@@ -64,6 +64,7 @@ public class ManagerActivity extends AppCompatActivity {
     private User currentUser;
     private ManagerDashboard dashboard;
     private ManagerMatchingOverview overview;
+    private ManagerSchedule schedule;
     private ManagerMatchController matching;
     private boolean showingHistory;
     private ManagerHomeProfile profile;
@@ -74,6 +75,7 @@ public class ManagerActivity extends AppCompatActivity {
     private int generation;
     private int selectedTab = R.id.navManagerHome;
     private ManagerMatchingOverview.Filter filter = ManagerMatchingOverview.Filter.ALL;
+    private ManagerMatchingOverview.Filter historyFilter = ManagerMatchingOverview.Filter.ONGOING;
     private String selectedDate;
     private AlertDialog activeDialog;
 
@@ -106,8 +108,8 @@ public class ManagerActivity extends AppCompatActivity {
             selectedTab = state.getInt("managerTab", R.id.navManagerHome);
             showingHistory = state.getBoolean("managerHistory", false);
             selectedDate = state.getString("managerDate", selectedDate);
-            try { filter = ManagerMatchingOverview.Filter.valueOf(state.getString("managerFilter", "ALL")); }
-            catch (IllegalArgumentException ignored) { filter = ManagerMatchingOverview.Filter.ALL; }
+            filter = restoredFilter(state, "managerFilter", ManagerMatchingOverview.Filter.ALL);
+            historyFilter = restoredFilter(state, "managerHistoryFilter", ManagerMatchingOverview.Filter.ONGOING);
         }
         CalendarView calendar = findViewById(R.id.calendarManagerAppointments);
         Calendar selected = Calendar.getInstance();
@@ -118,17 +120,22 @@ public class ManagerActivity extends AppCompatActivity {
             selectedDate = dateKey(year, month, day);
             render();
         });
-        ChipGroup chips = findViewById(R.id.chipsManagerMatching);
-        chips.check(filter == ManagerMatchingOverview.Filter.ONGOING ? R.id.chipManagerOngoing
-                : filter == ManagerMatchingOverview.Filter.COMPLETED ? R.id.chipManagerCompleted
-                : filter == ManagerMatchingOverview.Filter.CANCELED ? R.id.chipManagerCanceled : R.id.chipManagerAll);
-        chips.setOnCheckedStateChangeListener((group, checked) -> {
-            int id = checked.isEmpty() ? R.id.chipManagerAll : checked.get(0);
-            filter = id == R.id.chipManagerOngoing ? ManagerMatchingOverview.Filter.ONGOING
+        RadioGroup chips = findViewById(R.id.chipsManagerMatching);
+        chips.setOnCheckedChangeListener((group, id) -> {
+            if (id == View.NO_ID) return;
+            ManagerMatchingOverview.Filter next = id == R.id.chipManagerOngoing ? ManagerMatchingOverview.Filter.ONGOING
                     : id == R.id.chipManagerCompleted ? ManagerMatchingOverview.Filter.COMPLETED
                     : id == R.id.chipManagerCanceled ? ManagerMatchingOverview.Filter.CANCELED
                     : ManagerMatchingOverview.Filter.ALL;
+            if (next == selectedFilter()) return;
+            if (selectedTab == R.id.navManagerCalendar) filter = next;
+            else historyFilter = next;
             render();
+        });
+        click(R.id.buttonManagerMatchingAll, () -> {
+            historyFilter = ManagerMatchingOverview.Filter.ALL;
+            render();
+            ((ScrollView) findViewById(R.id.scrollManagerHome)).scrollTo(0, 0);
         });
         homeBack = new OnBackPressedCallback(false) {
             @Override public void handleOnBackPressed() {
@@ -176,7 +183,10 @@ public class ManagerActivity extends AppCompatActivity {
         click(R.id.buttonManagerAppointmentsHistory, this::openHistory);
         click(R.id.buttonManagerCountRetry, this::reload);
         click(R.id.buttonManagerAppointmentsRefresh, this::reload);
-        click(R.id.buttonManagerHeroPrimary, () -> { if (dashboard != null) openGuide(); else reload(); });
+        click(R.id.buttonManagerHeroPrimary, () -> {
+            if (dashboard != null) openGuide(dashboard.getAppointmentRequest().getId());
+            else reload();
+        });
         click(R.id.buttonManagerScheduleNote, this::editSchedule);
         click(R.id.buttonManagerNoticeMore, () -> {
             activeDialog = new MaterialAlertDialogBuilder(this).setTitle(R.string.final_home_book)
@@ -212,7 +222,17 @@ public class ManagerActivity extends AppCompatActivity {
         state.putBoolean("managerHistory", showingHistory);
         state.putString("managerDate", selectedDate);
         state.putString("managerFilter", filter.name());
+        state.putString("managerHistoryFilter", historyFilter.name());
         super.onSaveInstanceState(state);
+    }
+
+    private static ManagerMatchingOverview.Filter restoredFilter(Bundle state, String key, ManagerMatchingOverview.Filter fallback) {
+        try { return ManagerMatchingOverview.Filter.valueOf(state.getString(key, fallback.name())); }
+        catch (IllegalArgumentException ignored) { return fallback; }
+    }
+
+    private ManagerMatchingOverview.Filter selectedFilter() {
+        return selectedTab == R.id.navManagerCalendar ? filter : historyFilter;
     }
 
     private void reload() {
@@ -271,11 +291,12 @@ public class ManagerActivity extends AppCompatActivity {
     }
 
     private void loadAppointments(User user, int attempt) {
-        managerRepository.getManagerAppointments(user.getId(), new RepositoryCallback<List<AppointmentRequest>>() {
-            @Override public void onSuccess(List<AppointmentRequest> result) {
+        managerRepository.getManagerSchedule(user.getId(), new RepositoryCallback<ManagerSchedule>() {
+            @Override public void onSuccess(ManagerSchedule result) {
                 if (attempt != generation) return;
                 if (result == null) { onError(""); return; }
-                overview = new ManagerMatchingOverview(result);
+                schedule = result;
+                overview = new ManagerMatchingOverview(result.appointments);
                 render();
             }
             @Override public void onError(String message) {
@@ -323,7 +344,9 @@ public class ManagerActivity extends AppCompatActivity {
         boolean board = direct && selectedTab == R.id.navManagerMatching && !showingHistory;
         if (board) matching.show(currentUser.getId());
         else matching.clear();
-        findViewById(R.id.managerHomeGradient).setVisibility(board ? View.GONE : View.VISIBLE);
+        boolean history = !board && selectedTab == R.id.navManagerMatching;
+        findViewById(R.id.managerHomeGradient).setVisibility(board || history ? View.GONE : View.VISIBLE);
+        findViewById(R.id.layoutManagerHomeBrand).setVisibility(history ? View.GONE : View.VISIBLE);
         findViewById(R.id.layoutManagerHomeTopBar).setVisibility(board ? View.GONE : View.VISIBLE);
         findViewById(R.id.scrollManagerHome).setVisibility(board ? View.GONE : View.VISIBLE);
         findViewById(R.id.buttonMatchReturn).setVisibility(direct && showingHistory ? View.VISIBLE : View.GONE);
@@ -334,8 +357,9 @@ public class ManagerActivity extends AppCompatActivity {
         ManagerHomeScreenModel model = dashboard == null ? null : coordinator.createScreenModel(
                 currentUser, profile == null ? new ManagerHomeProfile("", "") : profile, dashboard, managerRepository.isFirebaseBacked());
         binder.bindSession(model, sessionLoaded, sessionFailed);
-        if (!home && !board) binder.bindAppointments(overview, appointmentsFailed, selectedTab == R.id.navManagerCalendar, selectedDate, filter,
-                dashboard == null ? null : dashboard.getAppointmentRequest().getId(), view -> openGuide());
+        if (!home && !board) binder.bindAppointments(overview, appointmentsFailed, selectedTab == R.id.navManagerCalendar, selectedDate, selectedFilter(),
+                schedule, managerRepository.supportsAppointmentSelection() || dashboard == null ? null
+                        : dashboard.getAppointmentRequest().getId(), this::openGuide, this::openChat);
         ((TextView) findViewById(R.id.textManagerScheduleNote)).setText(profile != null ? profile.getAvailabilitySummary()
                 : getString(profileFailed ? R.string.final_manager_profile_error : R.string.final_manager_schedule_loading));
         findViewById(R.id.buttonManagerScheduleNote).setEnabled(profile != null);
@@ -344,11 +368,13 @@ public class ManagerActivity extends AppCompatActivity {
     private void clearPrivateState() {
         matching.clear();
         findViewById(R.id.managerHomeGradient).setVisibility(View.VISIBLE);
+        findViewById(R.id.layoutManagerHomeBrand).setVisibility(View.VISIBLE);
         findViewById(R.id.layoutManagerHomeTopBar).setVisibility(View.VISIBLE);
         findViewById(R.id.scrollManagerHome).setVisibility(View.VISIBLE);
         currentUser = null;
         dashboard = null;
         overview = null;
+        schedule = null;
         profile = null;
         appointmentsFailed = false;
         sessionLoaded = false;
@@ -359,7 +385,7 @@ public class ManagerActivity extends AppCompatActivity {
         ((TextView) findViewById(R.id.textManagerActiveTitle)).setText("");
         ((TextView) findViewById(R.id.textManagerScheduleNote)).setText("");
         binder.bindCounts(null, false);
-        binder.bindAppointments(null, false, false, selectedDate, filter, null, view -> {});
+        binder.bindAppointments(null, false, false, selectedDate, selectedFilter(), null, null, this::openGuide, this::openChat);
         findViewById(R.id.managerContentContainer).setVisibility(View.GONE);
         findViewById(R.id.managerAppointmentsPanel).setVisibility(View.GONE);
         navigation.setVisibility(View.GONE);
@@ -391,8 +417,12 @@ public class ManagerActivity extends AppCompatActivity {
                 });
     }
 
-    private void openGuide() {
-        if (currentUser != null && dashboard != null) startActivity(new Intent(this, ManagerGuideActivity.class));
+    private void openGuide(String id) {
+        if (currentUser != null) startActivity(ManagerGuideActivity.forAppointment(this, id));
+    }
+
+    private void openChat(String id) {
+        if (currentUser != null) startActivity(CompanionChatActivity.createIntent(this, id));
     }
     private void openProfile() { startActivity(new Intent(this, com.example.bodeul.ui.profile.ManagerMyPageActivity.class)); }
     private void openSupport() { startActivity(ManagerSupportActivity.createIntent(this)); }

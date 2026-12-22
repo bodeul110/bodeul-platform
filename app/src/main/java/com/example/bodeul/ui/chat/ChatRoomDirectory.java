@@ -3,6 +3,7 @@ package com.example.bodeul.ui.chat;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.domain.model.ManagerDashboard;
+import com.example.bodeul.domain.model.ManagerSchedule;
 import com.example.bodeul.domain.model.SessionStatus;
 import com.example.bodeul.domain.model.UserRole;
 import java.util.ArrayList;
@@ -39,6 +40,16 @@ public final class ChatRoomDirectory {
             }
         return new ArrayList<>(result.values());
     }
+    public static List<Room> assigned(ManagerSchedule schedule) {
+        Map<String, Room> result = new LinkedHashMap<>();
+        if (schedule != null && !schedule.actionsUnavailable) for (AppointmentRequest r : schedule.appointments) {
+            if (r == null || clean(r.getId()).isEmpty() || !schedule.actionFor(r.getId()).allowsChat()) continue;
+            if (r.getStatus() == AppointmentStatus.MATCHED || r.getStatus() == AppointmentStatus.IN_PROGRESS)
+                result.putIfAbsent(r.getId(), new Room(r, UserRole.MANAGER));
+        }
+        return new ArrayList<>(result.values());
+    }
+
     public static List<Room> manager(ManagerDashboard d) {
         if (d == null || d.getSession() == null || d.getAppointmentRequest() == null) return Collections.emptyList();
         AppointmentRequest r = d.getAppointmentRequest();

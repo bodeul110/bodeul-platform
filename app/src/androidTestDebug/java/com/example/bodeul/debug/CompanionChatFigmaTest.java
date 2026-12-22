@@ -101,6 +101,11 @@ public class CompanionChatFigmaTest {
             throw new AssertionError(m);
         });
         CompanionChatPreviewActivity.managers = proxy(ManagerRepository.class, (m, a) -> {
+            if (m.equals("forAppointment")) {
+                assertEquals(UserRole.MANAGER, user.getRole());
+                assertEquals("request", a[0]);
+                return CompanionChatPreviewActivity.managers;
+            }
             if (m.equals("isFirebaseBacked")) return false;
             if (m.equals("getManagerDashboard")) {
                 reads++;
@@ -301,6 +306,7 @@ public class CompanionChatFigmaTest {
             assertEquals("session", markedSession);
             onView(withId(R.id.buttonCompanionChatProgress)).perform(click());
             assertTrue(CompanionChatPreviewActivity.lastNavigation.getComponent().getClassName().endsWith("ManagerGuideActivity"));
+            assertEquals("request", CompanionChatPreviewActivity.lastNavigation.getStringExtra("requestId"));
             scenario.moveToState(Lifecycle.State.CREATED);
             request = new AppointmentRequest("new-request", "patient", "guardian", "다른 병원", "신경과", "", "", "", AppointmentStatus.IN_PROGRESS, "manager");
             scenario.moveToState(Lifecycle.State.RESUMED);

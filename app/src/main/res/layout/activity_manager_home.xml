@@ -23,6 +23,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
         <LinearLayout
+            android:id="@+id/layoutManagerHomeBrand"
             android:layout_width="match_parent"
             android:layout_height="60dp"
             android:gravity="center_vertical"

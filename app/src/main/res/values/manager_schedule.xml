@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="manager_schedule_progress">진행</string>
+    <string name="manager_schedule_all">전체 매칭내역 보기</string>
+    <style name="ManagerScheduleTab" parent="Widget.AppCompat.CompoundButton.RadioButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:saveEnabled">false</item>
+        <item name="android:gravity">center</item>
+        <item name="android:button">@null</item>
+        <item name="buttonCompat">@null</item>
+        <item name="android:fontFamily">@font/pretendard_medium</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">@color/final_text_primary</item>
+        <item name="android:background">@drawable/bg_manager_schedule_tab</item>
+        <item name="android:foreground">?attr/selectableItemBackground</item>
+    </style>
+    <string name="manager_schedule_matched">진행 전</string>
+    <string name="manager_schedule_ongoing">진행 중</string>
+    <string name="manager_schedule_meeting">만남 일시　%1$s\n만남 장소　%2$s</string>
+    <string name="manager_schedule_chat">채팅하기</string>
+    <string name="manager_schedule_start">동행 시작하기</string>
+    <string name="manager_schedule_resume">동행 이어하기</string>
+    <string name="manager_schedule_journal">일지 작성하기</string>
+    <string name="manager_schedule_report_retry">리포트 다시 만들기</string>
+    <string name="manager_schedule_retry">동행 상태를 확인하지 못했습니다. 새로고침해 주세요.</string>
+    <style name="ManagerScheduleButton" parent="BodeulFinalPrimaryButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:paddingStart">6dp</item>
+        <item name="android:paddingEnd">6dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:singleLine">false</item>
+        <item name="android:visibility">gone</item>
+    </style>
+</resources>

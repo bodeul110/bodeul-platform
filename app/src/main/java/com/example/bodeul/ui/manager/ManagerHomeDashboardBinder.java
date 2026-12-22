@@ -5,16 +5,20 @@ import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.LinearLayout;
+import android.widget.RadioGroup;
 import android.widget.TextView;
 import androidx.annotation.Nullable;
 import com.example.bodeul.R;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentStatus;
+import com.example.bodeul.domain.model.ManagerSchedule;
+import com.example.bodeul.domain.model.ManagerSchedule.Action;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.ui.common.FinalHomeNoticeBinder;
 import com.example.bodeul.ui.home.ClientHomeNotice;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 
 /** 완성본 매니저 홈의 표시만 담당하며 조회와 화면 이동은 Activity에 위임한다. */
 public final class ManagerHomeDashboardBinder {
@@ -74,7 +78,8 @@ public final class ManagerHomeDashboardBinder {
 
     public void bindAppointments(@Nullable ManagerMatchingOverview overview, boolean failed,
                                  boolean calendar, String date, ManagerMatchingOverview.Filter filter,
-                                 @Nullable String activeRequestId, View.OnClickListener openGuide) {
+                                 @Nullable ManagerSchedule schedule, @Nullable String localRequestId,
+                                 Consumer<String> openGuide, Consumer<String> openChat) {
         text(R.id.textManagerAppointmentsTitle, context.getString(calendar
                 ? R.string.final_home_calendar : R.string.final_manager_matching_history));
         root.findViewById(R.id.calendarManagerAppointments).setVisibility(calendar ? View.VISIBLE : View.GONE);
@@ -84,6 +89,16 @@ public final class ManagerHomeDashboardBinder {
                 ? View.VISIBLE : View.GONE);
         root.findViewById(R.id.buttonManagerScheduleNote).setVisibility(calendar ? View.VISIBLE : View.GONE);
         root.findViewById(R.id.textManagerScheduleNote).setVisibility(calendar ? View.VISIBLE : View.GONE);
+        RadioGroup tabs = root.findViewById(R.id.chipsManagerMatching);
+        boolean showAll = calendar || filter == ManagerMatchingOverview.Filter.ALL;
+        tabs.findViewById(R.id.chipManagerAll).setVisibility(showAll ? View.VISIBLE : View.GONE);
+        root.findViewById(R.id.buttonManagerMatchingAll).setVisibility(showAll ? View.GONE : View.VISIBLE);
+        tabs.check(switch (filter) {
+            case ALL -> R.id.chipManagerAll;
+            case ONGOING -> R.id.chipManagerOngoing;
+            case COMPLETED -> R.id.chipManagerCompleted;
+            case CANCELED -> R.id.chipManagerCanceled;
+        });
         LinearLayout list = root.findViewById(R.id.layoutManagerAppointmentsList);
         list.removeAllViews();
         List<AppointmentRequest> requests = overview == null ? java.util.Collections.emptyList()
@@ -91,28 +106,51 @@ public final class ManagerHomeDashboardBinder {
         int state = overview == null ? (failed ? R.string.final_manager_count_error : R.string.final_manager_count_loading)
                 : overview.count(ManagerMatchingOverview.Filter.ALL) == 0 ? R.string.final_manager_empty_matches
                 : R.string.final_manager_filtered_empty;
-        text(R.id.textManagerAppointmentsState, context.getString(state));
-        root.findViewById(R.id.textManagerAppointmentsState).setVisibility(requests.isEmpty() ? View.VISIBLE : View.GONE);
+        boolean unavailable = schedule != null && schedule.actionsUnavailable && !requests.isEmpty();
+        text(R.id.textManagerAppointmentsState, context.getString(unavailable ? R.string.manager_schedule_retry : state));
+        root.findViewById(R.id.textManagerAppointmentsState).setVisibility(requests.isEmpty() || unavailable ? View.VISIBLE : View.GONE);
         for (AppointmentRequest request : requests) {
             View row = LayoutInflater.from(context).inflate(R.layout.item_manager_matching, list, false);
+            ManagerMatchBinder.bindThumbnail(row.findViewById(R.id.imageManagerMatchingHospital), request.getHospitalName());
             ((TextView) row.findViewById(R.id.textManagerMatchingStatus)).setText(statusLabel(request.getStatus()));
             ((TextView) row.findViewById(R.id.textManagerMatchingHospital)).setText(orMissing(request.getHospitalName()));
+            ((TextView) row.findViewById(R.id.textManagerMatchingDepartment)).setText(orMissing(request.getDepartmentName()));
             ((TextView) row.findViewById(R.id.textManagerMatchingDetails)).setText(context.getString(
-                    R.string.final_manager_item_summary, orMissing(request.getAppointmentAt()),
-                    orMissing(request.getDepartmentName()), orMissing(request.getMeetingPlace())));
-            View guide = row.findViewById(R.id.buttonManagerMatchingGuide);
-            // 가이드는 현재 활성 세션 하나를 연다. 다른 예약 행에서 그 세션으로 잘못 이동하지 않는다.
-            boolean active = activeRequestId != null && activeRequestId.equals(request.getId());
-            guide.setVisibility(active ? View.VISIBLE : View.GONE);
-            guide.setOnClickListener(openGuide);
+                    R.string.manager_schedule_meeting, orMissing(request.getAppointmentAt()), orMissing(request.getMeetingPlace())));
+            String id = request.getId();
+            Action action = schedule == null ? Action.NONE : schedule.actionFor(id);
+            if (id.equals(localRequestId)) action = Action.RESUME;
+            View chat = row.findViewById(R.id.buttonManagerMatchingChat);
+            TextView guide = row.findViewById(R.id.buttonManagerMatchingGuide);
+            chat.setVisibility(action.allowsChat() ? View.VISIBLE : View.GONE);
+            if (action.allowsChat()) chat.setOnClickListener(v -> openChat.accept(id));
+            guide.setVisibility(action != Action.NONE ? View.VISIBLE : View.GONE);
+            if (action != Action.NONE) {
+                guide.setText(action == Action.START ? R.string.manager_schedule_start
+                        : action == Action.JOURNAL ? R.string.manager_schedule_journal
+                        : action == Action.REPORT_RETRY ? R.string.manager_schedule_report_retry
+                        : R.string.manager_schedule_resume);
+                guide.setOnClickListener(v -> openGuide.accept(id));
+            }
+            if (action.allowsChat() && (context.getResources().getConfiguration().fontScale > 1.15f
+                    || context.getResources().getConfiguration().screenWidthDp < 350)) {
+                LinearLayout buttons = row.findViewById(R.id.layoutManagerMatchingButtons);
+                buttons.setOrientation(LinearLayout.VERTICAL);
+                for (View button : new View[]{chat, guide}) {
+                    LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) button.getLayoutParams();
+                    params.width = LinearLayout.LayoutParams.MATCH_PARENT;
+                    params.weight = 0;
+                    params.setMarginEnd(0);
+                }
+            }
             list.addView(row);
         }
     }
 
     private int statusLabel(@Nullable AppointmentStatus status) {
         if (status == AppointmentStatus.REQUESTED) return R.string.final_manager_item_requested;
-        if (status == AppointmentStatus.MATCHED) return R.string.final_manager_item_matched;
-        if (status == AppointmentStatus.IN_PROGRESS) return R.string.final_manager_item_in_progress;
+        if (status == AppointmentStatus.MATCHED) return R.string.manager_schedule_matched;
+        if (status == AppointmentStatus.IN_PROGRESS) return R.string.manager_schedule_ongoing;
         if (status == AppointmentStatus.COMPLETED) return R.string.final_manager_completed;
         if (status == AppointmentStatus.CANCELED) return R.string.final_manager_canceled;
         return R.string.final_manager_item_missing;

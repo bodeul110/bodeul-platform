@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:paddingTop="24dp">
+    android:paddingTop="8dp">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -24,18 +23,6 @@
             android:layout_weight="1"
             android:layout_height="wrap_content" />
     </LinearLayout>
-    <TextView
-        style="@style/FinalHomeCaption"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="@string/final_manager_recent_scope" />
-    <TextView
-        style="@style/FinalHomeCaption"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="5dp"
-        android:text="@string/final_manager_scope_detail" />
     <CalendarView
         android:id="@+id/calendarManagerAppointments"
         android:layout_width="match_parent"
@@ -65,51 +52,32 @@
         style="@style/FinalHomeCaption"
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
-    <com.google.android.material.chip.ChipGroup
+    <RadioGroup
         android:id="@+id/chipsManagerMatching"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="15dp"
-        app:singleSelection="true"
-        app:selectionRequired="true"
-        app:checkedChip="@id/chipManagerAll">
-        <com.google.android.material.chip.Chip
+        android:layout_marginTop="12dp"
+        android:layout_marginBottom="10dp"
+        android:orientation="horizontal"
+        android:background="@drawable/bg_final_history_filter_bar"
+        android:padding="3dp">
+        <androidx.appcompat.widget.AppCompatRadioButton
             android:id="@+id/chipManagerAll"
-            style="@style/Widget.MaterialComponents.Chip.Choice"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:checkable="true"
-            android:text="@string/final_manager_all"
-            android:textColor="@color/final_text_primary"
-            app:ensureMinTouchTargetSize="true" />
-        <com.google.android.material.chip.Chip
+            style="@style/ManagerScheduleTab"
+            android:text="@string/final_manager_all" />
+        <androidx.appcompat.widget.AppCompatRadioButton
             android:id="@+id/chipManagerOngoing"
-            style="@style/Widget.MaterialComponents.Chip.Choice"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:checkable="true"
-            android:text="@string/final_manager_ongoing"
-            android:textColor="@color/final_text_primary"
-            app:ensureMinTouchTargetSize="true" />
-        <com.google.android.material.chip.Chip
+            style="@style/ManagerScheduleTab"
+            android:text="@string/manager_schedule_progress" />
+        <androidx.appcompat.widget.AppCompatRadioButton
             android:id="@+id/chipManagerCompleted"
-            style="@style/Widget.MaterialComponents.Chip.Choice"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:checkable="true"
-            android:text="@string/final_manager_completed"
-            android:textColor="@color/final_text_primary"
-            app:ensureMinTouchTargetSize="true" />
-        <com.google.android.material.chip.Chip
+            style="@style/ManagerScheduleTab"
+            android:text="@string/final_manager_completed" />
+        <androidx.appcompat.widget.AppCompatRadioButton
             android:id="@+id/chipManagerCanceled"
-            style="@style/Widget.MaterialComponents.Chip.Choice"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:checkable="true"
-            android:text="@string/final_manager_canceled"
-            android:textColor="@color/final_text_primary"
-            app:ensureMinTouchTargetSize="true" />
-    </com.google.android.material.chip.ChipGroup>
+            style="@style/ManagerScheduleTab"
+            android:text="@string/final_manager_canceled" />
+    </RadioGroup>
     <TextView
         android:id="@+id/textManagerAppointmentsState"
         style="@style/FinalHomeValue"
@@ -122,6 +90,21 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical" />
+    <TextView
+        android:id="@+id/buttonManagerMatchingAll"
+        style="@style/BodeulFinalLink"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:visibility="gone"
+        android:text="@string/manager_schedule_all" />
+    <TextView
+        style="@style/FinalHomeCaption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:text="@string/final_manager_recent_scope" />
     <TextView
         android:id="@+id/buttonManagerAppointmentsRefresh"
         style="@style/BodeulFinalLink"
