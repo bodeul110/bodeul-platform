@@ -17,8 +17,8 @@ import com.example.bodeul.domain.model.ManagerSchedule;
 import com.example.bodeul.domain.model.ManagerSchedule.Action;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.ui.common.FinalHomeNoticeBinder;
-import com.example.bodeul.ui.home.ClientHomeNotice;
-import java.util.Arrays;
+import com.example.bodeul.ui.home.ClientHomeNoticeProvider;
+import com.example.bodeul.domain.model.UserRole;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -30,15 +30,8 @@ public final class ManagerHomeDashboardBinder {
     public ManagerHomeDashboardBinder(Context context, View root) {
         this.context = context;
         this.root = root;
-        FinalHomeNoticeBinder.bind(context, root.findViewById(R.id.layoutManagerNoticeContainer), Arrays.asList(
-                new ClientHomeNotice(R.drawable.bodeul_final_home_article_1, R.string.final_manager_prepare_label,
-                        R.string.final_manager_notice_prepare_title, R.string.final_manager_notice_prepare_body),
-                new ClientHomeNotice(R.drawable.bodeul_final_home_article_2, R.string.final_manager_matching_history,
-                        R.string.final_manager_notice_matching_title, R.string.final_manager_notice_matching_body),
-                new ClientHomeNotice(R.drawable.bodeul_final_home_article_3, R.string.final_manager_guide_label,
-                        R.string.final_home_guide_steps_title, R.string.final_manager_notice_steps_body),
-                new ClientHomeNotice(R.drawable.bodeul_final_home_article_4, R.string.final_home_support,
-                        R.string.final_manager_notice_support_title, R.string.final_manager_notice_support_body)));
+        FinalHomeNoticeBinder.bind(context, root.findViewById(R.id.layoutManagerNoticeContainer),
+                new ClientHomeNoticeProvider().createNotices(UserRole.MANAGER));
     }
 
     public void bindUser(User user) {

@@ -192,7 +192,7 @@
     <string name="client_home_notice_prepare_body">보호자 연락처, 복용 약, 챙겨야 할 서류를 적어두면 매칭 이후에도 같은 정보가 그대로 이어집니다.</string>
     <string name="client_home_notice_guardian_eyebrow">진행 안내</string>
     <string name="client_home_notice_guardian_title">현장 공유와 최종 리포트를\n한곳에서 확인해요.</string>
-    <string name="client_home_notice_guardian_body">매니저가 진행 단계와 메모를 저장하면 보호자 리포트 화면에서 실시간 상황과 진료 요약을 확인할 수 있습니다.</string>
+    <string name="client_home_notice_guardian_body">환자가 공유를 허용한 항목만 볼 수 있어요. 예약 조회에 동의했더라도 동행 진행과 최종 리포트를 보려면 각각의 공유 동의가 필요해요. 동의를 철회하면 해당 항목을 더 이상 볼 수 없어요.</string>
     <string name="client_home_notice_patient_eyebrow">진행 안내</string>
     <string name="client_home_notice_patient_title">예약부터 동행 완료까지\n진행 상태를 확인해요.</string>
     <string name="client_home_notice_patient_body">접수 대기, 매니저 배정, 동행 진행, 종료 상태가 신청 화면과 메인 홈에 함께 반영됩니다.</string>

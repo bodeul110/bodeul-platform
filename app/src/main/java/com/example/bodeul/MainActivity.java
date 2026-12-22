@@ -17,6 +17,7 @@ import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
 import com.example.bodeul.ui.auth.AuthFlowRouter;
 import com.example.bodeul.ui.auth.ProfileCompletionActivity;
+import com.example.bodeul.ui.profile.ProfileInfoActivity;
 import com.example.bodeul.ui.auth.RoleSelectionActivity;
 import com.example.bodeul.ui.booking.BookingActivity;
 import com.example.bodeul.ui.booking.BookingStatusActivity;
@@ -37,7 +38,6 @@ import com.example.bodeul.ui.support.ClientSupportActivity;
 import com.example.bodeul.util.EnvironmentModeBadgeHelper;
 import com.example.bodeul.util.StatePanelHelper;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 /**
  * 환자와 보호자가 서비스 신청, 진행 현황, 안내 정보를 한곳에서 보는 메인 홈 화면이다.
@@ -93,7 +93,8 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.cardActionSupport).setOnClickListener(view -> openSupport());
         findViewById(R.id.buttonHomeSupport).setOnClickListener(view ->
                 startActivity(AppointmentInboxActivity.createIntent(this)));
-        findViewById(R.id.textHomeNoticeMore).setOnClickListener(view -> showServiceIntroduction());
+        findViewById(R.id.textHomeNoticeMore).setOnClickListener(view ->
+                startActivity(ProfileInfoActivity.createIntent(this, ProfileInfoActivity.Page.GUIDEBOOK)));
         findViewById(R.id.buttonHomeSignOut).setOnClickListener(view -> signOut());
         dashboardBinder.setOnSupportBannerClickListener(view -> openSupport());
         bottomNavigation = findViewById(R.id.clientBottomNavigation);
@@ -271,14 +272,6 @@ public class MainActivity extends AppCompatActivity {
             requestId = currentDashboard.getPrimaryRequest().getId();
         }
         startActivity(ClientSupportActivity.createIntent(this, requestId));
-    }
-
-    private void showServiceIntroduction() {
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.client_home_notice_title)
-                .setMessage(R.string.client_home_service_intro_dialog_body)
-                .setPositiveButton(R.string.permission_guide_confirm, null)
-                .show();
     }
 
     private void signOut() {

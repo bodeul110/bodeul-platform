@@ -59,7 +59,7 @@
     <string
         name="final_home_guide_support_title">궁금한 점은 문의하고\n답변을 확인하세요.</string>
     <string
-        name="final_home_guide_support_body">문의하기에서 필요한 도움을 요청할 수 있습니다. 새 답변은 홈의 알림에서 확인해 주세요.</string>
+        name="final_home_guide_support_body">도움이 필요하면 문의하기에서 질문을 남겨 주세요. 내 문의 목록에서 이전에 남긴 내용과 답변을 함께 확인할 수 있어요.</string>
     <string
         name="final_calendar_date">%1$d년 %2$d월 %3$d일</string>
     <string

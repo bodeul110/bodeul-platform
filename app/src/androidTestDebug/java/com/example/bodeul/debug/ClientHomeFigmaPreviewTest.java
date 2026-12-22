@@ -209,8 +209,11 @@ public class ClientHomeFigmaPreviewTest {
             onView(withText(R.string.final_home_guide_steps_body)).check(matches(isDisplayed()));
             onView(withText(R.string.permission_guide_confirm)).perform(click());
             onView(withId(R.id.textHomeNoticeMore)).perform(scrollTo(), click());
-            onView(withText(R.string.client_home_service_intro_dialog_body)).check(matches(isDisplayed()));
-            onView(withText(R.string.permission_guide_confirm)).perform(click());
+            scenario.onActivity(activity -> {
+                assertTarget(activity.lastNavigation, com.example.bodeul.ui.profile.ProfileInfoActivity.class);
+                assertEquals("GUIDEBOOK", activity.lastNavigation.getStringExtra("profile_info_page"));
+                assertEquals(1, activity.lastNavigation.getExtras().size());
+            });
             onView(withId(R.id.cardActionSecondary)).perform(scrollTo(), click());
             scenario.onActivity(activity -> assertTarget(activity.lastNavigation, HealthInfoActivity.class));
             onView(withId(R.id.buttonHomeSupport)).perform(click());
@@ -239,16 +242,16 @@ public class ClientHomeFigmaPreviewTest {
         }
     }
 
-    @Test public void serviceIntroductionConfirmationMeetsContrastForPatientsAndGuardians() {
+    @Test public void moreOpensGuidebookWithoutPatientDataForBothRoles() {
         for (String mode : new String[]{"empty", "guardian"}) {
             try (ActivityScenario<ClientHomeFigmaPreviewActivity> scenario = launch(mode)) {
                 onView(withId(R.id.textHomeNoticeMore)).perform(scrollTo(), click());
-                onView(withText(R.string.client_home_service_intro_dialog_body)).inRoot(isDialog()).check(matches(isDisplayed()));
-                capture("service-dialog-" + mode);
-                assertDialogConfirmContrast("서비스 소개 " + mode);
-                onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
-                onView(withText(R.string.client_home_service_intro_dialog_body)).check(doesNotExist());
-                scenario.onActivity(activity -> assertEquals(1, activity.loadCalls));
+                scenario.onActivity(activity -> {
+                    assertTarget(activity.lastNavigation, com.example.bodeul.ui.profile.ProfileInfoActivity.class);
+                    assertEquals("GUIDEBOOK", activity.lastNavigation.getStringExtra("profile_info_page"));
+                    assertEquals(1, activity.lastNavigation.getExtras().size());
+                    assertEquals(1, activity.loadCalls);
+                });
             }
         }
     }

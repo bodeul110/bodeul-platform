@@ -26,6 +26,9 @@
         android:orientation="vertical">
         <TextView
             android:id="@+id/textNoticeTitle"
+            android:breakStrategy="balanced"
+            android:textLocale="ko-KR"
+            android:lineBreakWordStyle="phrase"
             style="@style/FinalHomeValue"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

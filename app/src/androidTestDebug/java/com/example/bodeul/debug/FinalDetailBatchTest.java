@@ -284,6 +284,68 @@ public class FinalDetailBatchTest {
             assertEquals(HealthInfoActivity.class.getName(),ProfilePreviewDependencies.lastNavigation.getComponent().getClassName());
         }
     }
+    @Test public void guidebookOpensAllSevenArticlesAndKeepsRoleContent() {
+        try (var s = info(ProfileInfoActivity.Page.GUIDEBOOK)) {
+            onView(withId(R.id.settingsDetailTitle)).check(matches(withText(R.string.final_home_book)));
+            s.onActivity(a -> {
+                android.widget.LinearLayout rows = a.findViewById(R.id.settingsDetailContent);
+                assertEquals(7, rows.getChildCount());
+                int edge = Math.round(70 * a.getResources().getDisplayMetrics().density);
+                for (int i = 0; i < rows.getChildCount(); i++) {
+                    android.widget.ImageView image = rows.getChildAt(i).findViewById(R.id.imageNoticeBanner);
+                    assertNotNull(image.getDrawable());
+                    assertEquals(edge, image.getWidth());
+                    assertEquals(edge, image.getHeight());
+                }
+            });
+            screenshot("guidebook");
+            int[] titles = { R.string.client_home_notice_prepare_title, R.string.client_home_notice_patient_title,
+                    R.string.final_home_guide_steps_title, R.string.final_home_guide_support_title,
+                    R.string.guidebook_price_title, R.string.guidebook_packing_title, R.string.guidebook_review_title };
+            int[] bodies = { R.string.client_home_service_intro_dialog_body, R.string.client_home_notice_patient_body,
+                    R.string.final_home_guide_steps_body, R.string.final_home_guide_support_body,
+                    R.string.guidebook_price_body, R.string.guidebook_packing_body, R.string.guidebook_review_body };
+            for (int i = 0; i < titles.length; i++) {
+                onView(withText(titles[i])).perform(scrollTo(),click());
+                onView(withText(bodies[i])).check(matches(isEnabled()));
+                if (i == 5) screenshot("guidebook-article");
+                onView(withId(R.id.buttonSettingsDetailBack)).perform(click());
+                onView(withText(titles[i])).check(matches(isDisplayed()));
+            }
+            screenshot("guidebook-last");
+        }
+    }
+
+    @Test public void guidebookRestoresReadingPositionAndRechecksRole() {
+        user = account("m",UserRole.MANAGER);
+        try (var s = info(ProfileInfoActivity.Page.GUIDEBOOK)) {
+            onView(withText(R.string.final_manager_notice_matching_title)).check(matches(isEnabled()));
+            onView(withText(R.string.guidebook_packing_title)).perform(scrollTo(),click());
+            s.recreate();
+            onView(withText(R.string.guidebook_packing_manager)).check(matches(isEnabled()));
+            onView(withText(R.string.final_home_support)).perform(scrollTo(),click());
+            assertEquals(com.example.bodeul.ui.manager.ManagerSupportActivity.class.getName(),
+                    ProfilePreviewDependencies.lastNavigation.getComponent().getClassName());
+            androidx.test.espresso.Espresso.pressBack();
+            onView(withText(R.string.guidebook_packing_title)).check(matches(isDisplayed()));
+            onView(withText(R.string.final_manager_notice_matching_title)).perform(scrollTo(), click());
+            s.moveToState(Lifecycle.State.CREATED);
+            user = account("g", UserRole.GUARDIAN);
+            s.moveToState(Lifecycle.State.RESUMED);
+            onView(withText(R.string.final_manager_notice_matching_body)).check(doesNotExist());
+            onView(withText(R.string.client_home_notice_guardian_title)).perform(scrollTo(),click());
+            onView(withText(R.string.client_home_notice_guardian_body)).check(matches(isEnabled()));
+            onView(withText(R.string.final_home_support)).perform(scrollTo(),click());
+            assertEquals(com.example.bodeul.ui.support.ClientSupportActivity.class.getName(),
+                    ProfilePreviewDependencies.lastNavigation.getComponent().getClassName());
+            s.moveToState(Lifecycle.State.CREATED);
+            user = null;
+            s.moveToState(Lifecycle.State.RESUMED);
+            onView(withText(R.string.client_home_notice_guardian_body)).check(doesNotExist());
+            onView(withText(R.string.final_settings_account_read_error)).check(matches(isDisplayed()));
+        }
+    }
+
     private static void screenshot(String name) {
         String prefix = InstrumentationRegistry.getArguments().getString("captureBatch");
         if (prefix == null) return;
