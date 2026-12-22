@@ -100,6 +100,34 @@ class JdbcAccountDeletionImpactRepository implements AccountDeletionImpactReposi
     }
 
     @Override
+    public Optional<PreviewManagerImpact> inspectPreviewManagerHolds(UUID userId) {
+        Boolean ready = jdbcTemplate.queryForObject("""
+                select count(*) = 2 from pg_catalog.pg_attribute
+                where attrelid = to_regclass('bodeul.appointment_requests')
+                  and attname in ('preview_manager_id', 'preview_payment_until')
+                  and not attisdropped
+                """, new MapSqlParameterSource(), Boolean.class);
+        if (ready == null) throw new DataRetrievalFailureException("매칭 대기 열을 확인할 수 없습니다.");
+        if (!ready) return Optional.empty();
+
+        // 입금 전에는 정식 배정이 없다. 만료 뒤에도 남아 있는 참조와 유효한 대기를 구분한다.
+        PreviewManagerImpact impact = jdbcTemplate.queryForObject("""
+                select count(*) as hold_count,
+                       count(*) filter (where status = 'REQUESTED'
+                           and payment_status_code = 'PREVIEW_DEPOSIT_DUE'
+                           and preview_payment_until > statement_timestamp()) as active_hold_count
+                from bodeul.appointment_requests
+                where preview_manager_id = :userId
+                """, new MapSqlParameterSource("userId", userId),
+                (rs, row) -> new PreviewManagerImpact(requiredCount(rs, "hold_count"),
+                        requiredCount(rs, "active_hold_count")));
+        if (impact == null || impact.activeHoldCount() > impact.holdCount()) {
+            throw new DataRetrievalFailureException("매칭 대기 영향도 집계를 확인할 수 없습니다.");
+        }
+        return Optional.of(impact);
+    }
+
+    @Override
     public SessionRecordImpact inspectSessionRecords(UUID userId) {
         var schema = jdbcTemplate.queryForObject("""
                 select to_regclass('bodeul.voice_report_drafts') is not null as voice,

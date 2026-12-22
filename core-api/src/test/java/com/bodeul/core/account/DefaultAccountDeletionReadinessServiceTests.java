@@ -24,6 +24,9 @@ class DefaultAccountDeletionReadinessServiceTests {
             public Optional<BookingDraftImpact> inspectBookingDrafts(UUID userId) {
                 return Optional.of(new BookingDraftImpact(3, 2, 1));
             }
+            public Optional<PreviewManagerImpact> inspectPreviewManagerHolds(UUID userId) {
+                return Optional.of(new PreviewManagerImpact(2L, 1L));
+            }
             public SessionRecordImpact inspectSessionRecords(UUID userId) {
                 assertThat(userId).isEqualTo(USER_ID);
                 return new SessionRecordImpact(Optional.of(2L), Optional.of(0L));
@@ -58,6 +61,8 @@ class DefaultAccountDeletionReadinessServiceTests {
                 .containsEntry("activeGuardianBookingDrafts", 1L)
                 .containsEntry("voiceReportDrafts", 2L)
                 .containsEntry("companionFinalChecks", 0L)
+                .containsEntry("previewManagerHolds", 2L)
+                .containsEntry("activePreviewManagerHolds", 1L)
                 .doesNotContainKey("activeLegalHolds");
         assertThat(result.sources().get(1).source())
                 .isEqualTo(AccountDeletionReadinessService.Source.FIRESTORE);
@@ -154,6 +159,45 @@ class DefaultAccountDeletionReadinessServiceTests {
         assertThat(result.sources().getFirst().status()).isEqualTo(AccountDeletionReadinessService.SourceStatus.PARTIAL);
         assertThat(result.sources().getFirst().counts()).doesNotContainKeys(
                 "guardianBookingApprovals", "activeGuardianBookingApprovals", "guardianBookingApprovalAudits");
+        assertThat(result.deletionExecuted()).isFalse();
+    }
+
+    @Test
+    void activeHoldIsObservedBeforeAssignmentAndExpiredHoldIsNot() {
+        for (long active : new long[]{0, 1}) {
+            AccountDeletionImpactRepository repository = new AccountDeletionImpactRepository() {
+                public PostgreSqlImpact inspect(UUID userId) { return impact(1, 0, 0, 0); }
+                public Optional<PreviewManagerImpact> inspectPreviewManagerHolds(UUID userId) {
+                    assertThat(userId).isEqualTo(USER_ID);
+                    return Optional.of(new PreviewManagerImpact(1, active));
+                }
+            };
+            var result = new DefaultAccountDeletionReadinessService(Optional.of(repository), Optional.empty())
+                    .inspect(USER_ID, FIREBASE_UID);
+            assertThat(result.sources().getFirst().counts())
+                    .containsEntry("previewManagerHolds", 1L).containsEntry("activePreviewManagerHolds", active)
+                    .containsEntry("appointments", 4L).containsEntry("activeAppointments", 0L);
+            assertThat(result.observationCodes().contains(AccountDeletionReadinessService.ObservationCode.ACTIVE_APPOINTMENT_PRESENT))
+                    .isEqualTo(active > 0);
+            assertThat(result.decision()).isEqualTo(AccountDeletionReadinessService.Decision.NOT_EVALUATED);
+            assertThat(result.deletionExecuted()).isFalse();
+        }
+    }
+
+    @Test
+    void holdLookupFailureDoesNotExposeEarlierCounts() {
+        AccountDeletionImpactRepository repository = new AccountDeletionImpactRepository() {
+            public PostgreSqlImpact inspect(UUID userId) { return impact(1, 2, 1, 1); }
+            public Optional<PreviewManagerImpact> inspectPreviewManagerHolds(UUID userId) {
+                throw new DataAccessResourceFailureException("대기 조회 실패");
+            }
+        };
+        var result = new DefaultAccountDeletionReadinessService(Optional.of(repository), Optional.empty())
+                .inspect(USER_ID, FIREBASE_UID);
+        assertThat(result.sources().getFirst().status()).isEqualTo(AccountDeletionReadinessService.SourceStatus.ERROR);
+        assertThat(result.sources().getFirst().counts()).isEmpty();
+        assertThat(result.observationCodes()).isEmpty();
+        assertThat(result.blockerCodes()).contains(AccountDeletionReadinessService.BlockerCode.SOURCE_UNAVAILABLE);
         assertThat(result.deletionExecuted()).isFalse();
     }
 

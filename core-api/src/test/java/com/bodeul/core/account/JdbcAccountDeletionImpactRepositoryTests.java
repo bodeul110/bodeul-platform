@@ -128,6 +128,29 @@ class JdbcAccountDeletionImpactRepositoryTests {
     }
 
     @Test
+    void notYetInstalledHoldColumnsAreUnknown() {
+        when(jdbcTemplate.queryForObject(anyString(), any(MapSqlParameterSource.class), eq(Boolean.class)))
+                .thenReturn(false).thenReturn(null);
+        assertThat(repository.inspectPreviewManagerHolds(USER_ID)).isEmpty();
+        assertThatThrownBy(() -> repository.inspectPreviewManagerHolds(USER_ID))
+                .isInstanceOf(DataRetrievalFailureException.class);
+        verify(jdbcTemplate, never()).queryForObject(anyString(), any(MapSqlParameterSource.class), any(RowMapper.class));
+    }
+
+    @Test
+    void rejectsIncompleteOrInconsistentHoldCounts() throws Exception {
+        when(jdbcTemplate.queryForObject(anyString(), any(MapSqlParameterSource.class), eq(Boolean.class))).thenReturn(true);
+        ResultSet row = mock(ResultSet.class);
+        when(row.getObject("hold_count", Long.class)).thenReturn(null, 1L, 1L);
+        when(row.getObject("active_hold_count", Long.class)).thenReturn(-1L, 2L);
+        stubQuery(row);
+        for (int i = 0; i < 3; i++) {
+            assertThatThrownBy(() -> repository.inspectPreviewManagerHolds(USER_ID))
+                    .isInstanceOf(DataRetrievalFailureException.class);
+        }
+    }
+
+    @Test
     void missingSessionTablesSkipTheirCounts() throws Exception {
         stubQuery(mock(ResultSet.class));
         var impact = repository.inspectSessionRecords(USER_ID);

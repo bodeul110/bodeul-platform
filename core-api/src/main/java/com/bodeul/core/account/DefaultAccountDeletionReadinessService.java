@@ -116,12 +116,14 @@ class DefaultAccountDeletionReadinessService implements AccountDeletionReadiness
         final Optional<AccountDeletionImpactRepository.BookingApprovalImpact> booking;
         final Optional<AccountDeletionImpactRepository.BookingDraftImpact> drafts;
         final AccountDeletionImpactRepository.SessionRecordImpact records;
+        final Optional<AccountDeletionImpactRepository.PreviewManagerImpact> holds;
         try {
             var repository = impactRepository.orElseThrow();
             impact = repository.inspect(userId);
             booking = repository.inspectBookingApprovals(userId);
             drafts = repository.inspectBookingDrafts(userId);
             records = repository.inspectSessionRecords(userId);
+            holds = repository.inspectPreviewManagerHolds(userId);
         } catch (DataAccessException exception) {
             blockerCodes.add(BlockerCode.SOURCE_UNAVAILABLE);
             return new SourceInventory(Source.POSTGRESQL, SourceStatus.ERROR, Map.of());
@@ -142,7 +144,12 @@ class DefaultAccountDeletionReadinessService implements AccountDeletionReadiness
         });
         records.voiceReportDrafts().ifPresent(count -> allCounts.put("voiceReportDrafts", count));
         records.companionFinalChecks().ifPresent(count -> allCounts.put("companionFinalChecks", count));
-        boolean complete = booking.isPresent() && drafts.isPresent() && records.complete();
+        holds.ifPresent(value -> {
+            allCounts.put("previewManagerHolds", value.holdCount());
+            allCounts.put("activePreviewManagerHolds", value.activeHoldCount());
+            if (value.activeHoldCount() > 0) observationCodes.add(ObservationCode.ACTIVE_APPOINTMENT_PRESENT);
+        });
+        boolean complete = booking.isPresent() && drafts.isPresent() && records.complete() && holds.isPresent();
         return new SourceInventory(Source.POSTGRESQL, complete ? SourceStatus.COMPLETE : SourceStatus.PARTIAL, allCounts);
     }
 
