@@ -10,10 +10,12 @@ import com.example.bodeul.domain.model.AppointmentReviewStars;
 import com.example.bodeul.domain.model.AppointmentFollowUpSettlementStatus;
 import com.example.bodeul.domain.model.BookingHospitalOption;
 import com.example.bodeul.domain.model.BookingRequestDraft;
+import com.example.bodeul.domain.model.ChatRoomUpdate;
 import com.example.bodeul.domain.model.CompanionChatAttachment;
 import com.example.bodeul.domain.model.User;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 환자와 보호자의 동행 신청 생성 및 상태 조회를 담당하는 저장소 계약이다.
@@ -22,6 +24,10 @@ public interface BookingRepository {
     void getHospitalOptions(RepositoryCallback<List<BookingHospitalOption>> callback);
 
     void getMyAppointmentRequests(User currentUser, RepositoryCallback<List<AppointmentRequest>> callback);
+
+    default void getChatActivity(User user, RepositoryCallback<Map<String, ChatRoomUpdate>> callback) {
+        callback.onError("채팅 읽음 정보를 조회할 수 없습니다.");
+    }
 
     default void getAppointmentNotices(User user, RepositoryCallback<List<AppointmentNotice>> callback) {
         callback.onError("예약 알림을 조회할 수 없습니다.");

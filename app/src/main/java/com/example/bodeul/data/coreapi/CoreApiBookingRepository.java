@@ -21,6 +21,7 @@ import com.example.bodeul.domain.model.BookingInstructions;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
 import com.example.bodeul.domain.model.BookingHospitalOption;
 import com.example.bodeul.domain.model.BookingRequestDraft;
+import com.example.bodeul.domain.model.ChatRoomUpdate;
 import com.example.bodeul.domain.model.CompanionChatAttachment;
 import com.example.bodeul.domain.model.CompanionSession;
 import com.example.bodeul.domain.model.HospitalGuide;
@@ -31,6 +32,7 @@ import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
 
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -71,6 +73,11 @@ public final class CoreApiBookingRepository implements BookingRepository {
             RepositoryCallback<List<AppointmentRequest>> callback
     ) {
         appointmentClient.getAppointments(callback);
+    }
+
+    @Override
+    public void getChatActivity(User user, RepositoryCallback<Map<String, ChatRoomUpdate>> callback) {
+        sessionClient.getChatActivity(user.getId(), callback);
     }
 
     @Override

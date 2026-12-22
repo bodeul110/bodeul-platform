@@ -14,6 +14,7 @@ import com.example.bodeul.data.ManagerRepository;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.ServiceLocator;
 import com.example.bodeul.domain.model.AppointmentRequest;
+import com.example.bodeul.domain.model.ChatRoomUpdate;
 import com.example.bodeul.domain.model.ManagerDashboard;
 import com.example.bodeul.domain.model.ManagerSchedule;
 import com.example.bodeul.domain.model.User;
@@ -29,8 +30,9 @@ import com.example.bodeul.ui.profile.SettingsDetailActivity;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
-/** 목록은 예약 요약만 읽고, 선택한 방의 권한 검증과 읽음 처리는 기존 상세에 맡긴다. */
+/** 목록은 예약 요약과 읽음 여부만 읽고, 선택한 방의 권한 검증과 읽음 처리는 기존 상세에 맡긴다. */
 public class ChatRoomsActivity extends SettingsDetailActivity {
     private ChatRoomsBinder binder;
     private BottomNavigationView nav;
@@ -90,12 +92,32 @@ public class ChatRoomsActivity extends SettingsDetailActivity {
     }
     private void showRooms(User current, int attempt, List<ChatRoomDirectory.Room> result) {
         if (!isCurrent(attempt)) return;
+        if (result.isEmpty()) {
+            renderRooms(current, attempt, result, true);
+            return;
+        }
+        bookings().getChatActivity(current, new RepositoryCallback<Map<String, ChatRoomUpdate>>() {
+            @Override public void onSuccess(Map<String, ChatRoomUpdate> updates) {
+                if (!isCurrent(attempt)) return;
+                renderRooms(current, attempt, ChatRoomDirectory.withActivity(result, updates), true);
+            }
+            @Override public void onError(String ignored) {
+                if (!isCurrent(attempt)) return;
+                // 보호자에게는 채팅 공유까지 확인된 방만 보여 준다.
+                if (current.getRole() == UserRole.GUARDIAN) failed(attempt);
+                else renderRooms(current, attempt, result, false);
+            }
+        });
+    }
+
+    private void renderRooms(User current, int attempt, List<ChatRoomDirectory.Room> result, boolean available) {
         ready();
         rooms = result;
         content.removeAllViews();
-        binder = new ChatRoomsBinder(content, current.getRole(), filter, query, new ChatRoomsBinder.Listener() {
+        binder = new ChatRoomsBinder(content, current.getRole(), filter, query, available, new ChatRoomsBinder.Listener() {
             public void select(ChatRoomDirectory.Filter f) { if (isCurrent(attempt)) { filter = f; refresh(); } }
             public void search(String q) { if (isCurrent(attempt)) { query = q; refresh(); } }
+            public void retry() { if (isCurrent(attempt)) reload(); }
             public void open(String id) {
                 if (isCurrent(attempt)) startActivity(CompanionChatActivity.createIntent(ChatRoomsActivity.this,id));
             }

@@ -2,6 +2,7 @@ package com.example.bodeul.ui.chat;
 
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentStatus;
+import com.example.bodeul.domain.model.ChatRoomUpdate;
 import com.example.bodeul.domain.model.ManagerDashboard;
 import com.example.bodeul.domain.model.ManagerSchedule;
 import com.example.bodeul.domain.model.SessionStatus;
@@ -19,12 +20,26 @@ public final class ChatRoomDirectory {
     public static final class Room {
         public final String id, counterpart, hospital;
         public final AppointmentStatus status;
+        public final long lastMessageAtMillis;
+        public final boolean unread;
+
+        private Room(Room room, ChatRoomUpdate update) {
+            id = room.id;
+            hospital = room.hospital;
+            counterpart = room.counterpart;
+            status = room.status;
+            lastMessageAtMillis = update.lastMessageAtMillis();
+            unread = update.unread();
+        }
+
         private Room(AppointmentRequest r, UserRole role) {
             id = r.getId();
             hospital = clean(r.getHospitalName());
             counterpart = role == UserRole.GUARDIAN ? "" :
                     clean(role == UserRole.MANAGER ? r.getPatientName() : r.getManagerName());
             status = r.getStatus();
+            lastMessageAtMillis = 0;
+            unread = false;
         }
     }
     private ChatRoomDirectory() {}
@@ -61,11 +76,23 @@ public final class ChatRoomDirectory {
             return Collections.emptyList();
         return Collections.singletonList(new Room(r, UserRole.MANAGER));
     }
+
+    /** 예약과 채팅 권한이 모두 확인된 방만 남긴다. 같은 시각이거나 빈 방이면 예약 순서를 유지한다. */
+    public static List<Room> withActivity(List<Room> rooms, Map<String, ChatRoomUpdate> updates) {
+        List<Room> result = new ArrayList<>();
+        for (Room room : rooms) {
+            ChatRoomUpdate update = updates.get(room.id);
+            if (update != null) result.add(new Room(room, update));
+        }
+        result.sort((a, b) -> Long.compare(b.lastMessageAtMillis, a.lastMessageAtMillis));
+        return result;
+    }
+
     public static List<Room> filter(List<Room> rooms, Filter filter, String search) {
         String term = clean(search).toLowerCase(Locale.ROOT);
         List<Room> result = new ArrayList<>();
         for (Room r : rooms) {
-            if (filter == Filter.UNREAD || (filter == Filter.COMPLETE && r.status != AppointmentStatus.COMPLETED)
+            if ((filter == Filter.UNREAD && !r.unread) || (filter == Filter.COMPLETE && r.status != AppointmentStatus.COMPLETED)
                     || (filter == Filter.ACTIVE && r.status != AppointmentStatus.IN_PROGRESS)) continue;
             if (r.hospital.toLowerCase(Locale.ROOT).contains(term) || r.counterpart.toLowerCase(Locale.ROOT).contains(term))
                 result.add(r);

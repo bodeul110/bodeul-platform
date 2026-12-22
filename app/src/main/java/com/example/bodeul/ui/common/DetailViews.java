@@ -50,7 +50,7 @@ public final class DetailViews {
     public static void filters(LinearLayout p, int[] labels, int current, Selection listener) {
         filters(p, labels, current, false, listener);
     }
-    public static void filters(LinearLayout p, int[] labels, int current, boolean segmented, Selection listener) {
+    public static LinearLayout filters(LinearLayout p, int[] labels, int current, boolean segmented, Selection listener) {
         Context c = p.getContext();
         HorizontalScrollView scroll = new HorizontalScrollView(c);
         scroll.setHorizontalScrollBarEnabled(false);
@@ -81,6 +81,7 @@ public final class DetailViews {
             row.addView(tab);
             if (i == current) scroll.post(() -> scroll.scrollTo(Math.max(0, tab.getLeft() - dp(c, 8)), 0));
         }
+        return row;
     }
     public static LinearLayout column(LinearLayout p, boolean centered) {
         LinearLayout v = new LinearLayout(p.getContext());

@@ -9,7 +9,9 @@
         <TextView android:id="@+id/settingsDetailTitle" style="@style/FinalHomeTitle"
             android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textSize="22sp" />
         <ImageButton android:id="@+id/buttonRoomNotifications" style="@style/FinalProfileIconButton"
-            android:visibility="gone" android:padding="12dp" android:src="@drawable/manager_home_icon_bell"
+            android:visibility="gone" android:padding="13dp" android:src="@drawable/ic_figma_reception_bell_vector"
+            android:tint="@color/final_text_primary"
+            android:background="@drawable/bg_final_home_bell" android:elevation="3dp"
             android:contentDescription="@string/final_profile_notifications" />
     </LinearLayout>
     <View android:id="@+id/guidebookDivider" android:layout_width="match_parent"
