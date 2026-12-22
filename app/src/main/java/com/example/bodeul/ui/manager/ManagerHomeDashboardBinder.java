@@ -8,6 +8,8 @@ import android.widget.LinearLayout;
 import android.widget.RadioGroup;
 import android.widget.TextView;
 import androidx.annotation.Nullable;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.example.bodeul.R;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentStatus;
@@ -79,7 +81,7 @@ public final class ManagerHomeDashboardBinder {
     public void bindAppointments(@Nullable ManagerMatchingOverview overview, boolean failed,
                                  boolean calendar, String date, ManagerMatchingOverview.Filter filter,
                                  @Nullable ManagerSchedule schedule, @Nullable String localRequestId,
-                                 Consumer<String> openGuide, Consumer<String> openChat) {
+                                 Consumer<String> openGuide, Consumer<String> openChat, Consumer<String> openDetail) {
         text(R.id.textManagerAppointmentsTitle, context.getString(calendar
                 ? R.string.final_home_calendar : R.string.final_manager_matching_history));
         root.findViewById(R.id.calendarManagerAppointments).setVisibility(calendar ? View.VISIBLE : View.GONE);
@@ -118,36 +120,41 @@ public final class ManagerHomeDashboardBinder {
             ((TextView) row.findViewById(R.id.textManagerMatchingDetails)).setText(context.getString(
                     R.string.manager_schedule_meeting, orMissing(request.getAppointmentAt()), orMissing(request.getMeetingPlace())));
             String id = request.getId();
+            if (request.getStatus() != null && request.getStatus() != AppointmentStatus.REQUESTED && !TextUtils.isEmpty(id)) {
+                row.setOnClickListener(v -> openDetail.accept(id));
+                ViewCompat.replaceAccessibilityAction(row, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK,
+                        context.getString(R.string.assignment_detail_action), (view, arguments) -> view.performClick());
+            } else {
+                row.setFocusable(false);
+                ((TextView) row.findViewById(R.id.textManagerMatchingStatus))
+                        .setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0);
+            }
             Action action = schedule == null ? Action.NONE : schedule.actionFor(id);
-            if (id.equals(localRequestId)) action = Action.RESUME;
+            if (localRequestId != null && localRequestId.equals(id)) action = Action.RESUME;
             View chat = row.findViewById(R.id.buttonManagerMatchingChat);
             TextView guide = row.findViewById(R.id.buttonManagerMatchingGuide);
             chat.setVisibility(action.allowsChat() ? View.VISIBLE : View.GONE);
             if (action.allowsChat()) chat.setOnClickListener(v -> openChat.accept(id));
             guide.setVisibility(action != Action.NONE ? View.VISIBLE : View.GONE);
             if (action != Action.NONE) {
-                guide.setText(action == Action.START ? R.string.manager_schedule_start
-                        : action == Action.JOURNAL ? R.string.manager_schedule_journal
-                        : action == Action.REPORT_RETRY ? R.string.manager_schedule_report_retry
-                        : R.string.manager_schedule_resume);
+                guide.setText(guideLabel(action));
                 guide.setOnClickListener(v -> openGuide.accept(id));
             }
-            if (action.allowsChat() && (context.getResources().getConfiguration().fontScale > 1.15f
-                    || context.getResources().getConfiguration().screenWidthDp < 350)) {
-                LinearLayout buttons = row.findViewById(R.id.layoutManagerMatchingButtons);
-                buttons.setOrientation(LinearLayout.VERTICAL);
-                for (View button : new View[]{chat, guide}) {
-                    LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) button.getLayoutParams();
-                    params.width = LinearLayout.LayoutParams.MATCH_PARENT;
-                    params.weight = 0;
-                    params.setMarginEnd(0);
-                }
+            if (action.allowsChat()) {
+                ManagerMatchBinder.stackIfCompact(row.findViewById(R.id.layoutManagerMatchingButtons));
             }
             list.addView(row);
         }
     }
 
-    private int statusLabel(@Nullable AppointmentStatus status) {
+    static int guideLabel(Action action) {
+        return action == Action.START ? R.string.manager_schedule_start
+                : action == Action.JOURNAL ? R.string.manager_schedule_journal
+                : action == Action.REPORT_RETRY ? R.string.manager_schedule_report_retry
+                : R.string.manager_schedule_resume;
+    }
+
+    static int statusLabel(@Nullable AppointmentStatus status) {
         if (status == AppointmentStatus.REQUESTED) return R.string.final_manager_item_requested;
         if (status == AppointmentStatus.MATCHED) return R.string.manager_schedule_matched;
         if (status == AppointmentStatus.IN_PROGRESS) return R.string.manager_schedule_ongoing;

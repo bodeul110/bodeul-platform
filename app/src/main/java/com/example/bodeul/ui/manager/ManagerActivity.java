@@ -359,7 +359,7 @@ public class ManagerActivity extends AppCompatActivity {
         binder.bindSession(model, sessionLoaded, sessionFailed);
         if (!home && !board) binder.bindAppointments(overview, appointmentsFailed, selectedTab == R.id.navManagerCalendar, selectedDate, selectedFilter(),
                 schedule, managerRepository.supportsAppointmentSelection() || dashboard == null ? null
-                        : dashboard.getAppointmentRequest().getId(), this::openGuide, this::openChat);
+                        : dashboard.getAppointmentRequest().getId(), this::openGuide, this::openChat, this::openAssignment);
         ((TextView) findViewById(R.id.textManagerScheduleNote)).setText(profile != null ? profile.getAvailabilitySummary()
                 : getString(profileFailed ? R.string.final_manager_profile_error : R.string.final_manager_schedule_loading));
         findViewById(R.id.buttonManagerScheduleNote).setEnabled(profile != null);
@@ -385,7 +385,7 @@ public class ManagerActivity extends AppCompatActivity {
         ((TextView) findViewById(R.id.textManagerActiveTitle)).setText("");
         ((TextView) findViewById(R.id.textManagerScheduleNote)).setText("");
         binder.bindCounts(null, false);
-        binder.bindAppointments(null, false, false, selectedDate, selectedFilter(), null, null, this::openGuide, this::openChat);
+        binder.bindAppointments(null, false, false, selectedDate, selectedFilter(), null, null, this::openGuide, this::openChat, this::openAssignment);
         findViewById(R.id.managerContentContainer).setVisibility(View.GONE);
         findViewById(R.id.managerAppointmentsPanel).setVisibility(View.GONE);
         navigation.setVisibility(View.GONE);
@@ -415,6 +415,10 @@ public class ManagerActivity extends AppCompatActivity {
                         }
                     });
                 });
+    }
+
+    private void openAssignment(String id) {
+        if (currentUser != null) startActivity(ManagerAssignmentActivity.createIntent(this, id));
     }
 
     private void openGuide(String id) {

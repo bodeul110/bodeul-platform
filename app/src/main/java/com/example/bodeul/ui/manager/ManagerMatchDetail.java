@@ -12,7 +12,6 @@ import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.ManagerMatchOffer;
 import com.example.bodeul.domain.model.ManagerMatchOffer.Result;
-import com.example.bodeul.ui.booking.MatchHospitalMap;
 
 import java.util.function.Consumer;
 
@@ -29,14 +28,14 @@ final class ManagerMatchDetail {
     private boolean resolved;
     private int generation;
     private ManagerMatchSheet result;
-    private ManagerMatchSheet overlay;
-    private MatchHospitalMap map;
+    private final ManagerMatchOverlays overlays;
 
     ManagerMatchDetail(View root, ManagerRepository repository, ManagerMatchPlaces places, Consumer<Boolean> visible,
             Consumer<Boolean> refresh) {
         this.root = root;
         this.repository = repository;
         this.places = places;
+        overlays = new ManagerMatchOverlays(root.getContext(), places);
         this.visible = visible;
         this.refresh = refresh;
         root.findViewById(R.id.buttonMatchBack).setOnClickListener(v -> back());
@@ -56,13 +55,7 @@ final class ManagerMatchDetail {
         ManagerMatchBinder.detail(root, offer, confirmed);
         bindAddress(root);
         ((ScrollView) root.findViewById(R.id.scrollMatchDetail)).scrollTo(0, 0);
-        root.findViewById(R.id.buttonMatchNotes).setOnClickListener(confirmed == null ? null : v -> {
-            if (overlay != null) return;
-            overlay = new ManagerMatchSheet(root.getContext(), R.layout.sheet_match_notes);
-            ManagerMatchBinder.notes(overlay.root.findViewById(R.id.layoutMatchNotes), confirmed);
-            overlay.dialog.setOnDismissListener(dialog -> overlay = null);
-            overlay.dialog.show();
-        });
+        root.findViewById(R.id.buttonMatchNotes).setOnClickListener(confirmed == null ? null : v -> overlays.notes(confirmed));
         root.findViewById(R.id.buttonMatchSubmit).setOnClickListener(v -> {
             if (confirmed != null) finish(true);
             else submit();
@@ -171,27 +164,7 @@ final class ManagerMatchDetail {
     }
 
     private void location() {
-        if (offer == null || overlay != null || submitting) return;
-        overlay = new ManagerMatchSheet(root.getContext(), R.layout.sheet_match_map);
-        View card = overlay.root.findViewById(R.id.layoutMatchMapCard);
-        ManagerMatchBinder.hospital(card, offer);
-        card.findViewById(R.id.buttonMatchLocation).setVisibility(View.GONE);
-        TextView address = card.findViewById(R.id.textMatchTime);
-        address.setText(R.string.match_map_wait);
-        MatchHospitalMap current = new MatchHospitalMap(overlay.root, offer.getHospital());
-        map = current;
-        overlay.dialog.setOnDismissListener(dialog -> {
-            if (map != null) map.close();
-            map = null;
-            overlay = null;
-        });
-        overlay.dialog.show();
-        places.resolve(offer.getHospital(), place -> {
-            if (map != current) return;
-            if (place == null || place.getAddress().isEmpty()) address.setText(R.string.match_address_missing);
-            else address.setText(place.getAddress());
-            current.show(place);
-        });
+        if (offer != null && !submitting) overlays.location(offer.getHospital(), null);
     }
 
     boolean back() {
@@ -208,11 +181,8 @@ final class ManagerMatchDetail {
 
     void clear() {
         generation++;
-        if (map != null) map.close();
-        map = null;
-        dismiss(overlay);
+        overlays.clear();
         dismiss(result);
-        overlay = null;
         result = null;
         submitting = false;
         resolved = false;

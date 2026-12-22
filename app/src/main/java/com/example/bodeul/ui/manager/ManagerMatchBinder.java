@@ -58,9 +58,7 @@ final class ManagerMatchBinder {
         if (confirmed == null) {
             note(patient, R.string.match_privacy);
         } else {
-            row(patient, R.string.match_patient_name, confirmed.getPatientName(), false);
-            row(patient, R.string.match_phone, confirmed.getPatientPhone(), false);
-            row(patient, R.string.match_notice, confirmed.getSpecialNotes(), false);
+            patientRows(patient, confirmed);
         }
         meeting(root, offer, confirmed, false);
         root.findViewById(R.id.buttonMatchNotes).setVisibility(confirmed == null ? View.GONE : View.VISIBLE);
@@ -69,13 +67,30 @@ final class ManagerMatchBinder {
         button.setText(confirmed == null ? R.string.match_submit : R.string.match_history);
     }
 
+    static void patientRows(LinearLayout patient, AppointmentRequest confirmed) {
+        row(patient, R.string.match_patient_name, confirmed.getPatientName(), false);
+        row(patient, R.string.match_phone, confirmed.getPatientPhone(), false);
+        row(patient, R.string.match_notice, confirmed.getSpecialNotes(), false);
+    }
+
     static void meeting(View root, ManagerMatchOffer offer, @Nullable AppointmentRequest confirmed, boolean shortForm) {
+        if (confirmed != null) {
+            assignedMeeting(root, confirmed, shortForm);
+            return;
+        }
+        bindMeeting(root, offer.getHospitalAt(), offer.getMeetingAt(), null, shortForm);
+    }
+
+    static void assignedMeeting(View root, AppointmentRequest request, boolean shortForm) {
+        bindMeeting(root, request.getHospitalAppointmentAt(), request.getAppointmentAt(), request, shortForm);
+    }
+
+    private static void bindMeeting(View root, String visit, String meeting,
+            @Nullable AppointmentRequest confirmed, boolean shortForm) {
         Context context = root.getContext();
         LinearLayout card = root.findViewById(R.id.layoutMatchMeeting);
         card.removeAllViews();
         String restricted = context.getString(R.string.match_restricted);
-        String visit = confirmed == null ? offer.getHospitalAt() : confirmed.getHospitalAppointmentAt();
-        String meeting = confirmed == null ? offer.getMeetingAt() : confirmed.getAppointmentAt();
         if (shortForm && confirmed == null) {
             if (!TextUtils.isEmpty(visit)) row(card, R.string.match_visit_at, date(context, visit), false);
         } else {
@@ -108,8 +123,21 @@ final class ManagerMatchBinder {
         card.addView(text);
     }
 
-    private static View row(LinearLayout card, int key, String value, boolean shorten) {
+    static void stackIfCompact(LinearLayout group) {
+        android.content.res.Configuration config = group.getResources().getConfiguration();
+        if (config.fontScale <= 1.15f && config.screenWidthDp >= 350) return;
+        group.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < group.getChildCount(); i++) {
+            LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) group.getChildAt(i).getLayoutParams();
+            if (params.weight > 0) params.width = LinearLayout.LayoutParams.MATCH_PARENT;
+            params.weight = 0;
+            params.setMarginEnd(0);
+        }
+    }
+
+    static View row(LinearLayout card, int key, String value, boolean shorten) {
         View row = addInfo(card, R.layout.item_match_info, key, value);
+        stackIfCompact((LinearLayout) row);
         if (shorten) {
             TextView data = row.findViewById(R.id.textMatchValue);
             data.setMaxLines(2);
@@ -128,7 +156,7 @@ final class ManagerMatchBinder {
         return row;
     }
 
-    private static String date(Context context, String value) {
+    static String date(Context context, String value) {
         return ManagerMatchSchedule.display(value, context.getString(R.string.match_time_format));
     }
 

@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="assignment_missing">현재 담당하는 매칭내역에서 이 예약을 찾지 못했습니다.</string>
+    <string name="assignment_closed">동행이 끝나 환자의 개인정보는 표시되지 않습니다.</string>
+    <string name="assignment_journal">내 동행 일지</string>
+    <string name="assignment_canceled">취소 정보</string>
+    <string name="assignment_canceled_state">취소 상태</string>
+    <string name="assignment_canceled_done">취소 완료</string>
+    <string name="assignment_detail_action">매칭 상세 보기</string>
     <string name="manager_schedule_progress">진행</string>
     <string name="manager_schedule_all">전체 매칭내역 보기</string>
     <style name="ManagerScheduleTab" parent="Widget.AppCompat.CompoundButton.RadioButton">
