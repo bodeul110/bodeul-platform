@@ -1,11 +1,8 @@
 # App Check 적용 로드맵
 
-기준일: 2026-09-21 (코드·기록 대조)
+기준일: 2026-12-22 (개발 환경 조회)
 
-아래 날짜별 provider·메트릭은 당시 관측값이다. 이번 작업에서는 Firebase Console 설정이나 최근 요청을 재조회하지 않았으며, 아직 남은 #190·#192의 release·인증된 웹·enforce/rollback 검증을 완료로 바꾸지 않는다.
-
-초기에는 빠른 구현을 우선했기 때문에 모든 선택 근거가 사전에 정리되지는 않았다.
-현재는 구현된 구조를 기준으로 선택 이유, 대안, 단점, 전환 조건을 정리하고 있다.
+날짜별로 확인한 환경을 구분한다. 이번에는 개발 프로젝트만 조회했다. 운영 서명, 인증된 관리자 요청, 실제 차단과 복구는 별도의 검증 대상이다.
 
 ## 작업 목적
 
@@ -45,6 +42,25 @@ App Check enforcement를 켜면 유효한 App Check 토큰이 없는 요청은 �
 | Spring Core API | `off/observe/enforce` 검증 구현, 초기 preview 리비전 `00007-8hk`의 observe 배포 기록. 현재 배포 revision과 모드는 별도 조회 | `core-api/`, `core-api-preview-deploy.yml` |
 | Next.js 관리자 서버 | Firebase ID token·DB role 검증에 App Check `off/observe/enforce`, 허용 Web App ID와 rollback 경계를 추가하고 Production에 `observe` 배포 | [`bodeul-admin-web` PR #37](https://github.com/bodeul110/bodeul-admin-web/pull/37) |
 | Firestore/Storage/Authentication | production은 모두 기본 `OFF`, 개발은 관찰 설정 유지 | Firebase Console, App Check REST API |
+
+## 2026-12-22 개발 점검
+
+[개발 점검 도구](firebase/tools.md#app-check-준비-상태-점검)에서 `bodeul-dev` 최근 7일을 읽었다. **HOLD**: 관리자 웹의 Enterprise 설정과 개발 디버그 토큰 등록, 인증된 관리자 업무의 유효 요청이 남았다. 아래 수치는 앱 이용자 수가 아니라 Firebase 검증 요청 수다.
+
+| 분류 | Firestore | Authentication | 판단 |
+| --- | ---: | ---: | --- |
+| 개발 Android (1개) | 929 | 200 | `ALLOW`·`VALID`. 출시 서명·운영 Play Integrity 검증을 대신하지 않는다. |
+| 개발 웹 (1개) | 0 | 0 | 등록된 웹 앱의 유효 요청을 확인하지 못했다. |
+| 앱 미식별 | 2 | 74 | 미확인 출처 71, invalid 4, 구형 클라이언트 1. 특정 앱에 귀속하지 않는다. |
+
+총 1,205건 중 1,129건이 유효했다. 개발 Firestore·Storage·Authentication은 `UNENFORCED`, 도구가 확인한 Functions의 강제 설정은 0개였다. 설정·권한·배포 변경은 없다. 서버의 개별 API 검증 여부는 별개다.
+
+- 작업 목적: 전체 합계가 양호해도 웹이나 추가 등록 앱이 빠진 상태에서 시험을 권하지 않는다.
+- 선택한 방식: 개발 프로젝트의 최근 7일, 모든 등록 앱별 양수 `ALLOW`·`VALID` 및 개발 제공자·디버그 등록을 함께 확인한다. 기존 v3는 [관리자 웹 #16](https://github.com/bodeul110/bodeul-admin-web/issues/16)의 Enterprise 조건을 만족하지 않는다.
+- 대안: 프로젝트 전체 검증 건수나 한 앱의 성공으로 판단한다.
+- 선택 이유: 현재처럼 두 클라이언트의 사용량이 다르면 Android만 성공해도 웹 준비가 가려진다.
+- 리스크: 정상 요청 관측은 누락 요청 차단이나 서비스 복구를 보장하지 않는다. 운영은 디버그 토큰 없이 별도 감사와 실사용 검증이 필요하다.
+- 검증: 기존 집계에서 5개 사례가 실패했다. 수정 후 도구 단위 테스트 87건 통과, 개발 프로젝트 재조회로 위 결과를 확인했다.
 
 ## 2026-07-17 개발 환경 검증 기록
 
