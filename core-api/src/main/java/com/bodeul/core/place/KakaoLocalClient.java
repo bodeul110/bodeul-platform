@@ -1,15 +1,25 @@
 package com.bodeul.core.place;
 
 import java.io.IOException;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
 import java.net.URI;
+import java.net.UnknownHostException;
+import java.net.http.HttpConnectTimeoutException;
+import java.net.http.HttpTimeoutException;
+import java.nio.channels.UnresolvedAddressException;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 
+import javax.net.ssl.SSLException;
+
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -21,6 +31,7 @@ import org.springframework.web.util.UriBuilder;
 @Component
 public class KakaoLocalClient {
 
+    private static final Logger log = LoggerFactory.getLogger(KakaoLocalClient.class);
     private static final int RESULT_SIZE = 15;
 
     private final RestClient restClient;
@@ -68,18 +79,42 @@ public class KakaoLocalClient {
             throw new KakaoLocalClientException(Failure.NOT_CONFIGURED);
         }
 
-        try {
-            return restClient.get()
-                    .uri(uri)
-                    .header(HttpHeaders.AUTHORIZATION, "KakaoAK " + apiKey)
-                    .accept(MediaType.APPLICATION_JSON)
-                    .exchange((request, response) -> readResponse(response.getStatusCode().value(), response.getBody(), addressOnly));
-        } catch (KakaoLocalClientException exception) {
-            throw exception;
-        } catch (ResourceAccessException exception) {
-            throw new KakaoLocalClientException(Failure.UNAVAILABLE);
-        } catch (Exception exception) {
-            throw new KakaoLocalClientException(Failure.INVALID_RESPONSE);
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return restClient.get()
+                        .uri(uri)
+                        .header(HttpHeaders.AUTHORIZATION, "KakaoAK " + apiKey)
+                        .accept(MediaType.APPLICATION_JSON)
+                        .exchange((request, response) -> readResponse(response.getStatusCode().value(),
+                                response.getBody(), addressOnly));
+            } catch (ResourceAccessException exception) {
+                ConnectionIssue issue = ConnectionIssue.classify(exception);
+                // 원인 예외에는 검색어나 주소가 포함될 수 있어 고정 분류만 남긴다.
+                log.warn("카카오 장소 검색 연결 실패: 유형={}, 시도={}", issue, attempt);
+                if (attempt == 1 && issue == ConnectionIssue.CONNECT_TIMEOUT
+                        && !Thread.currentThread().isInterrupted()) {
+                    continue;
+                }
+                throw new KakaoLocalClientException(Failure.UNAVAILABLE);
+            } catch (KakaoLocalClientException exception) {
+                throw exception;
+            } catch (Exception exception) {
+                throw new KakaoLocalClientException(Failure.INVALID_RESPONSE);
+            }
+        }
+    }
+
+    private enum ConnectionIssue {
+        CONNECT_TIMEOUT, RESPONSE_TIMEOUT, DNS, TLS, CONNECT, IO;
+
+        static ConnectionIssue classify(ResourceAccessException exception) {
+            for (Throwable cause = exception.getCause(); cause != null; cause = cause.getCause()) {
+                if (cause instanceof HttpConnectTimeoutException) return CONNECT_TIMEOUT;
+                if (cause instanceof HttpTimeoutException || cause instanceof SocketTimeoutException) return RESPONSE_TIMEOUT;
+                if (cause instanceof UnknownHostException || cause instanceof UnresolvedAddressException) return DNS;
+                if (cause instanceof SSLException) return TLS;
+            }
+            return exception.getCause() instanceof ConnectException ? CONNECT : IO;
         }
     }
 

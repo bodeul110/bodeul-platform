@@ -1,6 +1,6 @@
 # Kakao Local Core API 경계
 
-기준일: 2026-12-21
+기준일: 2026-12-22
 
 ## 작업 목적
 
@@ -14,6 +14,12 @@ Android APK에 Kakao Local REST API 키를 넣지 않고, 병원·약국 검색�
 - Kakao REST API 키는 Google Secret Manager에서 Cloud Run 환경 변수로 주입한다.
 - preview는 Cloud Run 최대 인스턴스가 1개이므로 서버 메모리에서 결과를 6시간, 최대 1,000개 캐시하고 사용자별 분당 60회로 제한한다.
 - Core API가 실패하면 Android는 Kakao를 직접 호출하지 않고 기존 로컬 병원 목록 또는 기본 지도 안내로 복구한다.
+
+### 개발용 방문 장소 검색과 공통 연결 처리
+
+- `POST /api/places/visit`은 [예약 장소 선택](../design/booking-place-search.md) 전용이다. 운영 프로필에는 노출하지 않는다. 인증과 App Check를 모두 요구하며 응답은 저장하지 않는다.
+- 기기의 현재 위치를 읽지 않는다. 선택한 병원의 좌표로 지하철역·약국을 찾고 만남 장소는 사용자 입력으로 검색한다. 이 경로는 개인 주소를 포함할 수 있어 URL 쿼리와 병원 검색 캐시를 공유하지 않는다. 주소형 입력은 키워드와 주소 검색을 합하고 호출 제한에서 2회로 계산한다.
+- 두 경로 모두 서버에서 카카오로 연결할 때 리디렉션을 따라가지 않는다. [연결 실패 시 처리](../design/place-search-connection.md)에 따라 HTTP 요청을 보내기 전 연결 시간 초과에만 한 번 재시도한다. 앱이 동시에 자동으로 재시도하지 않는다.
 
 ## 동행 가이드 9 외부 검색 경계
 
@@ -67,7 +73,7 @@ X-Firebase-AppCheck: <App Check token>
 | ---: | --- | --- |
 | 400 | `invalid_place_search_request` | 검색어 또는 범주가 잘못됨 |
 | 401 | `missing_authorization`, `invalid_firebase_token` | Firebase 인증 실패 |
-| 401 | `missing_app_check`, `invalid_app_check` | App Check enforce 모드에서 token 누락 또는 검증 실패 |
+| 401 | `missing_app_check`, `invalid_app_check` | 기본 검색은 enforce, 방문 장소는 모드와 관계없이 토큰 누락 또는 검증 실패 |
 | 403 | `role_not_found` | PostgreSQL 서비스 역할 미등록 |
 | 429 | `place_search_rate_limit_exceeded` | 사용자별 서버 요청 제한 초과 |
 | 429 | `kakao_local_quota_exceeded` | Kakao Local 쿼터 또는 초당 제한 초과 |
@@ -124,7 +130,7 @@ X-Firebase-AppCheck: <App Check token>
 - Kakao 호출 허용 IP 제한은 고정 outbound IP가 있어야 한다. 초기 production은 동적 outbound를 유지하며, 위 전환 조건을 충족할 때 Direct VPC egress와 Cloud NAT를 별도 변경으로 도입한다.
 - 동적 outbound 동안 REST 키가 Secret Manager 밖으로 유출되면 Kakao가 출발 IP로 직접 차단하지 못한다. Secret 접근 감사, 키 회전과 Kakao 쿼터 이상 징후 확인을 보완 통제로 유지한다.
 - Android의 직접 호출과 `kakaoRestApiKey` 리소스는 CodeQL 검토 후 제거했다. Core API 성공률과 로컬 목록 fallback 동작은 실기기에서 확인한다.
-- App Check token 발급 실패는 observe 단계에서 헤더 누락으로 기록하고 기존 검색을 유지한다. enforce 전환은 Android 실기기에서 `valid`가 확인된 뒤 수행한다.
+- 기본 병원·약국 검색의 App Check token 발급 실패는 observe 단계에서 헤더 누락으로 기록하고 기존 검색을 유지한다. enforce 전환은 Android 실기기에서 `valid`가 확인된 뒤 수행한다.
 - Kakao 쿼터 사용량은 Kakao Developers 앱 관리 페이지에서 확인하며, 429 발생 건수는 원본 응답 없이 오류 코드 기준으로 집계한다.
 
 ## 공식 근거
