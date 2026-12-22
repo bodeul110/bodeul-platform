@@ -1,0 +1,8 @@
+<resources>
+    <string name="payment_card_guide">앱에 카드 번호를 입력하거나 카드를 저장할 수 없습니다. 예약에서 선택한 결제 수단과 처리 상태는 결제 내역에서 확인해 주세요.</string>
+    <string name="payment_history_info">예약 금액 기준이며 모의 결제는 청구되지 않아요.</string>
+    <string name="payment_history_meeting">만남 %1$s</string>
+    <string name="payment_history_canceled">예약 취소</string>
+    <string name="payment_history_canceled_status">예약 취소 · %1$s</string>
+    <string name="payment_history_price_missing">금액 미확인</string>
+</resources>

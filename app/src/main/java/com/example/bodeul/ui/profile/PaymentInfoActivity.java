@@ -5,16 +5,14 @@ import android.content.Intent;
 import android.view.Gravity;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.ProgressBar;
 import com.example.bodeul.R;
 import com.example.bodeul.data.BookingRepository;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.ServiceLocator;
 import com.example.bodeul.domain.model.AppointmentRequest;
-import com.example.bodeul.domain.model.BookingPaymentMethod;
-import com.example.bodeul.domain.model.BookingPaymentStatus;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
-import com.example.bodeul.ui.booking.BookingPresentationFormatter;
 import com.example.bodeul.ui.booking.BookingStatusActivity;
 import com.example.bodeul.ui.common.DetailViews;
 import java.util.List;
@@ -26,16 +24,7 @@ public class PaymentInfoActivity extends SettingsDetailActivity {
     @Override protected void showUser(User current, int attempt) {
         ready();
         content.setGravity(Gravity.TOP);
-        LinearLayout card = DetailViews.column(content, true);
-        DetailViews.space(card, 20);
-        DetailViews.image(card, R.drawable.bodeul_final_empty_card, 80);
-        TextView title = DetailViews.text(card, getString(R.string.batch_payment_methods), R.style.FinalHomeTitle);
-        title.setGravity(Gravity.CENTER);
-        TextView subtitle = DetailViews.text(card, getString(R.string.batch_payment_card_unavailable), R.style.FinalSettingsValue);
-        subtitle.setGravity(Gravity.CENTER);
-        DetailViews.muted(subtitle);
-        DetailViews.space(card, 12);
-        DetailViews.action(card, R.string.batch_payment_card, () -> message(R.string.batch_payment_methods, R.string.batch_payment_card_unavailable));
+        renderMethods();
         DetailViews.space(content, 32);
         DetailViews.text(content, getString(R.string.batch_payment_history), R.style.FinalHomeTitle);
         LinearLayout history = DetailViews.column(content, false);
@@ -43,34 +32,19 @@ public class PaymentInfoActivity extends SettingsDetailActivity {
             DetailViews.text(history, getString(R.string.batch_payment_patient_only), R.style.FinalProfileBody);
             return;
         }
-        android.widget.ProgressBar spinner = new android.widget.ProgressBar(this);
+        ProgressBar spinner = new ProgressBar(this);
         history.addView(spinner, DetailViews.dp(this, 36), DetailViews.dp(this, 36));
         bookings().getMyAppointmentRequests(current, new RepositoryCallback<List<AppointmentRequest>>() {
             @Override public void onSuccess(List<AppointmentRequest> rows) {
                 if (!isCurrent(attempt)) return;
                 history.removeAllViews();
-                BookingPresentationFormatter format = new BookingPresentationFormatter(PaymentInfoActivity.this);
-                if (rows != null) for (AppointmentRequest r : rows) {
-                    if (r == null || r.getId() == null || r.getId().trim().isEmpty()
-                            || (BookingPaymentStatus.fromValue(r.getPaymentStatusCode()) == BookingPaymentStatus.UNKNOWN
-                            && BookingPaymentMethod.fromValue(r.getPaymentMethodCode()) == BookingPaymentMethod.UNKNOWN)) continue;
-                    LinearLayout row = DetailViews.column(history, false);
-                    row.setPadding(0, DetailViews.dp(PaymentInfoActivity.this, 16), 0, DetailViews.dp(PaymentInfoActivity.this, 16));
-                    DetailViews.muted(DetailViews.text(row, format.toPaymentMethodLabel(r.getPaymentMethodCode()), R.style.FinalSettingsLabel));
-                    DetailViews.text(row, r.getHospitalName() == null || r.getHospitalName().isEmpty()
-                            ? getString(R.string.batch_reservation) : r.getHospitalName(), R.style.FinalProfileBody);
-                    DetailViews.text(row, format.toPaymentStatusLabel(r.getPaymentStatusCode()), R.style.FinalSettingsValue);
-                    if (r.getFinalPrice() > 0) DetailViews.text(row, format.formatPrice(r.getFinalPrice()), R.style.FinalSettingsValue);
-                    row.setFocusable(true);
-                    row.setOnClickListener(v -> {
-                        if (isCurrent(attempt)) startActivity(BookingStatusActivity.createIntent(PaymentInfoActivity.this, r.getId()));
-                    });
-                    DetailViews.line(history);
+                if (rows == null) {
+                    onError("");
+                    return;
                 }
-                if (history.getChildCount() == 0) {
-                    content.setGravity(Gravity.CENTER_VERTICAL);
-                    DetailViews.text(history, getString(R.string.batch_payment_none), R.style.FinalProfileBody);
-                }
+                PaymentHistoryView.bind(history, PaymentHistoryEntry.from(rows), id -> {
+                    if (isCurrent(attempt)) startActivity(BookingStatusActivity.createIntent(PaymentInfoActivity.this, id));
+                });
             }
             @Override public void onError(String ignored) {
                 if (!isCurrent(attempt)) return;
@@ -79,5 +53,33 @@ public class PaymentInfoActivity extends SettingsDetailActivity {
                 DetailViews.action(history, R.string.final_profile_retry, PaymentInfoActivity.this::reload);
             }
         });
+    }
+
+    private void renderMethods() {
+        LinearLayout card = DetailViews.column(content, false);
+        card.setBackgroundResource(R.drawable.bg_final_guide_outline);
+        int inset = DetailViews.dp(this, 15);
+        card.setPadding(inset, inset, inset, inset);
+        LinearLayout heading = DetailViews.column(card, false);
+        TextView title = DetailViews.text(heading, getString(R.string.batch_payment_methods), R.style.FinalHomeTitle);
+        title.setTextSize(17);
+        title.setTextColor(getColor(R.color.final_text_accent_accessible));
+        TextView more = DetailViews.text(heading, getString(R.string.batch_payment_card), R.style.FinalSettingsValue);
+        more.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        more.setTextColor(getColor(R.color.final_text_secondary));
+        more.setPaintFlags(more.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+        more.setMinHeight(DetailViews.dp(this, 48));
+        more.setFocusable(true);
+        more.setOnClickListener(v -> message(R.string.batch_payment_card, R.string.payment_card_guide));
+        PaymentHistoryView.arrange(heading, title, more, 30);
+        DetailViews.space(card, 8);
+        LinearLayout row = DetailViews.column(card, false);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        DetailViews.image(row, R.drawable.bodeul_final_empty_card, 48);
+        TextView subtitle = DetailViews.text(row, getString(R.string.batch_payment_card_unavailable),
+                R.style.FinalSettingsValue);
+        subtitle.setPadding(DetailViews.dp(this, 12), 0, 0, 0);
+        DetailViews.muted(subtitle);
     }
 }

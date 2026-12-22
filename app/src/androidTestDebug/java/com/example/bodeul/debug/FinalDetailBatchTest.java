@@ -276,14 +276,14 @@ public class FinalDetailBatchTest {
         try (ActivityScenario<BatchPreviewActivities.Payment> s = ActivityScenario.launch(BatchPreviewActivities.Payment.class)) {
             onView(withText(R.string.batch_payment_card_unavailable)).check(matches(isDisplayed()));
             screenshot("payment");
-            onView(withText(R.string.batch_payment_card)).perform(click());
+            onView(withText(R.string.batch_payment_card)).perform(scrollTo(), click());
             onView(withText(R.string.permission_guide_confirm)).inRoot(isDialog()).perform(click());
             s.moveToState(Lifecycle.State.CREATED); fail = true; s.moveToState(Lifecycle.State.RESUMED);
-            onView(withText(R.string.batch_data_error)).check(matches(isDisplayed()));
+            onView(withText(R.string.batch_data_error)).perform(scrollTo()).check(matches(isDisplayed()));
             onView(withText(R.string.batch_payment_none)).check(doesNotExist());
             int old = listing;
             s.moveToState(Lifecycle.State.CREATED); user = account("g",UserRole.GUARDIAN); s.moveToState(Lifecycle.State.RESUMED);
-            onView(withText(R.string.batch_payment_patient_only)).check(matches(isDisplayed()));
+            onView(withText(R.string.batch_payment_patient_only)).perform(scrollTo()).check(matches(isDisplayed()));
             assertEquals(old,listing);
         }
     }
@@ -299,6 +299,56 @@ public class FinalDetailBatchTest {
             assertEquals(com.example.bodeul.ui.booking.BookingStatusActivity.class.getName(),
                     ProfilePreviewDependencies.lastNavigation.getComponent().getClassName());
             assertEquals("payment-id",ProfilePreviewDependencies.lastNavigation.getStringExtra("requestId"));
+        }
+    }
+    private static AppointmentRequest payment(String id, String name, AppointmentStatus state, String status) {
+        AppointmentRequest r = new AppointmentRequest(id, "p", null, "새봄병원", "내과", "2027-01-09 12:30",
+                "본관", "", state, "m", "", "", "", "", "", "", "", "", "INDEPENDENT", "ONE_WAY", "ANY",
+                "BANK_TRANSFER", "", 68000, 0, 0, 68000, status, "", "", "");
+        r.setManagerProfile(name, "", "");
+        return r;
+    }
+
+    @Test public void paymentShowsManagerAndKeepsCanceledPreviewSeparateFromRefunds() {
+        appointments = Arrays.asList(
+                payment("one", "김예시", AppointmentStatus.MATCHED, "PREVIEW_DEPOSIT_SIMULATED"),
+                payment("two", "긴이름 담당 매니저", AppointmentStatus.CANCELED, "PREVIEW_DEPOSIT_DUE"),
+                payment("three", "이예시", AppointmentStatus.CANCELED, "REFUND_REQUESTED"));
+        try (ActivityScenario<BatchPreviewActivities.Payment> s = ActivityScenario.launch(BatchPreviewActivities.Payment.class)) {
+            onView(withText(R.string.match_payment_transfer_done)).check(matches(isEnabled()));
+            onView(withText(R.string.match_payment_deposit_due)).check(doesNotExist());
+            onView(withText(R.string.payment_history_canceled)).check(matches(isEnabled()));
+            onView(withText(context().getString(R.string.payment_history_canceled_status,
+                    context().getString(R.string.booking_payment_status_refund_requested)))).check(matches(isEnabled()));
+            onView(withText(R.string.booking_payment_status_refunded)).check(doesNotExist());
+            onView(withText("김예시 매니저")).perform(scrollTo()).check(matches(isDisplayed()));
+            screenshot("payment-history");
+            onView(withText("긴이름 담당 매니저")).perform(scrollTo()).check(matches(isDisplayed()));
+            screenshot("payment-long");
+            s.recreate();
+            onView(withText("이예시 매니저")).perform(scrollTo(), click());
+            assertEquals("three", ProfilePreviewDependencies.lastNavigation.getStringExtra("requestId"));
+        }
+    }
+
+    @Test public void delayedPaymentResponseCannotReplaceGuardianViewAndErrorRetryWorks() {
+        delayed = true;
+        try (ActivityScenario<BatchPreviewActivities.Payment> s = ActivityScenario.launch(BatchPreviewActivities.Payment.class)) {
+            RepositoryCallback<List<AppointmentRequest>> old = pending;
+            s.onActivity(a -> old.onSuccess(null));
+            onView(withText(R.string.batch_data_error)).perform(scrollTo()).check(matches(isDisplayed()));
+            onView(withText(R.string.batch_payment_none)).check(doesNotExist());
+            onView(withText(R.string.final_profile_retry)).perform(scrollTo(), click());
+            assertEquals(2, listing);
+            RepositoryCallback<List<AppointmentRequest>> next = pending;
+            s.moveToState(Lifecycle.State.CREATED);
+            user = account("g",UserRole.GUARDIAN);
+            s.moveToState(Lifecycle.State.RESUMED);
+            s.onActivity(a -> next.onSuccess(java.util.Collections.singletonList(
+                    payment("one", "김예시", AppointmentStatus.MATCHED, "PREVIEW_DEPOSIT_SIMULATED"))));
+            onView(withText("김예시 매니저")).check(doesNotExist());
+            onView(withText(R.string.batch_payment_patient_only)).perform(scrollTo()).check(matches(isDisplayed()));
+            assertEquals(2, listing);
         }
     }
     @Test public void timelineIsReadOnlyAndClearsRevokedOrMismatchedDetail() {
