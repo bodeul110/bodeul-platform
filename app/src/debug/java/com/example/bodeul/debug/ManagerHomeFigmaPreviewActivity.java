@@ -94,6 +94,20 @@ public class ManagerHomeFigmaPreviewActivity extends ManagerActivity {
     @Override protected ManagerRepository provideManagerRepository() {
         return new MockManagerRepository(new MockBodeulRepository()) {
             @Override public boolean supportsDirectMatching() { return !"match-legacy".equals(mode()); }
+            @Override public boolean supportsAppointmentSelection() { return true; }
+            @Override public void getManagerSchedule(String uid, RepositoryCallback<ManagerSchedule> callback) {
+                getManagerAppointments(uid, new RepositoryCallback<List<AppointmentRequest>>() {
+                    @Override public void onSuccess(List<AppointmentRequest> rows) {
+                        java.util.Map<String, ManagerSchedule.Action> actions = new java.util.HashMap<>();
+                        if ("active".equals(mode())) {
+                            actions.put(activeDashboard().getAppointmentRequest().getId(), ManagerSchedule.Action.START);
+                            actions.put("ongoing", ManagerSchedule.Action.RESUME);
+                        }
+                        callback.onSuccess(new ManagerSchedule(rows, actions, "actions-error".equals(mode())));
+                    }
+                    @Override public void onError(String message) { callback.onError(message); }
+                });
+            }
             @Override public void getMatchOffers(String uid, RepositoryCallback<List<ManagerMatchOffer>> callback) {
                 offerLoads++;
                 if ("match-denied".equals(mode())) { callback.onError(MESSAGE_MATCH_APPROVAL); return; }

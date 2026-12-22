@@ -1,6 +1,7 @@
 package com.example.bodeul.ui.manager;
 
 import android.Manifest;
+import android.content.Context;
 import android.content.Intent;
 import android.location.Location;
 import android.net.Uri;
@@ -76,6 +77,12 @@ import com.kakao.vectormap.label.LabelManager;
 import com.kakao.vectormap.label.LabelLayer;
 
 public class ManagerGuideActivity extends AppCompatActivity {
+    private static final String EXTRA_REQUEST_ID = "requestId";
+
+    public static Intent forAppointment(Context context, String requestId) {
+        return new Intent(context, ManagerGuideActivity.class).putExtra(EXTRA_REQUEST_ID, requestId);
+    }
+
     private static final String TAG = "ManagerGuideActivity";
     private static final int REQUEST_FINE_LOCATION = 1001;
     private static final int LOCATION_ACTION_NONE = 0;
@@ -233,7 +240,9 @@ public class ManagerGuideActivity extends AppCompatActivity {
                 });
 
         AuthRepository authRepository = provideAuthRepository();
-        ManagerRepository managerRepository = provideManagerRepository();
+        ManagerRepository managerRepository = getIntent().hasExtra(EXTRA_REQUEST_ID)
+                ? provideManagerRepository().forAppointment(getIntent().getStringExtra(EXTRA_REQUEST_ID))
+                : provideManagerRepository();
         placeSearchClient = new KakaoLocalPlaceSearchClient(this);
         ManagerGuideCoordinator coordinator = new ManagerGuideCoordinator(
                 this,
@@ -1530,7 +1539,9 @@ public class ManagerGuideActivity extends AppCompatActivity {
     }
 
     protected void openCompanionChat() {
-        startActivity(CompanionChatActivity.createIntent(this));
+        ManagerGuideViewModel.UiState state = viewModel.getUiState().getValue();
+        if (state == null || state.dashboard == null || state.dashboard.getAppointmentRequest() == null) return;
+        startActivity(CompanionChatActivity.createIntent(this, state.dashboard.getAppointmentRequest().getId()));
     }
 
     private void shareCurrentLocation() {

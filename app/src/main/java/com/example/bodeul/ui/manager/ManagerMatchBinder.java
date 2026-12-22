@@ -21,13 +21,7 @@ final class ManagerMatchBinder {
         Context context = root.getContext();
         ((TextView) root.findViewById(R.id.textMatchHospital)).setText(offer.getHospital());
         ((TextView) root.findViewById(R.id.textMatchTime)).setText(date(context, offer.getMeetingAt()));
-        ImageView image = root.findViewById(R.id.imageMatchHospital);
-        image.setClipToOutline(true);
-        // 원본 사진의 병원과 일치하지 않으면 다른 병원의 외관 대신 공통 병원 표식을 표시한다.
-        int thumbnail = thumbnail(offer.getHospital());
-        image.setScaleType(thumbnail == R.drawable.ic_map_marker_hospital
-                ? ImageView.ScaleType.CENTER_INSIDE : ImageView.ScaleType.CENTER_CROP);
-        image.setImageResource(thumbnail);
+        bindThumbnail(root.findViewById(R.id.imageMatchHospital), offer.getHospital());
         TextView tag = root.findViewById(R.id.textMatchHospitalTag);
         if (tag != null) {
             boolean scheduled = !offer.getHospitalAt().isEmpty();
@@ -35,6 +29,15 @@ final class ManagerMatchBinder {
             if (scheduled) tag.setText(context.getString(R.string.match_tag_hospital,
                     ManagerMatchSchedule.display(offer.getHospitalAt(), "HH:mm")));
         }
+    }
+
+    static void bindThumbnail(ImageView image, String hospital) {
+        image.setClipToOutline(true);
+        // 원본 사진의 병원과 일치하지 않으면 다른 병원의 외관 대신 공통 병원 표식을 표시한다.
+        int thumbnail = thumbnail(hospital == null ? "" : hospital);
+        image.setScaleType(thumbnail == R.drawable.ic_map_marker_hospital
+                ? ImageView.ScaleType.CENTER_INSIDE : ImageView.ScaleType.CENTER_CROP);
+        image.setImageResource(thumbnail);
     }
 
     static int thumbnail(String hospital) {

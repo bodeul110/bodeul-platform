@@ -301,7 +301,7 @@ public class CompanionChatActivity extends AppCompatActivity {
 
     private void openProgress() {
         if (currentScreen == null) return;
-        if (currentScreen.isManager()) startActivity(new Intent(this, ManagerGuideActivity.class));
+        if (currentScreen.isManager()) startActivity(ManagerGuideActivity.forAppointment(this, currentScreen.getRequestId()));
         else startActivity(ClientProgressActivity.createIntent(this, currentScreen.getRequestId()));
     }
 

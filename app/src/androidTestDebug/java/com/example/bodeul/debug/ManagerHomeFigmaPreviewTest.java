@@ -30,6 +30,7 @@ import com.example.bodeul.ui.notifications.AppointmentInboxActivity;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.ui.chat.ChatRoomsActivity;
+import com.example.bodeul.ui.chat.CompanionChatActivity;
 import com.example.bodeul.ui.manager.*;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import java.io.File;
@@ -138,7 +139,7 @@ public class ManagerHomeFigmaPreviewTest {
         }
     }
 
-    @Test public void currentGuideRemainsReachableFromHomeAndOnlyItsOwnRow() {
+    @Test public void eachAssignedRowKeepsItsGuideAndChatSeparateFromHome() {
         try (ActivityScenario<ManagerHomeFigmaPreviewActivity> scenario = launch("active")) {
             scenario.onActivity(activity -> {
                 TextView guide = activity.findViewById(R.id.buttonManagerHeroPrimary);
@@ -146,7 +147,11 @@ public class ManagerHomeFigmaPreviewTest {
                         activity.getColor(R.color.final_brand_primary)) >= 4.5);
             });
             onView(withId(R.id.buttonManagerHeroPrimary)).perform(scrollTo(), click());
-            scenario.onActivity(activity -> assertTarget(activity.lastNavigation, ManagerGuideActivity.class));
+            String active = ManagerHomeFigmaPreviewActivity.activeDashboard().getAppointmentRequest().getId();
+            scenario.onActivity(activity -> {
+                assertTarget(activity.lastNavigation, ManagerGuideActivity.class);
+                assertEquals(active, activity.lastNavigation.getStringExtra("requestId"));
+            });
             capture("active-session");
             onView(withId(R.id.navManagerMatching)).perform(click());
             onView(withId(R.id.buttonMatchHistory)).perform(click());
@@ -154,11 +159,57 @@ public class ManagerHomeFigmaPreviewTest {
                 LinearLayout list = activity.findViewById(R.id.layoutManagerAppointmentsList);
                 int guideCount = 0;
                 for (int i = 0; i < list.getChildCount(); i++) {
-                    View guide = list.getChildAt(i).findViewById(R.id.buttonManagerMatchingGuide);
-                    if (guide.getVisibility() == View.VISIBLE) { guideCount++; guide.performClick(); }
+                    View row = list.getChildAt(i);
+                    TextView guide = row.findViewById(R.id.buttonManagerMatchingGuide);
+                    View chat = row.findViewById(R.id.buttonManagerMatchingChat);
+                    String hospital = ((TextView) row.findViewById(R.id.textManagerMatchingHospital)).getText().toString();
+                    String expected = hospital.endsWith("ongoing") ? "ongoing" : hospital.endsWith(active) ? active : null;
+                    if (expected == null) {
+                        assertEquals(View.GONE, guide.getVisibility());
+                        assertEquals(View.GONE, chat.getVisibility());
+                        continue;
+                    }
+                    guideCount++;
+                    assertEquals(View.VISIBLE, guide.getVisibility());
+                    assertEquals(View.VISIBLE, chat.getVisibility());
+                    assertEquals(activity.getString(expected.equals(active)
+                            ? R.string.manager_schedule_start : R.string.manager_schedule_resume), guide.getText().toString());
+                    guide.performClick();
+                    assertTarget(activity.lastNavigation, ManagerGuideActivity.class);
+                    assertEquals(expected, activity.lastNavigation.getStringExtra("requestId"));
+                    chat.performClick();
+                    assertTarget(activity.lastNavigation, CompanionChatActivity.class);
+                    assertEquals(expected, activity.lastNavigation.getStringExtra("requestId"));
                 }
-                assertEquals(1, guideCount);
-                assertTarget(activity.lastNavigation, ManagerGuideActivity.class);
+                assertEquals(2, guideCount);
+            });
+            capture("matching-active");
+            onView(withId(R.id.chipManagerOngoing)).check(matches(isChecked()));
+            onView(withId(R.id.buttonManagerMatchingAll)).perform(scrollTo(), click());
+            onView(withId(R.id.chipManagerAll)).check(matches(isChecked()));
+            scenario.onActivity(a -> assertEquals(5, ((LinearLayout)a.findViewById(R.id.layoutManagerAppointmentsList)).getChildCount()));
+            onView(withId(R.id.chipManagerCanceled)).perform(scrollTo(), click());
+            onView(withId(R.id.navManagerCalendar)).perform(click());
+            onView(withId(R.id.chipManagerAll)).perform(scrollTo()).check(matches(isChecked()));
+            onView(withId(R.id.navManagerMatching)).perform(click());
+            onView(withId(R.id.buttonMatchHistory)).perform(click());
+            scenario.recreate();
+            onView(withId(R.id.chipManagerCanceled)).perform(scrollTo()).check(matches(isChecked()));
+            scenario.onActivity(a -> assertEquals(1, ((LinearLayout)a.findViewById(R.id.layoutManagerAppointmentsList)).getChildCount()));
+        }
+    }
+
+    @Test public void unavailableSessionsKeepRowsWithoutGuessingWhereToOpen() {
+        try (ActivityScenario<ManagerHomeFigmaPreviewActivity> scenario = launch("actions-error")) {
+            onView(withId(R.id.buttonManagerMatchingHistory)).perform(scrollTo(), click());
+            scenario.onActivity(activity -> {
+                LinearLayout list = activity.findViewById(R.id.layoutManagerAppointmentsList);
+                assertTrue(list.getChildCount() > 0);
+                assertEquals(View.VISIBLE, activity.findViewById(R.id.textManagerAppointmentsState).getVisibility());
+                for (int i = 0; i < list.getChildCount(); i++) {
+                    assertEquals(View.GONE, list.getChildAt(i).findViewById(R.id.buttonManagerMatchingGuide).getVisibility());
+                    assertEquals(View.GONE, list.getChildAt(i).findViewById(R.id.buttonManagerMatchingChat).getVisibility());
+                }
             });
         }
     }

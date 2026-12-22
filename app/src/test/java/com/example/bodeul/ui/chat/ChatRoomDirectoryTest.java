@@ -2,6 +2,9 @@ package com.example.bodeul.ui.chat;
 
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentStatus;
+import com.example.bodeul.domain.model.ManagerSchedule;
+import com.example.bodeul.domain.model.ManagerSchedule.Action;
+import com.example.bodeul.domain.model.SessionStatus;
 import com.example.bodeul.domain.model.UserRole;
 import java.util.Arrays;
 import java.util.List;
@@ -22,6 +25,36 @@ public class ChatRoomDirectoryTest {
         assertTrue(ChatRoomDirectory.client(UserRole.MANAGER,rows).isEmpty());
         assertTrue(ChatRoomDirectory.manager(null).isEmpty());
     }
+    @Test public void managerOnlySeesAssignedActiveRoomsOnceAndNoRoomsWhenLookupFails() {
+        List<AppointmentRequest> rows = Arrays.asList(row("a","예약",AppointmentStatus.MATCHED),
+                row("a","중복",AppointmentStatus.MATCHED), row("b","진행",AppointmentStatus.IN_PROGRESS),
+                row("c","종료",AppointmentStatus.COMPLETED), row("d","마감",AppointmentStatus.IN_PROGRESS),
+                row("e","취소",AppointmentStatus.CANCELED), row("f","미확인",AppointmentStatus.MATCHED));
+        java.util.Map<String, Action> actions = new java.util.HashMap<>();
+        actions.put("a", Action.START);
+        actions.put("b", Action.RESUME);
+        actions.put("c", Action.REPORT_RETRY);
+        actions.put("d", Action.JOURNAL);
+        actions.put("e", Action.START);
+        List<ChatRoomDirectory.Room> rooms = ChatRoomDirectory.assigned(new ManagerSchedule(rows, actions, false));
+        assertEquals(2, rooms.size());
+        assertEquals("a", rooms.get(0).id);
+        assertEquals("b", rooms.get(1).id);
+        assertTrue(ChatRoomDirectory.assigned(new ManagerSchedule(rows, actions, true)).isEmpty());
+    }
+
+    @Test public void careEndAndReportRetryAreNotChatPermissions() {
+        assertEquals(Action.START, Action.resolve(AppointmentStatus.MATCHED, SessionStatus.READY, false, false));
+        assertEquals(Action.RESUME, Action.resolve(AppointmentStatus.IN_PROGRESS, SessionStatus.PAYMENT, false, false));
+        assertEquals(Action.JOURNAL, Action.resolve(AppointmentStatus.IN_PROGRESS, SessionStatus.CARE_ENDED, true, false));
+        assertEquals(Action.JOURNAL, Action.resolve(AppointmentStatus.IN_PROGRESS, SessionStatus.PAYMENT, true, false));
+        assertEquals(Action.REPORT_RETRY, Action.resolve(AppointmentStatus.COMPLETED, SessionStatus.COMPLETED, true, true));
+        assertEquals(Action.NONE, Action.resolve(AppointmentStatus.COMPLETED, SessionStatus.COMPLETED, true, false));
+        assertEquals(Action.NONE, Action.resolve(AppointmentStatus.CANCELED, SessionStatus.MEETING, false, false));
+        assertEquals(Action.NONE, Action.resolve(AppointmentStatus.MATCHED, SessionStatus.CANCELED, false, false));
+        assertEquals(Action.NONE, Action.resolve(AppointmentStatus.REQUESTED, SessionStatus.READY, false, false));
+    }
+
     @Test public void searchCombinesReservationStateWithoutInventingUnreadCounts() {
         List<ChatRoomDirectory.Room> rooms = ChatRoomDirectory.client(UserRole.PATIENT, Arrays.asList(
                 row("m","Alpha",AppointmentStatus.MATCHED),row("p","Alpha",AppointmentStatus.IN_PROGRESS),

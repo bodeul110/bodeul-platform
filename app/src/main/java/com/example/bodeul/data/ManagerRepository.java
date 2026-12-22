@@ -9,6 +9,7 @@ import com.example.bodeul.domain.model.ManagerMatchOffer;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
 import com.example.bodeul.domain.model.CompanionChatAttachment;
 import com.example.bodeul.domain.model.ManagerDashboard;
+import com.example.bodeul.domain.model.ManagerSchedule;
 import com.example.bodeul.domain.model.ManagerDocumentFileMetadata;
 import com.example.bodeul.domain.model.ManagerDocumentOverview;
 import com.example.bodeul.domain.model.ManagerHomeProfile;
@@ -36,6 +37,26 @@ public interface ManagerRepository {
     String MESSAGE_STALE_CHAT_SESSION = "동행 정보가 변경되었습니다. 채팅을 다시 열어 주세요.";
 
     void getManagerDashboard(String managerUserId, RepositoryCallback<ManagerDashboard> callback);
+
+    // 단일 동행만 사용하는 로컬 모드는 기존 대시보드를 그대로 쓴다.
+    default boolean supportsAppointmentSelection() {
+        return false;
+    }
+
+    default ManagerRepository forAppointment(String requestId) {
+        return this;
+    }
+
+    default void getManagerSchedule(String uid, RepositoryCallback<ManagerSchedule> callback) {
+        getManagerAppointments(uid, new RepositoryCallback<List<AppointmentRequest>>() {
+            @Override public void onSuccess(List<AppointmentRequest> rows) {
+                if (rows == null) callback.onError("매칭 목록을 불러오지 못했습니다.");
+                else callback.onSuccess(new ManagerSchedule(rows, java.util.Collections.emptyMap(), false));
+            }
+
+            @Override public void onError(String message) { callback.onError(message); }
+        });
+    }
 
     void advanceCurrentStep(
             String managerUserId,

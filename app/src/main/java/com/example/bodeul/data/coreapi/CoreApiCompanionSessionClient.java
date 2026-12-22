@@ -57,31 +57,32 @@ final class CoreApiCompanionSessionClient {
     }
 
     void getSessions(RepositoryCallback<List<SessionSnapshot>> callback) {
-        authenticatedClient.execute(
-                (idToken, appCheckToken) -> {
-                    JSONObject response = authenticatedClient.requestJson(
-                            "GET",
-                            "/api/companion-sessions",
-                            null,
-                            idToken,
-                            appCheckToken);
-                    JSONArray items = response.optJSONArray("sessions");
-                    List<SessionSnapshot> sessions = new ArrayList<>();
-                    if (items == null) {
-                        return sessions;
-                    }
-                    for (int index = 0; index < items.length(); index++) {
-                        JSONObject item = items.optJSONObject(index);
-                        if (item != null) {
-                            sessions.add(parseAndRememberSession(item));
-                        }
-                    }
-                    return sessions;
-                },
-                callback,
-                "동행 정보를 불러오지 못했습니다.",
-                "동행 세션 API"
-        );
+        authenticatedClient.execute(this::requestSessions, callback, "동행 정보를 불러오지 못했습니다.", "동행 세션 API");
+    }
+
+    void getSessionsForAccount(String uid, RepositoryCallback<List<SessionSnapshot>> callback) {
+        authenticatedClient.executeForAccount(uid, this::requestSessions, callback, "동행 정보를 불러오지 못했습니다.", "동행 세션 API");
+    }
+
+    private List<SessionSnapshot> requestSessions(String idToken, @Nullable String appCheckToken) throws Exception {
+        JSONObject response = authenticatedClient.requestJson(
+                "GET",
+                "/api/companion-sessions",
+                null,
+                idToken,
+                appCheckToken);
+        JSONArray items = response.optJSONArray("sessions");
+        List<SessionSnapshot> sessions = new ArrayList<>();
+        if (items == null) {
+            return sessions;
+        }
+        for (int index = 0; index < items.length(); index++) {
+            JSONObject item = items.optJSONObject(index);
+            if (item != null) {
+                sessions.add(parseAndRememberSession(item));
+            }
+        }
+        return sessions;
     }
 
     void findSession(
@@ -1153,6 +1154,10 @@ final class CoreApiCompanionSessionClient {
 
         String getCoreAppointmentId() {
             return appointmentRequestId;
+        }
+
+        String getManagerUserId() {
+            return managerUserId;
         }
 
         String getCoreId() {

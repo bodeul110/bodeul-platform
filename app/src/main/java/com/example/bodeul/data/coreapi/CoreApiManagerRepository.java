@@ -11,6 +11,7 @@ import com.example.bodeul.data.ManagerRepository;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.firebase.FirebaseManagerRepository;
 import com.example.bodeul.domain.model.AppointmentRequest;
+import com.example.bodeul.domain.model.ManagerSchedule;
 import com.example.bodeul.domain.model.ManagerMatchOffer;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
 import com.example.bodeul.domain.model.CompanionChatAttachment;
@@ -31,6 +32,9 @@ import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 
 /**
@@ -46,11 +50,19 @@ public final class CoreApiManagerRepository implements ManagerRepository {
     private final FirebaseManagerRepository firebaseRepository;
     private final CoreApiAppointmentClient appointmentClient;
     private final CoreApiCompanionSessionClient sessionClient;
+    private final String selectedRequestId;
+    private String selectedSessionId;
 
     public CoreApiManagerRepository(
             Context context,
             FirebaseManagerRepository firebaseRepository
     ) {
+        this(context, firebaseRepository, null);
+    }
+
+    private CoreApiManagerRepository(Context context, FirebaseManagerRepository firebaseRepository,
+            String selectedRequestId) {
+        this.selectedRequestId = selectedRequestId;
         this.context = context.getApplicationContext();
         this.firebaseRepository = firebaseRepository;
         this.appointmentClient = new CoreApiAppointmentClient(this.context);
@@ -58,15 +70,45 @@ public final class CoreApiManagerRepository implements ManagerRepository {
     }
 
     @Override
+    public boolean supportsAppointmentSelection() {
+        return true;
+    }
+
+    @Override
+    public ManagerRepository forAppointment(String requestId) {
+        // 다른 화면의 저장소나 백그라운드 작업에 선택 상태를 공유하지 않는다.
+        return new CoreApiManagerRepository(context, firebaseRepository, requestId == null ? "" : requestId.trim());
+    }
+
+    @Override
     public void getManagerDashboard(String managerUserId, RepositoryCallback<ManagerDashboard> callback) {
-        sessionClient.getSessions(new RepositoryCallback<List<CoreApiCompanionSessionClient.SessionSnapshot>>() {
+        if (selectedRequestId == null) {
+            loadActiveSession(managerUserId, null, callback);
+        } else if (selectedRequestId.isEmpty()) {
+            callback.onError(ManagerRepository.MESSAGE_NO_ACTIVE_SESSION);
+        } else {
+            appointmentClient.resolveCoreId(selectedRequestId, new RepositoryCallback<String>() {
+                @Override public void onSuccess(String id) {
+                    if (id == null || id.isEmpty()) callback.onError(ManagerRepository.MESSAGE_NO_ACTIVE_SESSION);
+                    else loadActiveSession(managerUserId, id, callback);
+                }
+
+                @Override public void onError(String message) { callback.onError(message); }
+            });
+        }
+    }
+
+    private void loadActiveSession(String uid, String coreAppointmentId, RepositoryCallback<ManagerDashboard> callback) {
+        sessionClient.getSessionsForAccount(uid, new RepositoryCallback<List<CoreApiCompanionSessionClient.SessionSnapshot>>() {
             @Override
             public void onSuccess(List<CoreApiCompanionSessionClient.SessionSnapshot> sessions) {
-                CoreApiCompanionSessionClient.SessionSnapshot activeSession = findActiveSession(sessions);
+                CoreApiCompanionSessionClient.SessionSnapshot activeSession =
+                        findActiveSession(sessions, coreAppointmentId, selectedSessionId);
                 if (activeSession == null) {
                     callback.onError(ManagerRepository.MESSAGE_NO_ACTIVE_SESSION);
                     return;
                 }
+                if (selectedRequestId != null) selectedSessionId = activeSession.getCoreId();
                 loadDashboard(activeSession, callback);
             }
 
@@ -590,6 +632,38 @@ public final class CoreApiManagerRepository implements ManagerRepository {
     }
 
     @Override
+    public void getManagerSchedule(String uid, RepositoryCallback<ManagerSchedule> callback) {
+        getManagerAppointments(uid, new RepositoryCallback<List<AppointmentRequest>>() {
+            @Override public void onSuccess(List<AppointmentRequest> rows) {
+                if (rows.isEmpty()) {
+                    callback.onSuccess(new ManagerSchedule(rows, Collections.emptyMap(), false));
+                    return;
+                }
+                // 예약별 상세나 채팅을 미리 읽지 않고 인가된 두 목록만 한 번씩 대조한다.
+                sessionClient.getSessionsForAccount(uid, new RepositoryCallback<List<CoreApiCompanionSessionClient.SessionSnapshot>>() {
+                    @Override public void onSuccess(List<CoreApiCompanionSessionClient.SessionSnapshot> sessions) {
+                        Map<String, ManagerSchedule.Action> actions = new HashMap<>();
+                        for (AppointmentRequest row : rows) {
+                            String id = appointmentClient.getKnownCoreId(row.getId());
+                            CoreApiCompanionSessionClient.SessionSnapshot session = findActiveSession(sessions, id, null);
+                            if (session == null || !session.getManagerUserId().equals(row.getManagerUserId())) continue;
+                            actions.put(row.getId(), ManagerSchedule.Action.resolve(row.getStatus(), session.getStatus(),
+                                    session.hasCareEnded(), session.requiresReportRetry()));
+                        }
+                        callback.onSuccess(new ManagerSchedule(rows, actions, false));
+                    }
+
+                    @Override public void onError(String message) {
+                        callback.onSuccess(new ManagerSchedule(rows, Collections.emptyMap(), true));
+                    }
+                });
+            }
+
+            @Override public void onError(String message) { callback.onError(message); }
+        });
+    }
+
+    @Override
     public void getManagerHistoryDetails(
             String managerUserId,
             RepositoryCallback<List<AppointmentRequestDetail>> callback
@@ -864,10 +938,13 @@ public final class CoreApiManagerRepository implements ManagerRepository {
         };
     }
 
-    private CoreApiCompanionSessionClient.SessionSnapshot findActiveSession(
-            List<CoreApiCompanionSessionClient.SessionSnapshot> sessions
+    static CoreApiCompanionSessionClient.SessionSnapshot findActiveSession(
+            List<CoreApiCompanionSessionClient.SessionSnapshot> sessions, String coreAppointmentId,
+            String expectedSessionId
     ) {
         for (CoreApiCompanionSessionClient.SessionSnapshot session : sessions) {
+            if (coreAppointmentId != null && !coreAppointmentId.equals(session.getCoreAppointmentId())) continue;
+            if (expectedSessionId != null && !expectedSessionId.equals(session.getCoreId())) continue;
             if (session.getStatus() != SessionStatus.COMPLETED
                     && session.getStatus() != SessionStatus.CANCELED) {
                 return session;
@@ -889,6 +966,15 @@ public final class CoreApiManagerRepository implements ManagerRepository {
                 new RepositoryCallback<AppointmentRequest>() {
                     @Override
                     public void onSuccess(AppointmentRequest appointment) {
+                        if (!sessionSnapshot.getManagerUserId().equals(appointment.getManagerUserId())
+                                || !sessionSnapshot.getCoreAppointmentId().equals(appointmentClient.getKnownCoreId(appointment.getId()))
+                                || (selectedRequestId != null && !selectedRequestId.equals(appointment.getId())
+                                    && !selectedRequestId.equals(sessionSnapshot.getCoreAppointmentId()))
+                                || ManagerSchedule.Action.resolve(appointment.getStatus(), sessionSnapshot.getStatus(),
+                                    sessionSnapshot.hasCareEnded(), sessionSnapshot.requiresReportRetry()) == ManagerSchedule.Action.NONE) {
+                            callback.onError(ManagerRepository.MESSAGE_NO_ACTIVE_SESSION);
+                            return;
+                        }
                         CompanionSession session = sessionSnapshot.merge(null, appointment.getId());
                         if (!shouldEnrichDashboardWithRealtime(sessionSnapshot)) {
                             callback.onSuccess(toDashboard(

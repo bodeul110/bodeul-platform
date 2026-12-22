@@ -62,7 +62,8 @@ public class CompanionChatViewModel extends ViewModel {
     private final MutableLiveData<String> messageSentEvent = new MutableLiveData<>();
     private final AuthRepository authRepository;
     private final BookingRepository bookingRepository;
-    private final ManagerRepository managerRepository;
+    private ManagerRepository managerRepository;
+    private boolean managerRoomSelected;
     private final CompanionChatAttachmentUploader attachmentUploader;
     private final CompanionChatCoordinator coordinator;
     private final CompanionRealtimeSubscriber realtimeSubscriber;
@@ -175,11 +176,19 @@ public class CompanionChatViewModel extends ViewModel {
 
     private void loadManager(User user) {
         int expected = generation;
+        if (!managerRoomSelected && requestId != null) {
+            managerRepository = managerRepository.forAppointment(requestId);
+            managerRoomSelected = true;
+        }
         managerRepository.getManagerDashboard(user.getId(), new RepositoryCallback<ManagerDashboard>() {
             @Override public void onSuccess(ManagerDashboard result) {
                 if (!accept(expected)) return;
                 if (result == null || result.getSession() == null || result.getAppointmentRequest() == null) {
                     panel(StatePanelType.EMPTY, null); return;
+                }
+                if (ChatRoomDirectory.manager(result).isEmpty()) {
+                    panel(StatePanelType.EMPTY, null);
+                    return;
                 }
                 String loadedRequest = result.getAppointmentRequest().getId();
                 // 열었던 동행이 끝나고 다음 배정이 생겨도 기존 작성 내용을 다른 방에 보내지 않는다.

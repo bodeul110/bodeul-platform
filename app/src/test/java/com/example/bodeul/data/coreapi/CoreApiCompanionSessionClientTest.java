@@ -266,6 +266,35 @@ public class CoreApiCompanionSessionClientTest {
         assertTrue(CoreApiManagerRepository.shouldEnrichDashboardWithRealtime(snapshot));
     }
 
+    @Test public void selectedGuideNeverFallsBackToTheFirstOrAReplacementSession() throws Exception {
+        var recent = CoreApiCompanionSessionClient.parseSessionSnapshot(createSessionJson(13));
+        var legacy = CoreApiCompanionSessionClient.parseSessionSnapshot(createSessionJson(7)
+                .put("id", "second-session").put("currentStatus", "READY")
+                .put("legacyFirestoreId", "legacy-seven").put("appointmentRequestId", "older"));
+        var sessions = java.util.Arrays.asList(recent, legacy);
+        assertEquals(recent, CoreApiManagerRepository.findActiveSession(sessions, null, null));
+        assertEquals(legacy, CoreApiManagerRepository.findActiveSession(sessions, "older", null));
+        assertEquals(legacy, CoreApiManagerRepository.findActiveSession(sessions, "older", "second-session"));
+        assertNull(CoreApiManagerRepository.findActiveSession(sessions, "older", "replaced"));
+        assertNull(CoreApiManagerRepository.findActiveSession(sessions, "missing", null));
+        assertNull(CoreApiManagerRepository.findActiveSession(sessions, "", null));
+        assertNull(CoreApiManagerRepository.findActiveSession(sessions, "legacy-seven", null));
+    }
+
+    @Test public void closedSessionOnlyOpensForOutstandingReport() throws Exception {
+        var other = CoreApiCompanionSessionClient.parseSessionSnapshot(createSessionJson(13));
+        for (String state : new String[]{"CANCELED", "COMPLETED"}) {
+            for (String report : new String[]{"READY", "FAILED", "PENDING"}) {
+                var row = CoreApiCompanionSessionClient.parseSessionSnapshot(createSessionJson(7)
+                        .put("appointmentRequestId", "old").put("currentStatus", state)
+                        .put("reportGenerationStatus", report));
+                var found = CoreApiManagerRepository.findActiveSession(java.util.Arrays.asList(row, other), "old", null);
+                if (state.equals("COMPLETED") && !report.equals("READY")) assertEquals(row, found);
+                else assertNull(found);
+            }
+        }
+    }
+
     private JSONObject createSessionJson(int stepCount) throws Exception {
         JSONArray steps = new JSONArray();
         for (int index = 0; index < stepCount; index++) {

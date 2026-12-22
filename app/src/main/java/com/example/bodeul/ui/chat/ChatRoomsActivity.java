@@ -15,6 +15,7 @@ import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.ServiceLocator;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.ManagerDashboard;
+import com.example.bodeul.domain.model.ManagerSchedule;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
 import com.example.bodeul.ui.common.DetailViews;
@@ -23,7 +24,7 @@ import com.example.bodeul.ui.navigation.ClientBottomNavigationBinder;
 import com.example.bodeul.ui.navigation.ClientBottomNavigationRouter;
 import com.example.bodeul.ui.navigation.ClientBottomNavigationTab;
 import com.example.bodeul.ui.profile.ManagerMyPageActivity;
-import com.example.bodeul.ui.profile.NotificationSettingsActivity;
+import com.example.bodeul.ui.notifications.AppointmentInboxActivity;
 import com.example.bodeul.ui.profile.SettingsDetailActivity;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import java.util.Collections;
@@ -64,7 +65,18 @@ public class ChatRoomsActivity extends SettingsDetailActivity {
         if (!identity.equals(owner)) { query = ""; filter = ChatRoomDirectory.Filter.ALL; owner = identity; }
         bindNavigation(current.getRole(), attempt);
         if (current.getRole() == UserRole.MANAGER) {
-            managers().getManagerDashboard(current.getId(), new RepositoryCallback<ManagerDashboard>() {
+            ManagerRepository repository = managers();
+            if (repository.supportsAppointmentSelection()) {
+                repository.getManagerSchedule(current.getId(), new RepositoryCallback<ManagerSchedule>() {
+                    @Override public void onSuccess(ManagerSchedule result) {
+                        if (result.actionsUnavailable) failed(attempt);
+                        else showRooms(current, attempt, ChatRoomDirectory.assigned(result));
+                    }
+                    @Override public void onError(String reason) { failed(attempt); }
+                });
+                return;
+            }
+            repository.getManagerDashboard(current.getId(), new RepositoryCallback<ManagerDashboard>() {
                 public void onSuccess(ManagerDashboard result) { showRooms(current, attempt, ChatRoomDirectory.manager(result)); }
                 public void onError(String reason) {
                     if (ManagerRepository.MESSAGE_NO_ACTIVE_SESSION.equals(reason)) showRooms(current, attempt, Collections.emptyList());
@@ -103,7 +115,7 @@ public class ChatRoomsActivity extends SettingsDetailActivity {
     private void bindNavigation(UserRole role, int attempt) {
         View bell = findViewById(R.id.buttonRoomNotifications);
         bell.setVisibility(View.VISIBLE);
-        bell.setOnClickListener(v -> { if (isCurrent(attempt)) startActivity(NotificationSettingsActivity.createIntent(this)); });
+        bell.setOnClickListener(v -> { if (isCurrent(attempt)) startActivity(AppointmentInboxActivity.createIntent(this)); });
         if (nav == null) nav = (BottomNavigationView) ((ViewStub)findViewById(R.id.roomsBottomStub)).inflate();
         nav.setOnItemSelectedListener(null);
         nav.setOnItemReselectedListener(null);
