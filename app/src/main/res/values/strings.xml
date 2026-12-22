@@ -1678,6 +1678,7 @@
     <string name="guardian_sharing_consent_title">보호자 정보 공유</string>
     <string name="guardian_sharing_consent_subtitle">이 예약에서 지정 보호자에게 보여 줄 정보만 직접 선택하고 언제든 철회할 수 있습니다.</string>
     <string name="guardian_sharing_consent_status_loading">동의 상태를 확인하고 있습니다.</string>
+    <string name="guardian_sharing_consent_load_failed">현재 동의 상태를 확인할 수 없습니다. 다시 시도해 주세요.</string>
     <string name="guardian_sharing_consent_status_empty">아직 저장된 정보공유 동의가 없습니다.</string>
     <string name="guardian_sharing_consent_status_active">현재 선택한 범위를 보호자와 공유하고 있습니다.</string>
     <string name="guardian_sharing_consent_status_inactive">이 동의는 만료되었거나 철회되었습니다.</string>

@@ -161,6 +161,7 @@ public class BookingStatusActivity extends AppCompatActivity {
         detailObservationActive = false;
         detailLoadGeneration++;
         stopObservingDetail();
+        if (isGuardian()) clearDetail();
         super.onStop();
     }
 
@@ -170,6 +171,18 @@ public class BookingStatusActivity extends AppCompatActivity {
 
     protected BookingRepository provideBookingRepository() {
         return ServiceLocator.provideBookingRepository(this);
+    }
+
+    private boolean isGuardian() {
+        return currentUser != null && currentUser.getRole() == UserRole.GUARDIAN;
+    }
+
+    private void clearDetail() {
+        hasRenderedDetail = false;
+        currentDetail = null;
+        currentScreenModel = null;
+        bookingStatusContentContainer.setVisibility(View.GONE);
+        bookingStatusBinder.clearSharedContent();
     }
 
     private void reloadDetail() {
@@ -200,12 +213,10 @@ public class BookingStatusActivity extends AppCompatActivity {
                     return;
                 }
 
-                if (currentUser != null && (!TextUtils.equals(currentUser.getId(), result.getId())
-                        || currentUser.getRole() != result.getRole())) {
-                    hasRenderedDetail = false;
-                    currentDetail = null;
-                    currentScreenModel = null;
-                    bookingStatusBinder.collapseDetails();
+                if (result.getRole() == UserRole.GUARDIAN
+                        || (currentUser != null && (!TextUtils.equals(currentUser.getId(), result.getId())
+                        || currentUser.getRole() != result.getRole()))) {
+                    clearDetail();
                 }
                 currentUser = result;
                 if (hasRenderedDetail) bookingStatusContentContainer.setVisibility(View.VISIBLE);
@@ -235,6 +246,7 @@ public class BookingStatusActivity extends AppCompatActivity {
                                     return;
                                 }
                                 setLoading(false);
+                                if (isGuardian()) clearDetail();
                                 if (hasRenderedDetail
                                         && bookingStatusContentContainer.getVisibility()
                                         == View.VISIBLE) {
@@ -290,7 +302,7 @@ public class BookingStatusActivity extends AppCompatActivity {
             showAuthState();
             return;
         }
-        if (detail.getAppointmentRequest().getStatus() != AppointmentStatus.COMPLETED) {
+        if (isGuardian() || detail.getAppointmentRequest().getStatus() != AppointmentStatus.COMPLETED) {
             renderDetail(detail, null);
             return;
         }
@@ -332,11 +344,11 @@ public class BookingStatusActivity extends AppCompatActivity {
         reviews.bind(currentUser, detail.getAppointmentRequest(), currentScreenModel, followUpRecord);
         findViewById(R.id.buttonBookingStatusTimeline).setVisibility(currentUser != null && currentUser.getRole() != UserRole.MANAGER
                 && ClientProgressBinder.hasSession(detail) ? View.VISIBLE : View.GONE);
-        findViewById(R.id.buttonBookingStatusFinalReport).setVisibility(
-                detail.getAppointmentRequest().getStatus() == AppointmentStatus.COMPLETED
-                        ? View.VISIBLE : View.GONE);
-        if (detail.getAppointmentRequest().getStatus() == AppointmentStatus.COMPLETED) {
-            findViewById(R.id.cardBookingStatusReport).setVisibility(View.VISIBLE);
+        boolean completed = detail.getAppointmentRequest().getStatus() == AppointmentStatus.COMPLETED;
+        boolean showReport = completed && (!isGuardian() || detail.getSessionReport() != null);
+        findViewById(R.id.buttonBookingStatusFinalReport).setVisibility(showReport ? View.VISIBLE : View.GONE);
+        if (completed) {
+            findViewById(R.id.cardBookingStatusReport).setVisibility(showReport ? View.VISIBLE : View.GONE);
         }
         boolean due = currentScreenModel.isPreviewDeposit();
         boolean previewEnabled = due && bookingRepository.isMatchPaymentPreviewEnabled();
@@ -467,7 +479,7 @@ public class BookingStatusActivity extends AppCompatActivity {
 
     private void openFinalReport() {
         if (loading || currentDetail == null || currentDetail.getAppointmentRequest().getStatus()
-                != AppointmentStatus.COMPLETED) return;
+                != AppointmentStatus.COMPLETED || (isGuardian() && currentDetail.getSessionReport() == null)) return;
         startActivity(FinalReportActivity.createIntent(this, currentDetail.getAppointmentRequest().getId()));
     }
 

@@ -45,6 +45,7 @@ public final class CoreApiBookingRepository implements BookingRepository {
     private final CoreApiAppointmentClient appointmentClient;
     private final CoreApiCompanionSessionClient sessionClient;
     private final CoreApiFollowUpClient followUpClient;
+    private final CoreApiGuardianReportRepository sharedBookings;
     private final FirebaseBookingRepository firebaseRepository;
 
     public CoreApiBookingRepository(
@@ -55,6 +56,7 @@ public final class CoreApiBookingRepository implements BookingRepository {
         this.sessionClient = new CoreApiCompanionSessionClient(context);
         this.followUpClient = new CoreApiFollowUpClient(context);
         this.firebaseRepository = firebaseRepository;
+        this.sharedBookings = new CoreApiGuardianReportRepository(context, appointmentClient, sessionClient);
     }
 
     @Override
@@ -81,6 +83,10 @@ public final class CoreApiBookingRepository implements BookingRepository {
             String requestId,
             RepositoryCallback<AppointmentRequestDetail> callback
     ) {
+        if (currentUser.getRole() == UserRole.GUARDIAN) {
+            sharedBookings.getSharedDetail(currentUser, requestId, callback);
+            return;
+        }
         appointmentClient.getAppointment(requestId, new RepositoryCallback<AppointmentRequest>() {
             @Override
             public void onSuccess(AppointmentRequest request) {
@@ -100,6 +106,9 @@ public final class CoreApiBookingRepository implements BookingRepository {
             String requestId,
             RepositoryCallback<AppointmentRequestDetail> callback
     ) {
+        if (currentUser.getRole() == UserRole.GUARDIAN) {
+            return observeSharedBooking(currentUser, requestId, callback);
+        }
         AtomicBoolean stopped = new AtomicBoolean(false);
         AtomicReference<Runnable> detachListener = new AtomicReference<>(() -> {});
         AtomicReference<Runnable> pollTask = new AtomicReference<>(() -> {});
@@ -111,7 +120,7 @@ public final class CoreApiBookingRepository implements BookingRepository {
                     return;
                 }
                 String legacyId = appointmentClient.getKnownLegacyFirestoreId(request.getId());
-                if (legacyId.isEmpty() || currentUser.getRole() == UserRole.GUARDIAN) {
+                if (legacyId.isEmpty()) {
                     AppointmentRequestDetail coreOnlyDetail = toCoreOnlyDetail(request);
                     latestLegacyDetail.set(coreOnlyDetail);
                     enrichWithCoreSession(request, coreOnlyDetail, callback);
@@ -495,6 +504,33 @@ public final class CoreApiBookingRepository implements BookingRepository {
                 resolvedGuide,
                 request.getHospitalName(),
                 request.getDepartmentName());
+    }
+
+    private Runnable observeSharedBooking(User guardian, String requestId,
+            RepositoryCallback<AppointmentRequestDetail> callback) {
+        class Observer implements Runnable, RepositoryCallback<AppointmentRequestDetail> {
+            boolean stopped;
+
+            @Override public void run() {
+                if (!stopped) sharedBookings.getSharedDetail(guardian, requestId, this);
+            }
+
+            @Override public void onSuccess(AppointmentRequestDetail result) {
+                if (stopped) return;
+                callback.onSuccess(result);
+                if (!stopped) mainHandler.postDelayed(this, CORE_REFRESH_INTERVAL_MILLIS);
+            }
+
+            @Override public void onError(String message) {
+                if (!stopped) callback.onError(message);
+            }
+        }
+        Observer observer = new Observer();
+        observer.run();
+        return () -> {
+            observer.stopped = true;
+            mainHandler.removeCallbacks(observer);
+        };
     }
 
     private void scheduleCoreRefresh(

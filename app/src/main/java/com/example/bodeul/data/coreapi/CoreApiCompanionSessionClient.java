@@ -64,7 +64,7 @@ final class CoreApiCompanionSessionClient {
         authenticatedClient.executeForAccount(uid, this::requestSessions, callback, "동행 정보를 불러오지 못했습니다.", "동행 세션 API");
     }
 
-    private List<SessionSnapshot> requestSessions(String idToken, @Nullable String appCheckToken) throws Exception {
+    List<SessionSnapshot> requestSessions(String idToken, @Nullable String appCheckToken) throws Exception {
         JSONObject response = authenticatedClient.requestJson(
                 "GET",
                 "/api/companion-sessions",
@@ -105,12 +105,7 @@ final class CoreApiCompanionSessionClient {
 
     void getReport(SessionSnapshot session, RepositoryCallback<ReportSnapshot> callback) {
         authenticatedClient.execute(
-                (idToken, appCheckToken) -> parseReport(authenticatedClient.requestJson(
-                        "GET",
-                        "/api/companion-sessions/" + session.coreId + "/report",
-                        null,
-                        idToken,
-                        appCheckToken)),
+                (idToken, appCheckToken) -> requestReport(session, idToken, appCheckToken),
                 callback,
                 "동행 리포트를 불러오지 못했습니다.",
                 "동행 리포트 API"
@@ -122,16 +117,25 @@ final class CoreApiCompanionSessionClient {
             RepositoryCallback<RealtimeSnapshot> callback
     ) {
         authenticatedClient.execute(
-                (idToken, appCheckToken) -> parseRealtime(authenticatedClient.requestJson(
-                        "GET",
-                        "/api/companion-sessions/" + session.coreId + "/realtime",
-                        null,
-                        idToken,
-                        appCheckToken)),
+                (idToken, appCheckToken) -> requestRealtime(session, idToken, appCheckToken),
                 callback,
                 "실시간 동행 정보를 불러오지 못했습니다.",
                 "동행 실시간 API"
         );
+    }
+
+    ReportSnapshot requestReport(SessionSnapshot session, String token, @Nullable String check) throws Exception {
+        ReportSnapshot report = parseReport(authenticatedClient.requestJson(
+                "GET", "/api/companion-sessions/" + session.coreId + "/report", null, token, check));
+        if (!session.coreId.equals(report.companionSessionId)) {
+            throw new JSONException("선택한 동행과 리포트가 다릅니다.");
+        }
+        return report;
+    }
+
+    RealtimeSnapshot requestRealtime(SessionSnapshot session, String token, @Nullable String check) throws Exception {
+        return parseRealtime(authenticatedClient.requestJson(
+                "GET", "/api/companion-sessions/" + session.coreId + "/realtime", null, token, check));
     }
 
     void enrichWithRealtime(
@@ -868,8 +872,12 @@ final class CoreApiCompanionSessionClient {
                 optText(item, "nextVisitAt"), optText(item, "guardianFinalNote"));
     }
 
-    private RealtimeSnapshot parseRealtime(JSONObject item) throws JSONException {
-        String realtimeTopic = requireText(item, "realtimeTopic");
+    static RealtimeSnapshot parseRealtime(JSONObject item) throws JSONException {
+        // 일부 범위만 허용된 보호자는 조회는 가능하지만 통합 채널은 비어 있다.
+        if (!(item.opt("realtimeTopic") instanceof String)) {
+            throw new JSONException("실시간 채널 정보가 없습니다.");
+        }
+        String realtimeTopic = optText(item, "realtimeTopic");
         List<CompanionChatMessage> messages = new ArrayList<>();
         JSONArray messageItems = item.optJSONArray("messages");
         if (messageItems != null) {

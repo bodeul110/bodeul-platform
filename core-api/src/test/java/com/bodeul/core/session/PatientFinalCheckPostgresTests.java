@@ -8,7 +8,7 @@ import com.bodeul.core.consent.AdultPatientGuardianSharingPolicy.InformationScop
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -19,8 +19,9 @@ import static org.assertj.core.api.Assertions.*;
 @Tag("postgres-final-check")
 class PatientFinalCheckPostgresTests {
     @ParameterizedTest
-    @ValueSource(booleans = {false, true})
-    void assignedManagerEndsOnceAndAuthorizedReadersReceiveTheSeparateNote(boolean retryReport) {
+    @CsvSource({"false,false", "false,true", "true,false", "true,true"})
+    void assignedManagerEndsOnceAndAuthorizedReadersReceiveTheSeparateNote(
+            boolean enforceCompletion, boolean retryReport) {
         String url = System.getenv("FINAL_CHECK_TEST_DB_URL");
         assertThat(url).matches("^jdbc:postgresql://(localhost|127\\.0\\.0\\.1):[0-9]{1,5}/bodeul_finalcheck_test$");
         var ds = new DriverManagerDataSource(url, "postgres", System.getenv("FINAL_CHECK_TEST_DB_PASSWORD"));
@@ -56,6 +57,7 @@ class PatientFinalCheckPostgresTests {
                     from bodeul.hospital_guides where id=?
                     """, session, appointment, manager.id(), guide);
             var props = new CompanionSessionProperties();
+            props.setCompletionEnforcement(enforceCompletion);
             var repo = new JdbcCompanionSessionRepository(new NamedParameterJdbcTemplate(ds), new ObjectMapper(), props) {
                 private boolean failOnce = retryReport;
 
@@ -107,14 +109,30 @@ class PatientFinalCheckPostgresTests {
             var ended = service.getSession(manager, session);
             assertThat(ended.currentStepCode()).isEqualTo("MANAGER_JOURNAL");
             assertThat(ended.careEndedAt()).isNotBlank();
+            // 혼합 버전에서는 종료 직전 상태를 유지하더라도 종료 경계와 매니저 제한은 같다.
+            String expectedStatus = enforceCompletion ? "CARE_ENDED" : "IN_TREATMENT";
+            assertThat(ended.currentStatus()).isEqualTo(expectedStatus);
+            assertThat(sql.queryForObject("select current_status from bodeul.companion_sessions where id=?",
+                    String.class, session)).isEqualTo(expectedStatus);
+            assertThat(ended.reportGenerationStatus()).isEqualTo("NOT_REQUESTED");
+            assertThat(ended.reportGenerationAttempts()).isZero();
+            assertThatThrownBy(() -> service.getReport(manager, session))
+                    .isInstanceOfSatisfying(CompanionSessionException.class, error -> {
+                        assertThat(error.status().value()).isEqualTo(403);
+                        assertThat(error.error()).isEqualTo("companion_session_permission_denied");
+                    });
             assertThat(ended.blockedReason()).isEqualTo("CARE_ENDED_PENDING_COMPLETION");
             var command = new CompanionSessionService.SubmitReportCommand(
                     ended.version(), "진료 요약", "", "", "", "", "", "", "", "", "매니저 일지");
             if (retryReport) {
                 assertThatThrownBy(() -> service.submitReport(manager, session, command))
-                        .isInstanceOf(CompanionSessionException.class);
+                        .isInstanceOfSatisfying(CompanionSessionException.class,
+                                error -> assertThat(error.error()).isEqualTo("companion_session_report_generation_failed"));
                 var failed = service.getSession(manager, session);
                 assertThat(failed.reportGenerationStatus()).isEqualTo("FAILED");
+                assertThat(failed.reportGenerationAttempts()).isOne();
+                assertThat(sql.queryForObject("select count(*) from bodeul.session_reports where companion_session_id=?",
+                        Integer.class, session)).isZero();
                 assertThat(failed.blockedReason()).isEqualTo("REPORT_RETRY_REQUIRED");
                 assertThat(failed.careEndedAt()).isEqualTo(ended.careEndedAt());
             }
@@ -122,15 +140,26 @@ class PatientFinalCheckPostgresTests {
             assertThat(receipt.guardianFinalNote()).isEmpty();
             assertThat(service.submitReport(manager, session, command)).isEqualTo(receipt);
             var completed = service.getSession(manager, session);
+            assertThat(completed.currentStatus()).isEqualTo("COMPLETED");
             assertThat(completed.reportGenerationStatus()).isEqualTo("READY");
+            assertThat(sql.queryForObject("select count(*) from bodeul.session_reports where companion_session_id=?",
+                    Integer.class, session)).isOne();
             assertThat(completed.reportGenerationAttempts()).isEqualTo(retryReport ? 2 : 1);
             assertThat(completed.careEndedAt()).isEqualTo(ended.careEndedAt());
-            assertThatThrownBy(() -> service.getReport(manager, session)).isInstanceOf(CompanionSessionException.class);
+            assertThatThrownBy(() -> service.getReport(manager, session))
+                    .isInstanceOfSatisfying(CompanionSessionException.class, error -> {
+                        assertThat(error.status().value()).isEqualTo(403);
+                        assertThat(error.error()).isEqualTo("companion_session_permission_denied");
+                    });
             assertThat(service.getReport(patient, session).guardianFinalNote()).isEqualTo(form.guardianNote());
             assertThat(service.getSession(patient, session).managerJournal()).isEqualTo("매니저 일지");
             assertThat(service.getReport(guardian, session).guardianFinalNote()).isEqualTo(form.guardianNote());
             scopes.remove(InformationScope.REPORT);
-            assertThatThrownBy(() -> service.getReport(guardian, session)).isInstanceOf(CompanionSessionException.class);
+            assertThatThrownBy(() -> service.getReport(guardian, session))
+                    .isInstanceOfSatisfying(CompanionSessionException.class, error -> {
+                        assertThat(error.status().value()).isEqualTo(403);
+                        assertThat(error.error()).isEqualTo("companion_session_permission_denied");
+                    });
             assertThat(service.getReport(patient, session).guardianFinalNote()).isEqualTo(form.guardianNote());
             sql.execute("reset role");
             for (String role : List.of("anon","authenticated","service_role","bodeul_admin_runtime","bodeul_retention_runtime")) {

@@ -53,6 +53,7 @@ public final class GuardianSharingConsentActivity extends AppCompatActivity {
     private MaterialButton saveButton;
     private MaterialButton revokeButton;
     private ProgressBar progress;
+    private boolean retryRequired;
     private boolean activeConsent;
     private boolean locationSharingAvailable;
 
@@ -83,13 +84,21 @@ public final class GuardianSharingConsentActivity extends AppCompatActivity {
         progress = findViewById(R.id.progressGuardianSharingConsent);
 
         findViewById(R.id.buttonBackGuardianSharingConsent).setOnClickListener(view -> finish());
-        saveButton.setOnClickListener(view -> saveConsent());
+        saveButton.setOnClickListener(view -> {
+            if (retryRequired) verifyPatientAndLoad();
+            else saveConsent();
+        });
+        for (MaterialCheckBox check : new MaterialCheckBox[]{appointmentCheck, locationCheck, chatCheck,
+                attachmentCheck, reportCheck, adultPatientCheck}) {
+            // 이전 선택이나 본인 확인을 복원하지 않고 서버의 현재 동의를 다시 읽는다.
+            check.setSaveEnabled(false);
+        }
         revokeButton.setOnClickListener(view -> confirmRevoke());
         chatCheck.setOnCheckedChangeListener((button, checked) -> {
             if (!checked) {
                 attachmentCheck.setChecked(false);
             }
-            attachmentCheck.setEnabled(checked && !isLoading());
+            attachmentCheck.setEnabled(checked && !isLoading() && !retryRequired);
         });
 
         if (TextUtils.isEmpty(appointmentRequestId)) {
@@ -101,6 +110,7 @@ public final class GuardianSharingConsentActivity extends AppCompatActivity {
     }
 
     private void verifyPatientAndLoad() {
+        statusText.setText(R.string.guardian_sharing_consent_status_loading);
         setLoading(true);
         authRepository.getCurrentUser(new RepositoryCallback<User>() {
             @Override
@@ -137,19 +147,26 @@ public final class GuardianSharingConsentActivity extends AppCompatActivity {
                 new RepositoryCallback<GuardianSharingConsent>() {
                     @Override
                     public void onSuccess(GuardianSharingConsent result) {
-                        setLoading(false);
+                        retryRequired = false;
+                        saveButton.setText(R.string.guardian_sharing_consent_save);
                         render(result);
+                        setLoading(false);
                     }
 
                     @Override
                     public void onError(String message) {
-                        setLoading(false);
-                        statusText.setText(R.string.guardian_sharing_consent_status_empty);
-                        expiryText.setText(R.string.guardian_sharing_consent_expiry_rule);
-                        revokeButton.setEnabled(false);
+                        showRetry();
                     }
                 }
         );
+    }
+
+    private void showRetry() {
+        retryRequired = true;
+        render(null);
+        statusText.setText(R.string.guardian_sharing_consent_load_failed);
+        saveButton.setText(R.string.state_action_retry);
+        setLoading(false);
     }
 
     private void saveConsent() {
@@ -224,8 +241,8 @@ public final class GuardianSharingConsentActivity extends AppCompatActivity {
         return new RepositoryCallback<GuardianSharingConsent>() {
             @Override
             public void onSuccess(GuardianSharingConsent result) {
-                setLoading(false);
                 render(result);
+                setLoading(false);
                 Toast.makeText(
                         GuardianSharingConsentActivity.this,
                         successMessage,
@@ -235,7 +252,7 @@ public final class GuardianSharingConsentActivity extends AppCompatActivity {
 
             @Override
             public void onError(String message) {
-                setLoading(false);
+                showRetry();
                 Toast.makeText(
                         GuardianSharingConsentActivity.this,
                         TextUtils.isEmpty(message) ? getString(fallbackErrorMessage) : message,
@@ -245,17 +262,30 @@ public final class GuardianSharingConsentActivity extends AppCompatActivity {
         };
     }
 
-    private void render(GuardianSharingConsent consent) {
+    private void render(@Nullable GuardianSharingConsent consent) {
+        if (consent == null) {
+            activeConsent = false;
+            locationSharingAvailable = false;
+            appointmentCheck.setChecked(!retryRequired);
+            locationCheck.setChecked(false);
+            chatCheck.setChecked(false);
+            attachmentCheck.setChecked(false);
+            reportCheck.setChecked(false);
+            adultPatientCheck.setChecked(false);
+            statusText.setText(R.string.guardian_sharing_consent_status_empty);
+            expiryText.setText(R.string.guardian_sharing_consent_expiry_rule);
+            return;
+        }
         activeConsent = consent.isActive();
         locationSharingAvailable = consent.isLocationSharingAvailable();
-        Set<GuardianSharingConsentScope> scopes = consent.getScopes();
+        Set<GuardianSharingConsentScope> scopes = activeConsent
+                ? consent.getScopes() : EnumSet.noneOf(GuardianSharingConsentScope.class);
         appointmentCheck.setChecked(scopes.contains(GuardianSharingConsentScope.APPOINTMENT));
         chatCheck.setChecked(scopes.contains(GuardianSharingConsentScope.CHAT));
         attachmentCheck.setChecked(
                 scopes.contains(GuardianSharingConsentScope.CHAT)
                         && scopes.contains(GuardianSharingConsentScope.ATTACHMENT));
         reportCheck.setChecked(scopes.contains(GuardianSharingConsentScope.REPORT));
-        locationCheck.setEnabled(locationSharingAvailable);
         locationCheck.setChecked(
                 consent.isLocationSharingAvailable()
                         && scopes.contains(GuardianSharingConsentScope.LOCATION));
@@ -267,7 +297,6 @@ public final class GuardianSharingConsentActivity extends AppCompatActivity {
                         R.string.guardian_sharing_consent_expiry_value,
                         formatDateTime(consent.getExpiresAt()))
                 : getString(R.string.guardian_sharing_consent_expiry_provisional));
-        revokeButton.setEnabled(consent.isActive());
         adultPatientCheck.setChecked(false);
     }
 
@@ -294,16 +323,14 @@ public final class GuardianSharingConsentActivity extends AppCompatActivity {
     private void setLoading(boolean loading) {
         progress.setVisibility(loading ? View.VISIBLE : View.GONE);
         saveButton.setEnabled(!loading);
-        if (loading) {
-            revokeButton.setEnabled(false);
-        }
-        appointmentCheck.setEnabled(!loading);
-        chatCheck.setEnabled(!loading);
-        attachmentCheck.setEnabled(!loading && chatCheck.isChecked());
-        reportCheck.setEnabled(!loading);
-        adultPatientCheck.setEnabled(!loading);
-        locationCheck.setEnabled(!loading && locationSharingAvailable);
-        revokeButton.setEnabled(!loading && activeConsent);
+        boolean editable = !loading && !retryRequired;
+        appointmentCheck.setEnabled(editable);
+        chatCheck.setEnabled(editable);
+        attachmentCheck.setEnabled(editable && chatCheck.isChecked());
+        reportCheck.setEnabled(editable);
+        adultPatientCheck.setEnabled(editable);
+        locationCheck.setEnabled(editable && locationSharingAvailable);
+        revokeButton.setEnabled(editable && activeConsent);
     }
 
     private boolean isLoading() {

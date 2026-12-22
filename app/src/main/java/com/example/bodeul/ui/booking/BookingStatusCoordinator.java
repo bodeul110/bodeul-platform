@@ -93,7 +93,8 @@ public final class BookingStatusCoordinator {
                 createLiveLines(detail),
                 createReportSections(detail, followUpRecord),
                 request.isPreviewDepositDue() ? null : buildPrimaryAction(currentUser, request.getStatus()),
-                buildSecondaryAction(currentUser, request.getStatus())
+                currentUser.getRole() == UserRole.GUARDIAN && request.getStatus() == AppointmentStatus.COMPLETED
+                        && detail.getSessionReport() == null ? null : buildSecondaryAction(currentUser, request.getStatus())
         );
     }
 

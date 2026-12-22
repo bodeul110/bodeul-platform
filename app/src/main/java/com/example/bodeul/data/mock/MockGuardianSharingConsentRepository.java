@@ -23,10 +23,6 @@ public final class MockGuardianSharingConsentRepository
             RepositoryCallback<GuardianSharingConsent> callback
     ) {
         GuardianSharingConsent consent = consents.get(normalize(appointmentRequestId));
-        if (consent == null) {
-            mainHandler.post(() -> callback.onError("아직 저장된 정보공유 동의가 없습니다."));
-            return;
-        }
         mainHandler.post(() -> callback.onSuccess(consent));
     }
 

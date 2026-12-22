@@ -7,6 +7,9 @@ import androidx.annotation.Nullable;
 import com.example.bodeul.data.GuardianReportRepository;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.domain.model.AppointmentRequest;
+import com.example.bodeul.domain.model.AppointmentRequestDetail;
+import com.example.bodeul.domain.model.GuardianSharingConsent;
+import com.example.bodeul.domain.model.GuardianSharingConsentScope;
 import com.example.bodeul.domain.model.CompanionSession;
 import com.example.bodeul.domain.model.GuardianReportDashboard;
 import com.example.bodeul.domain.model.GuardianReportEntry;
@@ -16,6 +19,8 @@ import com.example.bodeul.domain.model.SessionReport;
 import com.example.bodeul.domain.model.SessionStatus;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
+
+import org.json.JSONException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,50 +32,116 @@ public final class CoreApiGuardianReportRepository implements GuardianReportRepo
     private final CoreApiAppointmentClient appointmentClient;
     private final CoreApiCompanionSessionClient sessionClient;
 
+    private final CoreApiAuthenticatedClient client;
+
     public CoreApiGuardianReportRepository(Context context) {
-        this.appointmentClient = new CoreApiAppointmentClient(context);
-        this.sessionClient = new CoreApiCompanionSessionClient(context);
+        this(context, new CoreApiAppointmentClient(context), new CoreApiCompanionSessionClient(context));
+    }
+
+    CoreApiGuardianReportRepository(Context context, CoreApiAppointmentClient appointments,
+            CoreApiCompanionSessionClient sessions) {
+        appointmentClient = appointments;
+        sessionClient = sessions;
+        client = new CoreApiAuthenticatedClient(context);
     }
 
     @Override
-    public void getGuardianDashboard(
-            User currentUser,
-            RepositoryCallback<GuardianReportDashboard> callback
-    ) {
-        if (currentUser.getRole() != UserRole.GUARDIAN) {
+    public void getGuardianDashboard(User guardian, RepositoryCallback<GuardianReportDashboard> callback) {
+        if (guardian == null || guardian.getRole() != UserRole.GUARDIAN) {
             callback.onError("보호자 계정으로 로그인해주세요.");
             return;
         }
-        appointmentClient.getAppointments(new RepositoryCallback<List<AppointmentRequest>>() {
-            @Override
-            public void onSuccess(List<AppointmentRequest> appointments) {
-                sessionClient.getSessions(
-                        new RepositoryCallback<List<CoreApiCompanionSessionClient.SessionSnapshot>>() {
-                            @Override
-                            public void onSuccess(
-                                    List<CoreApiCompanionSessionClient.SessionSnapshot> sessions
-                            ) {
-                                loadEntries(
-                                        currentUser,
-                                        appointments,
-                                        sessions,
-                                        0,
-                                        new ArrayList<>(),
-                                        callback);
-                            }
+        client.executeForAccount(guardian.getId(), (token, check) -> {
+            List<AppointmentRequest> appointments = appointmentClient.requestAppointments(token, check);
+            List<CoreApiCompanionSessionClient.SessionSnapshot> sessions = sessionClient.requestSessions(token, check);
+            List<GuardianReportEntry> entries = new ArrayList<>();
+            for (AppointmentRequest appointment : appointments) {
+                String id = appointmentClient.getKnownCoreId(appointment.getId());
+                entries.add(readEntry(appointment, findSession(sessions, id), false, token, check));
+            }
+            return new GuardianReportDashboard(guardian, entries);
+        }, callback, "보호자 예약을 불러오지 못했습니다.", "보호자 예약 목록");
+    }
 
-                            @Override
-                            public void onError(String message) {
-                                callback.onError(message);
-                            }
-                        });
+    @Override
+    public void getGuardianEntry(User guardian, String requestId, RepositoryCallback<GuardianReportEntry> callback) {
+        readShared(guardian, requestId, false, callback);
+    }
+
+    void getSharedDetail(User guardian, String requestId, RepositoryCallback<AppointmentRequestDetail> callback) {
+        readShared(guardian, requestId, true, new RepositoryCallback<GuardianReportEntry>() {
+            @Override public void onSuccess(GuardianReportEntry entry) {
+                callback.onSuccess(new AppointmentRequestDetail(entry.getAppointmentRequest(), entry.getPatient(),
+                        guardian, entry.getManager(), entry.getSession(), entry.getSessionReport(),
+                        entry.getHospitalGuide()));
             }
 
-            @Override
-            public void onError(String message) {
+            @Override public void onError(String message) {
                 callback.onError(message);
             }
         });
+    }
+
+    private void readShared(User guardian, String requestId, boolean includeRealtime,
+            RepositoryCallback<GuardianReportEntry> callback) {
+        if (guardian == null || guardian.getRole() != UserRole.GUARDIAN) {
+            callback.onError("보호자 계정으로 로그인해주세요.");
+            return;
+        }
+        appointmentClient.resolveCoreId(requestId, new RepositoryCallback<String>() {
+            @Override public void onSuccess(String coreId) {
+                client.executeForAccount(guardian.getId(), (token, check) -> {
+                    AppointmentRequest appointment = appointmentClient.requestAppointment(coreId, token, check);
+                    // 공유 철회 후 목록에서 빠진 세션을 과거 참조나 Firestore에서 되살리지 않는다.
+                    CoreApiCompanionSessionClient.SessionSnapshot session =
+                            findSession(sessionClient.requestSessions(token, check), coreId);
+                    return readEntry(appointment, session, includeRealtime, token, check);
+                }, callback, "공유된 예약을 불러오지 못했습니다.", "보호자 예약 상세");
+            }
+
+            @Override public void onError(String message) {
+                callback.onError(message);
+            }
+        });
+    }
+
+    private GuardianReportEntry readEntry(AppointmentRequest appointment,
+            @Nullable CoreApiCompanionSessionClient.SessionSnapshot snapshot,
+            boolean includeRealtime, String token, @Nullable String check) throws Exception {
+        if (snapshot == null) return toEntry(appointment, null, null, null);
+        CompanionSession session = snapshot.merge(null, appointment.getId());
+        SessionReport report = null;
+        if (includeRealtime || snapshot.getStatus() == SessionStatus.COMPLETED) {
+            GuardianSharingConsent consent = CoreApiGuardianSharingConsentRepository.requestConsent(
+                    client, snapshot.getCoreAppointmentId(), "GET", null, token, check);
+            if (!canReadAppointment(consent)) {
+                throw new JSONException("예약 공유 상태가 변경되었습니다.");
+            }
+            if (includeRealtime && canReadRealtime(consent)) {
+                sessionClient.requestRealtime(snapshot, token, check).applyTo(session);
+            }
+            if (canReadReport(consent, snapshot.getStatus())) {
+                report = sessionClient.requestReport(snapshot, token, check).toModel(session.getId());
+            }
+        }
+        return toEntry(appointment, session, report, snapshot);
+    }
+
+    static boolean canReadAppointment(@Nullable GuardianSharingConsent consent) {
+        return consent != null && consent.isActive()
+                && consent.getScopes().contains(GuardianSharingConsentScope.APPOINTMENT);
+    }
+
+    static boolean canReadRealtime(@Nullable GuardianSharingConsent consent) {
+        return canReadAppointment(consent)
+                && (consent.getScopes().contains(GuardianSharingConsentScope.CHAT)
+                || (consent.isLocationSharingAvailable()
+                && consent.getScopes().contains(GuardianSharingConsentScope.LOCATION)));
+    }
+
+    static boolean canReadReport(@Nullable GuardianSharingConsent consent, SessionStatus status) {
+        return status == SessionStatus.COMPLETED && canReadAppointment(consent)
+                && consent.getScopes().contains(GuardianSharingConsentScope.REPORT);
     }
 
     @Override
@@ -78,98 +149,16 @@ public final class CoreApiGuardianReportRepository implements GuardianReportRepo
         return true;
     }
 
-    private void loadEntries(
-            User guardian,
-            List<AppointmentRequest> appointments,
-            List<CoreApiCompanionSessionClient.SessionSnapshot> sessions,
-            int index,
-            List<GuardianReportEntry> output,
-            RepositoryCallback<GuardianReportDashboard> callback
-    ) {
-        if (index >= appointments.size()) {
-            callback.onSuccess(new GuardianReportDashboard(guardian, output));
-            return;
-        }
-
-        AppointmentRequest appointment = appointments.get(index);
-        appointmentClient.resolveCoreId(
-                appointment.getId(),
-                new RepositoryCallback<String>() {
-                    @Override
-                    public void onSuccess(String coreAppointmentId) {
-                        CoreApiCompanionSessionClient.SessionSnapshot sessionSnapshot =
-                                findSession(sessions, coreAppointmentId);
-                        if (sessionSnapshot == null) {
-                            output.add(toEntry(appointment, null, null, null));
-                            loadEntries(
-                                    guardian,
-                                    appointments,
-                                    sessions,
-                                    index + 1,
-                                    output,
-                                    callback);
-                            return;
-                        }
-
-                        CompanionSession session = sessionSnapshot.merge(null, appointment.getId());
-                        if (sessionSnapshot.getStatus() != SessionStatus.COMPLETED) {
-                            output.add(toEntry(appointment, session, null, sessionSnapshot));
-                            loadEntries(
-                                    guardian,
-                                    appointments,
-                                    sessions,
-                                    index + 1,
-                                    output,
-                                    callback);
-                            return;
-                        }
-
-                        sessionClient.getReport(
-                                sessionSnapshot,
-                                new RepositoryCallback<CoreApiCompanionSessionClient.ReportSnapshot>() {
-                                    @Override
-                                    public void onSuccess(
-                                            CoreApiCompanionSessionClient.ReportSnapshot report
-                                    ) {
-                                        output.add(toEntry(
-                                                appointment,
-                                                session,
-                                                report.toModel(session.getId()),
-                                                sessionSnapshot));
-                                        loadEntries(
-                                                guardian,
-                                                appointments,
-                                                sessions,
-                                                index + 1,
-                                                output,
-                                                callback);
-                                    }
-
-                                    @Override
-                                    public void onError(String message) {
-                                        callback.onError(message);
-                                    }
-                                });
-                    }
-
-                    @Override
-                    public void onError(String message) {
-                        callback.onError(message);
-                    }
-                });
-    }
-
     @Nullable
-    private CoreApiCompanionSessionClient.SessionSnapshot findSession(
-            List<CoreApiCompanionSessionClient.SessionSnapshot> sessions,
-            String coreAppointmentId
-    ) {
+    static CoreApiCompanionSessionClient.SessionSnapshot findSession(
+            List<CoreApiCompanionSessionClient.SessionSnapshot> sessions, String coreId) throws JSONException {
+        CoreApiCompanionSessionClient.SessionSnapshot found = null;
         for (CoreApiCompanionSessionClient.SessionSnapshot session : sessions) {
-            if (session.getCoreAppointmentId().equals(coreAppointmentId)) {
-                return session;
-            }
+            if (!session.getCoreAppointmentId().equals(coreId)) continue;
+            if (found != null) throw new JSONException("동행 세션을 확인할 수 없습니다.");
+            found = session;
         }
-        return null;
+        return found;
     }
 
     private GuardianReportEntry toEntry(
