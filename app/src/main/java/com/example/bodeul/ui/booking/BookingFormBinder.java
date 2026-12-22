@@ -38,7 +38,7 @@ import java.util.LinkedHashMap;
  */
 public final class BookingFormBinder {
     public interface OnHospitalSelectionChangedListener {
-        void onHospitalSelectionChanged(BookingHospitalSelection selection);
+        void onHospitalSelectionChanged(BookingHospitalSelection selection, boolean centerChanged);
     }
 
     private final Context context;
@@ -450,7 +450,7 @@ public final class BookingFormBinder {
                 paymentMethodGroupBinder.setSelection(BookingPaymentMethod.fromValue(state.getString("payment")));
             }
         }
-        dispatchHospitalSelectionChanged();
+        dispatchHospitalSelectionChanged(false);
         refreshHealthProfileSummary();
         refreshEstimate();
         clearErrors();
@@ -478,7 +478,7 @@ public final class BookingFormBinder {
             @Nullable OnHospitalSelectionChangedListener listener
     ) {
         hospitalSelectionChangedListener = listener;
-        dispatchHospitalSelectionChanged();
+        dispatchHospitalSelectionChanged(false);
     }
 
     public BookingHospitalSelection getHospitalSelection() {
@@ -603,7 +603,7 @@ public final class BookingFormBinder {
         inputDepartmentName.setText(null);
         selectedHospitalLatitude = 0.0;
         selectedHospitalLongitude = 0.0;
-        dispatchHospitalSelectionChanged();
+        dispatchHospitalSelectionChanged(false);
         inputMeetingPlace.setText(null);
         selectedMeetingPointId = "";
         inputSpecialNotes.setText(null);
@@ -618,26 +618,28 @@ public final class BookingFormBinder {
         refreshEstimate();
     }
 
-    private void applyHospitalSelection(BookingHospitalSelection selection, boolean suggestMeetingPlace) {
-        boolean hospitalChanged = !TextUtils.equals(valueOf(inputHospitalName), selection.getHospitalName())
-                || !TextUtils.equals(valueOf(inputDepartmentName), selection.getDepartmentName());
+    private void applyHospitalSelection(BookingHospitalSelection selection, boolean userSelection) {
+        boolean centerChanged = !TextUtils.equals(valueOf(inputHospitalName), selection.getHospitalName())
+                || Double.compare(selectedHospitalLatitude, selection.getHospitalLatitude()) != 0
+                || Double.compare(selectedHospitalLongitude, selection.getHospitalLongitude()) != 0;
+        boolean departmentChanged = !TextUtils.equals(valueOf(inputDepartmentName), selection.getDepartmentName());
         inputHospitalName.setText(selection.getHospitalName());
         inputDepartmentName.setText(selection.getDepartmentName());
         selectedHospitalLatitude = selection.getHospitalLatitude();
         selectedHospitalLongitude = selection.getHospitalLongitude();
-        if (suggestMeetingPlace && hospitalChanged) {
+        if (userSelection && (centerChanged || departmentChanged)) {
             selectedMeetingPointId = "";
             inputMeetingPlace.setText(null);
         }
         layoutHospitalName.setError(null);
         layoutDepartmentName.setError(null);
         textHospitalSelectionError.setVisibility(View.GONE);
-        dispatchHospitalSelectionChanged();
+        dispatchHospitalSelectionChanged(userSelection && centerChanged);
     }
 
-    private void dispatchHospitalSelectionChanged() {
+    private void dispatchHospitalSelectionChanged(boolean centerChanged) {
         if (hospitalSelectionChangedListener != null) {
-            hospitalSelectionChangedListener.onHospitalSelectionChanged(getHospitalSelection());
+            hospitalSelectionChangedListener.onHospitalSelectionChanged(getHospitalSelection(), centerChanged);
         }
     }
 
@@ -651,6 +653,10 @@ public final class BookingFormBinder {
 
     private boolean validateHealthProfile(String healthSummary) {
         boolean valid = validateRequired(layoutHealthSummary, healthSummary);
+        if (valueOf(inputSpecialNotes).length() > 2000) {
+            layoutSpecialNotes.setError(context.getString(R.string.visit_pharmacy_too_long));
+            valid = false;
+        }
         textHealthProfileError.setVisibility(View.GONE);
         return valid;
     }

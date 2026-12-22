@@ -109,6 +109,29 @@
             android:singleLine="false" />
     </com.google.android.material.textfield.TextInputLayout>
     <LinearLayout
+        android:id="@+id/visitPharmacyRow"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="32dp" android:orientation="vertical" android:visibility="gone">
+        <TextView style="@style/FinalBookingLabel"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/visit_pharmacy" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical" android:layout_marginTop="10dp"
+            android:background="@drawable/bg_final_hospital_thumbnail">
+            <TextView android:id="@+id/visitPharmacyChoose" style="@style/FinalBookingLabel"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:minHeight="56dp" android:padding="15dp" android:gravity="center_vertical"
+                android:focusable="true" android:drawableEnd="@drawable/ic_figma_hospital_search_chevron"
+                android:drawablePadding="8dp" android:background="?attr/selectableItemBackground"
+                android:saveEnabled="false" android:text="@string/visit_pharmacy_action" />
+            <ImageButton android:id="@+id/visitPharmacyClear" android:visibility="gone"
+                android:layout_width="48dp" android:layout_height="48dp" android:padding="13dp"
+                android:src="@drawable/bodeul_final_hospital_clear" android:scaleType="centerInside"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/visit_pharmacy_clear" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"

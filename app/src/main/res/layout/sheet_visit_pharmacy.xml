@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@color/white">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:minHeight="60dp" android:gravity="center_vertical" android:paddingEnd="15dp">
+        <ImageButton android:id="@+id/visitPharmacyBack" style="@style/MatchIcon"
+            android:src="@drawable/bodeul_final_back" android:contentDescription="@string/match_close" />
+        <TextView style="@style/FinalHospitalTitle" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="@string/visit_pharmacy_action" />
+    </LinearLayout>
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:clipToPadding="false">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:padding="15dp">
+            <TextView android:id="@+id/visitPharmacyHospital" style="@style/FinalBookingLabel"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:minHeight="86dp" android:padding="15dp" android:gravity="center_vertical"
+                android:background="@drawable/bg_final_location_summary" />
+            <TextView style="@style/FinalHospitalTitle" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="30dp"
+                android:text="@string/visit_pharmacy_heading" />
+            <include layout="@layout/include_visit_places" />
+        </LinearLayout>
+    </ScrollView>
+    <androidx.appcompat.widget.AppCompatButton android:id="@+id/visitPharmacyConfirm"
+        style="@style/BodeulFinalPrimaryButton" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_margin="15dp"
+        android:enabled="false" android:text="@string/visit_pharmacy_confirm" />
+</LinearLayout>

@@ -25,10 +25,14 @@
         android:layout_marginTop="20dp" android:gravity="center_vertical">
         <TextView style="@style/FinalHospitalTitle" android:layout_width="0dp"
             android:layout_height="wrap_content" android:layout_weight="1"
-            android:text="@string/final_location_heading" />
+            android:breakStrategy="balanced" android:text="@string/final_location_heading" />
         <TextView android:id="@+id/buttonBookingLocationManual" style="@style/BodeulFinalLink"
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:paddingStart="10dp" android:paddingEnd="0dp" android:text="@string/final_location_manual"
             android:textColor="@color/final_text_secondary" />
     </LinearLayout>
+    <include layout="@layout/include_visit_places" />
+    <TextView android:id="@+id/visitInternalPoints" style="@style/FinalHospitalTitle"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp"
+        android:text="@string/visit_nearby_hospital" android:visibility="gone" />
 </LinearLayout>

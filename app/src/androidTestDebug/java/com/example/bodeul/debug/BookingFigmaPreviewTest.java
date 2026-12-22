@@ -142,6 +142,75 @@ public class BookingFigmaPreviewTest {
         }
     }
 
+    private static void openHealth(ActivityScenario<BookingFigmaPreviewActivity> scenario, String note) {
+        selectAndFillContact(scenario);
+        onView(withId(R.id.buttonBookingNext)).perform(click());
+        scenario.onActivity(a -> fillVisit(form(a)));
+        onView(withId(R.id.buttonBookingNext)).perform(click());
+        scenario.onActivity(a -> {
+            set(a, R.id.inputBookingHealthSummary, "없음");
+            set(a, R.id.inputBookingSpecialNotes, note);
+        });
+    }
+
+    @Test public void pharmacySelectionSurvivesRecreationAndDoesNotDeleteTypedNotes() {
+        String note = "기존 요청\n방문 약국: 직접 작성한 문의";
+        try (var scenario = launch()) {
+            openHealth(scenario, note);
+            onView(withId(R.id.visitPharmacyChoose)).perform(scrollTo(), click());
+            onView(withId(R.id.visitPharmacyConfirm)).check(matches(org.hamcrest.Matchers.not(isEnabled())));
+            onView(withText("예시 약국")).perform(scrollTo(), click());
+            onView(withId(R.id.visitPharmacyConfirm)).perform(click());
+            scenario.recreate();
+            onView(withId(R.id.visitPharmacyChoose)).check(matches(withText("예시 약국 (예시로 12)")));
+            scenario.onActivity(a -> assertEquals(note + "\n방문 약국: 예시 약국 (예시로 12)", form(a).buildDraft().getSpecialNotes()));
+            onView(withId(R.id.visitPharmacyClear)).perform(scrollTo(), click());
+            scenario.onActivity(a -> assertEquals(note, form(a).buildDraft().getSpecialNotes()));
+        }
+    }
+
+    @Test public void pharmacyTracksTheHospitalNotTheDepartmentOrTypedNotes() {
+        String note = "방문 약국: 직접 작성한 문의";
+        try (var scenario = launch()) {
+            openHealth(scenario, note);
+            onView(withId(R.id.visitPharmacyChoose)).perform(scrollTo(), click());
+            onView(withText("예시 약국")).perform(scrollTo(), click());
+            onView(withId(R.id.visitPharmacyConfirm)).perform(click());
+            scenario.recreate();
+            scenario.onActivity(a -> {
+                android.widget.EditText notes = a.findViewById(R.id.inputBookingSpecialNotes);
+                form(a).applyHospitalSelection(new BookingHospitalSelection("검증 병원", "외과", 37.5, 127.0));
+                assertEquals(note + "\n방문 약국: 예시 약국 (예시로 12)", notes.getText().toString());
+                form(a).applyHospitalSelection(new BookingHospitalSelection("검증 병원", "외과", 37.6, 127.0));
+                assertEquals(note, notes.getText().toString());
+            });
+            onView(withId(R.id.visitPharmacyChoose)).check(matches(withText(R.string.visit_pharmacy_action)));
+        }
+    }
+
+    @Test public void pharmacyBackAndLengthLimitLeaveTheNoteIntact() {
+        String note = new String(new char[1999]).replace((char) 0, '나');
+        try (var scenario = launch()) {
+            openHealth(scenario, note);
+            onView(withId(R.id.visitPharmacyChoose)).perform(scrollTo(), click());
+            onView(withText("예시 약국")).perform(scrollTo(), click());
+            onView(withId(R.id.visitPharmacyConfirm)).perform(click());
+            onView(withText(R.string.visit_pharmacy_too_long)).check(matches(isDisplayed()));
+            onView(withId(R.id.visitPharmacyBack)).perform(click());
+            scenario.onActivity(a -> assertEquals(note, form(a).buildDraft().getSpecialNotes()));
+        }
+    }
+
+    @Test public void changingCenterWithSameNameDropsOldMeetingPoint() {
+        try (var scenario = launch()) {
+            scenario.onActivity(a -> {
+                fillVisit(form(a));
+                form(a).applyHospitalSelection(new BookingHospitalSelection("검증 병원", "내과", 37.6, 127.0));
+                assertFalse(form(a).getMeetingLocationSelection().isComplete());
+            });
+        }
+    }
+
     @Test public void changingHospitalInvalidatesOnlyItsMeetingPoint() {
         try (ActivityScenario<BookingFigmaPreviewActivity> scenario = launch()) {
             scenario.onActivity(activity -> {

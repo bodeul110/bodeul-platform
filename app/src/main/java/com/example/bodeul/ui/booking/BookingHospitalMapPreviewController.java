@@ -33,6 +33,7 @@ final class BookingHospitalMapPreviewController {
     private KakaoMap kakaoMap;
     private Label hospitalMarker;
     private boolean publicHospital;
+    private boolean visitPlace;
     private boolean mapFailed;
     private boolean mapStarted;
     private boolean hostResumed;
@@ -64,6 +65,11 @@ final class BookingHospitalMapPreviewController {
         publicHospital = true;
         currentSelection = new BookingHospitalSelection(name, "", latitude, longitude);
         render();
+    }
+
+    void bindVisitPlace(String name, double latitude, double longitude) {
+        visitPlace = true;
+        bindHospitalLocation(name, latitude, longitude);
     }
 
     void onResume() {
@@ -109,6 +115,16 @@ final class BookingHospitalMapPreviewController {
             return;
         }
         mapStarted = true;
+        try {
+            startMap();
+        } catch (RuntimeException | UnsatisfiedLinkError unavailable) {
+            mapStarted = false;
+            mapFailed = true;
+            render();
+        }
+    }
+
+    private void startMap() {
         mapView.start(new MapLifeCycleCallback() {
             @Override
             public void onMapDestroy() {
@@ -121,7 +137,7 @@ final class BookingHospitalMapPreviewController {
                 if (hostDestroyed) {
                     return;
                 }
-                Log.w(TAG, "병원 지도 미리보기 초기화 실패", exception);
+                Log.w(TAG, "지도 미리보기 초기화 실패: " + exception.getClass().getSimpleName());
                 mapFailed = true;
                 render();
             }
@@ -156,28 +172,46 @@ final class BookingHospitalMapPreviewController {
             return;
         }
         if (mapFailed) {
-            mapView.setVisibility(View.INVISIBLE);
-            placeholder.setVisibility(View.VISIBLE);
-            placeholderTitle.setText(currentSelection.getHospitalName());
-            placeholderBody.setText(R.string.booking_main_map_error_body);
+            showMapError();
             return;
         }
         if (kakaoMap == null) {
             mapView.setVisibility(View.INVISIBLE);
             placeholder.setVisibility(View.VISIBLE);
             placeholderTitle.setText(currentSelection.getHospitalName());
-            placeholderBody.setText(R.string.booking_main_map_loading_body);
+            placeholderBody.setText(visitPlace ? R.string.visit_map_loading : R.string.booking_main_map_loading_body);
             return;
         }
 
+        try {
+            showMarker();
+        } catch (RuntimeException | UnsatisfiedLinkError unavailable) {
+            mapFailed = true;
+            hospitalMarker = null;
+            showMapError();
+        }
+    }
+
+    private void showMapError() {
+        mapView.setVisibility(View.INVISIBLE);
+        placeholder.setVisibility(View.VISIBLE);
+        placeholderTitle.setText(currentSelection.getHospitalName());
+        placeholderBody.setText(visitPlace ? R.string.visit_map_error : R.string.booking_main_map_error_body);
+    }
+
+    private void showMarker() {
         LatLng position = LatLng.from(
                 currentSelection.getHospitalLatitude(),
                 currentSelection.getHospitalLongitude()
         );
         if (hospitalMarker == null) {
             LabelOptions options = LabelOptions.from(position);
-            options.setStyles(LabelStyle.from(R.drawable.ic_map_marker_hospital));
+            options.setStyles(LabelStyle.from(visitPlace ? R.drawable.ic_visit_place : R.drawable.ic_map_marker_hospital));
             hospitalMarker = kakaoMap.getLabelManager().getLayer().addLabel(options);
+            if (hospitalMarker == null) {
+                showMapError();
+                return;
+            }
         } else {
             hospitalMarker.moveTo(position);
         }

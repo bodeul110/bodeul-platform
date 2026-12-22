@@ -26,6 +26,8 @@ import com.example.bodeul.data.BookingVisitDraft;
 import com.example.bodeul.data.BookingRepository;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.ServiceLocator;
+import com.example.bodeul.data.VisitPlaceSearch;
+import com.example.bodeul.data.coreapi.CoreApiVisitPlaceSearch;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.domain.model.BookingHospitalSelection;
@@ -67,6 +69,7 @@ public class BookingActivity extends AppCompatActivity {
     private BookingFormBinder formBinder;
     private BookingMainScreenBinder mainScreenBinder;
     private BookingWizardBinder wizard;
+    private BookingPharmacyBinder pharmacy;
     private BookingSelectionResults selectionResults;
     private BookingSubmissionViewModel submission;
     private Bundle restoredState;
@@ -249,7 +252,10 @@ public class BookingActivity extends AppCompatActivity {
         formBinder.setOnHealthProfileSelectorClickListener(view -> openHealthProfile());
         formBinder.setOnHospitalSelectorClickListener(view -> openHospitalSelector());
         formBinder.setOnMeetingPlaceSelectorClickListener(view -> openLocationSelector());
-        formBinder.setOnHospitalSelectionChangedListener(selection -> {
+        pharmacy = new BookingPharmacyBinder(this);
+        formBinder.setOnHospitalSelectionChangedListener((selection, centerChanged) -> {
+            if (centerChanged) pharmacy.clearSelection();
+            pharmacy.bind(selection, currentUser == null ? null : provideVisitPlaceSearch());
             mainScreenBinder.bindHospitalSelection(selection);
         });
         ((MaterialButton) findViewById(R.id.buttonSubmitBooking)).setOnClickListener(view -> submitAppointmentRequest());
@@ -287,6 +293,7 @@ public class BookingActivity extends AppCompatActivity {
 
     @Override
     protected void onStop() {
+        pharmacy.close();
         // 복귀 시 계정을 다시 확인하기 전에는 이전 계정의 저장 결과를 화면에 적용하지 않는다.
         contentReady = false;
         loadGeneration++;
@@ -297,6 +304,10 @@ public class BookingActivity extends AppCompatActivity {
     protected void onDestroy() {
         loadGeneration++;
         super.onDestroy();
+    }
+
+    @Nullable protected VisitPlaceSearch provideVisitPlaceSearch() {
+        return authRepository.isFirebaseBacked() ? CoreApiVisitPlaceSearch.available(this) : null;
     }
 
     private void reloadDashboard() {
@@ -358,12 +369,14 @@ public class BookingActivity extends AppCompatActivity {
     private void bindFormState(BookingDashboard dashboard) {
         if (currentUser == null) return;
         Bundle form = formInitialized ? formBinder.saveInputState() : null;
+        boolean hasPharmacy = formInitialized && pharmacy.hasSelection();
         Bundle flow = null;
         boolean restore = restoredState != null
                 && TextUtils.equals(currentUser.getId(), restoredState.getString("owner"))
                 && currentUser.getRole().name().equals(restoredState.getString("role"));
         if (restore) {
             form = restoredState.getBundle("form");
+            hasPharmacy = restoredState.getBoolean("pharmacy");
             flow = restoredState.getBundle("wizard");
             pendingEditRequestId = restoredState.getString("edit");
         }
@@ -388,6 +401,7 @@ public class BookingActivity extends AppCompatActivity {
         if (editingRequest == null) formBinder.bindCreateMode(currentUser);
         else formBinder.bindEditMode(currentUser, editingRequest);
         if (form != null) formBinder.restoreInputState(form);
+        pharmacy.restoreSelection(form != null && hasPharmacy);
         if (flow != null) wizard.restoreState(flow);
         restoredState = null;
         formInitialized = true;
@@ -396,6 +410,7 @@ public class BookingActivity extends AppCompatActivity {
 
     private void clearAccountState() {
         BookingVisitDraft.clear();
+        pharmacy.restoreSelection(false);
         currentUser = null;
         currentDashboard = null;
         editingRequest = null;
@@ -438,6 +453,7 @@ public class BookingActivity extends AppCompatActivity {
             state.putString("role", currentUser.getRole().name());
             state.putString("edit", editingRequest == null ? null : editingRequest.getId());
             state.putBundle("form", formBinder.saveInputState());
+            state.putBoolean("pharmacy", pharmacy.hasSelection());
             state.putBundle("wizard", wizard.saveState());
             outState.putBundle("bookingState", state);
         } else if (restoredState != null) {
@@ -572,6 +588,7 @@ public class BookingActivity extends AppCompatActivity {
             return;
         }
         editingRequest = request;
+        pharmacy.restoreSelection(false);
         formBinder.bindEditMode(currentUser, request);
         wizard.selectPatient();
         wizard.showStep(BookingStep.PARTICIPANT);
