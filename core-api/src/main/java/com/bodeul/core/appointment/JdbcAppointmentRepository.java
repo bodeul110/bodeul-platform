@@ -17,7 +17,7 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 @Profile("database")
-class JdbcAppointmentRepository implements AppointmentRepository {
+class JdbcAppointmentRepository implements AppointmentRepository, AppointmentNotificationSource {
 
     private static final String SELECT_COLUMNS = """
             select
@@ -143,17 +143,47 @@ class JdbcAppointmentRepository implements AppointmentRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    @Override
-    public List<AppointmentRecord> findAllForParticipant(UUID userId, AppUserRole role) {
-        String participantColumn = switch (role) {
+    private static String participantColumn(AppUserRole role) {
+        return switch (role) {
             case PATIENT -> "patient_user_id";
             case GUARDIAN -> "guardian_user_id";
             case MANAGER -> "manager_user_id";
             default -> throw new IllegalArgumentException("지원하지 않는 예약 조회 역할입니다.");
         };
+    }
+
+    @Override
+    public List<AppointmentNotificationSource.Facts> findForInbox(UUID userId, AppUserRole role) {
+        String deadline = columns().previewPayment() ? "a.preview_payment_until" : "null::timestamptz";
+        // 다른 매니저에게 넘어간 동행의 기록과 개인정보 열은 읽지 않는다.
+        return jdbcTemplate.query("""
+                select a.id, a.patient_user_id, a.guardian_user_id, a.manager_user_id, a.appointment_at,
+                       a.status, a.updated_at, a.payment_status_code, %s as preview_until,
+                       s.created_at as matched_at, s.started_at, s.canceled_at, s.care_ended_at, s.completed_at
+                  from bodeul.appointment_requests a
+                  left join bodeul.companion_sessions s on s.appointment_request_id = a.id
+                       and s.manager_user_id = a.manager_user_id
+                 where a.%s = :userId
+                   and (a.status <> 'REQUESTED' or a.payment_status_code = 'PREVIEW_DEPOSIT_DUE')
+                 order by greatest(a.updated_at, s.created_at, s.started_at, s.canceled_at,
+                                   s.care_ended_at, s.completed_at) desc, a.id
+                 limit 100
+                """.formatted(deadline, participantColumn(role)), new MapSqlParameterSource("userId", userId),
+                (rs, index) -> new AppointmentNotificationSource.Facts(
+                        rs.getObject("id", UUID.class), rs.getObject("patient_user_id", UUID.class),
+                        rs.getObject("guardian_user_id", UUID.class), rs.getObject("manager_user_id", UUID.class),
+                        nullableInstant(rs, "appointment_at"), rs.getString("status"), nullableInstant(rs, "updated_at"),
+                        rs.getString("payment_status_code"), nullableInstant(rs, "preview_until"),
+                        nullableInstant(rs, "matched_at"), nullableInstant(rs, "started_at"),
+                        nullableInstant(rs, "canceled_at"), nullableInstant(rs, "care_ended_at"),
+                        nullableInstant(rs, "completed_at")));
+    }
+
+    @Override
+    public List<AppointmentRecord> findAllForParticipant(UUID userId, AppUserRole role) {
         return jdbcTemplate.query(
                 selectColumns()
-                        + "where " + participantColumn + " = :userId "
+                        + "where " + participantColumn(role) + " = :userId "
                         + "order by appointment_at desc, created_at desc limit 100",
                 new MapSqlParameterSource("userId", userId),
                 ROW_MAPPER);

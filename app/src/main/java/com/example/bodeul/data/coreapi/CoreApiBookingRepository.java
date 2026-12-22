@@ -15,6 +15,7 @@ import com.example.bodeul.domain.model.AppointmentFollowUpRecord;
 import com.example.bodeul.domain.model.AppointmentFollowUpReviewRating;
 import com.example.bodeul.domain.model.AppointmentReviewStars;
 import com.example.bodeul.domain.model.AppointmentFollowUpSettlementStatus;
+import com.example.bodeul.domain.model.AppointmentNotice;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
 import com.example.bodeul.domain.model.BookingHospitalOption;
@@ -67,6 +68,11 @@ public final class CoreApiBookingRepository implements BookingRepository {
             RepositoryCallback<List<AppointmentRequest>> callback
     ) {
         appointmentClient.getAppointments(callback);
+    }
+
+    @Override
+    public void getAppointmentNotices(User user, RepositoryCallback<List<AppointmentNotice>> callback) {
+        appointmentClient.getNotifications(user.getId(), callback);
     }
 
     @Override

@@ -14,6 +14,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import com.example.bodeul.MainActivity;
 import com.example.bodeul.R;
+import com.example.bodeul.ui.notifications.AppointmentInboxActivity;
 import com.example.bodeul.data.AuthRepository;
 import com.example.bodeul.data.ManagerRepository;
 import com.example.bodeul.data.RepositoryCallback;
@@ -42,6 +43,12 @@ import java.util.TimeZone;
 /** 완성본 홈의 인증·조회·이동을 연결하고 표시와 집계는 전용 객체에 위임한다. */
 public class ManagerActivity extends AppCompatActivity {
     private static final String EXTRA_INITIAL_TAB = "managerInitialTab";
+
+    private static final String EXTRA_CALENDAR_DAY = "managerCalendarDayMillis";
+
+    public static Intent createCalendarIntent(android.content.Context context, long appointmentAtMillis) {
+        return createTabIntent(context, R.id.navManagerCalendar).putExtra(EXTRA_CALENDAR_DAY, appointmentAtMillis);
+    }
 
     public static Intent createTabIntent(android.content.Context context, int tab) {
         return new Intent(context, ManagerActivity.class).putExtra(EXTRA_INITIAL_TAB, tab)
@@ -90,6 +97,8 @@ public class ManagerActivity extends AppCompatActivity {
                 EnvironmentModeBadgeHelper.resolveUserFacingLabel(this, managerRepository.isFirebaseBacked()));
 
         Calendar today = Calendar.getInstance(TimeZone.getTimeZone("Asia/Seoul"), Locale.KOREA);
+        long calendarDay = getIntent().getLongExtra(EXTRA_CALENDAR_DAY, 0);
+        if (calendarDay > 0) today.setTimeInMillis(calendarDay);
         selectedDate = dateKey(today.get(Calendar.YEAR), today.get(Calendar.MONTH), today.get(Calendar.DAY_OF_MONTH));
         int initialTab = getIntent().getIntExtra(EXTRA_INITIAL_TAB, R.id.navManagerHome);
         if (initialTab == R.id.navManagerCalendar || initialTab == R.id.navManagerMatching) selectedTab = initialTab;
@@ -161,7 +170,7 @@ public class ManagerActivity extends AppCompatActivity {
         click(R.id.buttonMatchReturn, this::showMatchBoard);
         click(R.id.buttonManagerProfile, this::openProfile);
         click(R.id.buttonManagerDocuments, () -> startActivity(ManagerDocumentRegistrationActivity.createIntent(this)));
-        click(R.id.buttonManagerSupport, this::openSupport);
+        click(R.id.buttonManagerSupport, () -> startActivity(AppointmentInboxActivity.createIntent(this)));
         click(R.id.buttonManagerFooterSupport, this::openSupport);
         click(R.id.buttonManagerHistory, this::openHistory);
         click(R.id.buttonManagerAppointmentsHistory, this::openHistory);

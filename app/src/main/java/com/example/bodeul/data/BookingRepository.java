@@ -1,5 +1,6 @@
 package com.example.bodeul.data;
 
+import com.example.bodeul.domain.model.AppointmentNotice;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
 import com.example.bodeul.domain.model.AppointmentFollowUpRecord;
@@ -20,6 +21,10 @@ public interface BookingRepository {
     void getHospitalOptions(RepositoryCallback<List<BookingHospitalOption>> callback);
 
     void getMyAppointmentRequests(User currentUser, RepositoryCallback<List<AppointmentRequest>> callback);
+
+    default void getAppointmentNotices(User user, RepositoryCallback<List<AppointmentNotice>> callback) {
+        callback.onError("예약 알림을 조회할 수 없습니다.");
+    }
 
     void getAppointmentRequestDetail(
             User currentUser,

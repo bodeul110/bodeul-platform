@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/inboxRoot" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@color/final_surface" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:minHeight="60dp" android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingStart="2dp" android:paddingEnd="@dimen/final_screen_gutter">
+        <ImageButton android:id="@+id/inboxBack" style="@style/FinalProfileIconButton"
+            android:padding="9dp" android:paddingStart="13dp" android:paddingEnd="5dp"
+            android:src="@drawable/bodeul_final_back" android:contentDescription="@string/guide_back" />
+        <TextView style="@style/FinalHomeTitle" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:textSize="22sp" app:fontFamily="@font/pretendard_bold" app:lineHeight="28sp" android:text="@string/inbox_title" />
+    </LinearLayout>
+    <TextView android:id="@+id/inboxSupport" style="@style/BodeulFinalLink"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:paddingStart="@dimen/final_screen_gutter" android:paddingEnd="@dimen/final_screen_gutter"
+        android:textColor="@color/final_text_accent_accessible" android:visibility="gone" />
+    <ProgressBar android:id="@+id/inboxProgress" android:layout_width="wrap_content"
+        android:layout_height="wrap_content" android:layout_gravity="center_horizontal"
+        android:layout_marginTop="@dimen/final_section_gap" android:contentDescription="@string/inbox_loading" />
+    <TextView android:id="@+id/inboxStatus" style="@style/FinalProfileBody"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center"
+        android:padding="@dimen/final_section_gap" android:textColor="@color/final_text_secondary"
+        android:accessibilityLiveRegion="polite" android:visibility="gone" />
+    <androidx.appcompat.widget.AppCompatButton android:id="@+id/inboxRetry"
+        style="@style/BodeulFinalPrimaryButton" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/final_screen_gutter" android:layout_marginEnd="@dimen/final_screen_gutter"
+        android:text="@string/state_action_retry" android:visibility="gone" />
+    <ListView android:id="@+id/inboxList" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:paddingStart="@dimen/final_screen_gutter"
+        android:paddingEnd="@dimen/final_screen_gutter" android:paddingTop="@dimen/final_control_gap"
+        android:paddingBottom="@dimen/final_section_gap" android:clipToPadding="false"
+        android:divider="@color/final_surface" android:dividerHeight="@dimen/final_control_gap"
+        android:listSelector="@android:color/transparent" android:scrollbars="none" />
+</LinearLayout>

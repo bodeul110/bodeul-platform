@@ -118,7 +118,7 @@ class GuardianBookingTransactionPostgresTests {
         });
         context.register(GuardianBookingPostgresConfiguration.class, BookingInventoryPostgresConfiguration.class,
                 GuardianBookingService.class, JdbcAppointmentRepository.class, JdbcAppUserProfileRepository.class,
-                AppointmentPublicCodeGenerator.class, DefaultAppointmentService.class,
+                AppointmentPublicCodeGenerator.class, DefaultAppointmentService.class, AppointmentNotificationService.class,
                 GuardianBookingDraftService.class, JdbcGuardianBookingDraftRepository.class);
         context.refresh();
         service = context.getBean(GuardianBookingService.class);
@@ -264,6 +264,21 @@ class GuardianBookingTransactionPostgresTests {
             owner.execute(migration);
         }
         assertThat(appointments.getAppointment(PATIENT, old.id()).hospitalAppointmentAt()).isNull();
+    }
+
+    @Test
+    void inboxUsesTheRuntimeRoleAndBookingApprovalAloneDoesNotShareNotifications() {
+        var inbox = context.getBean(AppointmentNotificationService.class);
+        UUID id = create(grant()).appointmentId();
+        assertThat(inbox.list(PATIENT)).isEmpty();
+        AppointmentService.AppointmentView initial = appointments.getAppointment(PATIENT, id);
+        appointments.cancelAppointment(PATIENT, id, initial.version());
+        assertThat(inbox.list(PATIENT)).singleElement().satisfies(notice -> {
+            assertThat(notice.appointmentId()).isEqualTo(id);
+            assertThat(notice.kind()).isEqualTo(AppointmentNotificationService.Kind.CANCELED);
+            assertThat(notice.deadlineMillis()).isNull();
+        });
+        assertThat(inbox.list(GUARDIAN)).isEmpty();
     }
 
     @Test

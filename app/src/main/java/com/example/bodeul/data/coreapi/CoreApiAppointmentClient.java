@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 
 import com.example.bodeul.R;
 import com.example.bodeul.data.RepositoryCallback;
+import com.example.bodeul.domain.model.AppointmentNotice;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.ManagerMatchOffer;
 import com.example.bodeul.domain.model.AppointmentStatus;
@@ -71,6 +72,38 @@ final class CoreApiAppointmentClient {
                 callback,
                 "예약 목록을 불러오지 못했습니다."
         );
+    }
+
+    void getNotifications(String uid, RepositoryCallback<List<AppointmentNotice>> callback) {
+        authenticatedClient.executeForAccount(uid, (token, check) -> parseNotifications(
+                requestJson("GET", "/api/appointments/notifications", null, token, check)),
+                callback, "예약 알림을 불러오지 못했습니다.", "예약 알림");
+    }
+
+    static List<AppointmentNotice> parseNotifications(JSONObject body) throws JSONException {
+        JSONArray rows = body.getJSONArray("notifications");
+        if (rows.length() > 100) throw new JSONException("알림 개수가 올바르지 않습니다.");
+        List<AppointmentNotice> result = new ArrayList<>();
+        for (int index = 0; index < rows.length(); index++) {
+            JSONObject item = rows.getJSONObject(index);
+            String id = item.getString("appointmentId");
+            AppointmentNotice.Kind kind;
+            try {
+                kind = AppointmentNotice.Kind.valueOf(item.getString("kind"));
+            } catch (IllegalArgumentException ignored) {
+                // 새 서버에서 추가된 종류만 건너뛰고 잘못된 예약으로 이동하지 않는다.
+                continue;
+            }
+            long appointment = item.getLong("appointmentAtMillis");
+            long occurred = item.getLong("occurredAtMillis");
+            long deadline = kind == AppointmentNotice.Kind.PREVIEW_DEPOSIT_DUE ? item.getLong("deadlineMillis") : 0;
+            if (id.length() != 36 || !isUuid(id) || appointment <= 0 || occurred <= 0
+                    || (kind == AppointmentNotice.Kind.PREVIEW_DEPOSIT_DUE && deadline <= 0)) {
+                throw new JSONException("예약 알림 형식이 올바르지 않습니다.");
+            }
+            result.add(new AppointmentNotice(id, kind, appointment, occurred, deadline));
+        }
+        return result;
     }
 
     void getManagerAppointments(String expectedUid, RepositoryCallback<List<AppointmentRequest>> callback) {
@@ -530,10 +563,9 @@ final class CoreApiAppointmentClient {
         return value == null ? "" : value.trim();
     }
 
-    private boolean isUuid(String value) {
+    private static boolean isUuid(String value) {
         try {
-            UUID.fromString(value);
-            return true;
+            return UUID.fromString(value).toString().equalsIgnoreCase(value);
         } catch (IllegalArgumentException exception) {
             return false;
         }

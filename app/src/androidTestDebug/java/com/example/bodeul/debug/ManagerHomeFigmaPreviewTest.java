@@ -26,6 +26,7 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.example.bodeul.R;
+import com.example.bodeul.ui.notifications.AppointmentInboxActivity;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.ui.chat.ChatRoomsActivity;
@@ -166,7 +167,7 @@ public class ManagerHomeFigmaPreviewTest {
         try (ActivityScenario<ManagerHomeFigmaPreviewActivity> scenario = launch("empty")) {
             int[] views = {R.id.buttonManagerDocuments, R.id.buttonManagerProfile, R.id.buttonManagerSupport,
                     R.id.navManagerChat, R.id.navManagerProfile, R.id.buttonManagerHistory, R.id.buttonManagerFooterSupport};
-            Class<?>[] targets = {ManagerDocumentRegistrationActivity.class, com.example.bodeul.ui.profile.ManagerMyPageActivity.class, ManagerSupportActivity.class,
+            Class<?>[] targets = {ManagerDocumentRegistrationActivity.class, com.example.bodeul.ui.profile.ManagerMyPageActivity.class, AppointmentInboxActivity.class,
                     ChatRoomsActivity.class, com.example.bodeul.ui.profile.ManagerMyPageActivity.class, ManagerHistoryActivity.class, ManagerSupportActivity.class};
             for (int i = 0; i < views.length; i++) {
                 int id = views[i];

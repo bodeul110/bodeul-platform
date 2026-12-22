@@ -22,6 +22,24 @@ import java.util.UUID;
 public class CoreApiAppointmentClientTest {
     private static final String UPDATE_MESSAGE = "예약 요금 업데이트를 준비 중입니다.";
 
+    @Test public void notificationsRequireValidDestinationTimeAndDeadline() throws Exception {
+        String id = UUID.randomUUID().toString();
+        String item = "{\"appointmentId\":\"" + id + "\",\"kind\":\"PREVIEW_DEPOSIT_DUE\","
+                + "\"appointmentAtMillis\":5000,\"occurredAtMillis\":1000,\"deadlineMillis\":4000}";
+        JSONObject body = new JSONObject("{\"notifications\":[" + item + "]}");
+        var notice = CoreApiAppointmentClient.parseNotifications(body).get(0);
+        assertEquals(id, notice.appointmentId());
+        assertEquals(4000L, notice.deadlineMillis());
+        for (String invalid : new String[]{item.replace(id, "../other"), item.replace("5000", "0"),
+                item.replace("deadlineMillis", "missing"), "null", "{}"}) {
+            assertThrows(JSONException.class, () -> CoreApiAppointmentClient.parseNotifications(
+                    new JSONObject("{\"notifications\":[" + invalid + "]}")));
+        }
+        assertThrows(JSONException.class, () -> CoreApiAppointmentClient.parseNotifications(new JSONObject()));
+        assertEquals(1, CoreApiAppointmentClient.parseNotifications(new JSONObject("{\"notifications\":["
+                + item.replace("PREVIEW_DEPOSIT_DUE", "FUTURE_TYPE") + "," + item + "]}")).size());
+    }
+
     @Test public void managerListAcceptsOnlyAnExplicitArray() throws Exception {
         assertEquals(0, CoreApiAppointmentClient.requireAppointmentArray(new JSONObject("{\"appointments\":[]}")).length());
         for (String body : new String[]{"{}", "{\"appointments\":null}", "{\"appointments\":{}}", "{\"appointments\":[null]}", "{\"appointments\":[3]}"}) {
