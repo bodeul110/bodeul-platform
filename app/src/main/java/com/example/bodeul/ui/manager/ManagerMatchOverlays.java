@@ -7,6 +7,7 @@ import android.view.WindowManager;
 import android.widget.TextView;
 
 import com.example.bodeul.R;
+import com.example.bodeul.ui.common.HospitalThumbnail;
 import com.example.bodeul.data.map.KakaoPlaceCoordinate;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.ui.booking.MatchHospitalMap;
@@ -37,7 +38,7 @@ final class ManagerMatchOverlays {
         overlay = new ManagerMatchSheet(context, R.layout.sheet_match_map);
         View card = overlay.root.findViewById(R.id.layoutMatchMapCard);
         ((TextView) card.findViewById(R.id.textMatchHospital)).setText(hospital);
-        ManagerMatchBinder.bindThumbnail(card.findViewById(R.id.imageMatchHospital), hospital);
+        HospitalThumbnail.bind(card.findViewById(R.id.imageMatchHospital), hospital);
         card.findViewById(R.id.buttonMatchLocation).setVisibility(View.GONE);
         TextView address = card.findViewById(R.id.textMatchTime);
         address.setText(R.string.match_map_wait);

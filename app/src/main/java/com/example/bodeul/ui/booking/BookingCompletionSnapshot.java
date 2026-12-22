@@ -4,6 +4,7 @@ import android.content.Intent;
 
 import androidx.annotation.NonNull;
 
+import com.example.bodeul.data.map.KakaoPlaceCoordinate;
 import com.example.bodeul.domain.model.AppointmentRequest;
 
 /**
@@ -163,13 +164,18 @@ public final class BookingCompletionSnapshot {
         return hospitalName;
     }
 
-    public String getHospitalMapQuery() {
+    KakaoPlaceCoordinate hospitalCoordinates() {
         if (Double.isFinite(hospitalLatitude) && Double.isFinite(hospitalLongitude)
                 && Math.abs(hospitalLatitude) <= 90 && Math.abs(hospitalLongitude) <= 180
                 && hospitalLatitude != 0 && hospitalLongitude != 0) {
-            return hospitalLatitude + "," + hospitalLongitude + "(" + hospitalName + ")";
+            return new KakaoPlaceCoordinate(hospitalName, hospitalLatitude, hospitalLongitude);
         }
-        return hospitalName;
+        return null;
+    }
+
+    public String getHospitalMapQuery() {
+        return hospitalCoordinates() == null ? hospitalName
+                : hospitalLatitude + "," + hospitalLongitude + "(" + hospitalName + ")";
     }
 
     public String getDepartmentName() {

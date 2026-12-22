@@ -380,15 +380,61 @@ public class BookingStatusFigmaTest {
     @Test public void mapUsesHospitalCoordinatesAndHandlesMissingMapApp() {
         try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
             onView(withId(R.id.buttonBookingStatusMap)).perform(scrollTo(), click());
+            onView(withId(R.id.textMatchHospital)).inRoot(isDialog()).check(matches(withText("합성 검증 병원")));
+            scenario.onActivity(a -> assertNull(a.lastStartedIntent));
+            onView(withId(R.id.layoutMatchMapCard)).perform(click());
             scenario.onActivity(a -> {
                 assertEquals(Intent.ACTION_VIEW, a.lastStartedIntent.getAction());
                 assertEquals("geo:0,0?q=37.5,127.1(합성 검증 병원)", android.net.Uri.decode(a.lastStartedIntent.getDataString()));
                 a.lastStartedIntent = null;
                 a.mapUnavailable = true;
-                a.findViewById(R.id.buttonBookingStatusMap).performClick();
+            });
+            onView(withId(R.id.layoutMatchMapCard)).perform(click());
+            scenario.onActivity(a -> {
                 assertNull(a.lastStartedIntent);
                 assertFalse(a.isFinishing());
             });
+            onView(withId(R.id.buttonMatchClose)).perform(click());
+            onView(withId(R.id.layoutMatchMapCard)).check(doesNotExist());
+        }
+    }
+
+    @Test public void mapClosesOnChangedHospitalAndRevokedSharing() {
+        fixture.user = user(UserRole.GUARDIAN);
+        fixture.detail = detail(AppointmentStatus.MATCHED, "AUTHORIZED", true);
+        try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
+            onView(withId(R.id.buttonBookingStatusMap)).perform(scrollTo(), click());
+            onView(withId(R.id.textMatchHospital)).inRoot(isDialog())
+                    .check(matches(withText(fixture.detail.getAppointmentRequest().getHospitalName())));
+            onView(withId(R.id.textMatchTime)).check(matches(isDisplayed()));
+            scenario.onActivity(a -> fixture.latest().onSuccess(detail(AppointmentStatus.MATCHED, "AUTHORIZED", false)));
+            onView(withId(R.id.layoutMatchMapCard)).check(doesNotExist());
+            onView(withId(R.id.buttonBookingStatusMap)).perform(scrollTo(), click());
+            onView(withId(R.id.textMatchHospital)).inRoot(isDialog()).check(matches(withText("합성 검증 병원")));
+            scenario.onActivity(a -> fixture.latest().onError("공유가 철회되었습니다."));
+            onView(withId(R.id.layoutMatchMapCard)).check(doesNotExist());
+            scenario.onActivity(a -> {
+                assertNull(a.lastStartedIntent);
+                assertVisible(a, R.id.bookingStatusContentContainer, false);
+            });
+        }
+    }
+
+    @Test public void mapWithoutCoordinatesDoesNotGuessAPinOrOpenAnotherApp() {
+        AppointmentRequest request = new AppointmentRequest("synthetic-request", "PATIENT", "",
+                "직접 입력한 병원", "내과", "기존 일정 표기", "만남 장소", "임의 메모", AppointmentStatus.REQUESTED, "");
+        fixture.detail = new AppointmentRequestDetail(request, null, null, null, null, null, null);
+        try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
+            onView(withId(R.id.buttonBookingStatusMap)).perform(scrollTo(), click());
+            onView(withId(R.id.textMatchMapState)).inRoot(isDialog()).check(matches(withText(R.string.match_map_unknown)));
+            onView(withId(R.id.buttonMatchClose)).perform(click());
+            scenario.onActivity(a -> assertNull(a.lastStartedIntent));
+            onView(withId(R.id.buttonBookingStatusMap)).perform(scrollTo(), click());
+            onView(withId(R.id.layoutMatchMapCard)).perform(click());
+            scenario.onActivity(a -> assertEquals("geo:0,0?q=직접 입력한 병원",
+                    android.net.Uri.decode(a.lastStartedIntent.getDataString())));
+            scenario.recreate();
+            onView(withId(R.id.layoutMatchMapCard)).check(doesNotExist());
         }
     }
 

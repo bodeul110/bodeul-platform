@@ -38,4 +38,7 @@
         <item>산부인과</item>
         <item>비뇨의학과</item>
     </string-array>
+    <string name="booking_map_open_external">지도 앱에서 열기</string>
+    <string name="booking_map_open_description">%1$s 위치를 지도 앱에서 열기</string>
+    <string name="booking_map_load_failure">지도를 불러오지 못했어요.</string>
 </resources>

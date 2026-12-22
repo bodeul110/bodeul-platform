@@ -11,6 +11,7 @@ import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.example.bodeul.R;
+import com.example.bodeul.ui.common.HospitalThumbnail;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.domain.model.ManagerSchedule;
@@ -106,7 +107,7 @@ public final class ManagerHomeDashboardBinder {
         root.findViewById(R.id.textManagerAppointmentsState).setVisibility(requests.isEmpty() || unavailable ? View.VISIBLE : View.GONE);
         for (AppointmentRequest request : requests) {
             View row = LayoutInflater.from(context).inflate(R.layout.item_manager_matching, list, false);
-            ManagerMatchBinder.bindThumbnail(row.findViewById(R.id.imageManagerMatchingHospital), request.getHospitalName());
+            HospitalThumbnail.bind(row.findViewById(R.id.imageManagerMatchingHospital), request.getHospitalName());
             ((TextView) row.findViewById(R.id.textManagerMatchingStatus)).setText(statusLabel(request.getStatus()));
             ((TextView) row.findViewById(R.id.textManagerMatchingHospital)).setText(orMissing(request.getHospitalName()));
             ((TextView) row.findViewById(R.id.textManagerMatchingDepartment)).setText(orMissing(request.getDepartmentName()));

@@ -27,8 +27,12 @@
                 android:layout_marginTop="8dp" android:gravity="center"
                 android:accessibilityLiveRegion="polite" android:text="@string/match_map_wait" />
         </LinearLayout>
-        <include layout="@layout/include_match_hospital" android:id="@+id/layoutMatchMapCard"
+        <ScrollView
             android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_margin="15dp" android:layout_gravity="bottom" />
+            android:layout_margin="15dp" android:layout_gravity="bottom">
+            <include layout="@layout/include_match_hospital" android:id="@+id/layoutMatchMapCard"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_margin="0dp" />
+        </ScrollView>
     </FrameLayout>
 </LinearLayout>
