@@ -31,6 +31,12 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <provider
+            android:name=".ui.report.ReportShareProvider"
+            android:authorities="${applicationId}.reportshare"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <service
             android:name=".ui.manager.ManagerLocationService"
             android:exported="false"

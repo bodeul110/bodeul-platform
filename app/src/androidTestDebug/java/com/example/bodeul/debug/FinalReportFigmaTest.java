@@ -18,12 +18,14 @@ import android.widget.TextView;
 import android.widget.ScrollView;
 
 import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LifecycleEventObserver;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.example.bodeul.R;
 import com.example.bodeul.data.AuthRepository;
+import com.example.bodeul.data.ReportExportAccess;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.domain.model.*;
 
@@ -49,10 +51,29 @@ public class FinalReportFigmaTest {
     private boolean delayed;
     private int reads;
     private int authReads;
+    private int ownerChecks;
+    private boolean owner = true;
+    private boolean delayOwner;
+    private RepositoryCallback<Boolean> pendingOwner;
 
     @Before public void setup() {
         user = new User("patient", UserRole.PATIENT, "김현숙", "", "01000000000");
         entry = fixture(false, false);
+        FinalReportPreviewActivity.testAccess = new ReportExportAccess() {
+            @Override public boolean isCurrent(String uid) {
+                return user != null && user.getId().equals(uid);
+            }
+
+            @Override public Runnable watchAccount(String uid, Runnable onChange) {
+                throw new AssertionError("취소·거절된 요청은 공유하면 안 됩니다.");
+            }
+
+            @Override public void verifyPatient(String uid, String patientId, RepositoryCallback<Boolean> callback) {
+                ownerChecks++;
+                if (delayOwner) pendingOwner = callback;
+                else callback.onSuccess(owner && isCurrent(uid) && "patient".equals(patientId));
+            }
+        };
         FinalReportPreviewActivity.testAuth = (AuthRepository) Proxy.newProxyInstance(AuthRepository.class.getClassLoader(),
                 new Class<?>[]{AuthRepository.class}, (proxy, method, args) -> {
                     if (!method.getName().equals("getCurrentUser")) throw new AssertionError(method.getName());
@@ -72,6 +93,104 @@ public class FinalReportFigmaTest {
     @After public void cleanup() {
         FinalReportPreviewActivity.testAuth = null;
         FinalReportPreviewActivity.testReports = null;
+        FinalReportPreviewActivity.testAccess = null;
+    }
+
+    @Test public void exportActionsFitAndCancelWithoutSharing() {
+        try (ActivityScenario<FinalReportPreviewActivity> scenario = launch()) {
+            scenario.onActivity(activity -> {
+                View actions = activity.findViewById(R.id.finalReportActions);
+                assertTrue(actions.isShown());
+                assertTextFits(actions);
+                assertEquals(activity.findViewById(R.id.buttonFinalReportSave).getHeight(),
+                        activity.findViewById(R.id.buttonFinalReportShare).getHeight());
+                assertTrue(activity.findViewById(R.id.finalReportScroll).getBottom() <= actions.getTop());
+            });
+            for (int id : new int[]{R.id.buttonFinalReportSave, R.id.buttonFinalReportShare}) {
+                onView(withId(id)).check(matches(isDisplayed())).perform(click());
+                onView(withId(android.R.id.button2)).perform(click());
+            }
+            assertEquals(1, reads);
+            assertEquals(1, ownerChecks);
+            assertClinicalText(scenario);
+        }
+    }
+
+    @Test public void ownerLookupCannotBreakReadingOrRestoreActionsFromAnOldScreen() {
+        delayOwner = true;
+        try (ActivityScenario<FinalReportPreviewActivity> scenario = launch()) {
+            assertClinicalText(scenario);
+            onView(withId(R.id.finalReportActions)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+            RepositoryCallback<Boolean> old = pendingOwner;
+            scenario.recreate();
+            scenario.onActivity(activity -> {
+                pendingOwner.onError("확인 실패");
+                old.onSuccess(true);
+            });
+            assertClinicalText(scenario);
+            onView(withId(R.id.finalReportActions)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+            delayOwner = false;
+            owner = false;
+            refresh();
+            assertClinicalText(scenario);
+            onView(withId(R.id.finalReportActions)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+        }
+    }
+
+    @Test public void guardianCanReadButCannotReShareOrKeepAnOfflineCopy() {
+        user = new User("guardian", UserRole.GUARDIAN, "보호자", "", "01000000000");
+        try (ActivityScenario<FinalReportPreviewActivity> scenario = launch()) {
+            assertClinicalText(scenario);
+            onView(withId(R.id.finalReportActions)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+            scenario.moveToState(Lifecycle.State.CREATED);
+            fail = true;
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            onView(withId(R.id.finalReportScroll)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+            onView(withId(R.id.finalReportActions)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+            assertEquals(0, ownerChecks);
+        }
+    }
+
+    @Test public void shareRevalidatesReportAndRejectsDifferentOwner() {
+        try (ActivityScenario<FinalReportPreviewActivity> scenario = launch()) {
+            onView(withId(R.id.buttonFinalReportShare)).perform(click());
+            owner = false;
+            onView(withId(android.R.id.button1)).perform(click());
+            assertEquals(2, reads);
+            assertEquals(2, ownerChecks);
+            onView(withId(R.id.finalReportActions)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+            onView(withId(R.id.finalReportScroll)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+        }
+    }
+
+    @Test public void shareDoesNotUseVisibleDataAfterAccessErrorOrAccountSwitch() {
+        try (ActivityScenario<FinalReportPreviewActivity> scenario = launch()) {
+            onView(withId(R.id.buttonFinalReportShare)).perform(click());
+            fail = true;
+            onView(withId(android.R.id.button1)).perform(click());
+            assertEquals(2, reads);
+            assertEquals(1, ownerChecks);
+            onView(withId(R.id.finalReportActions)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+            fail = false;
+            scenario.recreate();
+            onView(withId(R.id.buttonFinalReportSave)).perform(click());
+            user = new User("other", UserRole.PATIENT, "다른 환자", "", "01000000000");
+            onView(withId(android.R.id.button1)).perform(click());
+            assertEquals(2, ownerChecks);
+            onView(withId(R.id.finalReportScroll)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+        }
+    }
+
+    @Test public void pendingSessionAndStaffDoNotGetExportActions() {
+        entry.getSession().applyCompletionState(1L, "일지", "PENDING", 1, "", 1L, null);
+        try (ActivityScenario<FinalReportPreviewActivity> scenario = launch()) {
+            onView(withId(R.id.finalReportActions)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+            entry = fixture(false, false);
+            user = new User("manager", UserRole.MANAGER, "매니저", "", "01000000000");
+            scenario.recreate();
+            onView(withId(R.id.finalReportActions)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+            onView(withId(R.id.cardFinalReportTreatment)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+        }
     }
 
     @Test public void completeReportPreservesMedicalValuesAndRecreates() {
@@ -131,7 +250,7 @@ public class FinalReportFigmaTest {
         }
     }
 
-    @Test public void errorRetryRefreshAndBackRemainUsable() {
+    @Test public void errorRetryRefreshAndBackRemainUsable() throws InterruptedException {
         fail = true;
         try (ActivityScenario<FinalReportPreviewActivity> scenario = launch()) {
             onView(withText(R.string.state_action_retry)).perform(scrollTo(), click());
@@ -141,7 +260,14 @@ public class FinalReportFigmaTest {
             onView(withId(R.id.textFinalReportTitle)).check(matches(isDisplayed()));
             refresh();
             assertEquals(4, reads);
+            CountDownLatch destroyed = new CountDownLatch(1);
+            scenario.onActivity(activity -> activity.getLifecycle().addObserver(
+                    (LifecycleEventObserver) (source, event) -> {
+                        if (event == Lifecycle.Event.ON_DESTROY && activity.isFinishing()) destroyed.countDown();
+                    }));
             onView(withId(R.id.buttonFinalReportBack)).perform(click());
+            assertTrue("뒤로가기 후 종료되지 않음", destroyed.await(5, TimeUnit.SECONDS));
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             assertEquals(Lifecycle.State.DESTROYED, scenario.getState());
         }
     }
@@ -184,16 +310,20 @@ public class FinalReportFigmaTest {
     @Test public void longTextFitsAtDeviceFontScaleAndLastLineRemainsReachable() {
         entry = fixture(false, true);
         try (ActivityScenario<FinalReportPreviewActivity> scenario = launch()) {
-            onView(withId(R.id.textGuardianFinalReportManagerMessage)).perform(scrollTo());
             scenario.onActivity(activity -> {
                 ScrollView scroll = activity.findViewById(R.id.finalReportScroll);
+                // 큰 글씨에서는 일지 한 항목이 화면보다 커서 항목 전체가 아닌 마지막 줄로 이동한다.
+                assertTrue(scroll.canScrollVertically(1));
                 scroll.scrollTo(0, scroll.getChildAt(0).getHeight());
             });
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             scenario.onActivity(activity -> {
                 assertTextFits(activity.findViewById(R.id.finalReportContent));
+                assertTextFits(activity.findViewById(R.id.finalReportActions));
                 View root = activity.findViewById(R.id.finalReportRoot);
                 View scroll = activity.findViewById(R.id.finalReportScroll);
+                assertFalse(scroll.canScrollVertically(1));
+                assertTrue(scroll.getBottom() <= activity.findViewById(R.id.finalReportActions).getTop());
                 assertTrue(scroll.getBottom() <= root.getHeight() - root.getPaddingBottom());
                 View last = activity.findViewById(R.id.textGuardianFinalReportManagerMessage);
                 Rect viewport = new Rect();

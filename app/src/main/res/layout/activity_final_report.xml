@@ -23,4 +23,31 @@
         </ScrollView>
         <ProgressBar android:id="@+id/progressFinalReport" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:visibility="gone" />
     </FrameLayout>
+    <LinearLayout
+        android:id="@+id/finalReportActions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/final_surface"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/final_screen_gutter"
+        android:paddingTop="@dimen/final_section_gap"
+        android:paddingEnd="@dimen/final_screen_gutter"
+        android:paddingBottom="@dimen/final_control_gap"
+        android:visibility="gone">
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/buttonFinalReportSave"
+            style="@style/FinalReportAction"
+            android:background="@drawable/bg_final_report_save"
+            android:text="@string/final_report_save" />
+        <Space
+            android:layout_width="11dp"
+            android:layout_height="@dimen/final_control_gap" />
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/buttonFinalReportShare"
+            style="@style/FinalReportAction"
+            android:layout_height="match_parent"
+            android:text="@string/final_report_share" />
+    </LinearLayout>
 </LinearLayout>

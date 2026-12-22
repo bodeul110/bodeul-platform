@@ -4,6 +4,7 @@
 
 ## 최신 점검
 
+- [환자 최종 리포트 PDF 저장·공유 개발 검증 (2026-12-22)](2026-12-22-final-report-export.md)
 - [매니저 직접 매칭과 관리자 배정 개발 검증 (2026-12-22)](2026-12-22-dev-v32-device.md)
 - [개발 DB V29~V31 및 Android 실기기 검증 (2026-12-21)](2026-12-21-dev-v31-device.md)
 - [완성본 매니저 홈 검증 (2026-11-09)](figma-final-manager-home-validation-2026-11-09.md)
