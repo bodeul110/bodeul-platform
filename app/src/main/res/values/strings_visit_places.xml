@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="visit_search">주소 또는 장소 검색</string>
+    <string name="visit_search_failed">장소를 불러오지 못했어요. 다시 시도해 주세요.</string>
+    <string name="visit_search_loading">주변 장소를 찾고 있어요.</string>
+    <string name="visit_searching">검색 중입니다.</string>
+    <string name="visit_search_empty">검색 결과가 없어요. 다른 장소명이나 주소를 입력해 주세요.</string>
+    <string name="visit_search_too_long">검색어는 100자 이내로 입력해 주세요.</string>
+    <string name="visit_search_far">병원과의 거리가 멀어 설정할 수 없어요.</string>
+    <string name="visit_search_nearby_empty">병원 주변에 확인된 지하철역이 없어요.</string>
+    <string name="visit_nearby_station">가까운 지하철역</string>
+    <string name="visit_nearby_hospital">병원 내 만남 지점</string>
+    <string name="visit_distance">직선거리 %1$,d m</string>
+    <string name="visit_place_retry">다시 검색</string>
+    <string name="visit_map_loading">위치를 확인하고 있어요.</string>
+    <string name="visit_map_error">지도를 불러오지 못했어요. 장소명과 주소를 확인해 주세요.</string>
+    <string name="visit_map">지도에서 위치 확인</string>
+    <string name="visit_pick">장소 선택: %1$s, %2$s</string>
+    <string name="visit_no_pharmacy">병원 주변에 확인된 약국이 없어요.</string>
+    <string name="visit_pharmacy">방문하시는 약국 (선택)</string>
+    <string name="visit_pharmacy_action">약국 선택</string>
+    <string name="visit_pharmacy_clear">약국 선택 지우기</string>
+    <string name="visit_pharmacy_heading">병원 근처 추천 약국</string>
+    <string name="visit_pharmacy_confirm">선택 완료</string>
+    <string name="visit_pharmacy_prefix">방문 약국:</string>
+    <string name="visit_pharmacy_too_long">약국을 포함한 전달 요청사항은 2,000자 이내로 작성해 주세요.</string>
+    <string name="visit_requery">장소를 다시 검색하려면 검색 버튼을 눌러주세요.</string>
+    <string name="visit_location_chosen">선택한 만남 장소</string>
+</resources>

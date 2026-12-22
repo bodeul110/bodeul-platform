@@ -39,6 +39,19 @@ class KakaoLocalPlaceSearchServiceTests {
     }
 
     @Test
+    void streetLookupReservesBothProviderRequestsUnderTheExistingUserLimit() {
+        properties.setRateLimitRequests(2);
+        var query = new VisitPlaceQuery("MEETING", 37.5, 127.0, "예시길 5-1");
+        service.searchVisit(USER_ID, query);
+        verify(client).address(query.query());
+        assertThatThrownBy(() -> service.search(USER_ID, "병원", PlaceSearchCategory.HOSPITAL))
+                .isInstanceOfSatisfying(PlaceSearchException.class,
+                        e -> assertThat(e.status()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS));
+        assertThat(service.searchVisit(UUID.randomUUID(), new VisitPlaceQuery("STATION", 37.5, 127.0, null)))
+                .isEmpty();
+    }
+
+    @Test
     void cachesNormalizedQueryResults() {
         List<PlaceSearchResult> expected = List.of(
                 new PlaceSearchResult("서울대학교병원", 37.5796d, 126.9990d));

@@ -1,9 +1,11 @@
 package com.bodeul.core.place;
 
 import java.io.IOException;
+import java.net.URI;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -14,6 +16,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.util.UriBuilder;
 
 @Component
 public class KakaoLocalClient {
@@ -34,6 +37,32 @@ public class KakaoLocalClient {
     }
 
     public List<PlaceSearchResult> search(String query, PlaceSearchCategory category) {
+        return request(uri -> uri.path("/v2/local/search/keyword.json")
+                .queryParam("query", "{q}").queryParam("category_group_code", category.kakaoCategoryCode())
+                .queryParam("size", RESULT_SIZE).build(query), false);
+    }
+
+    List<PlaceSearchResult> visit(VisitPlaceQuery visit) {
+        return request(uri -> {
+            boolean meeting = "MEETING".equals(visit.kind());
+            uri.path(meeting ? "/v2/local/search/keyword.json" : "/v2/local/search/category.json")
+                    .queryParam("x", visit.hospitalLongitude()).queryParam("y", visit.hospitalLatitude());
+            if (meeting) {
+                // 반경 밖의 검색 결과도 돌려주어 거리가 먼 이유를 화면에서 안내한다.
+                return uri.queryParam("query", "{q}").queryParam("size", 8).build(visit.query());
+            }
+            return uri.queryParam("category_group_code", "STATION".equals(visit.kind()) ? "SW8" : "PM9")
+                    .queryParam("radius", VisitPlaceQuery.RADIUS_METERS).queryParam("sort", "distance")
+                    .queryParam("size", 3).build();
+        }, false);
+    }
+
+    List<PlaceSearchResult> address(String query) {
+        return request(uri -> uri.path("/v2/local/search/address.json")
+                .queryParam("query", "{q}").queryParam("size", 3).build(query), true);
+    }
+
+    private List<PlaceSearchResult> request(Function<UriBuilder, URI> uri, boolean addressOnly) {
         String apiKey = properties.getRestApiKey() == null ? "" : properties.getRestApiKey().trim();
         if (apiKey.isEmpty()) {
             throw new KakaoLocalClientException(Failure.NOT_CONFIGURED);
@@ -41,15 +70,10 @@ public class KakaoLocalClient {
 
         try {
             return restClient.get()
-                    .uri(uriBuilder -> uriBuilder
-                            .path("/v2/local/search/keyword.json")
-                            .queryParam("query", query)
-                            .queryParam("category_group_code", category.kakaoCategoryCode())
-                            .queryParam("size", RESULT_SIZE)
-                            .build())
+                    .uri(uri)
                     .header(HttpHeaders.AUTHORIZATION, "KakaoAK " + apiKey)
                     .accept(MediaType.APPLICATION_JSON)
-                    .exchange((request, response) -> readResponse(response.getStatusCode().value(), response.getBody()));
+                    .exchange((request, response) -> readResponse(response.getStatusCode().value(), response.getBody(), addressOnly));
         } catch (KakaoLocalClientException exception) {
             throw exception;
         } catch (ResourceAccessException exception) {
@@ -59,7 +83,8 @@ public class KakaoLocalClient {
         }
     }
 
-    private List<PlaceSearchResult> readResponse(int statusCode, java.io.InputStream body) throws IOException {
+    private List<PlaceSearchResult> readResponse(int statusCode, java.io.InputStream body,
+            boolean addressOnly) throws IOException {
         if (statusCode == 429) {
             throw new KakaoLocalClientException(Failure.QUOTA_EXCEEDED);
         }
@@ -78,13 +103,15 @@ public class KakaoLocalClient {
             return Collections.emptyList();
         }
         return response.documents().stream()
-                .map(this::toPlaceSearchResult)
+                .map(doc -> toPlaceSearchResult(doc, addressOnly))
                 .filter(Objects::nonNull)
                 .toList();
     }
 
-    private PlaceSearchResult toPlaceSearchResult(KakaoDocument document) {
-        if (document == null || document.placeName() == null || document.placeName().isBlank()) {
+    private PlaceSearchResult toPlaceSearchResult(KakaoDocument document, boolean addressOnly) {
+        if (document == null || document.latitude() == null || document.longitude() == null) return null;
+        String name = addressOnly ? document.address() : document.placeName();
+        if (name == null || name.isBlank()) {
             return null;
         }
         try {
@@ -96,7 +123,7 @@ public class KakaoLocalClient {
             }
             String address = document.roadAddress();
             if (address == null || address.isBlank()) address = document.address();
-            return new PlaceSearchResult(document.placeName().trim(), latitude, longitude,
+            return new PlaceSearchResult(name.trim(), latitude, longitude,
                     address == null || address.isBlank() ? null : address.strip());
         } catch (NumberFormatException exception) {
             return null;

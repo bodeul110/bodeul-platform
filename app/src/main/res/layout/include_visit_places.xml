@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/visitPlacePanel" android:layout_width="match_parent"
+    android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+    <TextView android:id="@+id/visitPlaceStatus" style="@style/FinalBookingCaption"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="12dp" android:accessibilityLiveRegion="polite"
+        android:visibility="gone" android:textColor="@color/final_text_secondary" />
+    <TextView android:id="@+id/visitPlaceRetry" style="@style/BodeulFinalLink"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:minHeight="48dp" android:focusable="true" android:visibility="gone"
+        android:text="@string/visit_place_retry" android:textColor="@color/final_text_primary" />
+    <LinearLayout android:id="@+id/visitPlaceRows"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+</LinearLayout>

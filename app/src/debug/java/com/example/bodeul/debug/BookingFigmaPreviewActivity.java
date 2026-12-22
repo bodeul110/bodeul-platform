@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat;
 import com.example.bodeul.R;
 import com.example.bodeul.data.AuthRepository;
 import com.example.bodeul.data.BookingRepository;
+import com.example.bodeul.data.VisitPlaceSearch;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.BookingRequestDraft;
 import com.example.bodeul.ui.booking.BookingActivity;
@@ -38,6 +39,11 @@ public final class BookingFigmaPreviewActivity extends BookingActivity {
         super.onCreate(savedInstanceState);
         addPreviewBanner();
         disableExternalDestinations();
+    }
+
+    @Override
+    protected VisitPlaceSearch provideVisitPlaceSearch() {
+        return new PreviewVisitPlaceSearch();
     }
 
     @Override

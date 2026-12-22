@@ -10,6 +10,9 @@ import android.widget.TextView;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import com.example.bodeul.R;
+import com.example.bodeul.data.VisitPlaceSearch;
+import com.example.bodeul.data.coreapi.CoreApiVisitPlaceSearch;
+import com.example.bodeul.domain.model.BookingPlace;
 import com.example.bodeul.domain.model.BookingHospitalSelection;
 import com.example.bodeul.domain.model.BookingMeetingLocationSelection;
 import com.example.bodeul.domain.model.BookingMeetingPointOption;
@@ -22,6 +25,11 @@ public class BookingLocationSelectorActivity extends AppCompatActivity {
     private static final String EXTRA_DEPARTMENT_NAME = "departmentName";
     private static final String EXTRA_POINT_ID = "pointId";
     private static final String EXTRA_MEETING_PLACE = "meetingPlace";
+    private static final String LAT = "hospitalLatitude";
+    private static final String LNG = "hospitalLongitude";
+    private BookingHospitalSelection hospital;
+    private VisitPlaceSearch search;
+    private VisitPlacePanel stations;
     private BookingLocationOptionAdapter adapter;
     private List<BookingMeetingPointOption> points;
     private BookingMeetingLocationSelection selection;
@@ -31,6 +39,7 @@ public class BookingLocationSelectorActivity extends AppCompatActivity {
         return new Intent(context, BookingLocationSelectorActivity.class)
                 .putExtra(EXTRA_HOSPITAL_NAME, hospital.getHospitalName())
                 .putExtra(EXTRA_DEPARTMENT_NAME, hospital.getDepartmentName())
+                .putExtra(LAT, hospital.getHospitalLatitude()).putExtra(LNG, hospital.getHospitalLongitude())
                 .putExtra(EXTRA_POINT_ID, current.getPointId())
                 .putExtra(EXTRA_MEETING_PLACE, current.getMeetingPlace());
     }
@@ -45,11 +54,15 @@ public class BookingLocationSelectorActivity extends AppCompatActivity {
         super.onCreate(state);
         setContentView(R.layout.activity_booking_location_selector);
         BookingSelectorInsets.apply(this, findViewById(R.id.bookingLocationSelectorRoot));
-        BookingHospitalSelection hospital = new BookingHospitalSelection(
-                getIntent().getStringExtra(EXTRA_HOSPITAL_NAME), getIntent().getStringExtra(EXTRA_DEPARTMENT_NAME));
+        hospital = new BookingHospitalSelection(
+                getIntent().getStringExtra(EXTRA_HOSPITAL_NAME), getIntent().getStringExtra(EXTRA_DEPARTMENT_NAME),
+                getIntent().getDoubleExtra(LAT, 0), getIntent().getDoubleExtra(LNG, 0));
+        if (BookingPlace.hasCenter(hospital)) search = createPlaceSearch();
         points = BookingMeetingPointCatalog.createPointOptions(this, hospital.getHospitalName(), hospital.getDepartmentName());
-        selection = BookingMeetingSelectionPolicy.resolve(points, state == null ? parseResult(getIntent())
-                : new BookingMeetingLocationSelection(state.getString(EXTRA_POINT_ID), state.getString(EXTRA_MEETING_PLACE)));
+        BookingMeetingLocationSelection initial = state == null ? parseResult(getIntent())
+                : new BookingMeetingLocationSelection(state.getString(EXTRA_POINT_ID), state.getString(EXTRA_MEETING_PLACE));
+        selection = search != null && initial.getPointId().isEmpty() && !initial.isComplete()
+                ? initial : BookingMeetingSelectionPolicy.resolve(points, initial);
         customPlace = state == null ? "" : state.getString("customPlace", "");
         if (BookingMeetingSelectionPolicy.CUSTOM_POINT_ID.equals(selection.getPointId())) customPlace = selection.getMeetingPlace();
         ListView list = findViewById(R.id.listBookingLocationOptions);
@@ -85,14 +98,14 @@ public class BookingLocationSelectorActivity extends AppCompatActivity {
                 render();
             }
         });
-        getSupportFragmentManager().setFragmentResultListener(BookingMeetingManualSheet.RESULT, this, (key, result) -> {
-            String value = result.getString(EXTRA_MEETING_PLACE, "").trim();
-            if (value.isEmpty()) return;
-            customPlace = value;
-            selection = new BookingMeetingLocationSelection(BookingMeetingSelectionPolicy.CUSTOM_POINT_ID, value);
-            render();
-            list.setSelection(0);
-        });
+        if (search != null) {
+            header.findViewById(R.id.visitInternalPoints).setVisibility(View.VISIBLE);
+            stations = new VisitPlacePanel(header, getSupportFragmentManager(), search, hospital,
+                    VisitPlaceSearch.Kind.STATION, place -> chooseMeetingPlace(place.label()));
+            stations.load(null);
+        }
+        getSupportFragmentManager().setFragmentResultListener(BookingMeetingManualSheet.RESULT, this,
+                (key, result) -> chooseMeetingPlace(result.getString(EXTRA_MEETING_PLACE, "").trim()));
         getSupportFragmentManager().setFragmentResultListener(BookingMeetingDiagramSheet.RESULT, this, (key, result) -> {
             for (BookingMeetingPointOption point : points) {
                 if (point.getId().equals(result.getString(EXTRA_POINT_ID))) {
@@ -112,11 +125,33 @@ public class BookingLocationSelectorActivity extends AppCompatActivity {
         render();
     }
 
+    @Nullable protected VisitPlaceSearch createPlaceSearch() {
+        return CoreApiVisitPlaceSearch.available(this);
+    }
+
+    @Nullable VisitPlacePanel manualResults(View root, java.util.function.Consumer<BookingPlace> choose) {
+        return search == null ? null : new VisitPlacePanel(root, getSupportFragmentManager(), search, hospital,
+                VisitPlaceSearch.Kind.MEETING, choose);
+    }
+
+    private void chooseMeetingPlace(String value) {
+        if (value.isEmpty()) return;
+        customPlace = value;
+        selection = new BookingMeetingLocationSelection(BookingMeetingSelectionPolicy.CUSTOM_POINT_ID, value);
+        render();
+        ((ListView) findViewById(R.id.listBookingLocationOptions)).setSelection(1);
+    }
+
+    @Override protected void onDestroy() {
+        if (stations != null) stations.clear();
+        super.onDestroy();
+    }
+
     private void render() {
         List<BookingMeetingPointOption> visible = new ArrayList<>(points);
         if (!customPlace.isEmpty()) visible.add(0, new BookingMeetingPointOption(
                 BookingMeetingSelectionPolicy.CUSTOM_POINT_ID, customPlace,
-                getString(R.string.final_location_manual_description), customPlace, 0, 0));
+                getString(search == null ? R.string.final_location_manual_description : R.string.visit_location_chosen), customPlace, 0, 0));
         adapter.submitList(visible);
         adapter.setSelectedPointId(selection.getPointId());
         findViewById(R.id.buttonBookingLocationConfirm).setEnabled(selection.isComplete());
