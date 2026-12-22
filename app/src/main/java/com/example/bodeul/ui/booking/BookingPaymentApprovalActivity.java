@@ -23,13 +23,19 @@ import java.util.Locale;
  * 예약 접수 전에 MVP 결제 시뮬레이션 또는 현장 결제 안내를 확인하는 화면이다.
  */
 public class BookingPaymentApprovalActivity extends AppCompatActivity {
+    private static final String EXTRA_MATCH_PREVIEW = "matchPaymentPreview";
     private static final String EXTRA_PAYMENT_STATUS = "paymentStatus";
     private static final String EXTRA_PAYMENT_PROVIDER = "paymentProvider";
     private static final String EXTRA_PAYMENT_APPROVAL_CODE = "paymentApprovalCode";
     private static final String EXTRA_PAYMENT_APPROVED_AT = "paymentApprovedAt";
 
     public static Intent createIntent(Context context, BookingPaymentCheckoutSnapshot snapshot) {
+        return createIntent(context, snapshot, false);
+    }
+
+    static Intent createIntent(Context context, BookingPaymentCheckoutSnapshot snapshot, boolean preview) {
         Intent intent = new Intent(context, BookingPaymentApprovalActivity.class);
+        intent.putExtra(EXTRA_MATCH_PREVIEW, preview);
         snapshot.writeToIntent(intent);
         return intent;
     }
@@ -71,7 +77,7 @@ public class BookingPaymentApprovalActivity extends AppCompatActivity {
         BookingPaymentApprovalScreenModel screenModel = new BookingPaymentApprovalCoordinator(
                 this,
                 new BookingPresentationFormatter(this)
-        ).createScreenModel(snapshot);
+        ).createScreenModel(snapshot, getIntent().getBooleanExtra(EXTRA_MATCH_PREVIEW, false));
 
         CheckBox checkConsent = findViewById(R.id.checkBookingPaymentConsent);
         new BookingPaymentApprovalBinder(

@@ -28,6 +28,7 @@ public final class BookingStatusScreenModel {
     private final String managerContact;
     private final String managerNote;
     private final boolean awaitingDeposit;
+    private final boolean previewDeposit;
     private final List<BookingStatusLineItem> liveLines;
     private final List<BookingStatusSectionModel> reportSections;
     @Nullable
@@ -52,6 +53,7 @@ public final class BookingStatusScreenModel {
             String managerContact,
             String managerNote,
             boolean awaitingDeposit,
+            boolean previewDeposit,
             List<BookingStatusLineItem> liveLines,
             List<BookingStatusSectionModel> reportSections,
             @Nullable BookingStatusActionModel primaryAction,
@@ -73,6 +75,7 @@ public final class BookingStatusScreenModel {
         this.managerContact = managerContact;
         this.managerNote = managerNote;
         this.awaitingDeposit = awaitingDeposit;
+        this.previewDeposit = previewDeposit;
         this.liveLines = Collections.unmodifiableList(liveLines);
         this.reportSections = Collections.unmodifiableList(reportSections);
         this.primaryAction = primaryAction;
@@ -124,6 +127,7 @@ public final class BookingStatusScreenModel {
     public String getManagerName() { return managerName; }
     public String getManagerContact() { return managerContact; }
     public String getManagerNote() { return managerNote; }
+    public boolean isPreviewDeposit() { return previewDeposit; }
     public boolean isAwaitingDeposit() { return awaitingDeposit; }
 
     public List<BookingStatusLineItem> getLiveLines() {

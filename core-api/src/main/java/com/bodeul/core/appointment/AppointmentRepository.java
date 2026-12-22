@@ -113,7 +113,17 @@ interface AppointmentRepository {
             String paymentApprovalCode,
             Instant paymentApprovedAt,
             String paymentProviderLabel,
+            Instant previewPaymentUntil,
             long version) {
+
+        boolean previewPayment() {
+            return paymentStatusCode != null && paymentStatusCode.startsWith("PREVIEW_");
+        }
+
+        boolean previewExpired(Instant now) {
+            return "REQUESTED".equals(status) && previewPayment()
+                    && (previewPaymentUntil == null || !previewPaymentUntil.isAfter(now));
+        }
     }
 
     record ParticipantSnapshot(String name, String phone, String email) {

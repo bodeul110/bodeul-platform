@@ -26,6 +26,7 @@ import com.example.bodeul.domain.model.AppointmentFollowUpRecord;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
 import com.example.bodeul.domain.model.AppointmentStatus;
+import com.example.bodeul.domain.model.BookingPaymentStatus;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
 import com.example.bodeul.ui.auth.AuthFlowRouter;
@@ -37,6 +38,7 @@ import com.example.bodeul.ui.report.FinalReportActivity;
 import com.example.bodeul.util.LegacyManagerLocationSharingPolicy;
 import com.example.bodeul.util.StatePanelHelper;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 /**
  * 환자와 보호자가 예약 상세와 매칭 대기 상태를 확인하는 공용 화면이다.
@@ -57,6 +59,7 @@ public class BookingStatusActivity extends AppCompatActivity {
     private MaterialButton buttonPrimary;
     private MaterialButton buttonSecondary;
     private MaterialButton buttonBankTransferPayment;
+    private AlertDialog previewDialog;
     private MaterialButton buttonGuardianSharingConsent;
 
     private User currentUser;
@@ -131,6 +134,7 @@ public class BookingStatusActivity extends AppCompatActivity {
         buttonSecondary.setOnClickListener(view -> handleAction(
                 currentScreenModel == null ? null : currentScreenModel.getSecondaryAction()
         ));
+        findViewById(R.id.buttonBookingStatusPreviewDeposit).setOnClickListener(v -> confirmPreviewDeposit());
         buttonBankTransferPayment.setOnClickListener(view -> openBankTransferPayment());
         buttonGuardianSharingConsent.setOnClickListener(view -> openGuardianSharingConsent());
         bookingStatusContentContainer.setVisibility(View.GONE);
@@ -152,6 +156,7 @@ public class BookingStatusActivity extends AppCompatActivity {
 
     @Override
     protected void onStop() {
+        if (previewDialog != null) previewDialog.dismiss();
         reviews.stop();
         detailObservationActive = false;
         detailLoadGeneration++;
@@ -212,6 +217,12 @@ public class BookingStatusActivity extends AppCompatActivity {
                             public void onSuccess(AppointmentRequestDetail result) {
                                 if (!isCurrentDetailLoad(loadGeneration)) {
                                     return;
+                                }
+                                if (previewDialog != null && currentDetail != null
+                                        && !samePreviewDeposit(currentDetail.getAppointmentRequest(), result.getAppointmentRequest())) {
+                                    previewDialog.dismiss();
+                                    Toast.makeText(BookingStatusActivity.this,
+                                            R.string.match_payment_deposit_changed, Toast.LENGTH_LONG).show();
                                 }
                                 currentDetail = result;
                                 setLoading(true);
@@ -327,8 +338,14 @@ public class BookingStatusActivity extends AppCompatActivity {
         if (detail.getAppointmentRequest().getStatus() == AppointmentStatus.COMPLETED) {
             findViewById(R.id.cardBookingStatusReport).setVisibility(View.VISIBLE);
         }
+        boolean due = currentScreenModel.isPreviewDeposit();
+        boolean previewEnabled = due && bookingRepository.isMatchPaymentPreviewEnabled();
+        findViewById(R.id.buttonBookingStatusPreviewDeposit).setVisibility(
+                previewEnabled && validPreviewDeposit(detail.getAppointmentRequest()) ? View.VISIBLE : View.GONE);
+        findViewById(R.id.textBookingStatusDepositReadOnly).setVisibility(due && !previewEnabled ? View.VISIBLE : View.GONE);
         buttonBankTransferPayment.setVisibility(
-                currentUser != null && BankTransferPaymentAccessPolicy.canOpen(
+                currentUser != null && !BookingPaymentStatus.fromValue(detail.getAppointmentRequest()
+                        .getPaymentStatusCode()).isPreview() && BankTransferPaymentAccessPolicy.canOpen(
                         currentUser.getRole(),
                         detail.getAppointmentRequest().getPaymentMethodCode())
                         ? View.VISIBLE
@@ -500,8 +517,69 @@ public class BookingStatusActivity extends AppCompatActivity {
         ));
     }
 
+    private static boolean validPreviewDeposit(AppointmentRequest request) {
+        // 기기 시계로 입금 만료를 결정하지 않는다. 기한이 누락됐으면 새 조회 전까지 확인을 막는다.
+        return request.isPreviewDepositDue() && request.getPreviewPaymentVersion() >= 0
+                && request.getFinalPrice() >= 0
+                && BankTransferPaymentCoordinator.parseIsoTimestamp(request.getPreviewPaymentUntil()) != null;
+    }
+
+    private static boolean samePreviewDeposit(AppointmentRequest shown, AppointmentRequest latest) {
+        return validPreviewDeposit(latest) && TextUtils.equals(shown.getId(), latest.getId())
+                && shown.getPreviewPaymentVersion() == latest.getPreviewPaymentVersion()
+                && shown.getFinalPrice() == latest.getFinalPrice()
+                && TextUtils.equals(shown.getPreviewPaymentUntil(), latest.getPreviewPaymentUntil());
+    }
+
+    private void confirmPreviewDeposit() {
+        if (loading || previewDialog != null || !detailObservationActive || currentDetail == null
+                || currentUser == null || currentUser.getRole() != UserRole.PATIENT
+                || !bookingRepository.isMatchPaymentPreviewEnabled()) return;
+        AppointmentRequest shown = currentDetail.getAppointmentRequest();
+        if (!validPreviewDeposit(shown)) return;
+        String amount = new BookingPresentationFormatter(this).formatPrice(shown.getFinalPrice());
+        previewDialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(getString(R.string.match_payment_deposit_prompt, amount))
+                .setMessage(R.string.match_payment_deposit_note)
+                .setPositiveButton(R.string.match_payment_deposit_button, (dialog, which) -> submitPreviewDeposit(shown))
+                .setNegativeButton(R.string.match_payment_deposit_back, null)
+                .setOnDismissListener(dialog -> previewDialog = null)
+                .show();
+    }
+
+    private void submitPreviewDeposit(AppointmentRequest shown) {
+        if (!detailObservationActive || loading || currentDetail == null || currentUser == null) return;
+        AppointmentRequest latest = currentDetail.getAppointmentRequest();
+        if (currentUser.getRole() != UserRole.PATIENT || !bookingRepository.isMatchPaymentPreviewEnabled()
+                || !samePreviewDeposit(shown, latest)) {
+            Toast.makeText(this, R.string.match_payment_deposit_failure, Toast.LENGTH_LONG).show();
+            reloadDetail();
+            return;
+        }
+        // 확인 중 관찰 응답이 버튼을 다시 활성화하지 않게 하고 결과는 서버에서 다시 읽는다.
+        int generation = ++detailLoadGeneration;
+        stopObservingDetail();
+        setLoading(true);
+        bookingRepository.confirmPreviewDeposit(currentUser, shown, new RepositoryCallback<Void>() {
+            @Override public void onSuccess(Void ignored) {
+                finishDeposit(R.string.match_payment_deposit_success);
+            }
+
+            @Override public void onError(String message) {
+                finishDeposit(R.string.match_payment_deposit_failure);
+            }
+
+            private void finishDeposit(int message) {
+                if (!isCurrentDetailLoad(generation)) return;
+                Toast.makeText(BookingStatusActivity.this, message, Toast.LENGTH_LONG).show();
+                reloadDetail();
+            }
+        });
+    }
+
     private void openBankTransferPayment() {
         if (loading || currentDetail == null || currentUser == null
+                || BookingPaymentStatus.fromValue(currentDetail.getAppointmentRequest().getPaymentStatusCode()).isPreview()
                 || !BankTransferPaymentAccessPolicy.canOpen(
                 currentUser.getRole(),
                 currentDetail.getAppointmentRequest().getPaymentMethodCode())) {
@@ -531,6 +609,7 @@ public class BookingStatusActivity extends AppCompatActivity {
         buttonPrimary.setEnabled(!loading);
         buttonSecondary.setEnabled(!loading);
         buttonBankTransferPayment.setEnabled(!loading);
+        findViewById(R.id.buttonBookingStatusPreviewDeposit).setEnabled(!loading);
         buttonGuardianSharingConsent.setEnabled(!loading);
         findViewById(R.id.buttonBookingStatusEdit).setEnabled(!loading);
         findViewById(R.id.buttonBookingStatusMap).setEnabled(!loading);

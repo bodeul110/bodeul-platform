@@ -283,6 +283,7 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("boolean", "MATCH_PAYMENT_PREVIEW", "false")
         buildConfigField("boolean", "VOICE_PREVIEW", "false")
         manifestPlaceholders["kakaoScheme"] = "kakao$kakaoNativeAppKey"
         resValue("string", "kakao_native_app_key", kakaoNativeAppKey)
@@ -307,6 +308,8 @@ android {
 
     buildTypes {
         debug {
+            buildConfigField("boolean", "MATCH_PAYMENT_PREVIEW",
+                localOrGradleProperty("bodeulMatchPaymentPreviewEnabled").equals("true", ignoreCase = true).toString())
             buildConfigField("boolean", "VOICE_PREVIEW",
                 localOrGradleProperty("bodeulVoicePreviewEnabled").equals("true", ignoreCase = true).toString())
             resValue("bool", "bodeul_guardian_booking_inbox_enabled", bodeulGuardianBookingInboxEnabled.toString())

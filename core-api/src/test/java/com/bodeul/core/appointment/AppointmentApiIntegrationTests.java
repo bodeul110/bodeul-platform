@@ -438,6 +438,7 @@ class AppointmentApiIntegrationTests {
                 "",
                 "",
                 "",
+                null,
                 2);
     }
 

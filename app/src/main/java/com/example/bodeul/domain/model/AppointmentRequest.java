@@ -37,6 +37,8 @@ public class AppointmentRequest {
     private final String paymentProviderLabel;
     private String publicCode = "";
     private String hospitalAppointmentAt = "";
+    private String previewPaymentUntil = "";
+    private long previewPaymentVersion = -1;
     private AppointmentStatus status;
     private String managerUserId;
     private String managerName = "";
@@ -539,6 +541,25 @@ public class AppointmentRequest {
 
     public double getHospitalLongitude() {
         return hospitalLongitude;
+    }
+
+    public boolean isPreviewDepositDue() {
+        return status == AppointmentStatus.REQUESTED
+                && BookingPaymentMethod.BANK_TRANSFER.name().equals(paymentMethodCode)
+                && BookingPaymentStatus.PREVIEW_DEPOSIT_DUE.name().equals(paymentStatusCode);
+    }
+
+    public String getPreviewPaymentUntil() {
+        return previewPaymentUntil;
+    }
+
+    public long getPreviewPaymentVersion() {
+        return previewPaymentVersion;
+    }
+
+    public void setPreviewPayment(String until, long version) {
+        previewPaymentUntil = until == null ? "" : until.trim();
+        previewPaymentVersion = version;
     }
 
     public String getHospitalAppointmentAt() {

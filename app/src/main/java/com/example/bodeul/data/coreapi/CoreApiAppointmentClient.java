@@ -10,6 +10,7 @@ import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.ManagerMatchOffer;
 import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.domain.model.BookingPaymentMethod;
+import com.example.bodeul.domain.model.BookingPaymentStatus;
 import com.example.bodeul.domain.model.BookingPricePolicy;
 import com.example.bodeul.domain.model.BookingRequestDraft;
 
@@ -28,8 +29,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * Firebase 인증 토큰으로 Core API 예약 경계를 호출한다.
  */
 final class CoreApiAppointmentClient {
+    private static final String MATCH_PAYMENT = "/api/appointments/match-payment-preview";
     private final CoreApiAuthenticatedClient authenticatedClient;
     final CoreApiManagerMatchClient matches;
+    private final String previewUnavailableMessage;
     private final String priceServerUnavailableMessage;
     private final String scheduleServerUnavailableMessage;
     private final Map<String, AppointmentReference> references = new ConcurrentHashMap<>();
@@ -38,6 +41,7 @@ final class CoreApiAppointmentClient {
     CoreApiAppointmentClient(Context context) {
         authenticatedClient = new CoreApiAuthenticatedClient(context);
         matches = new CoreApiManagerMatchClient(authenticatedClient);
+        previewUnavailableMessage = context.getString(R.string.match_payment_unavailable);
         priceServerUnavailableMessage = context.getString(R.string.booking_price_server_unavailable);
         scheduleServerUnavailableMessage = context.getString(R.string.booking_schedule_server_unavailable);
     }
@@ -123,7 +127,7 @@ final class CoreApiAppointmentClient {
     }
 
     void createAppointment(
-            BookingRequestDraft draft,
+            String uid, BookingRequestDraft draft, boolean previewEnabled,
             RepositoryCallback<AppointmentRequest> callback
     ) {
         String draftPayload;
@@ -133,23 +137,24 @@ final class CoreApiAppointmentClient {
             postError(callback, "예약 입력값을 확인해 주세요.");
             return;
         }
-        UUID clientRequestId = pendingCreateRequestIds.computeIfAbsent(
-                draftPayload,
-                ignored -> UUID.randomUUID());
-        executeAuthenticated(
+        boolean preview = previewEnabled && draft.getPaymentMethod().supportsMatchPaymentPreview();
+        String pendingKey = uid + ":" + preview + ":" + draftPayload;
+        UUID clientRequestId = pendingCreateRequestIds.computeIfAbsent(pendingKey, ignored -> UUID.randomUUID());
+        authenticatedClient.executeForAccount(uid,
                 (idToken, appCheckToken) -> {
                     JSONObject body = new JSONObject(draftPayload);
                     body.put("clientRequestId", clientRequestId.toString());
                     JSONObject response = requestCreateWithRetry(
-                            body,
+                            body, preview,
                             (path, request) -> requestJson("POST", path, request, idToken, appCheckToken),
-                            body.has("hospitalAppointmentAt") ? scheduleServerUnavailableMessage : priceServerUnavailableMessage);
+                            preview ? previewUnavailableMessage : body.has("hospitalAppointmentAt")
+                                    ? scheduleServerUnavailableMessage : priceServerUnavailableMessage);
                     return parseAndRemember(response).request;
                 },
                 new RepositoryCallback<AppointmentRequest>() {
                     @Override
                     public void onSuccess(AppointmentRequest result) {
-                        pendingCreateRequestIds.remove(draftPayload, clientRequestId);
+                        pendingCreateRequestIds.remove(pendingKey, clientRequestId);
                         callback.onSuccess(result);
                     }
 
@@ -158,8 +163,27 @@ final class CoreApiAppointmentClient {
                         callback.onError(message);
                     }
                 },
-                "동행 요청을 저장하지 못했습니다."
+                "동행 요청을 저장하지 못했습니다.", "예약 신청"
         );
+    }
+
+    void confirmPreviewDeposit(String uid, AppointmentRequest request, RepositoryCallback<Void> callback) {
+        authenticatedClient.executeForAccount(uid, (token, check) -> {
+            String id = getKnownCoreId(request.getId());
+            if (id.isEmpty()) throw new JSONException("예약을 다시 불러와 주세요.");
+            JSONObject receipt = requestJson("POST", MATCH_PAYMENT + "/" + UUID.fromString(id) + "/deposit",
+                    previewDepositBody(request), token, check);
+            if (!id.equals(receipt.getString("appointmentId"))) throw new JSONException("예약이 일치하지 않습니다.");
+            return null;
+        }, callback, "모의 입금 결과를 확인하지 못했습니다. 예약을 새로고침해 주세요.", "모의 입금");
+    }
+
+    static JSONObject previewDepositBody(AppointmentRequest request) throws JSONException {
+        if (!request.isPreviewDepositDue() || request.getPreviewPaymentVersion() < 0 || request.getFinalPrice() < 0) {
+            throw new JSONException("모의 입금 대기 상태가 아닙니다.");
+        }
+        return new JSONObject().put("version", request.getPreviewPaymentVersion())
+                .put("expectedFinalPrice", request.getFinalPrice());
     }
 
     void updateAppointment(
@@ -333,8 +357,13 @@ final class CoreApiAppointmentClient {
             CreateRequestSender sender,
             String unavailableMessage
     ) throws Exception {
-        // 구형 서버는 새 경로를 모른다. 실패해도 기존 생성 경로로 우회하지 않는다.
-        String path = schedulePath("/api/appointments/price-confirmed", body);
+        return requestCreateWithRetry(body, false, sender, unavailableMessage);
+    }
+
+    static JSONObject requestCreateWithRetry(JSONObject body, boolean preview, CreateRequestSender sender,
+            String unavailableMessage) throws Exception {
+        // 모의 신청도 구형 서버에서 기존 생성 경로로 우회하지 않는다.
+        String path = preview ? MATCH_PAYMENT : schedulePath("/api/appointments/price-confirmed", body);
         try {
             try {
                 return sender.send(path, body);
@@ -391,6 +420,20 @@ final class CoreApiAppointmentClient {
         String legacyFirestoreId = optText(item, "legacyFirestoreId");
         long version = item.getLong("version");
         String externalId = legacyFirestoreId.isEmpty() ? coreId : legacyFirestoreId;
+        AppointmentRequest request = parseRequest(item, externalId, version);
+        AppointmentReference reference = new AppointmentReference(
+                coreId,
+                legacyFirestoreId,
+                version);
+        references.put(coreId, reference);
+        references.put(externalId, reference);
+        if (!legacyFirestoreId.isEmpty()) {
+            references.put(legacyFirestoreId, reference);
+        }
+        return new ApiAppointment(request, reference);
+    }
+
+    static AppointmentRequest parseRequest(JSONObject item, String externalId, long version) throws JSONException {
         AppointmentStatus status;
         try {
             status = AppointmentStatus.valueOf(requireText(item, "status"));
@@ -439,16 +482,10 @@ final class CoreApiAppointmentClient {
                 optText(item, "managerEmail"));
         request.setPublicCode(optText(item, "publicCode"));
         request.setHospitalAppointmentAt(optText(item, "hospitalAppointmentAt"));
-        AppointmentReference reference = new AppointmentReference(
-                coreId,
-                legacyFirestoreId,
-                version);
-        references.put(coreId, reference);
-        references.put(externalId, reference);
-        if (!legacyFirestoreId.isEmpty()) {
-            references.put(legacyFirestoreId, reference);
+        if (BookingPaymentStatus.fromValue(request.getPaymentStatusCode()).isPreview()) {
+            request.setPreviewPayment(optText(item, "previewPaymentUntil"), version);
         }
-        return new ApiAppointment(request, reference);
+        return request;
     }
 
     private <T> void executeAuthenticated(
@@ -474,7 +511,7 @@ final class CoreApiAppointmentClient {
                 appCheckToken);
     }
 
-    private String requireText(JSONObject object, String key) throws JSONException {
+    private static String requireText(JSONObject object, String key) throws JSONException {
         String value = optText(object, key);
         if (value.isEmpty()) {
             throw new JSONException(key + " 값이 없습니다.");
@@ -482,14 +519,14 @@ final class CoreApiAppointmentClient {
         return value;
     }
 
-    private String optText(JSONObject object, String key) {
+    private static String optText(JSONObject object, String key) {
         if (object == null || object.isNull(key)) {
             return "";
         }
         return normalizeText(object.optString(key, ""));
     }
 
-    private String normalizeText(String value) {
+    private static String normalizeText(String value) {
         return value == null ? "" : value.trim();
     }
 

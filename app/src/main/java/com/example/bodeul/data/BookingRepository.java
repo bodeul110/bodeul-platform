@@ -39,6 +39,15 @@ public interface BookingRepository {
             RepositoryCallback<AppointmentRequest> callback
     );
 
+    default boolean isMatchPaymentPreviewEnabled() {
+        return false;
+    }
+
+    default void confirmPreviewDeposit(User currentUser, AppointmentRequest request,
+            RepositoryCallback<Void> callback) {
+        callback.onError("이 환경에서는 모의 입금을 확인할 수 없습니다.");
+    }
+
     void updateAppointmentRequest(
             User currentUser,
             String requestId,

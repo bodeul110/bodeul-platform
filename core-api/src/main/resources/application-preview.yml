@@ -2,3 +2,5 @@
 bodeul:
   manager-matching:
     enabled: ${BODEUL_MANAGER_MATCHING_ENABLED:true}
+  match-payment-preview:
+    enabled: ${BODEUL_MATCH_PAYMENT_PREVIEW_ENABLED:false}

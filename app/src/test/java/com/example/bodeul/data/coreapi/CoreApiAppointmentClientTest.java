@@ -3,12 +3,14 @@ package com.example.bodeul.data.coreapi;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.fail;
 
 import com.example.bodeul.domain.model.BookingPaymentMethod;
 import com.example.bodeul.domain.model.BookingPriceSummary;
 import com.example.bodeul.domain.model.BookingRequestDraft;
 
+import org.json.JSONException;
 import org.json.JSONObject;
 import org.junit.Test;
 
@@ -166,6 +168,40 @@ public class CoreApiAppointmentClientTest {
             assertEquals(UPDATE_MESSAGE, expected.getUserMessage());
         }
         assertEquals(List.of("/api/appointments/price-confirmed", "/api/appointments/price-confirmed"), paths);
+    }
+
+    @Test
+    public void previewCreationOnlyRetriesTheSamePreviewRouteAndRequest() throws Exception {
+        var body = requestBody().put("hospitalAppointmentAt", "2029-04-03 11:15");
+        List<String> paths = new ArrayList<>();
+        var error = assertThrows(CoreApiAuthenticatedClient.ApiException.class, () ->
+                CoreApiAppointmentClient.requestCreateWithRetry(body, true, (path, payload) -> {
+                    assertSame(body, payload);
+                    paths.add(path);
+                    if (paths.size() == 1) throw new IOException("응답 유실");
+                    throw new CoreApiAuthenticatedClient.ApiException(405, "구형 서버");
+                }, "모의 결제 불가"));
+        assertEquals("모의 결제 불가", error.getUserMessage());
+        assertEquals(List.of("/api/appointments/match-payment-preview",
+                "/api/appointments/match-payment-preview"), paths);
+    }
+
+    @Test
+    public void depositIsBoundToDisplayedAmountAndVersionNotARealTransfer() throws Exception {
+        String deadline = "2030-04-03T10:20:00.001234Z";
+        var data = new JSONObject().put("status", "REQUESTED").put("paymentMethodCode", "BANK_TRANSFER")
+                .put("paymentStatusCode", "PREVIEW_DEPOSIT_DUE").put("previewPaymentUntil", deadline)
+                .put("finalPrice", 40000);
+        var shown = CoreApiAppointmentClient.parseRequest(data, "test-id", 8);
+        var body = CoreApiAppointmentClient.previewDepositBody(shown);
+        assertEquals(deadline, shown.getPreviewPaymentUntil());
+        assertEquals(2, body.length());
+        assertEquals(40000, body.getInt("expectedFinalPrice"));
+        assertEquals(8, body.getLong("version"));
+        for (String state : List.of("AWAITING_DEPOSIT", "PREVIEW_MATCHING", "PREVIEW_EXPIRED", "AUTHORIZED")) {
+            var request = CoreApiAppointmentClient.parseRequest(data.put("paymentStatusCode", state), "test-id", 1);
+            assertThrows(JSONException.class, () -> CoreApiAppointmentClient.previewDepositBody(request));
+        }
     }
 
     private static BookingRequestDraft draft(int amount) {

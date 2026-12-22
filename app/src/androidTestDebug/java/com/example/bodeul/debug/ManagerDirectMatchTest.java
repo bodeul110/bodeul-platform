@@ -104,6 +104,27 @@ public class ManagerDirectMatchTest {
         }
     }
 
+    @Test public void pendingPreviewDepositDoesNotOpenPatientDetailsOrStartCompanionship() {
+        try (var scenario = launch("match-wait")) {
+            open();
+            onView(withId(R.id.buttonMatchSubmit)).perform(click());
+            scenario.onActivity(a -> a.pendingClaim.onSuccess(ManagerMatchOffer.Result.DEPOSIT_PENDING));
+            onView(withId(R.id.textMatchResult)).inRoot(isDialog())
+                    .check(matches(withText(R.string.match_deposit_pending)));
+            onView(withId(R.id.textMatchResultBody)).inRoot(isDialog())
+                    .check(matches(withText(R.string.match_deposit_pending_message)));
+            onView(withId(R.id.buttonMatchResultDetail)).inRoot(isDialog()).check(matches(not(isDisplayed())));
+            capture("deposit-pending");
+            onView(withId(R.id.buttonMatchConfirm)).inRoot(isDialog()).perform(click());
+            onView(withId(R.id.listMatchOffers)).check(matches(isDisplayed()));
+            scenario.onActivity(a -> {
+                assertEquals(1, a.matchSubmissions);
+                assertEquals(0, a.matchDetailLoads);
+                assertEquals(2, a.offerLoads);
+            });
+        }
+    }
+
     @Test public void takenAndChangedDoNotFetchPatientData() {
         for (String mode : new String[]{"match-taken", "match-changed"}) {
             try (var scenario = launch(mode)) {

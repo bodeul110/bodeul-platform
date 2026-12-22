@@ -370,7 +370,7 @@ public class BookingActivity extends AppCompatActivity {
         pendingEditRequestId = null;
         if (!TextUtils.isEmpty(editingId)) {
             AppointmentRequest refreshed = findRequestById(dashboard, editingId);
-            if (refreshed == null || refreshed.getStatus() != AppointmentStatus.REQUESTED
+            if (refreshed == null || refreshed.isPreviewDepositDue() || refreshed.getStatus() != AppointmentStatus.REQUESTED
                     || !BookingMutationPolicy.isAllowed(currentUser.getRole(), BookingMutationPolicy.Operation.UPDATE)) {
                 editingRequest = null;
                 form = null;
@@ -484,7 +484,8 @@ public class BookingActivity extends AppCompatActivity {
     protected void openPaymentApproval(BookingRequestDraft bookingRequestDraft) {
         paymentApprovalLauncher.launch(BookingPaymentApprovalActivity.createIntent(
                 this,
-                BookingPaymentCheckoutSnapshot.fromDraft(bookingRequestDraft)
+                BookingPaymentCheckoutSnapshot.fromDraft(bookingRequestDraft),
+                editingRequest == null && bookingRepository.isMatchPaymentPreviewEnabled()
         ));
     }
 

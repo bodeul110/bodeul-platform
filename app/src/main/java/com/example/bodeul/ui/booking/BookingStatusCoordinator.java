@@ -26,7 +26,10 @@ import com.example.bodeul.util.MedicationComparisonDisplayHelper;
 import com.example.bodeul.util.MedicationComparisonSummary;
 import com.example.bodeul.util.PharmacyProgressDisplayHelper;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
+import java.util.TimeZone;
 import java.util.List;
 import java.util.Locale;
 
@@ -86,9 +89,10 @@ public final class BookingStatusCoordinator {
                 TextUtils.isEmpty(request.getSpecialNotes())
                         ? context.getString(R.string.final_booking_status_note_empty) : request.getSpecialNotes(),
                 isAwaitingDeposit(request),
+                request.isPreviewDepositDue() && currentUser.getRole() == UserRole.PATIENT,
                 createLiveLines(detail),
                 createReportSections(detail, followUpRecord),
-                buildPrimaryAction(currentUser, request.getStatus()),
+                request.isPreviewDepositDue() ? null : buildPrimaryAction(currentUser, request.getStatus()),
                 buildSecondaryAction(currentUser, request.getStatus())
         );
     }
@@ -114,7 +118,7 @@ public final class BookingStatusCoordinator {
 
     static boolean isAwaitingDeposit(AppointmentRequest request) {
         // 완료·취소 등 예약 상태를 오래된 결제 상태로 덮어쓰지 않는다.
-        return (request.getStatus() == AppointmentStatus.REQUESTED
+        return request.isPreviewDepositDue() || (request.getStatus() == AppointmentStatus.REQUESTED
                 || request.getStatus() == AppointmentStatus.MATCHED)
                 && BookingPaymentStatus.fromValue(request.getPaymentStatusCode())
                 == BookingPaymentStatus.AWAITING_DEPOSIT;
@@ -202,6 +206,13 @@ public final class BookingStatusCoordinator {
 
     private List<BookingStatusLineItem> createPaymentLines(AppointmentRequest request) {
         List<BookingStatusLineItem> items = new ArrayList<>();
+        if (request.isPreviewDepositDue()) {
+            items.add(new BookingStatusLineItem(context.getString(R.string.match_payment_deposit_amount),
+                    formatter.formatPrice(request.getFinalPrice()), true));
+            items.add(new BookingStatusLineItem(context.getString(R.string.match_payment_deposit_until),
+                    previewDeadline(request), false));
+            return items;
+        }
         if (request.getFinalPrice() > 0) {
             items.add(new BookingStatusLineItem(
                     context.getString(R.string.booking_status_line_final_price),
@@ -218,6 +229,13 @@ public final class BookingStatusCoordinator {
                 buildPaymentStatusValue(request),
                 false
         );
+        if (BookingPaymentStatus.fromValue(request.getPaymentStatusCode()).isPreview()) {
+            if (request.getStatus() == AppointmentStatus.REQUESTED) {
+                items.add(new BookingStatusLineItem(context.getString(R.string.match_payment_waiting_until),
+                        previewDeadline(request), false));
+            }
+            return items;
+        }
         addOptionalLine(items, R.string.booking_status_line_payment_provider, request.getPaymentProviderLabel(), false);
         addOptionalLine(items, R.string.booking_status_line_payment_approval, request.getPaymentApprovalCode(), false);
         addOptionalLine(items, R.string.booking_status_line_payment_approved_at, request.getPaymentApprovedAt(), false);
@@ -229,8 +247,21 @@ public final class BookingStatusCoordinator {
         return items;
     }
 
+    private String previewDeadline(AppointmentRequest request) {
+        Date date = BankTransferPaymentCoordinator.parseIsoTimestamp(request.getPreviewPaymentUntil());
+        if (date == null) return context.getString(R.string.match_payment_deposit_unknown);
+        SimpleDateFormat format = new SimpleDateFormat("yy.MM.dd (E) HH:mm", Locale.KOREA);
+        format.setTimeZone(TimeZone.getTimeZone("Asia/Seoul"));
+        return format.format(date);
+    }
+
     @Nullable
     private String buildPaymentStatusValue(AppointmentRequest request) {
+        BookingPaymentStatus status = BookingPaymentStatus.fromValue(request.getPaymentStatusCode());
+        if (request.getStatus() == AppointmentStatus.CANCELED && status.isPreview()
+                && status != BookingPaymentStatus.PREVIEW_EXPIRED) {
+            return context.getString(R.string.match_payment_canceled);
+        }
         if (TextUtils.isEmpty(request.getPaymentStatusCode())) {
             return null;
         }

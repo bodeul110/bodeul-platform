@@ -241,6 +241,7 @@ class DefaultAppointmentPaymentServiceTests {
                 "",
                 null,
                 "",
+                null,
                 0);
     }
 }

@@ -21,6 +21,16 @@ final class BookingCompletionDateTime {
                 context.getString(R.string.final_schedule_pair, meeting, format(hospital, Locale.KOREA).getTime());
     }
 
+    static String compact(String appointmentAt) {
+        if (appointmentAt == null || appointmentAt.isEmpty()) return "";
+        SimpleDateFormat parser = new SimpleDateFormat(API_PATTERN, Locale.ROOT);
+        parser.setLenient(false);
+        ParsePosition position = new ParsePosition(0);
+        Date parsed = parser.parse(appointmentAt, position);
+        if (parsed == null || position.getIndex() != appointmentAt.length()) return "";
+        return new SimpleDateFormat("MM.dd(E) a hh:mm", Locale.KOREA).format(parsed);
+    }
+
     static DisplayValue format(String appointmentAt, Locale locale) {
         String normalized = appointmentAt == null ? "" : appointmentAt.trim();
         if (normalized.isEmpty()) {

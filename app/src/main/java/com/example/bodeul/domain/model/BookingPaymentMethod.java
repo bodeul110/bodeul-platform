@@ -21,6 +21,10 @@ public enum BookingPaymentMethod {
         }
     }
 
+    public boolean supportsMatchPaymentPreview() {
+        return this == CARD || this == BANK_TRANSFER;
+    }
+
     public boolean isSelectableForRequest() {
         return this != UNKNOWN;
     }

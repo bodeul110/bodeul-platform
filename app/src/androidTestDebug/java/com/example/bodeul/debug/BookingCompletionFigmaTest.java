@@ -113,6 +113,36 @@ public class BookingCompletionFigmaTest {
         }
     }
 
+    @Test public void matchedPaymentConfirmsOnlyTheApplicationAndShowsBothTimes() {
+        for (String method : new String[]{"CARD", "BANK_TRANSFER"}) {
+            Intent checkout = paymentIntent(method).putExtra("matchPaymentPreview", true)
+                    .putExtra("couponCode", "NONE").putExtra("finalPrice", 40000)
+                    .putExtra("hospitalAppointmentAt", "2028-02-29 12:35");
+            try (ActivityScenario<BookingPaymentApprovalActivity> scenario =
+                         ActivityScenario.launchActivityForResult(checkout)) {
+                onView(withId(R.id.textBookingPaymentBody)).check(matches(withText(containsString("40,000원"))));
+                onView(withId(R.id.textBookingPaymentBody)).check(matches(withText(containsString("실제"))));
+                capture("preview-review-" + method);
+                onView(withId(R.id.checkBookingPaymentConsent)).perform(scrollTo(), click());
+                onView(withId(R.id.buttonBookingPaymentApprove)).perform(click());
+                assertApproval(scenario, BookingPaymentStatus.PENDING);
+            }
+            Intent completion = completionIntent(false, false).putExtra("paymentMethodCode", method)
+                    .putExtra("couponCode", "NONE").putExtra("finalPrice", 40000)
+                    .putExtra("paymentStatusCode", "PREVIEW_MATCHING").putExtra("hospitalAppointmentAt", "2028-02-29 12:35");
+            try (ActivityScenario<BookingCompletionPreviewActivity> scenario = ActivityScenario.launch(completion)) {
+                scenario.recreate();
+                onView(withId(R.id.textBookingCompletionBody)).check(matches(withText(containsString(
+                        method.equals("CARD") ? "모의 결제" : "모의 입금"))));
+                onView(withId(R.id.textBookingCompletionBody)).check(matches(withText(containsString("40,000원"))));
+                onView(withId(R.id.textBookingCompletionHospitalTime)).check(matches(withText(containsString("12:35 예약됨"))));
+                onView(withId(R.id.textBookingCompletionDate)).check(matches(withText(containsString("10:17 만남"))));
+                scenario.onActivity(a -> assertTextFits(a.findViewById(R.id.bookingCompletionRoot)));
+                capture("preview-complete-" + method);
+            }
+        }
+    }
+
     @Test public void completionShowsSavedValuesAndNoInventedMatchingOrPaymentPromise() {
         try (ActivityScenario<BookingCompletionPreviewActivity> scenario = completion(false, false)) {
             onView(withId(R.id.textBookingCompletionTitle)).check(matches(withText("동행 신청 완료!")));

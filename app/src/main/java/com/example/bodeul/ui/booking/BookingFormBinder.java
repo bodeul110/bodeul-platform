@@ -19,6 +19,7 @@ import com.example.bodeul.domain.model.BookingHospitalSelection;
 import com.example.bodeul.domain.model.BookingMeetingLocationSelection;
 import com.example.bodeul.domain.model.BookingMobilitySupport;
 import com.example.bodeul.domain.model.BookingPaymentMethod;
+import com.example.bodeul.domain.model.BookingPaymentStatus;
 import com.example.bodeul.domain.model.BookingPriceSummary;
 import com.example.bodeul.domain.model.BookingRequestDraft;
 import com.example.bodeul.domain.model.BookingTripType;
@@ -91,6 +92,7 @@ public final class BookingFormBinder {
     private double selectedHospitalLongitude = 0.0;
     private boolean loading;
     private boolean bankTransferTermsLocked;
+    private boolean previewMethodLocked;
     private BookingPriceSummary lockedPaymentPriceSummary;
     @Nullable
     private OnHospitalSelectionChangedListener hospitalSelectionChangedListener;
@@ -244,6 +246,7 @@ public final class BookingFormBinder {
 
     public void bindCreateMode(User currentUser) {
         bankTransferTermsLocked = false;
+        previewMethodLocked = false;
         lockedPaymentPriceSummary = null;
         bindBankTransferVisibilityForCreate();
         refreshPaymentTermControlState();
@@ -258,6 +261,7 @@ public final class BookingFormBinder {
 
     public void bindEditMode(User currentUser, AppointmentRequest request) {
         BookingPaymentMethod paymentMethod = BookingPaymentMethod.fromValue(request.getPaymentMethodCode());
+        previewMethodLocked = BookingPaymentStatus.fromValue(request.getPaymentStatusCode()).isPreview();
         bankTransferTermsLocked = BookingPaymentSelectionPolicy.arePaymentTermsLockedForEdit(paymentMethod);
         // 요금 정책이 바뀌어도 일정·전달 내용 수정으로 기존 금액을 재계산하지 않는다.
         lockedPaymentPriceSummary = new BookingPriceSummary(
@@ -423,7 +427,9 @@ public final class BookingFormBinder {
         if (!bankTransferTermsLocked) {
             mobilityGroupBinder.setSelection(BookingMobilitySupport.fromValue(state.getString("mobility")));
             tripTypeGroupBinder.setSelection(BookingTripType.fromValue(state.getString("trip")));
-            paymentMethodGroupBinder.setSelection(BookingPaymentMethod.fromValue(state.getString("payment")));
+            if (!previewMethodLocked) {
+                paymentMethodGroupBinder.setSelection(BookingPaymentMethod.fromValue(state.getString("payment")));
+            }
         }
         dispatchHospitalSelectionChanged();
         refreshHealthProfileSummary();
@@ -674,8 +680,9 @@ public final class BookingFormBinder {
             textPaymentHelper.setTextColor(ContextCompat.getColor(context, R.color.bodeul_error));
             return;
         }
-        if (bankTransferTermsLocked) {
-            textPaymentHelper.setText(R.string.booking_payment_bank_transfer_edit_locked);
+        if (bankTransferTermsLocked || previewMethodLocked) {
+            textPaymentHelper.setText(bankTransferTermsLocked ? R.string.booking_payment_bank_transfer_edit_locked
+                    : R.string.match_payment_edit_method_locked);
             textPaymentHelper.setTextColor(ContextCompat.getColor(context, R.color.bodeul_text_secondary));
             return;
         }
@@ -699,7 +706,7 @@ public final class BookingFormBinder {
         boolean enabled = !loading && !bankTransferTermsLocked;
         mobilityGroupBinder.setEnabled(enabled);
         tripTypeGroupBinder.setEnabled(enabled);
-        paymentMethodGroupBinder.setEnabled(enabled);
+        paymentMethodGroupBinder.setEnabled(enabled && !previewMethodLocked);
         couponTypeGroupBinder.setEnabled(false);
     }
 

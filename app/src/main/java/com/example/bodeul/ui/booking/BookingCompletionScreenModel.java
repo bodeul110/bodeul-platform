@@ -15,6 +15,7 @@ public final class BookingCompletionScreenModel {
     private final String meetingPlace;
     private final String payment;
     private final String amount;
+    private final String matchedPaymentHospitalTime;
 
     public BookingCompletionScreenModel(
             String screenTitle,
@@ -27,7 +28,8 @@ public final class BookingCompletionScreenModel {
             String note,
             String meetingPlace,
             String payment,
-            String amount
+            String amount,
+            String matchedPaymentHospitalTime
     ) {
         this.screenTitle = screenTitle;
         this.title = title;
@@ -40,6 +42,7 @@ public final class BookingCompletionScreenModel {
         this.meetingPlace = meetingPlace;
         this.payment = payment;
         this.amount = amount;
+        this.matchedPaymentHospitalTime = matchedPaymentHospitalTime;
     }
 
     public String getScreenTitle() {
@@ -76,5 +79,6 @@ public final class BookingCompletionScreenModel {
 
     public String getMeetingPlace() { return meetingPlace; }
     public String getPayment() { return payment; }
+    public String getMatchedPaymentHospitalTime() { return matchedPaymentHospitalTime; }
     public String getAmount() { return amount; }
 }

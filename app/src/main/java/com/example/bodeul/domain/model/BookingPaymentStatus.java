@@ -13,7 +13,16 @@ public enum BookingPaymentStatus {
     CANCELED,
     AUTHORIZED,
     DEFERRED,
+    PREVIEW_MATCHING,
+    PREVIEW_DEPOSIT_DUE,
+    PREVIEW_CARD_SIMULATED,
+    PREVIEW_DEPOSIT_SIMULATED,
+    PREVIEW_EXPIRED,
     UNKNOWN;
+
+    public boolean isPreview() {
+        return name().startsWith("PREVIEW_");
+    }
 
     public static BookingPaymentStatus fromValue(String rawValue) {
         if (rawValue == null || rawValue.trim().isEmpty()) {

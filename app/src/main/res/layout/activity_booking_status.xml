@@ -91,7 +91,34 @@
                     <LinearLayout android:id="@+id/bookingStatusPaymentSection" style="@style/FinalBookingStatusSection">
                         <TextView android:id="@+id/textBookingStatusPaymentTitle" style="@style/FinalBookingLabel"
                             android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/final_booking_status_payment" />
-                        <LinearLayout android:id="@+id/bookingStatusPaymentContainer" style="@style/FinalBookingStatusLines" />
+                        <TextView android:id="@+id/textBookingStatusDepositGuide" style="@style/FinalBookingCaption"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp" android:textColor="@color/final_text_secondary"
+                            android:visibility="gone" />
+                        <LinearLayout style="@style/FinalBookingStatusLines">
+                            <LinearLayout android:id="@+id/bookingStatusPreviewAccount"
+                                android:layout_width="match_parent" android:layout_height="wrap_content"
+                                android:layout_marginBottom="15dp" android:background="@drawable/bg_match_payment_account"
+                                android:orientation="vertical" android:padding="15dp" android:visibility="gone">
+                                <TextView style="@style/FinalBookingCaption"
+                                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                                    android:text="@string/match_payment_deposit_account" android:textColor="@color/final_text_accent_accessible" />
+                                <TextView style="@style/FinalBookingLabel"
+                                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp" android:text="@string/match_payment_deposit_safe" />
+                            </LinearLayout>
+                            <LinearLayout android:id="@+id/bookingStatusPaymentContainer"
+                                android:layout_width="match_parent" android:layout_height="wrap_content"
+                                android:orientation="vertical" />
+                            <TextView android:id="@+id/textBookingStatusDepositReadOnly" style="@style/FinalBookingCaption"
+                                android:layout_width="match_parent" android:layout_height="wrap_content"
+                                android:layout_marginTop="15dp" android:text="@string/match_payment_deposit_readonly"
+                                android:visibility="gone" />
+                            <androidx.appcompat.widget.AppCompatButton android:id="@+id/buttonBookingStatusPreviewDeposit"
+                                style="@style/BodeulFinalPrimaryButton" android:layout_width="match_parent"
+                                android:layout_height="wrap_content" android:layout_marginTop="15dp"
+                                android:text="@string/match_payment_deposit_button" android:visibility="gone" />
+                        </LinearLayout>
                         <com.google.android.material.button.MaterialButton android:id="@+id/buttonBookingStatusBankTransferPayment"
                             style="@style/FinalBookingChoice" android:layout_width="match_parent" android:layout_height="wrap_content"
                             android:layout_marginTop="15dp" android:text="@string/booking_status_action_bank_transfer" android:visibility="gone" />

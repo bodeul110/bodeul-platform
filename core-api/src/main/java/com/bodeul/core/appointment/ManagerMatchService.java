@@ -41,9 +41,13 @@ class ManagerMatchService {
         return repository.claim(appointmentId, user.id(), version);
     }
 
-    private void requireApprovedManager(AppUser user) {
-        if (user == null || user.role() != AppUserRole.MANAGER) throw AppointmentException.matchingForbidden();
+    void requireEnabled() {
         if (!enabled) throw AppointmentException.matchingUnavailable();
+    }
+
+    void requireApprovedManager(AppUser user) {
+        if (user == null || user.role() != AppUserRole.MANAGER) throw AppointmentException.matchingForbidden();
+        requireEnabled();
         // 조회 후 비활성화·재심사로 전환된 경우도 차단한다. 외부 조회 동안 DB 잠금을 잡지 않는다.
         try {
             if (!accounts.isActive(user.firebaseUid()) || !approvals.approved(user.firebaseUid())) {
