@@ -20,13 +20,13 @@
 | 최종 리포트 | [환자 화면](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-19303)의 PDF 리포트 저장·가족에게 공유와 [공유창](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-16440). | [조회 화면](../../app/src/main/java/com/example/bodeul/ui/report/FinalReportActivity.java)에 [본인 PDF 저장·공유](../design/final-report-pdf.md)를 추가했다. [개발 실기기](../reports/2026-12-22-final-report-export.md)에서 저장 파일과 공유창을 확인했다. 보호자 동의는 조회 전용이며 종료 후 매니저에게 가려진 내용은 내보내지 않는다. |
 | 후기 | [별점 남기기](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-18646)는 친절도·전문성·소통 만족도를 각각 평가한다. | [항목별 별점](../design/booking-review-stars.md)을 완료 상세·이용 내역에서 입력하고 다시 읽는다. 기존 종합 평가는 변환하지 않는다. [개발 DB V31과 실기기](../reports/2026-12-21-dev-v31-device.md)에서 세 점수 저장과 앱 재실행 후 조회를 확인했다. |
 
-## 개발 검증과 남은 기능
+## 여섯 기능의 개발 검증
 
-완성본과 다른 여섯 기능의 체크리스트는 [#555](https://github.com/bodeul110/bodeul-platform/issues/555)에서 관리한다. 개발 환경에서 다섯 기능을 확인했다. 운영 반영과는 구분한다.
+완성본과 다른 여섯 기능의 체크리스트는 [#555](https://github.com/bodeul110/bodeul-platform/issues/555)에서 관리한다. 여섯 기능 모두 개발 환경에서 확인했다. 운영 반영과는 구분한다.
 
 1. **동행 종료:** 9개 표시 그룹과 서버 7·13단계 이력을 구분한다. [첫 진입·메모 복원](../reports/2026-12-06-manager-guide-first-entry.md)과 [최종 확인·일지·리포트](../reports/2026-12-21-dev-v31-device.md)는 개발 실기기에서 확인했다.
 2. **예약·매칭:** [두 경로의 실기기 결과](../reports/2026-12-22-dev-v32-device.md)에서 변경된 일정으로 직접 매칭하고 별도 예약은 관리자가 배정했다. 두 건 모두 매칭 내역에서 시작해 종료·리포트 조회까지 이어졌다.
 3. **후기·최종 리포트:** [항목별 별점](../reports/2026-12-21-dev-v31-device.md)과 [본인 리포트 파일 생성·공유](../reports/2026-12-22-final-report-export.md)를 개발 환경에서 확인했다. 공유창을 열었다고 실제 가족에게 전달됐다고 판단하지 않는다.
-4. **매칭 후 결제:** [격리된 개발 환경에서의 검사](../reports/2026-12-22-after-match-payment-preview.md)와 공유 Preview 적용은 구분한다. 실제 카드 승인·계좌 수취·환불·정산은 열지 않는다.
+4. **매칭 후 결제:** [개발 DB V33과 S24](../reports/2026-12-22-after-match-payment-preview.md#개발-preview-실기기-검증)에서 카드는 매니저 수락과 동시에, 무통장은 환자의 모의 입금 확인 후에만 배정됐다. 재전송해도 예약별 동행은 한 건이었다. 실제 카드 승인·계좌 수취·환불·정산은 열지 않는다.
 
 기존 [보호자 예약·조회 검증 #419](https://github.com/bodeul110/bodeul-platform/issues/419)는 개발에서 완료됐다. 동의 철회 후 같은 리포트는 보호자에게 403, 환자 본인에게 200이었다. 이는 운영 활성화나 별도 자료 공유 허가가 아니다. 다른 화면의 11월 반영 내역은 [디자인 색인](../design/README.md)을 본다.
