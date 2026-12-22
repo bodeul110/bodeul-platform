@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notice_cancel_title">동행을 취소하기 전에 확인해 주세요</string>
+    <string name="notice_cancel_body">매칭 요청을 취소하면 되돌릴 수 없어요. 계속 매칭을 기다리려면 ‘유지하기’를 눌러 주세요.\n\n매니저가 배정된 뒤 취소할 때는 사유를 선택하고 마지막으로 한 번 더 확인해 주세요. 선택한 사유와 메모는 확인 화면에만 표시돼요.</string>
+    <string name="notice_chat_title">읽지 않은 대화를 모아 볼 수 있어요</string>
+    <string name="notice_chat_body">채팅 목록에서 ‘안읽음’을 누르면 아직 읽지 않은 대화만 볼 수 있어요. 대화가 여러 개라면 이름이나 병원으로 검색해 보세요.\n\n목록을 확인하는 동안에는 읽음으로 바뀌지 않아요. 내용을 확인하려면 대화방을 열어 주세요.</string>
+    <string name="notice_instruction_title">매칭 전 전달사항을 바꿀 수 있어요</string>
+    <string name="notice_instruction_body">매칭 중인 예약의 상세 화면에서 매니저에게 전달할 건강 상태, 복용 약과 주의사항을 수정할 수 있어요.\n\n이미 매칭됐거나 입금을 기다리는 중이라면 수정할 수 없어요. 다른 내용을 전달해야 할 때에는 고객센터에 문의해 주세요.</string>
+    <string name="notice_schedule_title">배정된 동행의 만남 정보를 확인해 주세요</string>
+    <string name="notice_schedule_body">매칭내역이나 캘린더에서 배정된 예약을 누르면 해당 동행의 일정과 만남 장소를 확인할 수 있어요.\n\n같은 날 예약이 여러 개라면 병원과 시간을 확인한 뒤 해당 예약에서 가이드를 열어 주세요.</string>
+    <string name="notice_sharing_title">환자가 동의한 항목만 확인할 수 있어요</string>
+    <string name="notice_sharing_body">예약은 보이는데 동행 진행이나 최종 리포트가 보이지 않나요?\n\n먼저 환자에게 해당 항목도 공유했는지 확인해 주세요. 예약만 공유한 경우에는 진행 상황과 리포트가 표시되지 않아요. 환자가 공유를 철회하면 이전에 보던 항목도 열 수 없어요.</string>
+    <string name="notice_empty">이 앱에 등록된 %1$s 게시물이 없습니다.</string>
+    <string name="notice_event_empty">이 앱에 등록된 이벤트가 없습니다.</string>
+</resources>

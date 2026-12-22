@@ -27,12 +27,10 @@ public class ProfileInfoActivity extends SettingsDetailActivity {
         Page(int title) { this.title = title; }
     }
     private static final String PAGE = "profile_info_page", TAB = "filter_index";
-    private static final int[] NOTICES = {R.string.batch_all, R.string.batch_notice, R.string.batch_update,
-            R.string.batch_event, R.string.batch_other};
     private static final int[] TERMS = {R.string.batch_policy_privacy, R.string.batch_policy_terms};
     private Page page;
     private ProfileActionRouter accountActions;
-    private GuidebookPage guidebook;
+    private ProfileReadingPage<?> reading;
     @Override protected void onPrivateStateCleared() { if (accountActions != null) accountActions.dismiss(); }
     private int tab;
     public static Intent createIntent(Context c, Page page) {
@@ -43,23 +41,24 @@ public class ProfileInfoActivity extends SettingsDetailActivity {
         super.onCreate(state);
         if (page == null) { finish(); return; }
         tab = state == null ? 0 : state.getInt(TAB);
-        if (page == Page.GUIDEBOOK) guidebook = new GuidebookPage(this, state);
+        if (page == Page.GUIDEBOOK) reading = new GuidebookPage(this, state);
+        if (page == Page.NOTICE) reading = new NoticePage(this, state);
     }
     @Override protected int titleResource() { return page == null ? R.string.final_profile_settings : page.title; }
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putInt(TAB, tab);
-        if (guidebook != null) guidebook.save(out);
+        if (reading != null) reading.save(out);
     }
     @Override protected void onStop() {
-        if (guidebook != null) guidebook.pause();
+        if (reading != null) reading.pause();
         super.onStop();
     }
     @Override protected void showUser(User current, int attempt) {
         if (page == null) return;
         ready();
-        if (guidebook != null) {
-            guidebook.show(current.getRole());
+        if (reading != null) {
+            reading.show(current.getRole());
             return;
         }
         if (page == Page.EDIT) {
@@ -74,7 +73,7 @@ public class ProfileInfoActivity extends SettingsDetailActivity {
             label.setGravity(Gravity.CENTER);
             return;
         }
-        int[] options = page == Page.NOTICE ? NOTICES : TERMS;
+        int[] options = TERMS;
         if (tab < 0 || tab >= options.length) tab = 0;
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
@@ -112,20 +111,8 @@ public class ProfileInfoActivity extends SettingsDetailActivity {
         String title = getString(options[tab]);
         DetailViews.text(body, title, R.style.FinalHomeTitle);
         DetailViews.space(body, 10);
-        DetailViews.muted(DetailViews.text(body, getString(page == Page.TERMS ? R.string.batch_policy_missing
-                : R.string.batch_notice_unavailable, title), R.style.FinalProfileBody));
-        if (page == Page.NOTICE && tab == 0 && current.getRole() != UserRole.MANAGER) {
-            DetailViews.space(body, 20);
-            DetailViews.text(body, getString(R.string.batch_guide), R.style.FinalHomeTitle);
-            java.util.Set<Integer> shown = new java.util.HashSet<>();
-            for (com.example.bodeul.ui.home.ClientHomeNotice notice :
-                    new com.example.bodeul.ui.home.ClientHomeNoticeProvider().createNotices(current.getRole())) {
-                if (!shown.add(notice.getTitleResId())) continue;
-                DetailViews.space(body, 12);
-                DetailViews.text(body, getString(notice.getTitleResId()), R.style.FinalProfileBody);
-                DetailViews.muted(DetailViews.text(body, getString(notice.getBodyResId()), R.style.FinalSettingsValue));
-            }
-        }
+        DetailViews.muted(DetailViews.text(body, getString(R.string.batch_policy_missing, title),
+                R.style.FinalProfileBody));
         DetailViews.space(body, 20);
         DetailViews.action(body, R.string.final_profile_support, () -> startActivity(current.getRole() == UserRole.MANAGER
                 ? ManagerSupportActivity.createIntent(this) : ClientSupportActivity.createIntent(this)));

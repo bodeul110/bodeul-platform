@@ -328,6 +328,60 @@ public class FinalDetailBatchTest {
             assertEquals(before,observing);
         }
     }
+    @Test public void noticesKeepFilterAndReturnToListAfterRecreation() {
+        try (var s = info(ProfileInfoActivity.Page.NOTICE)) {
+            screenshot("notice-list");
+            onView(withText(R.string.notice_cancel_title)).check(matches(isDisplayed()));
+            onView(org.hamcrest.Matchers.allOf(withText(R.string.batch_update), isClickable()))
+                    .perform(scrollTo(), click());
+            onView(withText(R.string.notice_cancel_title)).check(doesNotExist());
+            onView(withText(R.string.notice_chat_title)).perform(scrollTo(), click());
+            onView(withText(R.string.notice_chat_body)).check(matches(isEnabled()));
+            screenshot("notice-detail");
+            s.recreate();
+            onView(withText(R.string.notice_chat_body)).check(matches(isEnabled()));
+            onView(withId(R.id.buttonSettingsDetailBack)).perform(click());
+            onView(org.hamcrest.Matchers.allOf(withText(R.string.batch_update), isClickable()))
+                    .check(matches(isSelected()));
+            onView(withText(R.string.notice_cancel_title)).check(doesNotExist());
+            onView(withText(R.string.notice_instruction_title)).perform(scrollTo(), click());
+            onView(withText(R.string.notice_instruction_body)).check(matches(isEnabled()));
+            androidx.test.espresso.Espresso.pressBack();
+            onView(withText(R.string.notice_event_empty)).check(doesNotExist());
+            onView(withText(R.string.batch_event)).perform(scrollTo(), click());
+            s.recreate();
+            onView(withText(R.string.notice_event_empty)).check(matches(isDisplayed()));
+        }
+    }
+
+    @Test public void noticesRecheckRoleAndKeepOtherGuidesReachable() {
+        user = account("m", UserRole.MANAGER);
+        try (var s = info(ProfileInfoActivity.Page.NOTICE)) {
+            onView(withText(R.string.notice_cancel_title)).check(doesNotExist());
+            onView(org.hamcrest.Matchers.allOf(withText(R.string.batch_notice), isClickable()))
+                    .perform(scrollTo(), click());
+            onView(withText(R.string.notice_schedule_title)).perform(scrollTo(), click());
+            onView(withText(R.string.notice_schedule_body)).check(matches(isEnabled()));
+            s.moveToState(Lifecycle.State.CREATED);
+            user = account("g", UserRole.GUARDIAN);
+            s.moveToState(Lifecycle.State.RESUMED);
+            onView(withText(R.string.notice_schedule_body)).check(doesNotExist());
+            onView(withText(R.string.batch_all)).check(matches(isSelected()));
+            onView(withText(R.string.notice_sharing_title)).perform(scrollTo(), click());
+            onView(withText(R.string.notice_sharing_body)).check(matches(isEnabled()));
+            androidx.test.espresso.Espresso.pressBack();
+            onView(org.hamcrest.Matchers.allOf(withText(R.string.batch_other), isClickable()))
+                    .perform(scrollTo(), click());
+            onView(withText(R.string.client_home_notice_guardian_title)).perform(scrollTo(), click());
+            onView(withText(R.string.client_home_notice_guardian_body)).check(matches(isEnabled()));
+            onView(withText(R.string.notice_sharing_body)).check(doesNotExist());
+            onView(withId(R.id.buttonSettingsDetailBack)).perform(click());
+            onView(withText(R.string.client_home_notice_guardian_title)).check(matches(isDisplayed()));
+            onView(withText(R.string.final_profile_support)).perform(scrollTo(), click());
+            assertEquals(com.example.bodeul.ui.support.ClientSupportActivity.class.getName(),
+                    ProfilePreviewDependencies.lastNavigation.getComponent().getClassName());
+        }
+    }
     @Test public void policyFilterRestoresWithoutInventingDocumentsAndVersionMatchesBuild() {
         try (ActivityScenario<BatchPreviewActivities.Info> s = info(ProfileInfoActivity.Page.TERMS)) {
             onView(withText(R.string.batch_policy_terms)).perform(click());
@@ -338,8 +392,8 @@ public class FinalDetailBatchTest {
         }
         try (ActivityScenario<BatchPreviewActivities.Info> s = info(ProfileInfoActivity.Page.NOTICE)) {
             screenshot("notices");
-            onView(withText(R.string.batch_event)).perform(click());
-            onView(withText(context().getString(R.string.batch_notice_unavailable,context().getString(R.string.batch_event))))
+            onView(withText(R.string.batch_event)).perform(scrollTo(), click());
+            onView(withText(R.string.notice_event_empty))
                     .check(matches(isDisplayed()));
         }
         try (ActivityScenario<BatchPreviewActivities.Info> s = info(ProfileInfoActivity.Page.VERSION)) {
