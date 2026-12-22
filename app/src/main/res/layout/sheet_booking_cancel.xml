@@ -1,0 +1,52 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:importantForAutofill="noExcludeDescendants">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="54dp">
+        <View android:layout_width="50dp" android:layout_height="5dp" android:layout_marginTop="10dp"
+            android:layout_gravity="top|center_horizontal" android:background="@drawable/bg_final_hospital_search" />
+        <ImageButton android:id="@+id/closeCancelReasons"
+            android:layout_width="48dp" android:layout_height="48dp" android:layout_gravity="end|center_vertical"
+            android:layout_marginEnd="6dp" android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/bodeul_final_document_close" android:contentDescription="@string/common_close" />
+    </FrameLayout>
+    <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:clipToPadding="false" android:paddingHorizontal="15dp" android:paddingBottom="15dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:focusableInTouchMode="true">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp"
+                android:textColor="@color/final_text_primary" android:fontFamily="@font/pretendard_bold"
+                android:textSize="20sp" android:text="@string/booking_cancel_reason_title" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+                android:fontFamily="@font/pretendard_medium" android:textColor="@color/final_text_secondary" android:textSize="13sp"
+                android:text="@string/booking_cancel_reason_question" />
+            <RadioGroup android:id="@+id/cancelReasonGroup"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="18dp" android:orientation="vertical" android:saveEnabled="false">
+                <androidx.appcompat.widget.AppCompatRadioButton android:id="@+id/cancelReasonPlan"
+                    style="@style/CancelReasonOption" android:text="@string/booking_cancel_reason_plan" />
+                <androidx.appcompat.widget.AppCompatRadioButton android:id="@+id/cancelReasonHealth"
+                    style="@style/CancelReasonOption" android:text="@string/booking_cancel_reason_health" />
+                <androidx.appcompat.widget.AppCompatRadioButton android:id="@+id/cancelReasonTransit"
+                    style="@style/CancelReasonOption" android:text="@string/booking_cancel_reason_transit" />
+                <androidx.appcompat.widget.AppCompatRadioButton android:id="@+id/cancelReasonOther"
+                    style="@style/CancelReasonOption" android:text="@string/booking_cancel_reason_other" />
+            </RadioGroup>
+            <LinearLayout android:id="@+id/cancelReasonNotePanel" android:orientation="vertical"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"
+                android:visibility="gone" android:background="@drawable/bg_cancel_reason">
+                <androidx.appcompat.widget.AppCompatEditText android:id="@+id/cancelReasonNote"
+                    style="@style/InstructionsInput" android:background="@null" android:minHeight="72dp" android:maxLines="5"
+                    android:paddingHorizontal="15dp" android:hint="@string/booking_cancel_reason_hint" />
+                <TextView android:id="@+id/cancelReasonCount" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="end" android:paddingHorizontal="15dp" android:paddingBottom="10dp" android:textSize="12sp"
+                    android:textColor="@color/final_text_secondary" />
+            </LinearLayout>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                android:textColor="@color/final_text_secondary" android:textSize="13sp" android:fontFamily="@font/pretendard_medium"
+                android:text="@string/booking_cancel_reason_private" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+    <androidx.appcompat.widget.AppCompatButton android:id="@+id/reviewBookingCancel" style="@style/CancelButton"
+        android:enabled="false" android:layout_marginHorizontal="15dp" android:layout_marginBottom="18dp"
+        android:text="@string/booking_cancel_reason_action" />
+</LinearLayout>

@@ -26,6 +26,7 @@ import com.example.bodeul.domain.model.AppointmentFollowUpRecord;
 import com.example.bodeul.domain.model.AppointmentFollowUpReviewRating;
 import com.example.bodeul.domain.model.AppointmentFollowUpSettlementStatus;
 import com.example.bodeul.domain.model.AppointmentRequest;
+import com.example.bodeul.domain.model.BookingCancellation;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
 import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.domain.model.BookingCouponType;
@@ -425,7 +426,7 @@ public class AutomationEntryActivity extends AppCompatActivity {
         updateStatus("예약 API 취소 검증 중", "생성한 검증 예약을 취소 상태로 마감합니다.");
         bookingRepository.cancelAppointmentRequest(
                 user,
-                updated.getId(),
+                BookingCancellation.capture(user, updated),
                 new RepositoryCallback<AppointmentRequest>() {
                     @Override
                     public void onSuccess(AppointmentRequest canceled) {

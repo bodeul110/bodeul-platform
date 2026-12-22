@@ -24,6 +24,7 @@ import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.ServiceLocator;
 import com.example.bodeul.domain.model.AppointmentFollowUpRecord;
 import com.example.bodeul.domain.model.AppointmentRequest;
+import com.example.bodeul.domain.model.BookingCancellation;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
 import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.domain.model.BookingPaymentStatus;
@@ -51,6 +52,7 @@ public class BookingStatusActivity extends AppCompatActivity {
 
     private AuthRepository authRepository;
     private BookingRepository bookingRepository;
+    private final BookingCancelDialog cancellation = new BookingCancelDialog();
     private BookingStatusCoordinator bookingStatusCoordinator;
     private BookingStatusBinder bookingStatusBinder;
 
@@ -158,6 +160,7 @@ public class BookingStatusActivity extends AppCompatActivity {
 
     @Override
     protected void onStop() {
+        cancellation.dismiss();
         if (previewDialog != null) previewDialog.dismiss();
         instructions.stop();
         reviews.stop();
@@ -181,6 +184,7 @@ public class BookingStatusActivity extends AppCompatActivity {
     }
 
     private void clearDetail() {
+        cancellation.dismiss();
         instructions.stop();
         hasRenderedDetail = false;
         currentDetail = null;
@@ -190,6 +194,7 @@ public class BookingStatusActivity extends AppCompatActivity {
     }
 
     private void reloadDetail() {
+        cancellation.dismiss();
         instructions.stop();
         stopObservingDetail();
         int loadGeneration = ++detailLoadGeneration;
@@ -240,6 +245,9 @@ public class BookingStatusActivity extends AppCompatActivity {
                                     Toast.makeText(BookingStatusActivity.this,
                                             R.string.match_payment_deposit_changed, Toast.LENGTH_LONG).show();
                                 }
+                                if (cancellation.closeIfChanged(currentUser, result.getAppointmentRequest())) {
+                                    Toast.makeText(BookingStatusActivity.this, R.string.booking_cancel_changed, Toast.LENGTH_LONG).show();
+                                }
                                 currentDetail = result;
                                 setLoading(true);
                                 loadFollowUpIfNeeded(result, loadGeneration);
@@ -251,6 +259,7 @@ public class BookingStatusActivity extends AppCompatActivity {
                                     return;
                                 }
                                 setLoading(false);
+                                cancellation.dismiss();
                                 instructions.stop();
                                 if (isGuardian()) clearDetail();
                                 if (hasRenderedDetail
@@ -419,52 +428,31 @@ public class BookingStatusActivity extends AppCompatActivity {
     }
 
     private void confirmCancelRequest() {
-        AppointmentRequest request = currentDetail.getAppointmentRequest();
-        int bodyResId = request.getStatus() == AppointmentStatus.MATCHED
-                ? R.string.booking_cancel_dialog_body_matched
-                : R.string.booking_cancel_dialog_body_requested;
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.booking_cancel_dialog_title)
-                .setMessage(bodyResId)
-                .setPositiveButton(R.string.booking_cancel_dialog_confirm, (dialogInterface, which) ->
-                        performCancelRequest())
-                .setNegativeButton(R.string.booking_cancel_dialog_keep, null)
-                .show();
+        if (!detailObservationActive || loading || currentDetail == null) return;
+        cancellation.open(this, currentUser, currentDetail.getAppointmentRequest(), this::performCancelRequest);
     }
 
-    private void performCancelRequest() {
-        if (currentUser == null || currentDetail == null) {
-            showAuthState();
+    private void performCancelRequest(BookingCancellation shown) {
+        if (!detailObservationActive || loading) return;
+        if (currentDetail == null || !shown.matches(currentUser, currentDetail.getAppointmentRequest())
+                || !BookingMutationPolicy.isAllowed(currentUser.getRole(), BookingMutationPolicy.Operation.CANCEL)) {
+            Toast.makeText(this, R.string.booking_cancel_changed, Toast.LENGTH_LONG).show();
+            reloadDetail();
             return;
         }
-
-        if (!BookingMutationPolicy.isAllowed(
-                currentUser.getRole(), BookingMutationPolicy.Operation.CANCEL)) {
-            showGuardianMutationBlockedDialog();
-            return;
-        }
-
+        int generation = ++detailLoadGeneration;
+        stopObservingDetail();
         setLoading(true);
-        BookingMutationPolicy.runIfAllowed(
-                currentUser.getRole(),
-                BookingMutationPolicy.Operation.CANCEL,
-                () -> bookingRepository.cancelAppointmentRequest(
-                        currentUser,
-                        currentDetail.getAppointmentRequest().getId(),
-                        new RepositoryCallback<AppointmentRequest>() {
-                    @Override
-                    public void onSuccess(AppointmentRequest result) {
-                        setLoading(false);
-                        reloadDetail();
-                    }
-
-                    @Override
-                    public void onError(String message) {
-                        setLoading(false);
-                        showLoadErrorState(message);
-                    }
-                        }
-                ));
+        bookingRepository.cancelAppointmentRequest(currentUser, shown, new RepositoryCallback<AppointmentRequest>() {
+            @Override public void onSuccess(AppointmentRequest result) {
+                if (isCurrentDetailLoad(generation)) reloadDetail();
+            }
+            @Override public void onError(String message) {
+                if (!isCurrentDetailLoad(generation)) return;
+                Toast.makeText(BookingStatusActivity.this, message, Toast.LENGTH_LONG).show();
+                reloadDetail();
+            }
+        });
     }
 
     private void showGuardianMutationBlockedDialog() {

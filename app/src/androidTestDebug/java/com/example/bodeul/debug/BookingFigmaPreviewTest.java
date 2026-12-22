@@ -427,10 +427,13 @@ public class BookingFigmaPreviewTest {
                 });
                 onView(withId(R.id.buttonCloseBooking)).perform(click());
                 onView(withId(R.id.buttonBookingRequestCancel)).perform(scrollTo(), click());
-                int body = status == AppointmentStatus.MATCHED
-                        ? R.string.booking_cancel_dialog_body_matched
-                        : R.string.booking_cancel_dialog_body_requested;
-                onView(withText(body)).check(matches(isDisplayed()));
+                if (status == AppointmentStatus.MATCHED) {
+                    onView(withId(R.id.cancelReasonPlan)).perform(scrollTo(), click());
+                    onView(withId(R.id.reviewBookingCancel)).perform(click());
+                    onView(withText(R.string.booking_cancel_dialog_title)).check(matches(isDisplayed()));
+                } else {
+                    onView(withText(R.string.booking_cancel_match_body)).check(matches(isDisplayed()));
+                }
                 assertDialogButtonContrast(android.R.id.button1);
                 assertDialogButtonContrast(android.R.id.button2);
                 capture("cancel-dialog-" + status.name().toLowerCase(java.util.Locale.ROOT));
@@ -438,6 +441,10 @@ public class BookingFigmaPreviewTest {
                 scenario.onActivity(activity -> assertEquals(status,
                         ((BookingDashboard) field(activity, "currentDashboard")).getLatestRequest().getStatus()));
                 onView(withId(R.id.buttonBookingRequestCancel)).perform(scrollTo(), click());
+                if (status == AppointmentStatus.MATCHED) {
+                    onView(withId(R.id.cancelReasonTransit)).perform(scrollTo(), click());
+                    onView(withId(R.id.reviewBookingCancel)).perform(click());
+                }
                 onView(withId(android.R.id.button1)).perform(click());
                 scenario.onActivity(activity -> assertEquals(AppointmentStatus.CANCELED,
                         ((BookingDashboard) field(activity, "currentDashboard")).getLatestRequest().getStatus()));

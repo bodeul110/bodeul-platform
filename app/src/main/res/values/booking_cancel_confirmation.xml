@@ -1,0 +1,41 @@
+<resources>
+    <string name="booking_cancel_match_title">매칭 취소</string>
+    <string name="booking_cancel_match_body">매칭 요청을 취소하시겠어요?\n취소 시 되돌릴 수 없으며 다시 신청하셔야 합니다.</string>
+    <string name="booking_cancel_reason_title">동행을 취소하시겠어요?</string>
+    <string name="booking_cancel_reason_question">동행 취소 사유를 선택해 주세요.</string>
+    <string name="booking_cancel_reason_plan">개인 일정으로 예약이 변경되었어요.</string>
+    <string name="booking_cancel_reason_health">건강상의 이유로 진행이 어려워요.</string>
+    <string name="booking_cancel_reason_transit">교통 및 이동 문제가 발생했어요.</string>
+    <string name="booking_cancel_reason_other">기타 사유</string>
+    <string name="booking_cancel_reason_hint">취소 상세 사유를 입력해 주세요.</string>
+    <string name="booking_cancel_reason_count">%1$d/%2$d</string>
+    <string name="booking_cancel_reason_private">사유는 본인의 취소 확인에만 쓰이며, 저장되거나 전달되지 않습니다.</string>
+    <string name="booking_cancel_reason_action">동행 취소하기</string>
+    <string name="booking_cancel_review">%1$s\n\n취소 사유: %2$s</string>
+    <string name="booking_cancel_changed">예약 정보가 변경되었습니다. 최신 내용을 확인한 뒤 다시 시도해 주세요.</string>
+    <style name="CancelReasonOption" parent="Widget.AppCompat.CompoundButton.RadioButton">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">50dp</item>
+        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:button">@null</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:paddingHorizontal">15dp</item>
+        <item name="android:paddingVertical">10dp</item>
+        <item name="android:background">@drawable/bg_cancel_reason</item>
+        <item name="android:fontFamily">@font/pretendard_medium</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">@color/final_text_primary</item>
+        <item name="android:drawablePadding">6dp</item>
+        <item name="android:saveEnabled">false</item>
+    </style>
+    <style name="CancelButton" parent="Widget.AppCompat.Button.Borderless">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:textColor">@color/final_text_on_primary</item>
+        <item name="android:fontFamily">@font/pretendard_bold</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:background">@drawable/bg_final_primary_button</item>
+    </style>
+</resources>
