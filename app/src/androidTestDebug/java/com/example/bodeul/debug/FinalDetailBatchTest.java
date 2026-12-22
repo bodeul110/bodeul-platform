@@ -39,6 +39,7 @@ public class FinalDetailBatchTest {
     private List<AppointmentRequest> appointments;
     private AppointmentRequestDetail detail;
     private ManagerDashboard manager;
+    private ManagerSchedule schedule;
     private RepositoryCallback<List<AppointmentRequest>> pending;
     private RepositoryCallback<AppointmentRequestDetail> stream;
     private int listing, observing, closed, dashboard;
@@ -86,6 +87,12 @@ public class FinalDetailBatchTest {
                 });
         BatchPreviewActivities.managers = (ManagerRepository)Proxy.newProxyInstance(ManagerRepository.class.getClassLoader(),
                 new Class[]{ManagerRepository.class},(p,m,args) -> {
+                    if (m.getName().equals("supportsAppointmentSelection")) return schedule != null;
+                    if (!user.getId().equals(args[0])) throw new AssertionError("매니저 불일치");
+                    if (m.getName().equals("getManagerSchedule") && schedule != null) {
+                        ((RepositoryCallback<ManagerSchedule>) args[1]).onSuccess(schedule);
+                        return null;
+                    }
                     if (!m.getName().equals("getManagerDashboard")) throw new AssertionError(m.getName());
                     dashboard++;
                     ((RepositoryCallback<ManagerDashboard>)args[1]).onSuccess(manager);
@@ -173,6 +180,25 @@ public class FinalDetailBatchTest {
             manager.getSession().applyCompletionState(1L,"","",0,"",0L,java.util.Collections.emptyList());
             s.moveToState(Lifecycle.State.RESUMED);
             onView(withText(R.string.batch_chat_no_rooms)).check(matches(isDisplayed()));
+        }
+    }
+    @Test public void managerRoomsDependOnCurrentScheduleAndHideEndedCareOnReturn() {
+        user = account("m", UserRole.MANAGER);
+        java.util.Map<String, ManagerSchedule.Action> actions = new java.util.HashMap<>();
+        actions.put("one", ManagerSchedule.Action.RESUME);
+        actions.put("two", ManagerSchedule.Action.REPORT_RETRY);
+        schedule = new ManagerSchedule(appointments, actions, false);
+        try (ActivityScenario<BatchPreviewActivities.Rooms> s = ActivityScenario.launch(BatchPreviewActivities.Rooms.class)) {
+            onView(withText("가람병원")).check(matches(isDisplayed()));
+            onView(withText("새봄병원")).check(doesNotExist());
+            s.moveToState(Lifecycle.State.CREATED);
+            actions.put("one", ManagerSchedule.Action.JOURNAL);
+            schedule = new ManagerSchedule(appointments, actions, false);
+            s.moveToState(Lifecycle.State.RESUMED);
+            onView(withText("가람병원")).check(doesNotExist());
+            onView(withText(R.string.batch_chat_no_rooms)).check(matches(isDisplayed()));
+            assertEquals(0, listing);
+            assertEquals(0, dashboard);
         }
     }
     @Test public void paymentQueryIsPatientOnlyAndErrorsAreNotShownAsEmpty() {
