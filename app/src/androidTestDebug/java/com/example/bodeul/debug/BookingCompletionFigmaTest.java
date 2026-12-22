@@ -238,6 +238,11 @@ public class BookingCompletionFigmaTest {
     @Test public void mapLinkUsesSavedHospitalCoordinatesNotCurrentLocation() {
         try (ActivityScenario<BookingCompletionPreviewActivity> scenario = completion(false, false)) {
             onView(withId(R.id.buttonBookingCompletionMap)).perform(scrollTo(), click());
+            scenario.onActivity(a -> assertNull(a.lastStartedIntent));
+            onView(withId(R.id.textMatchHospital)).check(matches(withText("합성 검증 병원")));
+            onView(withId(R.id.buttonMatchClose)).perform(click());
+            onView(withId(R.id.buttonBookingCompletionMap)).perform(scrollTo(), click());
+            onView(withId(R.id.layoutMatchMapCard)).perform(click());
             scenario.onActivity(a -> {
                 assertEquals(Intent.ACTION_VIEW, a.lastStartedIntent.getAction());
                 assertEquals("geo:0,0?q=37.5,127.1(합성 검증 병원)", android.net.Uri.decode(a.lastStartedIntent.getDataString()));

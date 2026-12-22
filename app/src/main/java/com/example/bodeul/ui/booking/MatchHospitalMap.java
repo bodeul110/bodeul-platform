@@ -25,7 +25,7 @@ public final class MatchHospitalMap {
     public void show(KakaoPlaceCoordinate place) {
         if (closed) return;
         if (place == null || root.getResources().getString(R.string.kakao_native_app_key).trim().isEmpty()) {
-            unavailable();
+            unavailable(place == null ? R.string.match_map_unknown : R.string.booking_map_load_failure);
             return;
         }
         try {
@@ -38,7 +38,7 @@ public final class MatchHospitalMap {
             map.onResume();
             map.onHostContentVisible();
         } catch (RuntimeException | UnsatisfiedLinkError unsupported) {
-            unavailable();
+            unavailable(R.string.booking_map_load_failure);
         }
     }
 
@@ -54,9 +54,9 @@ public final class MatchHospitalMap {
         return match;
     }
 
-    private void unavailable() {
+    private void unavailable(int message) {
         root.findViewById(R.id.layoutMatchMapPlaceholder).setVisibility(View.VISIBLE);
-        ((TextView) root.findViewById(R.id.textMatchMapState)).setText(R.string.match_map_unknown);
+        ((TextView) root.findViewById(R.id.textMatchMapState)).setText(message);
     }
 
     public void close() {

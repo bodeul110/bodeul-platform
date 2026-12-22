@@ -7,6 +7,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.example.bodeul.R;
+import com.example.bodeul.ui.common.HospitalThumbnail;
 import com.example.bodeul.data.map.KakaoPlaceCoordinate;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentStatus;
@@ -83,7 +84,7 @@ final class ManagerAssignmentBinder {
             return;
         }
         ((TextView) card.findViewById(R.id.textMatchHospital)).setText(name);
-        ManagerMatchBinder.bindThumbnail(card.findViewById(R.id.imageMatchHospital), name);
+        HospitalThumbnail.bind(card.findViewById(R.id.imageMatchHospital), name);
         TextView address = card.findViewById(R.id.textMatchTime);
         address.setText(R.string.match_map_wait);
         double lat = request.getHospitalLatitude();

@@ -1,9 +1,7 @@
 package com.example.bodeul.ui.booking;
 
 import android.content.Context;
-import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
@@ -52,6 +50,7 @@ public class BookingStatusActivity extends AppCompatActivity {
 
     private AuthRepository authRepository;
     private BookingRepository bookingRepository;
+    private final BookingHospitalMapDialog hospitalMap = new BookingHospitalMapDialog();
     private final BookingCancelDialog cancellation = new BookingCancelDialog();
     private BookingStatusCoordinator bookingStatusCoordinator;
     private BookingStatusBinder bookingStatusBinder;
@@ -160,6 +159,7 @@ public class BookingStatusActivity extends AppCompatActivity {
 
     @Override
     protected void onStop() {
+        hospitalMap.dismiss();
         cancellation.dismiss();
         if (previewDialog != null) previewDialog.dismiss();
         instructions.stop();
@@ -184,6 +184,7 @@ public class BookingStatusActivity extends AppCompatActivity {
     }
 
     private void clearDetail() {
+        hospitalMap.dismiss();
         cancellation.dismiss();
         instructions.stop();
         hasRenderedDetail = false;
@@ -194,6 +195,7 @@ public class BookingStatusActivity extends AppCompatActivity {
     }
 
     private void reloadDetail() {
+        hospitalMap.dismiss();
         cancellation.dismiss();
         instructions.stop();
         stopObservingDetail();
@@ -248,6 +250,7 @@ public class BookingStatusActivity extends AppCompatActivity {
                                 if (cancellation.closeIfChanged(currentUser, result.getAppointmentRequest())) {
                                     Toast.makeText(BookingStatusActivity.this, R.string.booking_cancel_changed, Toast.LENGTH_LONG).show();
                                 }
+                                hospitalMap.closeIfChanged(result.getAppointmentRequest());
                                 currentDetail = result;
                                 setLoading(true);
                                 loadFollowUpIfNeeded(result, loadGeneration);
@@ -259,6 +262,7 @@ public class BookingStatusActivity extends AppCompatActivity {
                                     return;
                                 }
                                 setLoading(false);
+                                hospitalMap.dismiss();
                                 cancellation.dismiss();
                                 instructions.stop();
                                 if (isGuardian()) clearDetail();
@@ -598,16 +602,8 @@ public class BookingStatusActivity extends AppCompatActivity {
     }
 
     private void openHospitalMap() {
-        if (loading || currentDetail == null) return;
-        BookingCompletionSnapshot snapshot = BookingCompletionSnapshot.fromRequest(
-                currentDetail.getAppointmentRequest());
-        if (snapshot.getHospitalName().isEmpty()) return;
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q="
-                    + Uri.encode(snapshot.getHospitalMapQuery()))));
-        } catch (ActivityNotFoundException exception) {
-            Toast.makeText(this, R.string.final_hospital_map_unavailable, Toast.LENGTH_SHORT).show();
-        }
+        if (!detailObservationActive || loading || currentDetail == null) return;
+        hospitalMap.show(this, BookingCompletionSnapshot.fromRequest(currentDetail.getAppointmentRequest()));
     }
 
     private void setLoading(boolean loading) {
@@ -676,6 +672,7 @@ public class BookingStatusActivity extends AppCompatActivity {
             @Nullable CharSequence secondaryText,
             @Nullable View.OnClickListener secondaryListener
     ) {
+        hospitalMap.dismiss();
         hasRenderedDetail = false;
         currentDetail = null;
         currentScreenModel = null;

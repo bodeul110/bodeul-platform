@@ -17,6 +17,7 @@ import androidx.recyclerview.widget.PagerSnapHelper;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.bodeul.R;
+import com.example.bodeul.ui.common.HospitalThumbnail;
 import com.example.bodeul.data.guide.HospitalRouteVideoSource;
 import com.example.bodeul.data.guide.HospitalRouteVideoSource.Clip;
 import com.example.bodeul.data.guide.HospitalRouteVideoSource.Segment;
@@ -111,7 +112,7 @@ final class ManagerGuideVideoGuidanceBinder implements DefaultLifecycleObserver 
         boolean main = ManagerGuideVideoGuidancePolicy.isMainHospital(hospital);
         ImageView image = owner.findViewById(R.id.guideHospitalImage);
         int resource = main ? R.drawable.bodeul_final_history_hospital
-                : ManagerMatchBinder.thumbnail(hospital == null ? "" : hospital);
+                : HospitalThumbnail.resource(hospital);
         image.setImageResource(resource);
         image.setScaleType(resource == R.drawable.ic_map_marker_hospital
                 ? ImageView.ScaleType.CENTER_INSIDE : ImageView.ScaleType.CENTER_CROP);
