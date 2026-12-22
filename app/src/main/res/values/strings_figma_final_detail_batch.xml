@@ -18,7 +18,7 @@
     <string name="batch_payment_card">카드 등록 안내</string>
     <string name="batch_payment_methods">결제 수단</string>
     <string name="batch_payment_card_unavailable">저장된 카드 조회와 카드 등록은 아직 지원하지 않습니다.</string>
-    <string name="batch_payment_history">예약별 결제 상태</string>
+    <string name="batch_payment_history">결제 내역</string>
     <string name="batch_payment_none">표시할 예약 결제 내역이 없습니다.</string>
     <string name="batch_payment_patient_only">예약별 결제 상태는 환자 본인 계정에서 확인할 수 있습니다.</string>
     <string name="batch_data_error">정보를 불러오지 못했습니다. 다시 확인해 주세요.</string>

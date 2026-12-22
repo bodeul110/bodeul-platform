@@ -49,31 +49,9 @@ final class CoreApiAppointmentClient {
         scheduleServerUnavailableMessage = context.getString(R.string.booking_schedule_server_unavailable);
     }
 
-    void getAppointments(RepositoryCallback<List<AppointmentRequest>> callback) {
-        executeAuthenticated(
-                (idToken, appCheckToken) -> {
-                    JSONObject response = requestJson(
-                            "GET",
-                            "/api/appointments",
-                            null,
-                            idToken,
-                            appCheckToken);
-                    JSONArray appointments = response.optJSONArray("appointments");
-                    List<AppointmentRequest> result = new ArrayList<>();
-                    if (appointments == null) {
-                        return result;
-                    }
-                    for (int index = 0; index < appointments.length(); index++) {
-                        JSONObject item = appointments.optJSONObject(index);
-                        if (item != null) {
-                            result.add(parseAndRemember(item).request);
-                        }
-                    }
-                    return result;
-                },
-                callback,
-                "예약 목록을 불러오지 못했습니다."
-        );
+    void getAppointments(String expectedUid, RepositoryCallback<List<AppointmentRequest>> callback) {
+        authenticatedClient.executeForAccount(expectedUid, this::requestAppointments,
+                callback, "예약 목록을 불러오지 못했습니다.", "내 예약 목록");
     }
 
     void getNotifications(String uid, RepositoryCallback<List<AppointmentNotice>> callback) {
@@ -142,7 +120,7 @@ final class CoreApiAppointmentClient {
     }
 
     static JSONArray requireAppointmentArray(JSONObject response) throws JSONException {
-        // 잘못된 응답을 빈 목록으로 바꾸면 매칭 집계가 거짓 0건으로 표시된다.
+        // 잘못된 응답을 빈 목록으로 바꾸면 결제 내역과 매칭 집계가 잘못된 0건으로 표시된다.
         JSONArray items = response.getJSONArray("appointments");
         for (int index = 0; index < items.length(); index++) items.getJSONObject(index);
         return items;
@@ -376,7 +354,7 @@ final class CoreApiAppointmentClient {
             return;
         }
 
-        getAppointments(new RepositoryCallback<List<AppointmentRequest>>() {
+        executeAuthenticated(this::requestAppointments, new RepositoryCallback<List<AppointmentRequest>>() {
             @Override
             public void onSuccess(List<AppointmentRequest> result) {
                 AppointmentReference resolved = references.get(normalizedRequestId);
@@ -391,7 +369,7 @@ final class CoreApiAppointmentClient {
             public void onError(String message) {
                 callback.onError(message);
             }
-        });
+        }, "예약 목록을 불러오지 못했습니다.");
     }
 
     static JSONObject buildCreateDraftBody(BookingRequestDraft draft) throws JSONException {

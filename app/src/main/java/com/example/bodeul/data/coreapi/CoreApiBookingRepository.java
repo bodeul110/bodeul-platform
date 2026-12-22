@@ -73,7 +73,7 @@ public final class CoreApiBookingRepository implements BookingRepository {
             User currentUser,
             RepositoryCallback<List<AppointmentRequest>> callback
     ) {
-        appointmentClient.getAppointments(callback);
+        appointmentClient.getAppointments(currentUser == null ? null : currentUser.getId(), callback);
     }
 
     @Override
