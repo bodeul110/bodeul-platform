@@ -6,12 +6,12 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const {
+  OBSERVATION_DAYS,
   buildReadinessDecision,
   summarizeVerificationSeries,
 } = require("./lib/app-check-readiness");
 const {resolveProjectId} = require("./lib/firebase-toolkit");
 
-const DEFAULT_DAYS = 30;
 const DEFAULT_REGION = "asia-northeast3";
 const VERIFICATION_METRIC =
   "firebaseappcheck.googleapis.com/services/verification_count";
@@ -66,7 +66,9 @@ async function collectReadiness({projectId, accessToken, days, region}) {
   const functions = await loadFunctions({projectId, region, headers});
   const timeSeries = await loadVerificationSeries({projectId, days, headers});
   const verification = summarizeVerificationSeries(timeSeries);
-  const readiness = buildReadinessDecision({androidApps, webApps, verification});
+  const readiness = buildReadinessDecision({
+    projectId, observationDays: days, androidApps, webApps, verification,
+  });
 
   return {
     schemaVersion: 1,
@@ -264,7 +266,7 @@ async function requestJson(url, headers, label, allowNotFound = false) {
 function parseOptions(args) {
   const options = {
     projectId: "",
-    days: DEFAULT_DAYS,
+    days: OBSERVATION_DAYS,
     region: DEFAULT_REGION,
     outputPath: "",
     json: false,
@@ -352,9 +354,11 @@ function printHumanReport(report, outputPath) {
   console.log(`관측 기간: 최근 ${report.observationDays}일`);
   console.log(`판단: ${report.readiness.status}`);
   console.log("");
-  console.log(`검증 요청: ${report.verification.verifiedCount}/${report.verification.totalCount}`);
-  console.log(`Android 앱: ${report.androidApps.length}개`);
-  console.log(`Web 앱: ${report.webApps.length}개`);
+  console.log(`ALLOW·VALID 요청: ${report.verification.verifiedCount}/${report.verification.totalCount}`);
+  for (const [label, apps] of [["Android", report.androidApps], ["관리자 웹", report.webApps]]) {
+    const observed = apps.filter((app) => report.verification.verifiedAppIds.includes(app.appId));
+    console.log(`${label} 유효 요청 관측 앱: ${observed.length}/${apps.length}개`);
+  }
   console.log(`Functions enforcement=true: ${report.functions.enforcementTrueCount}개`);
   console.log("");
   console.log("차단 요인:");
@@ -370,6 +374,7 @@ function printHumanReport(report, outputPath) {
 function printHelp() {
   console.log("보들 App Check 준비 상태 읽기 전용 점검");
   console.log("");
+  console.log("개발 시험 판단: bodeul-dev 최근 7일(기본값). 다른 대상·기간은 조회 전용입니다.");
   console.log("사용법:");
   console.log("  npm run check:app-check -- --project bodeul-dev");
   console.log("  npm run check:app-check -- --project bodeul-dev --json --output reports/app-check.json");

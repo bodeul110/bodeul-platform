@@ -93,7 +93,9 @@ try {
 }
 ```
 
-- [check-app-check-readiness.js](../../../tools/firebase/check-app-check-readiness.js)는 Firebase 앱/provider, debug token 개수, 서비스별 enforcement, Functions 환경 플래그, 최근 30일 검증 메트릭을 읽는다.
+- [check-app-check-readiness.js](../../../tools/firebase/check-app-check-readiness.js)는 Firebase 앱/provider, debug token 개수, 서비스별 enforcement, Functions 환경 플래그, 기본 최근 7일 검증 메트릭을 읽는다.
+- [개발 환경 점검 기준](../app-check-enforcement-roadmap.md#2026-12-22-개발-점검): 등록한 Android·웹 앱마다 요청 수가 양수인 `ALLOW`·`VALID`가 필요하다. `CONSUMED`와 요청 수 0건은 제외한다. 앱을 식별하지 못한 요청은 어느 앱의 증거로도 쓰지 않는다. 웹은 reCAPTCHA Enterprise 기준이다.
+- `--days`는 1~90일을 지원한다. `bodeul-dev` 최근 7일만 개발 Functions 시험 가능 여부를 판정하며 다른 기간·프로젝트는 조회 전용(`HOLD`)이다. 운영 앱에 디버그 토큰을 등록하지 않는다.
 - 설정을 변경하지 않는 읽기 전용 명령이며 API key, site key, debug token, 인증서 fingerprint는 출력하지 않는다.
 - access token은 현재 프로세스 환경에서만 사용하고 파일, 셸 기록, Issue/PR 본문에 남기지 않는다.
 - 결과가 `HOLD`여도 상태 조회 자체는 성공으로 종료한다. 강제 전환 판단은 `readiness.blockers`와 실기기/preview 수동 검증을 함께 본다.
