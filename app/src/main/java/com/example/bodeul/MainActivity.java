@@ -31,6 +31,7 @@ import com.example.bodeul.ui.navigation.ClientBottomNavigationRouter;
 import com.example.bodeul.ui.navigation.ClientBottomNavigationTab;
 import com.example.bodeul.ui.navigation.ClientBottomNavigationVisibility;
 import com.example.bodeul.ui.report.GuardianReportActivity;
+import com.example.bodeul.ui.notifications.AppointmentInboxActivity;
 import com.example.bodeul.ui.support.ClientSupportActivity;
 import com.example.bodeul.util.EnvironmentModeBadgeHelper;
 import com.example.bodeul.util.StatePanelHelper;
@@ -83,7 +84,8 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.buttonHomeProgressDetail).setOnClickListener(view -> openProgressAction());
         findViewById(R.id.cardActionSecondary).setOnClickListener(view -> openHealthInfo());
         findViewById(R.id.cardActionSupport).setOnClickListener(view -> openSupport());
-        findViewById(R.id.buttonHomeSupport).setOnClickListener(view -> openSupport());
+        findViewById(R.id.buttonHomeSupport).setOnClickListener(view ->
+                startActivity(AppointmentInboxActivity.createIntent(this)));
         findViewById(R.id.textHomeNoticeMore).setOnClickListener(view -> showServiceIntroduction());
         findViewById(R.id.buttonHomeSignOut).setOnClickListener(view -> signOut());
         dashboardBinder.setOnSupportBannerClickListener(view -> openSupport());

@@ -14,12 +14,13 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 @RestControllerAdvice(assignableTypes = {
     AppointmentController.class,
+    AppointmentNotificationController.class,
     AppointmentPaymentController.class,
     ManagerMatchController.class,
     PreviewPaymentController.class,
     GuardianBookingController.class
 })
-@Profile({"database", "appointment-test", "guardian-booking-test", "manager-match-test"})
+@Profile({"database", "appointment-test", "guardian-booking-test", "manager-match-test", "notification-test"})
 class AppointmentErrorHandler {
 
     @ExceptionHandler(GuardianBookingException.class)

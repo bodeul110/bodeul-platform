@@ -59,7 +59,7 @@
                 android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:clickable="true"
                 android:focusable="true"
-                android:contentDescription="@string/final_manager_support">
+                android:contentDescription="@string/inbox_title">
                 <FrameLayout
                     android:layout_width="30dp"
                     android:layout_height="30dp"

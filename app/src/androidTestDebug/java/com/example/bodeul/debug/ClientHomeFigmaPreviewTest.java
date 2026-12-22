@@ -26,6 +26,7 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.example.bodeul.R;
+import com.example.bodeul.ui.notifications.AppointmentInboxActivity;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.ui.booking.*;
@@ -161,6 +162,8 @@ public class ClientHomeFigmaPreviewTest {
             onView(withId(R.id.cardActionSecondary)).perform(scrollTo(), click());
             scenario.onActivity(activity -> assertTarget(activity.lastNavigation, HealthInfoActivity.class));
             onView(withId(R.id.buttonHomeSupport)).perform(click());
+            scenario.onActivity(activity -> assertTarget(activity.lastNavigation, AppointmentInboxActivity.class));
+            scenario.onActivity(activity -> activity.findViewById(R.id.cardActionSupport).performClick());
             scenario.onActivity(activity -> assertTarget(activity.lastNavigation, ClientSupportActivity.class));
             scenario.onActivity(activity -> {
                 activity.findViewById(R.id.buttonHomeSignOut).performClick();

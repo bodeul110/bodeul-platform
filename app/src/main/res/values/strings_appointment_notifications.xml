@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inbox_title">알림</string>
+    <string name="inbox_match">매칭</string>
+    <string name="inbox_care">병원 동행</string>
+    <string name="inbox_matched">[%1$s] 매니저 매칭이 완료됐습니다.</string>
+    <string name="inbox_matched_manager">[%1$s] 동행 예약이 배정됐습니다.</string>
+    <string name="inbox_canceled">[%1$s] 동행 예약이 취소되었습니다.</string>
+    <string name="inbox_deposit_due">[%1$s] %2$s까지 모의 입금을 완료해 주세요. 실제 입금은 필요 없습니다.</string>
+    <string name="inbox_started">[%1$s] 병원 동행이 시작되었습니다.</string>
+    <string name="inbox_ended">[%1$s] 현장 동행이 종료되었습니다.</string>
+    <string name="inbox_completed">[%1$s] 병원 동행이 완료되었습니다.</string>
+    <string name="inbox_support">문의 답변</string>
+    <string name="inbox_empty">아직 도착한 알림이 없습니다.</string>
+    <string name="inbox_error">예약 알림을 불러오지 못했습니다.</string>
+    <string name="inbox_auth_error">로그인 상태를 확인하지 못했습니다.</string>
+    <string name="inbox_loading">알림을 불러오는 중입니다.</string>
+</resources>
