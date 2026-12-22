@@ -488,6 +488,53 @@ public class BookingStatusFigmaTest {
         }
     }
 
+    @Test public void guardianLosesOnlyReportAfterNarrowingAndAllContentAfterDenial() {
+        fixture.user = user(UserRole.GUARDIAN);
+        fixture.detail = detail(AppointmentStatus.COMPLETED, "AUTHORIZED", false);
+        try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
+            scenario.onActivity(a -> {
+                AppointmentRequestDetail d = fixture.detail;
+                assertVisible(a, R.id.buttonBookingStatusFinalReport, true);
+                assertContains(a.findViewById(R.id.bookingStatusReportContainer), "합성 진료 요약");
+                fixture.latest().onSuccess(new AppointmentRequestDetail(d.getAppointmentRequest(),
+                        d.getPatient(), d.getGuardian(), d.getManager(), d.getSession(), null, d.getHospitalGuide()));
+                assertVisible(a, R.id.bookingStatusContentContainer, true);
+                assertVisible(a, R.id.cardBookingStatusReport, false);
+                assertVisible(a, R.id.buttonBookingStatusFinalReport, false);
+                assertVisible(a, R.id.buttonBookingStatusSecondary, false);
+                assertFalse(allText(a.findViewById(R.id.bookingStatusReportContainer)).contains("합성 진료 요약"));
+                assertTrue(fixture.followUps.isEmpty());
+                a.findViewById(R.id.buttonBookingStatusFinalReport).performClick();
+                assertNull(a.lastStartedIntent);
+                fixture.latest().onSuccess(d);
+                assertVisible(a, R.id.buttonBookingStatusFinalReport, true);
+                fixture.latest().onError("공유가 철회되었습니다.");
+                assertVisible(a, R.id.bookingStatusContentContainer, false);
+                assertVisible(a, R.id.bookingStatusStatePanel, true);
+                assertEquals("", allText(a.findViewById(R.id.bookingStatusReportContainer)));
+                a.findViewById(R.id.buttonBookingStatusFinalReport).performClick();
+                assertNull(a.lastStartedIntent);
+            });
+        }
+    }
+
+    @Test public void guardianMustRefreshAfterReturningFromBackground() {
+        fixture.user = user(UserRole.GUARDIAN);
+        fixture.detail = detail(AppointmentStatus.COMPLETED, "AUTHORIZED", false);
+        try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
+            RepositoryCallback<AppointmentRequestDetail> previous = fixture.latest();
+            scenario.moveToState(Lifecycle.State.CREATED);
+            fixture.failDetail = true;
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            scenario.onActivity(a -> {
+                previous.onSuccess(fixture.detail);
+                assertVisible(a, R.id.bookingStatusContentContainer, false);
+                assertVisible(a, R.id.bookingStatusStatePanel, true);
+                assertEquals("", allText(a.findViewById(R.id.bookingStatusReportContainer)));
+            });
+        }
+    }
+
     @Test public void refreshErrorKeepsLastRenderedData() {
         fixture.detail = detail(AppointmentStatus.MATCHED, "DEPOSIT_CONFIRMED", false);
         try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {

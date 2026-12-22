@@ -96,13 +96,8 @@ public final class CoreApiGuardianSharingConsentRepository
                     @Override
                     public void onSuccess(String coreId) {
                         authenticatedClient.execute(
-                                (idToken, appCheckToken) -> parse(authenticatedClient.requestJson(
-                                        method,
-                                        "/api/appointments/" + coreId
-                                                + "/guardian-sharing-consent",
-                                        body,
-                                        idToken,
-                                        appCheckToken)),
+                                (idToken, appCheckToken) -> requestConsent(
+                                        authenticatedClient, coreId, method, body, idToken, appCheckToken),
                                 callback,
                                 fallbackMessage,
                                 "보호자 정보공유 동의 API"
@@ -117,7 +112,28 @@ public final class CoreApiGuardianSharingConsentRepository
         );
     }
 
-    private GuardianSharingConsent parse(JSONObject response) throws JSONException {
+    @Nullable
+    static GuardianSharingConsent requestConsent(CoreApiAuthenticatedClient client, String coreId,
+            String method, @Nullable JSONObject body, String token, @Nullable String check) throws Exception {
+        try {
+            GuardianSharingConsent consent = parse(client.requestJson(method,
+                    "/api/appointments/" + coreId + "/guardian-sharing-consent", body, token, check));
+            if (!coreId.equals(consent.getAppointmentRequestId())) {
+                throw new JSONException("선택한 예약과 동의 정보가 다릅니다.");
+            }
+            return consent;
+        } catch (CoreApiAuthenticatedClient.ApiException error) {
+            if (isMissingConsent(method, error)) return null;
+            throw error;
+        }
+    }
+
+    static boolean isMissingConsent(String method, CoreApiAuthenticatedClient.ApiException error) {
+        return "GET".equals(method) && error.getStatusCode() == 404
+                && "guardian_sharing_consent_not_found".equals(error.getErrorCode());
+    }
+
+    static GuardianSharingConsent parse(JSONObject response) throws JSONException {
         EnumSet<GuardianSharingConsentScope> scopes = EnumSet.noneOf(
                 GuardianSharingConsentScope.class);
         JSONArray values = response.optJSONArray("scopes");

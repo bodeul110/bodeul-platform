@@ -107,12 +107,25 @@ final class CoreApiAppointmentClient {
     }
 
     void getManagerAppointments(String expectedUid, RepositoryCallback<List<AppointmentRequest>> callback) {
-        authenticatedClient.executeForAccount(expectedUid, (idToken, appCheckToken) -> {
-            JSONArray items = requireAppointmentArray(requestJson("GET", "/api/appointments", null, idToken, appCheckToken));
-            List<AppointmentRequest> result = new ArrayList<>();
-            for (int index = 0; index < items.length(); index++) result.add(parseAndRemember(items.getJSONObject(index)).request);
-            return result;
-        }, callback, "매칭 목록을 불러오지 못했습니다.", "매니저 매칭 목록");
+        authenticatedClient.executeForAccount(expectedUid, this::requestAppointments,
+                callback, "매칭 목록을 불러오지 못했습니다.", "매니저 매칭 목록");
+    }
+
+    List<AppointmentRequest> requestAppointments(String token, @Nullable String check) throws Exception {
+        JSONArray items = requireAppointmentArray(requestJson("GET", "/api/appointments", null, token, check));
+        List<AppointmentRequest> result = new ArrayList<>();
+        for (int index = 0; index < items.length(); index++) {
+            result.add(parseAndRemember(items.getJSONObject(index)).request);
+        }
+        return result;
+    }
+
+    AppointmentRequest requestAppointment(String coreId, String token, @Nullable String check) throws Exception {
+        JSONObject item = requestJson("GET", "/api/appointments/" + coreId, null, token, check);
+        if (!coreId.equals(item.getString("id"))) {
+            throw new JSONException("선택한 예약과 응답이 다릅니다.");
+        }
+        return parseAndRemember(item).request;
     }
 
     void getConfirmedMatch(String uid, ManagerMatchOffer offer, RepositoryCallback<AppointmentRequest> callback) {
@@ -141,12 +154,7 @@ final class CoreApiAppointmentClient {
             @Override
             public void onSuccess(AppointmentReference reference) {
                 executeAuthenticated(
-                        (idToken, appCheckToken) -> parseAndRemember(requestJson(
-                                "GET",
-                                "/api/appointments/" + reference.coreId,
-                                null,
-                                idToken,
-                                appCheckToken)).request,
+                        (idToken, appCheckToken) -> requestAppointment(reference.coreId, idToken, appCheckToken),
                         callback,
                         "예약 상세 정보를 불러오지 못했습니다."
                 );

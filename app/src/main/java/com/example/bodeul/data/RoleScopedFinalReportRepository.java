@@ -2,7 +2,6 @@ package com.example.bodeul.data;
 
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
 import com.example.bodeul.domain.model.AppointmentStatus;
-import com.example.bodeul.domain.model.GuardianReportDashboard;
 import com.example.bodeul.domain.model.GuardianReportEntry;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
@@ -34,17 +33,13 @@ public final class RoleScopedFinalReportRepository implements FinalReportReposit
                 @Override public void onError(String message) { callback.onError(message); }
             });
         } else if (user.getRole() == UserRole.GUARDIAN) {
-            guardian.getGuardianDashboard(user, new RepositoryCallback<GuardianReportDashboard>() {
-                @Override public void onSuccess(GuardianReportDashboard dashboard) {
-                    if (dashboard != null) {
-                        for (GuardianReportEntry entry : dashboard.getEntries()) {
-                            if (entry != null && requestId.equals(entry.getAppointmentRequest().getId())) {
-                                deliver(requestId, entry, callback);
-                                return;
-                            }
-                        }
+            guardian.getGuardianEntry(user, requestId, new RepositoryCallback<GuardianReportEntry>() {
+                @Override public void onSuccess(GuardianReportEntry entry) {
+                    if (entry == null || entry.getSessionReport() == null) {
+                        unavailable(callback);
+                        return;
                     }
-                    unavailable(callback);
+                    deliver(requestId, entry, callback);
                 }
                 @Override public void onError(String message) { callback.onError(message); }
             });

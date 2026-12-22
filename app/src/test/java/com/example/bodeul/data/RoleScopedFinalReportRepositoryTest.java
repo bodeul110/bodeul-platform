@@ -45,6 +45,31 @@ public class RoleScopedFinalReportRepositoryTest {
         assertEquals(Collections.singletonList("getGuardianDashboard"), calls);
     }
 
+    @Test public void guardianOnlyUsesSingleBookingWhenAvailable() {
+        GuardianReportRepository direct = new GuardianReportRepository() {
+            @Override public void getGuardianDashboard(User user, RepositoryCallback<GuardianReportDashboard> cb) {
+                fail("선택한 리포트 외 전체 조회 금지");
+            }
+            @Override public void getGuardianEntry(User user, String id, RepositoryCallback<GuardianReportEntry> cb) {
+                assertEquals("request", id);
+                cb.onSuccess(entry);
+            }
+            @Override public boolean isFirebaseBacked() { return true; }
+        };
+        new RoleScopedFinalReportRepository(null, direct, null)
+                .getReport(user(UserRole.GUARDIAN), "request", callback());
+        assertSame(entry, result);
+    }
+
+    @Test public void appointmentWithoutReportDoesNotGrantAccessToGuardian() {
+        GuardianReportEntry hidden = new GuardianReportEntry(request, null, null, null, null, null);
+        repository(detail, new GuardianReportDashboard(user(UserRole.GUARDIAN), List.of(hidden)), null)
+                .getReport(user(UserRole.GUARDIAN), "request", callback());
+        assertNull(result);
+        assertNotNull(error);
+        assertEquals(Collections.singletonList("getGuardianDashboard"), calls);
+    }
+
     @Test public void managerHistoryNeverExposesMedicalReportEvenFromLegacyStore() {
         repository(null, null, List.of(detail)).getReport(user(UserRole.MANAGER), "request", callback());
         assertNotNull(result);
@@ -104,7 +129,14 @@ public class RoleScopedFinalReportRepositoryTest {
     private FinalReportRepository repository(AppointmentRequestDetail patient,
             GuardianReportDashboard guardian, List<AppointmentRequestDetail> manager) {
         return new RoleScopedFinalReportRepository(stub(BookingRepository.class, patient),
-                stub(GuardianReportRepository.class, guardian), stub(ManagerRepository.class, manager));
+                new GuardianReportRepository() {
+                    @Override public void getGuardianDashboard(User user,
+                            RepositoryCallback<GuardianReportDashboard> callback) {
+                        calls.add("getGuardianDashboard");
+                        callback.onSuccess(guardian);
+                    }
+                    @Override public boolean isFirebaseBacked() { return false; }
+                }, stub(ManagerRepository.class, manager));
     }
 
     @SuppressWarnings("unchecked")

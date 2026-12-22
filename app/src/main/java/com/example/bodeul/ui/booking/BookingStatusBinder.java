@@ -75,6 +75,22 @@ public final class BookingStatusBinder {
         }
     }
 
+    void clearSharedContent() {
+        collapseDetails();
+        for (int id : new int[]{R.id.bookingStatusParticipantContainer, R.id.bookingStatusSummaryContainer,
+                R.id.bookingStatusPaymentContainer, R.id.bookingStatusStageContainer,
+                R.id.bookingStatusLiveContainer, R.id.bookingStatusReportContainer}) {
+            root.<ViewGroup>findViewById(id).removeAllViews();
+        }
+        for (int id : new int[]{R.id.textBookingStatusReference, R.id.textBookingStatusHeroTitle,
+                R.id.textBookingStatusHeroBody, R.id.buttonBookingStatusManager, R.id.textBookingStatusManagerContact,
+                R.id.textBookingStatusNote, R.id.textBookingStatusProgressTitle, R.id.textBookingStatusProgressBody,
+                R.id.textBookingStatusGuideTitle, R.id.textBookingStatusGuideBody}) {
+            text(id, "");
+        }
+        root.findViewById(R.id.buttonBookingStatusMap).setContentDescription(null);
+    }
+
     public void bindScreen(BookingStatusScreenModel model) {
         EnvironmentModeBadgeHelper.bind(root.findViewById(R.id.textBookingStatusMode), model.getModeText());
         text(R.id.textBookingStatusHeroBadge, model.getHeroBadgeText());
