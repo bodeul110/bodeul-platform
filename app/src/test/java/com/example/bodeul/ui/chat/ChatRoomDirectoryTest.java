@@ -2,12 +2,14 @@ package com.example.bodeul.ui.chat;
 
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentStatus;
+import com.example.bodeul.domain.model.ChatRoomUpdate;
 import com.example.bodeul.domain.model.ManagerSchedule;
 import com.example.bodeul.domain.model.ManagerSchedule.Action;
 import com.example.bodeul.domain.model.SessionStatus;
 import com.example.bodeul.domain.model.UserRole;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -53,6 +55,23 @@ public class ChatRoomDirectoryTest {
         assertEquals(Action.NONE, Action.resolve(AppointmentStatus.CANCELED, SessionStatus.MEETING, false, false));
         assertEquals(Action.NONE, Action.resolve(AppointmentStatus.MATCHED, SessionStatus.CANCELED, false, false));
         assertEquals(Action.NONE, Action.resolve(AppointmentStatus.REQUESTED, SessionStatus.READY, false, false));
+    }
+
+    @Test public void unreadOnlyUsesIntersectionAndOrdersByLatestWithinEveryTab() {
+        List<ChatRoomDirectory.Room> candidates = ChatRoomDirectory.client(UserRole.PATIENT, Arrays.asList(
+                row("a", "한빛", AppointmentStatus.MATCHED), row("b", "새봄", AppointmentStatus.IN_PROGRESS),
+                row("c", "한빛2", AppointmentStatus.COMPLETED), row("d", "만료", AppointmentStatus.MATCHED)));
+        List<ChatRoomDirectory.Room> rooms = ChatRoomDirectory.withActivity(candidates, Map.of(
+                "a", new ChatRoomUpdate(0, false), "b", new ChatRoomUpdate(3000, true),
+                "c", new ChatRoomUpdate(3000, true), "unknown", new ChatRoomUpdate(9000, true)));
+        assertEquals(3, rooms.size());
+        assertEquals("b", rooms.get(0).id);
+        assertEquals("c", rooms.get(1).id);
+        assertEquals("a", rooms.get(2).id);
+        assertFalse(candidates.get(1).unread);
+        assertEquals(2, ChatRoomDirectory.filter(rooms, ChatRoomDirectory.Filter.UNREAD, "").size());
+        assertEquals("c", ChatRoomDirectory.filter(rooms, ChatRoomDirectory.Filter.UNREAD, " 한빛 ").get(0).id);
+        assertTrue(ChatRoomDirectory.withActivity(candidates, Map.of()).isEmpty());
     }
 
     @Test public void searchCombinesReservationStateWithoutInventingUnreadCounts() {

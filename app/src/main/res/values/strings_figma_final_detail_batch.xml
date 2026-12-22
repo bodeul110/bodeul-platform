@@ -36,9 +36,16 @@
     <string name="batch_chat_active">진행 중</string>
     <string name="batch_chat_unread">안읽음</string>
     <string name="batch_chat_search">이름 또는 병원으로 검색하기</string>
+    <string name="batch_chat_search_small">이름 또는 병원</string>
     <string name="batch_chat_no_rooms">표시할 동행방이 없습니다.</string>
     <string name="batch_chat_no_match">검색 결과가 없습니다.</string>
-    <string name="batch_chat_unread_unavailable">예약 목록에는 읽음 정보가 없습니다. 동행방에서 메시지를 확인해 주세요.</string>
+    <string name="batch_chat_unread_unavailable">읽음 정보를 불러오지 못했습니다.</string>
+    <string name="batch_chat_unread_empty">안 읽은 대화가 없습니다.</string>
+    <string name="batch_chat_unread_new">읽지 않은 메시지 있음</string>
+    <string name="batch_chat_now">방금</string>
+    <string name="batch_chat_minutes">%1$d분 전</string>
+    <string name="batch_chat_hours">%1$d시간 전</string>
+    <string name="batch_chat_days">%1$d일 전</string>
     <string name="batch_chat_guardian">공유받은 예약 · 채팅 접근은 동행방에서 확인합니다.</string>
     <string name="batch_chat_matched">진행 전</string>
     <string name="batch_report">최종 리포트 확인</string>

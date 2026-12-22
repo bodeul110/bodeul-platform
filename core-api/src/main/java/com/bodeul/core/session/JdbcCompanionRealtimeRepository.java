@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.bodeul.core.auth.AppUserRole;
 import com.bodeul.core.session.CompanionRealtimeRepository.AttachmentMutation;
 import com.bodeul.core.session.CompanionRealtimeRepository.AttachmentRecord;
 import com.bodeul.core.session.CompanionRealtimeRepository.ChatMessageRecord;
@@ -27,7 +28,7 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 @Profile("database")
-class JdbcCompanionRealtimeRepository implements CompanionRealtimeRepository {
+class JdbcCompanionRealtimeRepository implements CompanionRealtimeRepository, ChatActivitySource {
 
     private static final String MESSAGE_SELECT = """
             select
@@ -56,6 +57,59 @@ class JdbcCompanionRealtimeRepository implements CompanionRealtimeRepository {
 
     JdbcCompanionRealtimeRepository(NamedParameterJdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
+    }
+
+    @Override
+    public List<ChatActivitySource.Room> listChatActivity(UUID userId, AppUserRole role) {
+        String column = switch (role) {
+            case PATIENT -> "patient_user_id";
+            case GUARDIAN -> "guardian_user_id";
+            case MANAGER -> "manager_user_id";
+            default -> throw CompanionSessionException.permissionDenied();
+        };
+        // 예약 목록과 같은 범위에서 조회한다. 읽음 위치는 상세의 읽음 처리와 같은 (시각, ID) 순서다.
+        String sql = """
+                with recent as (
+                    select id, firestore_id, patient_user_id, guardian_user_id, manager_user_id, status
+                    from bodeul.appointment_requests
+                    where %s = :viewer
+                    order by appointment_at desc, created_at desc limit 100
+                )
+                select a.id, a.firestore_id, a.patient_user_id, a.guardian_user_id, s.manager_user_id,
+                       (s.care_ended_at is not null or s.current_status in ('CARE_ENDED','COMPLETED')
+                        or a.status = 'COMPLETED') as ended,
+                       latest.sent_at,
+                       exists (
+                           select 1 from bodeul.companion_chat_messages m
+                           where m.companion_session_id = s.id and m.sender_user_id <> :viewer
+                             and m.deleted_at is null
+                             and (m.expires_at is null or m.expires_at > now() or m.legal_hold_until > now())
+                             and (r.user_id is null or (m.sent_at, m.id) > (cursor_message.sent_at, cursor_message.id)
+                                  or (cursor_message.id is null and m.sent_at > r.last_read_at))
+                       ) as unread
+                from recent a
+                join bodeul.companion_sessions s on s.appointment_request_id = a.id
+                left join bodeul.companion_chat_read_receipts r
+                  on r.companion_session_id = s.id and r.user_id = :viewer
+                left join bodeul.companion_chat_messages cursor_message
+                  on cursor_message.companion_session_id = s.id and cursor_message.id = r.last_read_message_id
+                left join lateral (
+                    select sent_at from bodeul.companion_chat_messages m
+                    where m.companion_session_id = s.id and m.deleted_at is null
+                      and (m.expires_at is null or m.expires_at > now() or m.legal_hold_until > now())
+                    order by sent_at desc, id desc limit 1
+                ) latest on true
+                where a.status in ('MATCHED','IN_PROGRESS','COMPLETED') and s.current_status <> 'CANCELED'
+                  and (not :manager or s.manager_user_id = a.manager_user_id)
+                """.formatted(column);
+        var parameters = new MapSqlParameterSource("viewer", userId).addValue("manager", role == AppUserRole.MANAGER);
+        return jdbcTemplate.query(sql, parameters, (rs, row) -> {
+            Timestamp last = rs.getTimestamp("sent_at");
+            return new ChatActivitySource.Room(rs.getObject("id", UUID.class), rs.getString("firestore_id"),
+                    rs.getObject("patient_user_id", UUID.class), rs.getObject("guardian_user_id", UUID.class),
+                    rs.getObject("manager_user_id", UUID.class), rs.getBoolean("ended"),
+                    last == null ? null : last.toInstant(), rs.getBoolean("unread"));
+        });
     }
 
     @Override

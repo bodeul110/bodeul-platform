@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:gravity="center_vertical" android:orientation="horizontal"
+    android:background="@drawable/bg_final_hospital_search">
+
+    <androidx.appcompat.widget.AppCompatEditText
+        android:id="@id/batchRoomSearch"
+        android:layout_width="0dp" android:layout_height="wrap_content"
+        android:minHeight="48dp" android:layout_weight="1"
+        android:saveEnabled="false" android:singleLine="true"
+        android:background="@null"
+        android:paddingStart="12dp" android:paddingEnd="12dp"
+        android:drawableStart="@drawable/ic_figma_hospital_search_search" android:drawablePadding="7dp"
+        android:inputType="textNoSuggestions" android:imeOptions="actionSearch|flagNoPersonalizedLearning"
+        android:textColor="@color/final_text_primary" android:textColorHint="@color/final_text_secondary"
+        android:textSize="15sp" android:hint="@string/batch_chat_search" />
+
+    <ImageButton android:id="@+id/clearChatRoomSearch"
+        android:layout_width="48dp" android:layout_height="48dp" android:visibility="gone"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/final_hospital_clear"
+        android:padding="14dp" android:src="@drawable/ic_figma_hospital_search_clear" />
+</LinearLayout>

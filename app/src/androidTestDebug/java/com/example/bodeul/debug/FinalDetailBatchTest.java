@@ -22,7 +22,10 @@ import com.example.bodeul.ui.profile.ProfileInfoActivity;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.lang.reflect.Proxy;
+import com.example.bodeul.domain.model.ChatRoomUpdate;
 import java.util.Arrays;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.List;
 import org.junit.*;
 import org.junit.runner.RunWith;
@@ -42,7 +45,10 @@ public class FinalDetailBatchTest {
     private ManagerSchedule schedule;
     private RepositoryCallback<List<AppointmentRequest>> pending;
     private RepositoryCallback<AppointmentRequestDetail> stream;
-    private int listing, observing, closed, dashboard;
+    private int listing, observing, closed, dashboard, roomLookups;
+    private boolean failRooms, delayRooms;
+    private RepositoryCallback<Map<String, ChatRoomUpdate>> roomCallback;
+    private final Map<String, ChatRoomUpdate> updates = new HashMap<>();
     private boolean delayed, fail;
     private static Context context() { return InstrumentationRegistry.getInstrumentation().getTargetContext(); }
     private static User account(String id,UserRole role) { return new User(id,role,"테스트 사용자","qa@example.test","01000000000"); }
@@ -63,6 +69,9 @@ public class FinalDetailBatchTest {
                         new GuideStep("RECEPTION_QUEUE",3,"접수",""),new GuideStep("VITALS_CHECK",4,"기초 측정",""),
                         new GuideStep("MANAGER_JOURNAL",5,"비공개 일지",""))));
         manager = store.getManagerDashboard("manager-1");
+        updates.put("one", new ChatRoomUpdate(System.currentTimeMillis() - 70000L, true));
+        updates.put("two", new ChatRoomUpdate(0, false));
+        updates.put(manager.getAppointmentRequest().getId(), new ChatRoomUpdate(0, false));
         ProfilePreviewDependencies.auth = (AuthRepository)Proxy.newProxyInstance(AuthRepository.class.getClassLoader(),
                 new Class[]{AuthRepository.class},(p,m,args) -> {
                     if (!m.getName().equals("getCurrentUser")) throw new AssertionError(m.getName());
@@ -71,6 +80,15 @@ public class FinalDetailBatchTest {
         BatchPreviewActivities.bookings = (BookingRepository)Proxy.newProxyInstance(BookingRepository.class.getClassLoader(),
                 new Class[]{BookingRepository.class},(p,m,args) -> {
                     if (!user.getId().equals(((User)args[0]).getId())) throw new AssertionError("요청 주체 불일치");
+                    if (m.getName().equals("getChatActivity")) {
+                        roomLookups++;
+                        roomCallback = (RepositoryCallback<Map<String, ChatRoomUpdate>>) args[1];
+                        if (!delayRooms) {
+                            if (failRooms) roomCallback.onError("테스트");
+                            else roomCallback.onSuccess(updates);
+                        }
+                        return null;
+                    }
                     if (m.getName().equals("getMyAppointmentRequests")) {
                         listing++;
                         pending = (RepositoryCallback<List<AppointmentRequest>>)args[1];
@@ -120,7 +138,14 @@ public class FinalDetailBatchTest {
             onView(withText(R.string.batch_chat_active)).perform(click());
             onView(withText(R.string.batch_chat_no_match)).check(matches(isDisplayed()));
             onView(withText(R.string.batch_chat_unread)).perform(click());
-            onView(withText(R.string.batch_chat_unread_unavailable)).check(matches(isDisplayed()));
+            onView(withText(R.string.batch_chat_no_match)).check(matches(isDisplayed()));
+            onView(withId(R.id.clearChatRoomSearch)).perform(click());
+            onView(withId(R.id.batchRoomSearch)).check(matches(withText("")));
+            onView(withText("가람병원")).check(matches(isDisplayed()));
+            onView(withText("새봄병원")).check(doesNotExist());
+            onView(withText(context().getString(R.string.batch_chat_minutes, 1))).check(matches(isDisplayed()));
+            screenshot("unread");
+            assertEquals(1, roomLookups);
             onView(withText(R.string.batch_all)).perform(click());
             onView(withText("새봄병원")).perform(click());
             assertEquals(CompanionChatActivity.class.getName(),ProfilePreviewDependencies.lastNavigation.getComponent().getClassName());
@@ -128,6 +153,52 @@ public class FinalDetailBatchTest {
             assertEquals(1,listing); assertEquals(0,observing);
         }
     }
+    @Test public void unreadRefreshOnReturnAndRetryNeverMarksReadOrInventsAnEmptyList() {
+        failRooms = true;
+        try (ActivityScenario<BatchPreviewActivities.Rooms> s = ActivityScenario.launch(BatchPreviewActivities.Rooms.class)) {
+            onView(withText("가람병원")).check(matches(isDisplayed()));
+            onView(withText(R.string.batch_chat_unread)).perform(click());
+            onView(withText(R.string.batch_chat_unread_unavailable)).check(matches(isDisplayed()));
+            onView(withText(R.string.batch_chat_unread_empty)).check(doesNotExist());
+            failRooms = false;
+            onView(withText(R.string.final_profile_retry)).perform(scrollTo(), click());
+            onView(withText("가람병원")).check(matches(isDisplayed()));
+            onView(withText("새봄병원")).check(doesNotExist());
+            onView(withText(R.string.batch_chat_unread)).check((view, error) -> assertEquals(
+                    context().getString(R.string.batch_chat_unread_new), androidx.core.view.ViewCompat.getStateDescription(view)));
+            s.moveToState(Lifecycle.State.CREATED);
+            updates.put("one", new ChatRoomUpdate(System.currentTimeMillis(), false));
+            s.moveToState(Lifecycle.State.RESUMED);
+            onView(withText(R.string.batch_chat_unread_empty)).check(matches(isDisplayed()));
+            onView(withText(R.string.batch_chat_unread)).check((view, error) -> assertNull(
+                    androidx.core.view.ViewCompat.getStateDescription(view)));
+            assertEquals(3, roomLookups);
+            assertEquals(0, observing);
+        }
+    }
+
+    @Test public void guardianCannotReusePreviousMetadataOrListWithoutChatConsent() {
+        delayRooms = true;
+        try (ActivityScenario<BatchPreviewActivities.Rooms> s = ActivityScenario.launch(BatchPreviewActivities.Rooms.class)) {
+            RepositoryCallback<Map<String, ChatRoomUpdate>> old = roomCallback;
+            s.moveToState(Lifecycle.State.CREATED);
+            user = account("g", UserRole.GUARDIAN);
+            s.moveToState(Lifecycle.State.RESUMED);
+            s.onActivity(a -> {
+                roomCallback.onSuccess(java.util.Collections.emptyMap());
+                old.onSuccess(updates);
+            });
+            onView(withText(R.string.batch_chat_no_rooms)).check(matches(isDisplayed()));
+            onView(withText("가람병원")).check(doesNotExist());
+            s.moveToState(Lifecycle.State.CREATED);
+            delayRooms = false;
+            failRooms = true;
+            s.moveToState(Lifecycle.State.RESUMED);
+            onView(withText(R.string.batch_data_error)).check(matches(isDisplayed()));
+            onView(withText("가람병원")).check(doesNotExist());
+        }
+    }
+
     @Test public void oldListAndQueryDoNotCrossAccountOrSurviveFailure() {
         try (ActivityScenario<BatchPreviewActivities.Rooms> s = ActivityScenario.launch(BatchPreviewActivities.Rooms.class)) {
             onView(withId(R.id.batchRoomSearch)).perform(replaceText("새봄"),closeSoftKeyboard());

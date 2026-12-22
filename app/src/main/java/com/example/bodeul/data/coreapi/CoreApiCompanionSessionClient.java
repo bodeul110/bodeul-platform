@@ -14,6 +14,7 @@ import com.example.bodeul.data.CompanionChatAttachmentUploadPolicy;
 import com.example.bodeul.data.CompanionSessionArtifactUploadPolicy;
 import com.example.bodeul.domain.model.CompanionSession;
 import com.example.bodeul.domain.model.CompanionSessionArtifact;
+import com.example.bodeul.domain.model.ChatRoomUpdate;
 import com.example.bodeul.domain.model.CompanionChatAttachment;
 import com.example.bodeul.domain.model.CompanionChatMessage;
 import com.example.bodeul.domain.model.CompanionLocationAlertStage;
@@ -33,6 +34,7 @@ import org.json.JSONObject;
 import java.text.ParsePosition;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -62,6 +64,32 @@ final class CoreApiCompanionSessionClient {
 
     void getSessionsForAccount(String uid, RepositoryCallback<List<SessionSnapshot>> callback) {
         authenticatedClient.executeForAccount(uid, this::requestSessions, callback, "동행 정보를 불러오지 못했습니다.", "동행 세션 API");
+    }
+
+    void getChatActivity(String uid, RepositoryCallback<Map<String, ChatRoomUpdate>> callback) {
+        authenticatedClient.executeForAccount(uid, (token, check) -> parseChatActivity(
+                authenticatedClient.requestJson("GET", "/api/companion-sessions/chat-activity", null, token, check)),
+                callback, "채팅 읽음 정보를 불러오지 못했습니다.", "채팅 목록 API");
+    }
+
+    static Map<String, ChatRoomUpdate> parseChatActivity(JSONObject response) throws JSONException {
+        JSONArray rooms = response.getJSONArray("rooms");
+        if (rooms.length() > 100) throw new JSONException("채팅 목록 범위 오류");
+        Map<String, ChatRoomUpdate> result = new LinkedHashMap<>();
+        for (int i = 0; i < rooms.length(); i++) {
+            JSONObject room = rooms.getJSONObject(i);
+            Object key = room.get("appointmentId");
+            Object time = room.get("lastMessageAtMillis");
+            Object readFlag = room.get("unread");
+            if (!(key instanceof String id) || id.trim().isEmpty() || !id.equals(id.trim()) || result.containsKey(id)
+                    || !(time instanceof Long || time instanceof Integer) || !(readFlag instanceof Boolean unread)) {
+                throw new JSONException("채팅 목록 형식 오류");
+            }
+            long millis = ((Number) time).longValue();
+            if (millis < 0 || (millis == 0 && unread)) throw new JSONException("채팅 시각 오류");
+            result.put(id, new ChatRoomUpdate(millis, unread));
+        }
+        return Collections.unmodifiableMap(result);
     }
 
     List<SessionSnapshot> requestSessions(String idToken, @Nullable String appCheckToken) throws Exception {
