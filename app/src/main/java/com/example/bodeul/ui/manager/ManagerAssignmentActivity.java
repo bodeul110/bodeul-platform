@@ -1,0 +1,127 @@
+package com.example.bodeul.ui.manager;
+
+import android.content.Context;
+import android.content.Intent;
+import android.os.Bundle;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.LinearLayout;
+
+import com.example.bodeul.R;
+import com.example.bodeul.data.ManagerRepository;
+import com.example.bodeul.data.RepositoryCallback;
+import com.example.bodeul.data.ServiceLocator;
+import com.example.bodeul.data.map.KakaoLocalPlaceSearchClient;
+import com.example.bodeul.domain.model.AppointmentRequest;
+import com.example.bodeul.domain.model.AppointmentStatus;
+import com.example.bodeul.domain.model.ManagerSchedule;
+import com.example.bodeul.domain.model.ManagerSchedule.Action;
+import com.example.bodeul.domain.model.User;
+import com.example.bodeul.domain.model.UserRole;
+import com.example.bodeul.ui.chat.CompanionChatActivity;
+import com.example.bodeul.ui.profile.SettingsDetailActivity;
+import com.example.bodeul.ui.report.FinalReportActivity;
+import com.example.bodeul.util.StatePanelHelper;
+
+public class ManagerAssignmentActivity extends SettingsDetailActivity {
+    private static final String REQUEST_ID = "assignment.requestId";
+    private final ManagerMatchPlaces places = new ManagerMatchPlaces(this::searchMatchHospital);
+    private ManagerMatchOverlays overlays;
+    private View actions;
+
+    public static Intent createIntent(Context context, String requestId) {
+        return new Intent(context, ManagerAssignmentActivity.class).putExtra(REQUEST_ID, requestId);
+    }
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        overlays = new ManagerMatchOverlays(this, places);
+    }
+
+    @Override protected int titleResource() { return R.string.match_detail; }
+
+    protected ManagerRepository provideManagerRepository() { return ServiceLocator.provideManagerRepository(this); }
+
+    protected void searchMatchHospital(String hospital, KakaoLocalPlaceSearchClient.KeywordCallback callback) {
+        new KakaoLocalPlaceSearchClient(this).searchHospitalWithAddress(hospital, callback);
+    }
+
+    @Override protected void showUser(User account, int attempt) {
+        String id = getIntent().getStringExtra(REQUEST_ID);
+        if (account.getRole() != UserRole.MANAGER || id == null || id.trim().isEmpty()) {
+            unavailable(R.string.assignment_missing);
+            return;
+        }
+        provideManagerRepository().getManagerSchedule(account.getId(), new RepositoryCallback<ManagerSchedule>() {
+            @Override public void onSuccess(ManagerSchedule schedule) {
+                if (!isCurrent(attempt)) return;
+                if (schedule == null || schedule.actionsUnavailable) {
+                    unavailable(R.string.manager_schedule_retry);
+                    return;
+                }
+                AppointmentRequest row = selected(schedule, id);
+                if (row == null) {
+                    unavailable(R.string.assignment_missing);
+                    return;
+                }
+                Action action = schedule.actionFor(id);
+                if (action == Action.NONE && row.getStatus() != AppointmentStatus.CANCELED
+                        && row.getStatus() != AppointmentStatus.COMPLETED) {
+                    unavailable(R.string.manager_schedule_retry);
+                    return;
+                }
+                showAssignment(row, action, attempt);
+            }
+
+            @Override public void onError(String ignored) {
+                if (isCurrent(attempt)) unavailable(R.string.match_unavailable);
+            }
+        });
+    }
+
+    // 현재 계정에 인가된 예약 목록만 사용한다. 서버의 담당자 ID와 인증 UID는 서로 다른 키다.
+    private static AppointmentRequest selected(ManagerSchedule schedule, String id) {
+        AppointmentRequest selected = null;
+        for (AppointmentRequest row : schedule.appointments) {
+            if (row == null || !id.equals(row.getId())) continue;
+            if (selected != null || row.getStatus() == null || row.getStatus() == AppointmentStatus.REQUESTED) return null;
+            selected = row;
+        }
+        return selected;
+    }
+
+    private void showAssignment(AppointmentRequest row, Action action, int attempt) {
+        ready();
+        View detail = getLayoutInflater().inflate(R.layout.manager_assignment_detail, content, false);
+        content.addView(detail);
+        LinearLayout root = findViewById(R.id.settingsDetailRoot);
+        LinearLayout bar = (LinearLayout) getLayoutInflater().inflate(R.layout.manager_assignment_actions, root, false);
+        actions = bar;
+        root.addView(bar);
+        String id = row.getId();
+        ManagerAssignmentBinder.bind(detail, bar, row, action, places, overlays,
+                v -> { if (isCurrent(attempt)) startActivity(CompanionChatActivity.createIntent(this, id)); },
+                v -> {
+                    if (!isCurrent(attempt)) return;
+                    startActivity(action == Action.NONE ? FinalReportActivity.createIntent(this, id)
+                            : ManagerGuideActivity.forAppointment(this, id));
+                });
+    }
+
+    private void unavailable(int reason) {
+        ready();
+        StatePanelHelper.show(findViewById(R.id.settingsDetailState), StatePanelHelper.Tone.WARNING,
+                getString(R.string.state_badge_error), getString(R.string.match_detail), getString(reason),
+                getString(R.string.state_action_retry), v -> reload(), null, null);
+    }
+
+    @Override protected void onPrivateStateCleared() {
+        places.clear();
+        overlays.clear();
+        if (actions != null) {
+            ((LinearLayout) findViewById(R.id.settingsDetailRoot)).removeView(actions);
+            actions = null;
+        }
+    }
+}

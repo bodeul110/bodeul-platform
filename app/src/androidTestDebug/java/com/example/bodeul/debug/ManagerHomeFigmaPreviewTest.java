@@ -169,6 +169,10 @@ public class ManagerHomeFigmaPreviewTest {
                         assertEquals(View.GONE, chat.getVisibility());
                         continue;
                     }
+                    row.performClick();
+                    assertTarget(activity.lastNavigation, com.example.bodeul.ui.manager.ManagerAssignmentActivity.class);
+                    assertEquals(expected, activity.lastNavigation.getStringExtra("assignment.requestId"));
+                    assertEquals(1, activity.lastNavigation.getExtras().size());
                     guideCount++;
                     assertEquals(View.VISIBLE, guide.getVisibility());
                     assertEquals(View.VISIBLE, chat.getVisibility());
@@ -187,7 +191,15 @@ public class ManagerHomeFigmaPreviewTest {
             onView(withId(R.id.chipManagerOngoing)).check(matches(isChecked()));
             onView(withId(R.id.buttonManagerMatchingAll)).perform(scrollTo(), click());
             onView(withId(R.id.chipManagerAll)).check(matches(isChecked()));
-            scenario.onActivity(a -> assertEquals(5, ((LinearLayout)a.findViewById(R.id.layoutManagerAppointmentsList)).getChildCount()));
+            scenario.onActivity(a -> {
+                LinearLayout rows = a.findViewById(R.id.layoutManagerAppointmentsList);
+                assertEquals(5, rows.getChildCount());
+                for (int i = 0; i < rows.getChildCount(); i++) {
+                    View row = rows.getChildAt(i);
+                    TextView label = row.findViewById(R.id.textManagerMatchingHospital);
+                    assertEquals(!label.getText().toString().endsWith("undated"), row.isClickable());
+                }
+            });
             onView(withId(R.id.chipManagerCanceled)).perform(scrollTo(), click());
             onView(withId(R.id.navManagerCalendar)).perform(click());
             onView(withId(R.id.chipManagerAll)).perform(scrollTo()).check(matches(isChecked()));

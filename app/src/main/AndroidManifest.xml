@@ -98,6 +98,9 @@
             android:name=".ui.manager.ManagerProfileActivity"
             android:exported="false" />
         <activity
+            android:name=".ui.manager.ManagerAssignmentActivity"
+            android:exported="false" />
+        <activity
             android:name=".ui.manager.ManagerHistoryActivity"
             android:exported="false" />
         <activity
