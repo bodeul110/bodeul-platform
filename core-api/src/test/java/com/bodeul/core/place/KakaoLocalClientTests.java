@@ -1,8 +1,19 @@
 package com.bodeul.core.place;
 
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
+import java.net.http.HttpConnectTimeoutException;
+import java.net.http.HttpTimeoutException;
+
+import javax.net.ssl.SSLHandshakeException;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -16,6 +27,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+@ExtendWith(OutputCaptureExtension.class)
 class KakaoLocalClientTests {
 
     private KakaoLocalClient client;
@@ -100,5 +112,58 @@ class KakaoLocalClientTests {
                         exception -> assertThat(exception.failure())
                                 .isEqualTo(KakaoLocalClient.Failure.QUOTA_EXCEEDED));
         server.verify();
+    }
+
+    @Test
+    void retriesOnlyConnectionTimeoutOnceAndKeepsLogFreeOfUserInput(CapturedOutput output) {
+        server.expect(queryParam("query", "private-example"))
+                .andRespond(request -> { throw new HttpConnectTimeoutException("private-network-detail"); });
+        server.expect(queryParam("query", "private-example"))
+                .andRespond(withSuccess("{\"documents\":[]}", MediaType.APPLICATION_JSON));
+
+        assertThat(client.search("private-example", PlaceSearchCategory.PHARMACY)).isEmpty();
+        server.verify();
+        assertThat(output.getOut()).contains("유형=CONNECT_TIMEOUT", "시도=1")
+                .doesNotContain("private-example", "private-network-detail", "test-rest-api-key", "dapi.kakao.com");
+    }
+
+    @Test
+    void stopsAfterSecondConnectionTimeout(CapturedOutput output) {
+        server.expect(ExpectedCount.times(2), queryParam("query", "station"))
+                .andRespond(request -> { throw new HttpConnectTimeoutException("timeout"); });
+        assertUnavailable("station");
+        server.verify();
+        assertThat(output.getOut()).contains("시도=2").doesNotContain("시도=3");
+    }
+
+    @Test
+    void doesNotRepeatReadsHandshakeFailuresOrHttpResponses(CapturedOutput output) {
+        server.expect(queryParam("query", "slow"))
+                .andRespond(request -> { throw new HttpTimeoutException("slow"); });
+        server.expect(queryParam("query", "response"))
+                .andRespond(request -> { throw new SocketTimeoutException("read"); });
+        server.expect(queryParam("query", "dns"))
+                .andRespond(request -> { throw new UnknownHostException("name"); });
+        server.expect(queryParam("query", "tls"))
+                .andRespond(request -> { throw new SSLHandshakeException("tls"); });
+        server.expect(queryParam("query", "server"))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        server.expect(queryParam("query", "unauthorized"))
+                .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+
+        for (String query : new String[]{"slow", "response", "dns", "tls", "server"}) {
+            assertUnavailable(query);
+        }
+        assertThatThrownBy(() -> client.search("unauthorized", PlaceSearchCategory.PHARMACY))
+                .isInstanceOfSatisfying(KakaoLocalClient.KakaoLocalClientException.class,
+                        ex -> assertThat(ex.failure()).isEqualTo(KakaoLocalClient.Failure.INVALID_CREDENTIALS));
+        server.verify();
+        assertThat(output.getOut()).contains("유형=RESPONSE_TIMEOUT", "유형=DNS", "유형=TLS").doesNotContain("시도=2");
+    }
+
+    private void assertUnavailable(String query) {
+        assertThatThrownBy(() -> client.search(query, PlaceSearchCategory.PHARMACY))
+                .isInstanceOfSatisfying(KakaoLocalClient.KakaoLocalClientException.class,
+                        ex -> assertThat(ex.failure()).isEqualTo(KakaoLocalClient.Failure.UNAVAILABLE));
     }
 }
