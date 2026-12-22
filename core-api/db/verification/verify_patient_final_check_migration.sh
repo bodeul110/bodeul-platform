@@ -31,6 +31,7 @@ export MIGRATION_DB_PASSWORD="$PGPASSWORD"
 SPRING_FLYWAY_BASELINE_ON_MIGRATE=true SPRING_FLYWAY_BASELINE_VERSION=0 \
     ./gradlew migrateDatabase --console=plain
 ./gradlew patientFinalCheckPostgresTest --console=plain
+node --test ../functions/postgres-tests/final-check-retention.test.js
 
 # 실행 도중과 집계 기록이 있는 경우 모두 롤백하지 않는다.
 expect_blocked() {

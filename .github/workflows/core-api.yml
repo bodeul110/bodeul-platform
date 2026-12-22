@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "core-api/**"
+      - "functions/src/retention.js"
+      - "functions/postgres-tests/**"
       - "firebase.json"
       - "tools/firebase/package.json"
       - "tools/firebase/package-lock.json"
@@ -18,6 +20,8 @@ on:
       - dev
     paths:
       - "core-api/**"
+      - "functions/src/retention.js"
+      - "functions/postgres-tests/**"
       - "firebase.json"
       - "tools/firebase/package.json"
       - "tools/firebase/package-lock.json"
