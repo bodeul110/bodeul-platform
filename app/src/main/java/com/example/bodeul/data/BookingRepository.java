@@ -9,6 +9,7 @@ import com.example.bodeul.domain.model.AppointmentFollowUpReviewRating;
 import com.example.bodeul.domain.model.AppointmentReviewStars;
 import com.example.bodeul.domain.model.AppointmentFollowUpSettlementStatus;
 import com.example.bodeul.domain.model.BookingHospitalOption;
+import com.example.bodeul.domain.model.BookingCancellation;
 import com.example.bodeul.domain.model.BookingRequestDraft;
 import com.example.bodeul.domain.model.ChatRoomUpdate;
 import com.example.bodeul.domain.model.CompanionChatAttachment;
@@ -74,7 +75,7 @@ public interface BookingRepository {
 
     void cancelAppointmentRequest(
             User currentUser,
-            String requestId,
+            BookingCancellation shown,
             RepositoryCallback<AppointmentRequest> callback
     );
 

@@ -1,0 +1,22 @@
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:fillViewport="true" android:importantForAutofill="noExcludeDescendants">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:paddingHorizontal="15dp" android:paddingTop="30dp" android:paddingBottom="15dp">
+        <TextView android:id="@+id/cancelDialogTitle"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center"
+            android:textColor="@color/final_text_primary" android:textSize="20sp" android:fontFamily="@font/pretendard_bold" />
+        <TextView android:id="@+id/cancelDialogBody"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp"
+            android:gravity="center" android:textColor="@color/final_text_primary" android:textSize="14sp"
+            android:saveEnabled="false" android:lineSpacingExtra="3dp" android:fontFamily="@font/pretendard_medium" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="36dp" android:orientation="horizontal" android:baselineAligned="false">
+            <androidx.appcompat.widget.AppCompatButton android:id="@android:id/button2" style="@style/CancelButton"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_marginEnd="5dp"
+                android:background="@drawable/bg_cancel_reason" android:text="@string/booking_cancel_dialog_keep" />
+            <androidx.appcompat.widget.AppCompatButton android:id="@android:id/button1" style="@style/CancelButton"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="5dp" />
+        </LinearLayout>
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

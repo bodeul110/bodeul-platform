@@ -14,6 +14,7 @@ import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.domain.model.BookingPaymentMethod;
 import com.example.bodeul.domain.model.BookingPaymentStatus;
 import com.example.bodeul.domain.model.BookingPricePolicy;
+import com.example.bodeul.domain.model.BookingCancellation;
 import com.example.bodeul.domain.model.BookingRequestDraft;
 
 import org.json.JSONArray;
@@ -288,40 +289,27 @@ final class CoreApiAppointmentClient {
         });
     }
 
-    void cancelAppointment(
-            String requestId,
-            RepositoryCallback<AppointmentRequest> callback
-    ) {
-        resolveReference(requestId, new RepositoryCallback<AppointmentReference>() {
-            @Override
-            public void onSuccess(AppointmentReference reference) {
-                executeAuthenticated(
-                        (idToken, appCheckToken) -> {
-                            ApiAppointment current = parseAndRemember(requestJson(
-                                    "GET",
-                                    "/api/appointments/" + reference.coreId,
-                                    null,
-                                    idToken,
-                                    appCheckToken));
-                            JSONObject body = new JSONObject();
-                            body.put("version", current.reference.version);
-                            return parseAndRemember(requestJson(
-                                    "POST",
-                                    "/api/appointments/" + current.reference.coreId + "/cancel",
-                                    body,
-                                    idToken,
-                                    appCheckToken)).request;
-                        },
-                        callback,
-                        "동행 요청을 취소하지 못했습니다."
-                );
+    void cancelAppointment(BookingCancellation shown, RepositoryCallback<AppointmentRequest> callback) {
+        authenticatedClient.executeForAccount(shown.accountId(), (token, check) -> {
+            String id = getKnownCoreId(shown.requestId());
+            if (id.isEmpty()) throw new JSONException("취소할 예약을 다시 불러와 주세요.");
+            // 매칭 직전 확인한 버전을 최신 버전으로 바꿔 보내면 새 배정까지 취소된다.
+            JSONObject result = requestJson("POST", "/api/appointments/" + UUID.fromString(id) + "/cancel",
+                    cancellationBody(shown), token, check);
+            if (!id.equals(result.getString("id")) || !AppointmentStatus.CANCELED.name().equals(result.getString("status"))
+                    || result.getLong("version") != shown.version() + 1) {
+                throw new JSONException("취소 결과를 다시 확인해 주세요.");
             }
+            return parseAndRemember(result).request;
+        }, callback, "취소 결과를 확인하지 못했습니다. 예약을 새로고침해 주세요.", "예약 취소");
+    }
 
-            @Override
-            public void onError(String message) {
-                callback.onError(message);
-            }
-        });
+    static JSONObject cancellationBody(BookingCancellation shown) throws JSONException {
+        if (shown == null || shown.version() < 0 || (shown.status() != AppointmentStatus.REQUESTED
+                && shown.status() != AppointmentStatus.MATCHED)) {
+            throw new JSONException("취소할 예약의 버전과 상태가 필요합니다.");
+        }
+        return new JSONObject().put("version", shown.version());
     }
 
     void resolveLegacyFirestoreId(

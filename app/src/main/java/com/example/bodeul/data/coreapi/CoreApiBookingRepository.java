@@ -20,6 +20,7 @@ import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.BookingInstructions;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
 import com.example.bodeul.domain.model.BookingHospitalOption;
+import com.example.bodeul.domain.model.BookingCancellation;
 import com.example.bodeul.domain.model.BookingRequestDraft;
 import com.example.bodeul.domain.model.ChatRoomUpdate;
 import com.example.bodeul.domain.model.CompanionChatAttachment;
@@ -274,10 +275,14 @@ public final class CoreApiBookingRepository implements BookingRepository {
     @Override
     public void cancelAppointmentRequest(
             User currentUser,
-            String requestId,
+            BookingCancellation shown,
             RepositoryCallback<AppointmentRequest> callback
     ) {
-        appointmentClient.cancelAppointment(requestId, callback);
+        if (shown == null || !shown.matchesUser(currentUser)) {
+            callback.onError("예약한 환자 본인만 취소할 수 있습니다.");
+            return;
+        }
+        appointmentClient.cancelAppointment(shown, callback);
     }
 
     @Override

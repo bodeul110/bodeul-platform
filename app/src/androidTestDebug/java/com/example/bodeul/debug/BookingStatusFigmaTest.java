@@ -401,11 +401,80 @@ public class BookingStatusFigmaTest {
         }
     }
 
+    @Test public void cancellationDetectsReassignmentWhileDialogOpenAndDoesNotUseNewVersion() {
+        fixture.detail = editableDetail("PREVIEW_MATCHING");
+        try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
+            onView(withId(R.id.buttonBookingStatusSecondary)).perform(scrollTo(), click());
+            onView(withText(R.string.booking_cancel_match_body)).check(matches(isDisplayed()));
+            scenario.onActivity(a -> {
+                fixture.detail = detail(AppointmentStatus.MATCHED, "DEPOSIT_CONFIRMED", false);
+                fixture.detail.getAppointmentRequest().setServerVersion(24);
+                fixture.latest().onSuccess(fixture.detail);
+            });
+            onView(withId(R.id.cancelDialogBody)).check(doesNotExist());
+            assertEquals(0, fixture.cancelCalls);
+            onView(withId(R.id.buttonBookingStatusSecondary)).perform(scrollTo(), click());
+            onView(withId(R.id.reviewBookingCancel)).check(matches(not(isEnabled())));
+            onView(withId(R.id.cancelReasonPlan)).perform(scrollTo(), click());
+            scenario.onActivity(a -> {
+                fixture.detail.getAppointmentRequest().setServerVersion(25);
+                fixture.latest().onSuccess(fixture.detail);
+            });
+            onView(withId(R.id.reviewBookingCancel)).check(doesNotExist());
+            assertEquals(0, fixture.cancelCalls);
+        }
+    }
+
+    @Test public void otherReasonCountsCodePointsAndClearsOnSwitchAndBackground() {
+        fixture.detail = detail(AppointmentStatus.MATCHED, "DEPOSIT_CONFIRMED", false);
+        try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
+            onView(withId(R.id.buttonBookingStatusSecondary)).perform(scrollTo(), click());
+            onView(withId(R.id.cancelReasonOther)).perform(scrollTo(), click());
+            onView(withId(R.id.cancelReasonNote)).perform(scrollTo(), replaceText("   "), closeSoftKeyboard());
+            onView(withId(R.id.reviewBookingCancel)).check(matches(not(isEnabled())));
+            String pair = new String(Character.toChars(0x20000));
+            String boundary = new String(new char[99]).replace('\0', '가') + pair;
+            onView(withId(R.id.cancelReasonNote)).perform(scrollTo(), replaceText(boundary + "나"), closeSoftKeyboard());
+            onView(withId(R.id.cancelReasonNote)).check(matches(withText(boundary)));
+            onView(withId(R.id.cancelReasonCount)).check(matches(withText("100/100")));
+            onView(withId(R.id.cancelReasonHealth)).perform(scrollTo(), click());
+            onView(withId(R.id.cancelReasonOther)).perform(scrollTo(), click());
+            onView(withId(R.id.cancelReasonNote)).check(matches(withText("")));
+            onView(withId(R.id.cancelReasonNote)).perform(scrollTo(), replaceText("합성 메모"), closeSoftKeyboard());
+            onView(withId(R.id.reviewBookingCancel)).perform(click());
+            onView(withId(R.id.cancelDialogBody)).check(matches(withText(org.hamcrest.Matchers.containsString("합성 메모"))));
+            scenario.moveToState(Lifecycle.State.CREATED);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            onView(withId(R.id.cancelDialogBody)).check(doesNotExist());
+            onView(withId(R.id.buttonBookingStatusSecondary)).perform(scrollTo(), click());
+            onView(withId(R.id.reviewBookingCancel)).check(matches(not(isEnabled())));
+            onView(withId(R.id.closeCancelReasons)).perform(click());
+            assertEquals(0, fixture.cancelCalls);
+        }
+    }
+
+    @Test public void awaitingDepositKeepsMatchingPopupAndOnlyConfirmsDisplayedVersion() {
+        fixture.detail = detail(AppointmentStatus.REQUESTED, "PREVIEW_DEPOSIT_DUE", false);
+        fixture.detail.getAppointmentRequest().setPreviewPayment("2099-12-27T02:30:00Z", 7);
+        fixture.detail.getAppointmentRequest().setServerVersion(11);
+        fixture.preview = true;
+        try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
+            onView(withId(R.id.buttonBookingStatusSecondary)).perform(scrollTo(), click());
+            onView(withId(R.id.cancelDialogBody)).check(matches(withText(R.string.booking_cancel_match_body)));
+            onView(withId(android.R.id.button1)).perform(scrollTo(), click());
+            assertEquals(1, fixture.cancelCalls);
+            assertEquals(11, fixture.canceled.version());
+            assertEquals(0, fixture.deposits);
+        }
+    }
+
     @Test public void confirmedCancelCallsRepositoryOnceAndRendersReturnedState() {
         fixture.detail = detail(AppointmentStatus.MATCHED, "DEPOSIT_CONFIRMED", false);
         try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
             onView(withId(R.id.buttonBookingStatusSecondary)).perform(scrollTo(), click());
-            onView(withText(R.string.booking_cancel_dialog_confirm)).perform(click());
+            onView(withId(R.id.cancelReasonTransit)).perform(scrollTo(), click());
+            onView(withId(R.id.reviewBookingCancel)).perform(click());
+            onView(withText(R.string.booking_cancel_dialog_confirm)).perform(scrollTo(), click());
             scenario.onActivity(a -> {
                 assertEquals("취소", text(a, R.id.textBookingStatusHeroBadge));
                 assertVisible(a, R.id.buttonBookingStatusSecondary, false);
@@ -901,6 +970,7 @@ public class BookingStatusFigmaTest {
         RepositoryCallback<Void> saved;
         BookingInstructions sent;
         int cancelCalls, unsubscribeCalls, starCalls;
+        BookingCancellation canceled;
         boolean failFollowUp, failSave, delaySave;
         AppointmentFollowUpRecord record = AppointmentFollowUpRecord.empty("synthetic-request");
         RepositoryCallback<AppointmentFollowUpRecord> delayed;
@@ -967,7 +1037,8 @@ public class BookingStatusFigmaTest {
                         case "cancelAppointmentRequest": {
                             cancelCalls++;
                             assertEquals(UserRole.PATIENT, ((User) args[0]).getRole());
-                            assertEquals("synthetic-request", args[1]);
+                            canceled = (BookingCancellation) args[1];
+                            assertTrue(canceled.matches(user, detail.getAppointmentRequest()));
                             detail = detail(AppointmentStatus.CANCELED, "REFUNDED", false);
                             ((RepositoryCallback<AppointmentRequest>) args[2]).onSuccess(detail.getAppointmentRequest());
                             return null;

@@ -12,6 +12,7 @@ import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
 import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.domain.model.BookingHospitalOption;
+import com.example.bodeul.domain.model.BookingCancellation;
 import com.example.bodeul.domain.model.BookingRequestDraft;
 import com.example.bodeul.domain.model.CompanionChatAttachment;
 import com.example.bodeul.domain.model.HospitalGuide;
@@ -128,15 +129,20 @@ public class MockBookingRepository implements BookingRepository {
     @Override
     public void cancelAppointmentRequest(
             User currentUser,
-            String requestId,
+            BookingCancellation shown,
             RepositoryCallback<AppointmentRequest> callback
     ) {
-        if (!supportsRole(currentUser.getRole())) {
-            callback.onError("환자 또는 보호자 계정으로 로그인해주세요.");
+        if (shown == null || !shown.matchesUser(currentUser)) {
+            callback.onError("예약한 환자 본인만 취소할 수 있습니다.");
             return;
         }
+        String requestId = shown.requestId();
 
-        AppointmentRequest request = bookingStore.cancelAppointmentRequest(currentUser, requestId);
+        boolean current = false;
+        for (AppointmentRequest row : bookingStore.getAppointmentRequestsForUser(currentUser.getId(), currentUser.getRole())) {
+            if (shown.matches(currentUser, row)) { current = true; break; }
+        }
+        AppointmentRequest request = current ? bookingStore.cancelAppointmentRequest(currentUser, requestId) : null;
         if (request == null) {
             callback.onError("접수 대기 또는 매니저 배정 완료 상태 요청만 취소할 수 있습니다.");
             return;

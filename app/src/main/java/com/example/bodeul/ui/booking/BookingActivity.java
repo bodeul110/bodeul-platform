@@ -29,6 +29,7 @@ import com.example.bodeul.data.ServiceLocator;
 import com.example.bodeul.data.VisitPlaceSearch;
 import com.example.bodeul.data.coreapi.CoreApiVisitPlaceSearch;
 import com.example.bodeul.domain.model.AppointmentRequest;
+import com.example.bodeul.domain.model.BookingCancellation;
 import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.domain.model.BookingHospitalSelection;
 import com.example.bodeul.domain.model.BookingPaymentApproval;
@@ -64,6 +65,7 @@ public class BookingActivity extends AppCompatActivity {
 
     private AuthRepository authRepository;
     private BookingRepository bookingRepository;
+    private final BookingCancelDialog cancellation = new BookingCancelDialog();
     private BookingCoordinator bookingCoordinator;
     private BookingDashboardBinder dashboardBinder;
     private BookingFormBinder formBinder;
@@ -293,6 +295,7 @@ public class BookingActivity extends AppCompatActivity {
 
     @Override
     protected void onStop() {
+        cancellation.dismiss();
         pharmacy.close();
         // 복귀 시 계정을 다시 확인하기 전에는 이전 계정의 저장 결과를 화면에 적용하지 않는다.
         contentReady = false;
@@ -311,6 +314,7 @@ public class BookingActivity extends AppCompatActivity {
     }
 
     private void reloadDashboard() {
+        cancellation.dismiss();
         final int generation = ++loadGeneration;
         contentReady = false;
         setLoading(true);
@@ -608,61 +612,40 @@ public class BookingActivity extends AppCompatActivity {
     }
 
     private void cancelRequest(AppointmentRequest request) {
-        if (submission.isBusy() || pendingSubmissionDraft != null) return;
+        if (!contentReady || loading || submission.isBusy() || pendingSubmissionDraft != null) return;
         if (currentUser == null || !BookingMutationPolicy.isAllowed(
                 currentUser.getRole(), BookingMutationPolicy.Operation.CANCEL)) {
             showGuardianMutationBlockedDialog();
             return;
         }
-        int bodyResId = request.getStatus() == AppointmentStatus.MATCHED
-                ? R.string.booking_cancel_dialog_body_matched
-                : R.string.booking_cancel_dialog_body_requested;
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.booking_cancel_dialog_title)
-                .setMessage(bodyResId)
-                .setPositiveButton(R.string.booking_cancel_dialog_confirm, (dialogInterface, which) ->
-                        performCancelRequest(request))
-                .setNegativeButton(R.string.booking_cancel_dialog_keep, null)
-                .show();
+        cancellation.open(this, currentUser, request, this::performCancelRequest);
     }
 
-    private void performCancelRequest(AppointmentRequest request) {
-        if (submission.isBusy() || pendingSubmissionDraft != null) return;
-        if (currentUser == null) {
-            showAuthState();
+    private void performCancelRequest(BookingCancellation shown) {
+        if (!contentReady || loading || submission.isBusy() || pendingSubmissionDraft != null) return;
+        if (currentDashboard == null || !shown.matches(currentUser, findRequestById(currentDashboard, shown.requestId()))
+                || !BookingMutationPolicy.isAllowed(currentUser.getRole(), BookingMutationPolicy.Operation.CANCEL)) {
+            Toast.makeText(this, R.string.booking_cancel_changed, Toast.LENGTH_LONG).show();
+            reloadDashboard();
             return;
         }
-        if (!BookingMutationPolicy.isAllowed(
-                currentUser.getRole(), BookingMutationPolicy.Operation.CANCEL)) {
-            showGuardianMutationBlockedDialog();
-            return;
-        }
-
+        int generation = ++loadGeneration;
         setLoading(true);
-        BookingMutationPolicy.runIfAllowed(
-                currentUser.getRole(),
-                BookingMutationPolicy.Operation.CANCEL,
-                () -> bookingRepository.cancelAppointmentRequest(
-                        currentUser,
-                        request.getId(),
-                        new RepositoryCallback<AppointmentRequest>() {
-                    @Override
-                    public void onSuccess(AppointmentRequest result) {
-                        if (editingRequest != null && TextUtils.equals(editingRequest.getId(), request.getId())) {
-                            editingRequest = null;
-                        }
-                        setLoading(false);
-                        Toast.makeText(BookingActivity.this, R.string.toast_booking_canceled, Toast.LENGTH_SHORT).show();
-                        reloadDashboard();
-                    }
-
-                    @Override
-                    public void onError(String message) {
-                        setLoading(false);
-                        Toast.makeText(BookingActivity.this, message, Toast.LENGTH_LONG).show();
-                    }
-                        }
-                ));
+        bookingRepository.cancelAppointmentRequest(currentUser, shown, new RepositoryCallback<AppointmentRequest>() {
+            @Override public void onSuccess(AppointmentRequest result) {
+                if (generation != loadGeneration || isDestroyed()) return;
+                if (editingRequest != null && TextUtils.equals(editingRequest.getId(), shown.requestId())) {
+                    editingRequest = null;
+                }
+                Toast.makeText(BookingActivity.this, R.string.toast_booking_canceled, Toast.LENGTH_SHORT).show();
+                reloadDashboard();
+            }
+            @Override public void onError(String message) {
+                if (generation != loadGeneration || isDestroyed()) return;
+                Toast.makeText(BookingActivity.this, message, Toast.LENGTH_LONG).show();
+                reloadDashboard();
+            }
+        });
     }
 
     private void showGuardianMutationBlockedDialog() {
