@@ -17,7 +17,13 @@
     <string
         name="final_home_time">만남 시간</string>
     <string
-        name="final_home_time_hint">예약 폼에서 확인</string>
+        name="final_home_time_hint">만남 시간 선택</string>
+    <string name="visit_reset">초기화</string>
+    <string name="visit_continue">동행예약 계속하기</string>
+    <string name="visit_place">[%1$s] %2$s</string>
+    <string name="visit_date_format">yy.MM.dd (E)</string>
+    <string name="visit_time_format">a hh:mm</string>
+    <string name="visit_leave_body">이 기기에서 선택한 병원·만남 장소·일정만 이어서 작성할 수 있어요. 연락처와 건강정보는 남지 않으며 예약은 접수되지 않습니다.</string>
     <string
         name="final_home_booking_start">동행 예약 시작하기</string>
     <string

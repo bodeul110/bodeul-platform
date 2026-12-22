@@ -11,6 +11,12 @@ import org.junit.Test;
 import java.util.Calendar;
 
 public class BookingAppointmentDateTimeTest {
+    @Test public void visitSummaryKeepsLocalDayAndHidesInvalidInput() {
+        assertEquals("28.02.29 00:05", BookingAppointmentDateTime.display("2028-02-29 00:05", "yy.MM.dd HH:mm"));
+        assertEquals("", BookingAppointmentDateTime.display("2027-02-29 00:05", "yy.MM.dd"));
+        assertEquals("", BookingAppointmentDateTime.display(null, "a hh:mm"));
+    }
+
     @Test public void hospitalTimeIsExplicitAndWithinTheSameSeoulDate() {
         String start = "2028-02-29 23:55";
         assertTrue(BookingAppointmentDateTime.isValidPair(start, start));

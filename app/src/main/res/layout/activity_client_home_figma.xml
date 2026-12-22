@@ -219,6 +219,8 @@
                                 android:layout_height="wrap_content"
                                 android:text="@string/final_home_location" />
                             <TextView
+                                android:id="@+id/textHomePickupValue"
+                                android:saveEnabled="false"
                                 style="@style/FinalHomeValue"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
@@ -247,6 +249,8 @@
                                     android:layout_height="wrap_content"
                                     android:text="@string/final_home_date" />
                                 <TextView
+                                    android:id="@+id/textHomeDateValue"
+                                    android:saveEnabled="false"
                                     style="@style/FinalHomeValue"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
@@ -274,6 +278,8 @@
                                     android:layout_height="wrap_content"
                                     android:text="@string/final_home_time" />
                                 <TextView
+                                    android:id="@+id/textHomeTimeValue"
+                                    android:saveEnabled="false"
                                     style="@style/FinalHomeValue"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
@@ -281,35 +287,58 @@
                                     android:text="@string/final_home_time_hint" />
                             </LinearLayout>
                         </LinearLayout>
-                        <FrameLayout
+                        <LinearLayout
+                            android:id="@+id/layoutHomeBookingActions"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="24dp">
+                            android:layout_marginTop="24dp"
+                            android:orientation="horizontal">
                             <androidx.appcompat.widget.AppCompatButton
-                                android:id="@+id/buttonHomeHeroPrimary"
+                                android:id="@+id/buttonHomeBookingReset"
                                 style="@style/BodeulFinalPrimaryButton"
-                                android:layout_width="match_parent"
+                                android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
+                                android:layout_marginEnd="10dp"
+                                android:background="@drawable/bg_match_muted"
                                 android:minHeight="50dp"
-                                android:paddingHorizontal="40dp"
+                                android:paddingHorizontal="12dp"
+                                android:textColor="@color/final_text_secondary"
                                 android:textSize="16sp"
-                                android:text="@string/final_home_booking_start" />
+                                android:visibility="gone"
+                                android:text="@string/visit_reset" />
                             <FrameLayout
-                                android:layout_width="20dp"
-                                android:layout_height="20dp"
-                                android:layout_gravity="end|center_vertical"
-                                android:layout_marginEnd="15dp"
-                                android:background="@drawable/bg_final_home_arrow_circle"
-                                android:importantForAccessibility="noHideDescendants">
-                                <ImageView
-                                    android:layout_width="14dp"
-                                    android:layout_height="14dp"
-                                    android:layout_gravity="center"
-                                    android:rotation="-90"
-                                    android:src="@drawable/bodeul_final_home_button_arrow"
-                                    android:contentDescription="@null" />
+                                android:id="@+id/layoutHomeBookingStart"
+                                android:layout_width="0dp"
+                                android:layout_weight="1"
+                                android:layout_height="wrap_content">
+                                <androidx.appcompat.widget.AppCompatButton
+                                    android:id="@+id/buttonHomeHeroPrimary"
+                                    style="@style/BodeulFinalPrimaryButton"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:minHeight="50dp"
+                                    android:singleLine="false"
+                                    android:paddingHorizontal="40dp"
+                                    android:textSize="16sp"
+                                    android:text="@string/final_home_booking_start" />
+                                <FrameLayout
+                                    android:id="@+id/homeBookingArrow"
+                                    android:layout_width="20dp"
+                                    android:layout_height="20dp"
+                                    android:layout_gravity="end|center_vertical"
+                                    android:layout_marginEnd="15dp"
+                                    android:background="@drawable/bg_final_home_arrow_circle"
+                                    android:importantForAccessibility="noHideDescendants">
+                                    <ImageView
+                                        android:layout_width="14dp"
+                                        android:layout_height="14dp"
+                                        android:layout_gravity="center"
+                                        android:rotation="-90"
+                                        android:src="@drawable/bodeul_final_home_button_arrow"
+                                        android:contentDescription="@null" />
+                                </FrameLayout>
                             </FrameLayout>
-                        </FrameLayout>
+                        </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
                 <LinearLayout

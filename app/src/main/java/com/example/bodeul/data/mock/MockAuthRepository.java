@@ -5,6 +5,7 @@ import android.app.Activity;
 import androidx.annotation.Nullable;
 
 import com.example.bodeul.data.AuthRepository;
+import com.example.bodeul.data.BookingVisitDraft;
 import com.example.bodeul.data.MockBodeulRepository;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.domain.model.User;
@@ -131,6 +132,7 @@ public class MockAuthRepository implements AuthRepository {
 
     @Override
     public void signOut() {
+        BookingVisitDraft.clear();
         cachedUser = null;
     }
 

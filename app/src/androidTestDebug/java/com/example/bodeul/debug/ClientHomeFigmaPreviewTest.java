@@ -28,6 +28,9 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.example.bodeul.R;
 import com.example.bodeul.ui.notifications.AppointmentInboxActivity;
 import com.example.bodeul.data.RepositoryCallback;
+import com.example.bodeul.data.BookingVisitDraft;
+import com.example.bodeul.domain.model.BookingHospitalSelection;
+import com.example.bodeul.domain.model.BookingMeetingLocationSelection;
 import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.ui.booking.*;
 import com.example.bodeul.ui.chat.ChatRoomsActivity;
@@ -93,7 +96,7 @@ public class ClientHomeFigmaPreviewTest {
     @Test public void bookingEntryPointsDelegateToExistingFormWithoutSubmitting() {
         try (ActivityScenario<ClientHomeFigmaPreviewActivity> scenario = launch("empty")) {
             int[] buttons = {R.id.buttonHomePickup, R.id.buttonHomeDate, R.id.buttonHomeTime, R.id.buttonHomeHeroPrimary};
-            String[] entries = {"LOCATION", "APPOINTMENT", null, null};
+            String[] entries = {"LOCATION", "APPOINTMENT", "APPOINTMENT", null};
             for (int i = 0; i < buttons.length; i++) {
                 onView(withId(buttons[i])).perform(scrollTo(), click());
                 String expected = entries[i];
@@ -103,6 +106,55 @@ public class ClientHomeFigmaPreviewTest {
                     assertEquals(1, activity.loadCalls);
                 });
             }
+        }
+    }
+
+    @org.junit.After public void clearVisit() { BookingVisitDraft.clear(); }
+
+    @Test public void visitIsDisplayedInSeoulTimeAndCanBeResetWithoutSubmitting() {
+        try (var scenario = launch("empty")) {
+            scenario.onActivity(a -> BookingVisitDraft.save(a.previewUser,
+                    new BookingVisitDraft(a.previewUser.getId(), new BookingHospitalSelection("검증 병원", "내과"),
+                            new BookingMeetingLocationSelection("front", "1층 안내데스크"),
+                            "2026-09-14 14:00", "2026-09-14 14:20")));
+            scenario.recreate();
+            onView(withId(R.id.textHomePickupValue)).check(matches(withText("[검증 병원] 1층 안내데스크")));
+            onView(withId(R.id.textHomeDateValue)).check(matches(withText("26.09.14 (월)")));
+            onView(withId(R.id.textHomeTimeValue)).check(matches(withText("오후 02:00")));
+            onView(withId(R.id.buttonHomeHeroPrimary)).check(matches(withText(R.string.visit_continue))).perform(scrollTo(), click());
+            scenario.onActivity(a -> {
+                assertTarget(a.lastNavigation, BookingActivity.class);
+                assertEquals("CONTINUE", a.lastNavigation.getStringExtra("homeEntry"));
+                assertEquals(1, a.lastNavigation.getExtras().size());
+                assertTextFits(a.findViewById(R.id.layoutHomeBookingActions));
+            });
+            onView(withId(R.id.buttonHomeBookingReset)).perform(scrollTo(), click());
+            onView(withId(R.id.textHomePickupValue)).check(matches(withText(R.string.final_home_location_hint)));
+            onView(withId(R.id.buttonHomeHeroPrimary)).check(matches(withText(R.string.final_home_booking_start)));
+            scenario.recreate();
+            onView(withId(R.id.textHomeDateValue)).check(matches(withText(R.string.final_home_date_hint)));
+        }
+    }
+
+    @Test public void partialScheduleCannotCrossRoleChange() {
+        try (var scenario = launch("empty")) {
+            scenario.onActivity(a -> BookingVisitDraft.save(a.previewUser,
+                    new BookingVisitDraft(a.previewUser.getId(), new BookingHospitalSelection("", ""),
+                            new BookingMeetingLocationSelection("", ""), "2026-09-14 09:00", "2026-09-14 09:30")));
+            scenario.recreate();
+            onView(withId(R.id.textHomePickupValue)).check(matches(withText(R.string.final_home_location_hint)));
+            onView(withId(R.id.textHomeTimeValue)).check(matches(withText("오전 09:00")));
+            scenario.moveToState(Lifecycle.State.CREATED);
+            scenario.onActivity(a -> {
+                TextView time = a.findViewById(R.id.textHomeTimeValue);
+                assertEquals(a.getString(R.string.final_home_time_hint), time.getText().toString());
+            });
+        }
+        try (var guardian = launch("guardian")) {
+            onView(withId(R.id.buttonHomeHeroPrimary)).check(matches(withText(R.string.final_home_booking_start)));
+        }
+        try (var patient = launch("empty")) {
+            onView(withId(R.id.textHomeTimeValue)).check(matches(withText(R.string.final_home_time_hint)));
         }
     }
 

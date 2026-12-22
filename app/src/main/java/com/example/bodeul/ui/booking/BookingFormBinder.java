@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat;
 
 import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
+import com.example.bodeul.data.BookingVisitDraft;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.BookingCouponType;
 import com.example.bodeul.domain.model.BookingManagerGenderPreference;
@@ -393,6 +394,24 @@ public final class BookingFormBinder {
                 return validatePaymentMethod();
             default:
                 return false;
+        }
+    }
+
+    @Nullable BookingVisitDraft visitDraft(User user) {
+        BookingHospitalSelection hospital = getHospitalSelection();
+        String meetingAt = appointmentSelector.getAppointmentAt();
+        String hospitalAt = appointmentSelector.getHospitalAppointmentAt();
+        if (!hospital.isComplete() && !BookingAppointmentDateTime.isValidPair(meetingAt, hospitalAt)) return null;
+        return new BookingVisitDraft(user.getId(), hospital, getMeetingLocationSelection(), meetingAt, hospitalAt);
+    }
+
+    void restoreVisit(BookingVisitDraft draft) {
+        if (draft.hospital.isComplete()) {
+            applyHospitalSelection(draft.hospital, false);
+            applyMeetingLocationSelection(draft.meeting);
+        }
+        if (BookingAppointmentDateTime.isValidPair(draft.meetingAt, draft.hospitalAt)) {
+            applyAppointmentAt(draft.meetingAt, draft.hospitalAt);
         }
     }
 

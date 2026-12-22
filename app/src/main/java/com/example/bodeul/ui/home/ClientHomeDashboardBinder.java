@@ -11,6 +11,8 @@ import com.example.bodeul.R;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.domain.model.GuardianReportEntry;
+import com.example.bodeul.data.BookingVisitDraft;
+import com.example.bodeul.ui.booking.BookingAppointmentDateTime;
 import com.example.bodeul.ui.booking.BookingPresentationFormatter;
 import com.example.bodeul.ui.common.AttentionBannerBinder;
 import com.example.bodeul.ui.common.AppointmentProgressOverviewModel;
@@ -51,6 +53,49 @@ public final class ClientHomeDashboardBinder {
 
     public void setOnSupportBannerClickListener(View.OnClickListener listener) {
         supportBannerBinder.setOnActionClickListener(listener);
+    }
+
+    public void bindVisit(BookingVisitDraft visit) {
+        String location = "";
+        if (visit != null && visit.hospital.isComplete()) {
+            String name = visit.hospital.getHospitalName();
+            location = visit.meeting.isComplete()
+                    ? context.getString(R.string.visit_place, name, visit.meeting.getMeetingPlace()) : name;
+        }
+        String meeting = visit == null ? "" : visit.meetingAt;
+        visitValue(R.id.textHomePickupValue, location, R.string.final_home_location_hint);
+        visitValue(R.id.textHomeDateValue, BookingAppointmentDateTime.display(meeting,
+                context.getString(R.string.visit_date_format)), R.string.final_home_date_hint);
+        visitValue(R.id.textHomeTimeValue, BookingAppointmentDateTime.display(meeting,
+                context.getString(R.string.visit_time_format)), R.string.final_home_time_hint);
+        View reset = root.findViewById(R.id.buttonHomeBookingReset);
+        root.findViewById(R.id.homeBookingArrow).setVisibility(visit == null ? View.VISIBLE : View.GONE);
+        TextView primary = root.findViewById(R.id.buttonHomeHeroPrimary);
+        primary.setText(visit == null ? R.string.final_home_booking_start : R.string.visit_continue);
+        int horizontal = Math.round((visit == null ? 40 : 6) * context.getResources().getDisplayMetrics().density);
+        primary.setPaddingRelative(horizontal, primary.getPaddingTop(), horizontal, primary.getPaddingBottom());
+        reset.setVisibility(visit == null ? View.GONE : View.VISIBLE);
+        LinearLayout actions = root.findViewById(R.id.layoutHomeBookingActions);
+        android.content.res.Configuration config = context.getResources().getConfiguration();
+        if (config.screenWidthDp < 350 || config.fontScale > 1.15f) {
+            actions.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams left = (LinearLayout.LayoutParams) reset.getLayoutParams();
+            left.width = LinearLayout.LayoutParams.MATCH_PARENT;
+            left.bottomMargin = Math.round(8 * context.getResources().getDisplayMetrics().density);
+            left.setMarginEnd(0);
+            View start = root.findViewById(R.id.layoutHomeBookingStart);
+            LinearLayout.LayoutParams right = (LinearLayout.LayoutParams) start.getLayoutParams();
+            right.weight = 0;
+            right.width = LinearLayout.LayoutParams.MATCH_PARENT;
+            actions.requestLayout();
+        }
+    }
+
+    private void visitValue(int id, String value, int hint) {
+        TextView text = root.findViewById(id);
+        if (value.isEmpty()) text.setText(hint);
+        else text.setText(value);
+        text.setTextColor(context.getColor(value.isEmpty() ? R.color.final_text_secondary : R.color.final_text_primary));
     }
 
     private void bindProgress(ClientHomeDashboard dashboard) {
