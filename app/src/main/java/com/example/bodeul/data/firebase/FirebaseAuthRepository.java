@@ -21,6 +21,7 @@ import androidx.credentials.exceptions.NoCredentialException;
 
 import com.example.bodeul.R;
 import com.example.bodeul.data.AuthRepository;
+import com.example.bodeul.data.BookingVisitDraft;
 import com.example.bodeul.data.NotificationTokenRegistrar;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.domain.model.User;
@@ -409,6 +410,7 @@ public class FirebaseAuthRepository implements AuthRepository {
 
     @Override
     public void signOut() {
+        BookingVisitDraft.clear();
         // Firebase 세션과 구글 자격 증명 상태를 함께 정리한다.
         cachedUser = null;
         notificationTokenRegistrar.clearCurrentUserToken();

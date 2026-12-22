@@ -22,6 +22,7 @@ import androidx.lifecycle.ViewModelProvider;
 import com.example.bodeul.MainActivity;
 import com.example.bodeul.R;
 import com.example.bodeul.data.AuthRepository;
+import com.example.bodeul.data.BookingVisitDraft;
 import com.example.bodeul.data.BookingRepository;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.ServiceLocator;
@@ -50,7 +51,7 @@ import com.google.android.material.textfield.TextInputLayout;
  * 환자와 보호자의 예약 신청 화면에서 흐름 제어만 담당한다.
  */
 public class BookingActivity extends AppCompatActivity {
-    public enum HomeEntry { LOCATION, APPOINTMENT }
+    public enum HomeEntry { LOCATION, APPOINTMENT, CONTINUE }
     private static final String EXTRA_HOME_ENTRY = "homeEntry";
     private boolean homeEntryConsumed;
 
@@ -394,6 +395,7 @@ public class BookingActivity extends AppCompatActivity {
     }
 
     private void clearAccountState() {
+        BookingVisitDraft.clear();
         currentUser = null;
         currentDashboard = null;
         editingRequest = null;
@@ -410,7 +412,11 @@ public class BookingActivity extends AppCompatActivity {
         if (homeEntryConsumed || editingRequest != null || currentUser == null || submission.isBusy()) return;
         homeEntryConsumed = true;
         String entry = getIntent().getStringExtra(EXTRA_HOME_ENTRY);
-        if (entry != null && currentUser.getRole() == UserRole.PATIENT) {
+        if (entry == null || currentUser.getRole() != UserRole.PATIENT || !contentReady) return;
+        BookingVisitDraft draft = BookingVisitDraft.forUser(currentUser);
+        if (draft != null) formBinder.restoreVisit(draft);
+        if (HomeEntry.CONTINUE.name().equals(entry)) return;
+        if (HomeEntry.APPOINTMENT.name().equals(entry) || HomeEntry.LOCATION.name().equals(entry)) {
             wizard.selectPatient();
             wizard.showStep(BookingStep.VISIT);
         }
@@ -546,6 +552,7 @@ public class BookingActivity extends AppCompatActivity {
             clearAccountState();
             showAuthState();
         } else if (result.request != null) {
+            if (!result.updated && currentUser.getRole() == UserRole.PATIENT) BookingVisitDraft.clear();
             editingRequest = null;
             restoreAfterSubmission();
             openBookingCompletion(result.request, result.updated);
@@ -842,9 +849,17 @@ public class BookingActivity extends AppCompatActivity {
         } else if (wizard.step() != BookingStep.PARTICIPANT) {
             wizard.showStep(wizard.step().previous());
         } else if (wizard.hasParticipant()) {
+            int generation = loadGeneration;
+            BookingVisitDraft visit = contentReady && editingRequest == null && currentUser != null
+                    && currentUser.getRole() == UserRole.PATIENT ? formBinder.visitDraft(currentUser) : null;
             new MaterialAlertDialogBuilder(this).setTitle(R.string.final_booking_leave_title)
-                    .setMessage(R.string.final_booking_leave_body)
-                    .setPositiveButton(R.string.final_booking_leave, (dialog, which) -> finish())
+                    .setMessage(visit == null ? R.string.final_booking_leave_body : R.string.visit_leave_body)
+                    .setPositiveButton(R.string.final_booking_leave, (dialog, which) -> {
+                        if (generation == loadGeneration && contentReady && visit != null) {
+                            BookingVisitDraft.save(currentUser, visit);
+                        }
+                        finish();
+                    })
                     .setNegativeButton(R.string.final_booking_stay, null).show();
         } else finish();
     }

@@ -10,6 +10,7 @@ import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.bodeul.data.AuthRepository;
+import com.example.bodeul.data.BookingVisitDraft;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.ServiceLocator;
 import com.example.bodeul.domain.model.User;
@@ -52,6 +53,7 @@ public class MainActivity extends AppCompatActivity {
     private BottomNavigationView bottomNavigation;
     private ClientHomeDashboard currentDashboard;
     private int loadGeneration;
+    private boolean continuingVisit;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -80,7 +82,12 @@ public class MainActivity extends AppCompatActivity {
                 startActivity(BookingActivity.createHomeEntryIntent(this, BookingActivity.HomeEntry.LOCATION)));
         findViewById(R.id.buttonHomeDate).setOnClickListener(view ->
                 startActivity(BookingActivity.createHomeEntryIntent(this, BookingActivity.HomeEntry.APPOINTMENT)));
-        findViewById(R.id.buttonHomeTime).setOnClickListener(view -> openBooking());
+        findViewById(R.id.buttonHomeTime).setOnClickListener(view ->
+                startActivity(BookingActivity.createHomeEntryIntent(this, BookingActivity.HomeEntry.APPOINTMENT)));
+        findViewById(R.id.buttonHomeBookingReset).setOnClickListener(view -> {
+            BookingVisitDraft.clear();
+            bindVisit(null);
+        });
         findViewById(R.id.buttonHomeProgressDetail).setOnClickListener(view -> openProgressAction());
         findViewById(R.id.cardActionSecondary).setOnClickListener(view -> openHealthInfo());
         findViewById(R.id.cardActionSupport).setOnClickListener(view -> openSupport());
@@ -134,12 +141,14 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onStop() {
         loadGeneration++;
+        bindVisit(null);
         super.onStop();
     }
 
     private void reloadHome() {
         int generation = ++loadGeneration;
         currentDashboard = null;
+        bindVisit(null);
         findViewById(R.id.textHomeSupportHeaderBadge).setVisibility(View.GONE);
         findViewById(R.id.buttonHomeSupport).setContentDescription(getString(R.string.final_home_notifications));
         setLoading(true);
@@ -149,6 +158,7 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onSuccess(User result) {
                 if (generation != loadGeneration) return;
+                BookingVisitDraft.checkAccount(result);
                 if (AuthFlowRouter.requiresProfileCompletion(result)) {
                     openProfileCompletion();
                     return;
@@ -169,6 +179,7 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onError(String message) {
                 if (generation != loadGeneration) return;
+                BookingVisitDraft.clear();
                 setLoading(false);
                 showAuthState();
             }
@@ -184,6 +195,7 @@ public class MainActivity extends AppCompatActivity {
                 setLoading(false);
                 hideBlockingState();
                 getDashboardBinder().bindDashboard(result);
+                bindVisit(BookingVisitDraft.forUser(currentUser));
                 homeContentContainer.setVisibility(View.VISIBLE);
             }
 
@@ -217,8 +229,14 @@ public class MainActivity extends AppCompatActivity {
         openPrimaryAction();
     }
 
+    private void bindVisit(BookingVisitDraft visit) {
+        continuingVisit = visit != null;
+        getDashboardBinder().bindVisit(visit);
+    }
+
     private void openBooking() {
-        startActivity(new Intent(this, BookingActivity.class));
+        startActivity(continuingVisit ? BookingActivity.createHomeEntryIntent(this, BookingActivity.HomeEntry.CONTINUE)
+                : new Intent(this, BookingActivity.class));
     }
 
     private void openPrimaryRequestDetail() {
@@ -264,6 +282,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void signOut() {
+        BookingVisitDraft.clear();
         authRepository.signOut();
         openRoleSelection();
     }

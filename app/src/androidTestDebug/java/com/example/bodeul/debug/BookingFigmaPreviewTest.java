@@ -23,6 +23,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.example.bodeul.R;
 import com.example.bodeul.data.AuthRepository;
+import com.example.bodeul.data.BookingVisitDraft;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.domain.model.*;
 import com.example.bodeul.ui.booking.*;
@@ -212,13 +213,67 @@ public class BookingFigmaPreviewTest {
         }
     }
 
+    @org.junit.After public void clearVisit() { BookingVisitDraft.clear(); }
+
+    @Test public void leavingAndContinuingOnlyRestoresTheVisitForThePatient() {
+        try (var scenario = launch()) {
+            selectAndFillContact(scenario);
+            scenario.onActivity(a -> {
+                fillVisit(form(a));
+                set(a, R.id.inputBookingHealthSummary, "다음 신청에 포함하지 않음");
+            });
+            onView(withId(R.id.buttonBackBooking)).perform(click());
+            onView(withId(android.R.id.button2)).perform(click());
+            scenario.onActivity(a -> assertNull(BookingVisitDraft.forUser((User) field(a, "currentUser"))));
+            onView(withId(R.id.buttonBackBooking)).perform(click());
+            onView(withText(R.string.visit_leave_body)).check(matches(isDisplayed()));
+            onView(withId(android.R.id.button1)).perform(click());
+        }
+        Intent entry = BookingActivity.createHomeEntryIntent(context(), BookingActivity.HomeEntry.CONTINUE)
+                .setClass(context(), BookingFigmaPreviewActivity.class);
+        try (var scenario = ActivityScenario.<BookingFigmaPreviewActivity>launch(entry)) {
+            onView(withId(R.id.bookingContactFields)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+            onView(withId(R.id.buttonBookingSelf)).perform(click());
+            scenario.onActivity(a -> {
+                BookingFormBinder form = form(a);
+                assertEquals("검증 병원", form.getHospitalSelection().getHospitalName());
+                assertEquals("내과", form.getHospitalSelection().getDepartmentName());
+                assertEquals(37.5, form.getHospitalSelection().getHospitalLatitude(), 0);
+                assertEquals("1층 안내데스크", form.getMeetingLocationSelection().getMeetingPlace());
+                assertEquals("point-1", form.getMeetingLocationSelection().getPointId());
+                assertEquals("2026-12-20 10:30", form.saveInputState().getString("appointment"));
+                assertEquals("2026-12-20 10:50", form.saveInputState().getString("hospitalAt"));
+                assertFalse(text(a, R.id.inputBookingLinkedName).contains("합성 보호자"));
+                assertFalse(text(a, R.id.inputBookingLinkedPhone).contains("0002"));
+                assertFalse(text(a, R.id.inputBookingHealthSummary).contains("다음 신청"));
+                form.applyAppointmentAt("2027-01-02 09:10", "2027-01-02 09:30");
+            });
+            scenario.recreate();
+            scenario.onActivity(a -> {
+                assertEquals("2027-01-02 09:10", form(a).saveInputState().getString("appointment"));
+                assertEquals(0, a.paymentLaunchCount);
+                assertEquals(0, a.completionCount);
+                User patient = (User) field(a, "currentUser");
+                assertNotNull(BookingVisitDraft.forUser(patient));
+                ((AuthRepository) field(a, "authRepository")).signOut();
+                assertNull(BookingVisitDraft.forUser(patient));
+            });
+        }
+    }
+
     @Test public void approvedRequestUsesExistingRepositoryAndCompletesOnce() {
         try (ActivityScenario<BookingFigmaPreviewActivity> scenario = launch()) {
             goToPayment(scenario);
+            scenario.onActivity(a -> {
+                User owner = (User) field(a, "currentUser");
+                BookingVisitDraft.save(owner, new BookingVisitDraft(owner.getId(), form(a).getHospitalSelection(),
+                        form(a).getMeetingLocationSelection(), "2026-12-20 10:30", "2026-12-20 10:50"));
+            });
             onView(withId(R.id.buttonSubmitBooking)).perform(click());
             scenario.onActivity(activity -> {
                 paymentResult(activity, android.app.Activity.RESULT_OK, simulatedApproval());
                 assertEquals(1, activity.completionCount);
+                assertNull(BookingVisitDraft.forUser((User) field(activity, "currentUser")));
                 assertNotNull(activity.completedRequest);
                 assertEquals("검증 병원", activity.completedRequest.getHospitalName());
                 assertNull(field(activity, "pendingSubmissionDraft"));

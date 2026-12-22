@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 /**
  * 예약 일정 문자열과 서울 시간대 달력 값의 변환 규칙을 한곳에서 관리한다.
  */
-final class BookingAppointmentDateTime {
+public final class BookingAppointmentDateTime {
     private static final String APPOINTMENT_AT_FORMAT = "yyyy-MM-dd HH:mm";
     private static final String SEOUL_TIME_ZONE = "Asia/Seoul";
     private static final Pattern APPOINTMENT_AT_PATTERN =
@@ -39,6 +39,14 @@ final class BookingAppointmentDateTime {
         } catch (ParseException exception) {
             return null;
         }
+    }
+
+    public static String display(String value, String pattern) {
+        Calendar time = parse(value);
+        if (time == null) return "";
+        SimpleDateFormat display = new SimpleDateFormat(pattern, Locale.KOREA);
+        display.setTimeZone(time.getTimeZone());
+        return display.format(time.getTime());
     }
 
     static boolean isValidPair(String meetingTime, String hospitalTime) {
