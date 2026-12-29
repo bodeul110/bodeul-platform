@@ -22,10 +22,11 @@
             <com.google.android.material.textview.MaterialTextView android:id="@+id/signupSubtitle"
                 style="@style/FinalProfileBody" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:layout_marginTop="5dp"
-                android:minHeight="18dp" android:textSize="13sp" app:lineHeight="18sp"
+                android:minHeight="18dp" android:textSize="13sp" app:lineHeight="18sp" android:breakStrategy="balanced"
                 android:textColor="@color/final_text_secondary" android:text="@string/signup_phone_subtitle" />
 
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            <include layout="@layout/include_signup_images" />
+            <LinearLayout android:id="@+id/signupField" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="30dp" android:gravity="center_vertical"
                 android:background="@drawable/bg_final_settings_group">
                 <androidx.appcompat.widget.AppCompatEditText android:id="@+id/signupInput"

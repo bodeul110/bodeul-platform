@@ -9,11 +9,18 @@ import static androidx.test.espresso.matcher.ViewMatchers.*;
 import static org.hamcrest.Matchers.*;
 import static org.junit.Assert.*;
 
+import android.app.Activity;
+import android.app.Instrumentation;
 import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.net.Uri;
+import android.provider.MediaStore;
 import android.os.SystemClock;
 import android.view.View;
 
 import androidx.test.core.app.ActivityScenario;
+import androidx.core.content.FileProvider;
 import androidx.test.espresso.NoMatchingViewException;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -31,6 +38,8 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -129,8 +138,149 @@ public class PhoneSignupTest {
         type(R.id.signupInput, password);
         type(R.id.signupRepeat, password);
         next();
+    }
+
+    private void acceptAndRegister() {
         onView(withId(R.id.signupAll)).inRoot(isDialog()).perform(scrollTo(), click());
         onView(withId(R.id.signupSubmit)).inRoot(isDialog()).perform(click());
+    }
+
+    private void selectSource(int button, String action, Intent result) {
+        Instrumentation inst = InstrumentationRegistry.getInstrumentation();
+        Instrumentation.ActivityMonitor monitor = new Instrumentation.ActivityMonitor() {
+            @Override public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                if (!action.equals(intent.getAction())) return null;
+                return new Instrumentation.ActivityResult(
+                        result == null ? Activity.RESULT_CANCELED : Activity.RESULT_OK, result);
+            }
+        };
+        inst.addMonitor(monitor);
+        try {
+            onView(withId(button)).inRoot(isDialog()).perform(click());
+        } finally {
+            inst.removeMonitor(monitor);
+        }
+    }
+
+    private void takeSample() {
+        Bitmap sample = Bitmap.createBitmap(80, 120, Bitmap.Config.ARGB_8888);
+        sample.eraseColor(0xff1477ad);
+        selectSource(R.id.signupCamera, MediaStore.ACTION_IMAGE_CAPTURE, new Intent().putExtra("data", sample));
+    }
+
+    private void openProofPicker() {
+        onView(withId(R.id.signupProofPicker)).perform(scrollTo(), click());
+        onView(withText(R.string.qualification_notice_demo)).inRoot(isDialog()).perform(scrollTo());
+        onView(withId(R.id.qualificationNoticeConfirm)).inRoot(isDialog()).perform(click());
+    }
+
+    private void managerImages() throws Exception {
+        onView(withText(R.string.manager_signup_photo_title)).check(matches(isDisplayed()));
+        onView(withId(R.id.signupNext)).check(matches(not(isEnabled())));
+        capture("portrait");
+        onView(withId(R.id.signupPortrait)).perform(scrollTo(), click());
+        onView(withId(R.id.signupFiles)).inRoot(isDialog()).check(matches(not(isDisplayed())));
+        capture("sources");
+        takeSample();
+        onView(withId(R.id.signupPortrait)).check(matches(withContentDescription(R.string.manager_signup_photo_change)));
+        next();
+        onView(withId(R.id.signupNext)).check(matches(not(isEnabled())));
+        capture("proof");
+        openProofPicker();
+        selectSource(R.id.signupFiles, Intent.ACTION_OPEN_DOCUMENT, null);
+        onView(withId(R.id.signupNext)).check(matches(not(isEnabled())));
+
+        Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        File dir = new File(ctx.getCacheDir(), "companion-chat-attachments");
+        assertTrue(dir.isDirectory() || dir.mkdirs());
+        File temp = File.createTempFile("signup-", ".png", dir);
+        try {
+            Uri uri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", temp);
+            openProofPicker();
+            selectSource(R.id.signupFiles, Intent.ACTION_OPEN_DOCUMENT, new Intent().setData(uri));
+            await(withId(R.id.signupError), withText(R.string.manager_signup_image_error), 5000);
+            onView(withId(R.id.signupNext)).check(matches(not(isEnabled())));
+            Bitmap sample = Bitmap.createBitmap(1800, 1200, Bitmap.Config.ARGB_8888);
+            sample.eraseColor(0xff568285);
+            try (FileOutputStream stream = new FileOutputStream(temp)) {
+                assertTrue(sample.compress(Bitmap.CompressFormat.PNG, 100, stream));
+            }
+            openProofPicker();
+            selectSource(R.id.signupFiles, Intent.ACTION_OPEN_DOCUMENT, new Intent().setData(uri));
+            await(withId(R.id.signupNext), isEnabled(), 5000);
+            onView(withId(R.id.signupProofPicker)).check(matches(withText(R.string.final_documents_replace)));
+            onView(withId(R.id.signupProof)).check((view, error) -> {
+                if (error != null) throw error;
+                View button = view.getRootView().findViewById(R.id.signupProofPicker);
+                assertEquals(button.getWidth(), view.getWidth());
+                assertEquals(button.getHeight(), view.getHeight());
+            });
+            capture("ready");
+            openProofPicker();
+            selectSource(R.id.signupCamera, MediaStore.ACTION_IMAGE_CAPTURE, null);
+            onView(withId(R.id.signupNext)).check(matches(isEnabled()));
+            onView(withId(R.id.signupBack)).perform(click());
+            onView(withId(R.id.signupPortrait)).check(matches(withContentDescription(R.string.manager_signup_photo_change)));
+            next();
+            next();
+            onView(withId(R.id.signupClose)).inRoot(isDialog()).perform(click());
+            onView(withId(R.id.signupProofPicker)).check(matches(withText(R.string.final_documents_replace)));
+            next();
+        } finally {
+            assertTrue(temp.delete());
+        }
+    }
+
+    private static void capture(String name) throws Exception {
+        String prefix = InstrumentationRegistry.getArguments().getString("captureSignup");
+        if (prefix == null) return;
+        Instrumentation inst = InstrumentationRegistry.getInstrumentation();
+        inst.waitForIdleSync();
+        inst.getUiAutomation().waitForIdle(250, 5000);
+        Bitmap bitmap = inst.getUiAutomation().takeScreenshot();
+        File dir = new File(inst.getTargetContext().getFilesDir(), "signup-captures");
+        assertTrue(dir.isDirectory() || dir.mkdirs());
+        try (FileOutputStream out = new FileOutputStream(new File(dir, prefix + "-" + name + ".png"))) {
+            assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out));
+        } finally {
+            bitmap.recycle();
+        }
+    }
+
+    @Test public void managerKeepsPreviewsButNotPasswordOnRecreation() throws Exception {
+        Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        String phone = newPhone();
+        try (ActivityScenario<PhoneSignupActivity> signup = ActivityScenario.launch(
+                PhoneSignupActivity.intent(ctx, UserRole.MANAGER))) {
+            requestCode(phone);
+            type(R.id.signupInput, code(phone));
+            next();
+            waitForText(R.string.signup_email_title);
+            enterCredentials(UUID.randomUUID() + "@example.invalid", UUID.randomUUID().toString());
+            onView(withId(R.id.signupPortrait)).perform(scrollTo(), click());
+            takeSample();
+            next();
+            openProofPicker();
+            takeSample();
+            signup.recreate();
+            onView(withId(R.id.signupProofPicker)).check(matches(withText(R.string.final_documents_replace)));
+            next();
+            onView(withId(R.id.signupInput)).check(matches(withText("")));
+            onView(withId(R.id.signupRepeat)).check(matches(withText("")));
+            onView(withText(R.string.manager_signup_password_again)).check(matches(withEffectiveVisibility(Visibility.VISIBLE)));
+            String replacement = UUID.randomUUID().toString();
+            type(R.id.signupInput, replacement);
+            type(R.id.signupRepeat, replacement);
+            next();
+            onView(withId(R.id.signupNext)).check(matches(isEnabled()));
+            next();
+            next();
+            onView(withId(R.id.signupSubmit)).inRoot(isDialog()).check(matches(not(isEnabled())));
+            onView(withId(R.id.signupClose)).inRoot(isDialog()).perform(click());
+            for (int i = 0; i < 3; i++) onView(withId(R.id.signupBack)).perform(click());
+            enterCredentials(UUID.randomUUID() + "@example.invalid", replacement);
+            onView(withId(R.id.signupNext)).check(matches(not(isEnabled())));
+        }
     }
 
     @Test public void sameNumberAndSameEmailNeverChangeAnExistingMember() throws Exception {
@@ -143,6 +293,8 @@ public class PhoneSignupTest {
             next();
             waitForText(R.string.signup_email_title);
             enterCredentials(email, password);
+            managerImages();
+            acceptAndRegister();
             waitForText(R.string.signup_welcome);
             onView(withText(R.string.signup_confirm)).inRoot(isDialog()).perform(click());
         }
@@ -160,8 +312,10 @@ public class PhoneSignupTest {
             next();
             waitForText(R.string.signup_email_title);
             enterCredentials(email, password);
+            acceptAndRegister();
             waitForText(R.string.signup_email_used);
             enterCredentials(UUID.randomUUID() + "@example.invalid", password);
+            acceptAndRegister();
             waitForText(R.string.signup_welcome);
             onView(withText(R.string.signup_confirm)).inRoot(isDialog()).perform(click());
         }

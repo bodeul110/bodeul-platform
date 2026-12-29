@@ -14,7 +14,7 @@
 
 | 영역 | 현재 코드 | 근거와 경계 |
 | --- | --- | --- |
-| 진입·인증 | 권한 안내, [시작·회원 유형 선택](../design/figma-member-entry.md), 이메일·Google·Kakao 인증 | #385·#432. 시작 시 매니저를 미리 선택하지 않는다. [휴대폰 인증 가입](../design/figma-phone-signup.md)은 로컬 에뮬레이터 한정. 실제 문자 발송·실명 확인·Apple 미연동, Naver 로그인 비활성 |
+| 진입·인증 | 권한 안내, [시작·회원 유형 선택](../design/figma-member-entry.md), 이메일·Google·Kakao 인증 | #385·#432. 시작 시 매니저를 미리 선택하지 않는다. [휴대폰 인증 가입](../design/figma-phone-signup.md)과 [매니저 사진·서류 미리보기](../design/figma-manager-signup.md)는 로컬 검증 전용이다. 일반 앱에는 서류 제출 전 주의사항을 표시한다. 실제 문자 발송·실명 확인·Apple 미연동, Naver 로그인 비활성 |
 | 완성본 공통 스타일·로그인 | [#510](https://github.com/bodeul110/bodeul-platform/pull/510)에서 새 공통 스타일·로그인 배치·오류 표시와 승인된 필수 글자 대비 예외를 반영 | [11월 7일 검증](../reports/figma-final-login-validation-2026-11-07.md): 빌드·단위 테스트 428건·에뮬레이터 52회 통과. 대비 보완 재검토와 외부 인증·실기기·병합·배포는 별도. Apple은 미연동 안내만 제공 |
 | 환자·보호자 화면 | 홈·캘린더·이용내역·채팅·마이의 5탭과 예약 흐름 | [하단 메뉴](../design/client-bottom-navigation.md). 만남 시간과 병원 예약 시간을 분리하는 것은 별도 기능이다. |
 | 예약 | 환자 본인 생성·수정·취소, 보호자 예약과 동의 범위별 조회 | [#419](https://github.com/bodeul110/bodeul-platform/issues/419) 개발 검증 종료. 예약 생성 승인은 정보공유 동의와 별개다. |

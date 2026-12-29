@@ -2,6 +2,10 @@ package com.example.bodeul.ui.auth;
 
 import android.app.Activity;
 import android.app.Application;
+import android.graphics.Bitmap;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Patterns;
 
@@ -9,17 +13,21 @@ import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.MutableLiveData;
 
 import com.example.bodeul.R;
+import com.example.bodeul.data.SignupImageReader;
 import com.example.bodeul.data.firebase.FirebasePhoneSignup;
 import com.example.bodeul.data.firebase.FirebasePhoneSignup.Result;
 import com.example.bodeul.domain.model.SignupTerm;
 import com.example.bodeul.domain.model.UserRole;
 import com.example.bodeul.util.UserProfileSanitizer;
 
+import java.io.IOException;
 import java.util.EnumSet;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public final class SignupViewModel extends AndroidViewModel {
-    enum Step { PHONE, CODE, EMAIL, PASSWORD, TERMS, COMPLETE }
-    enum Work { NONE, SEND, VERIFY, REGISTER }
+    enum Step { PHONE, CODE, EMAIL, PASSWORD, PORTRAIT, QUALIFICATION, TERMS, COMPLETE }
+    enum Work { NONE, SEND, VERIFY, IMAGE, REGISTER }
 
     final MutableLiveData<Step> step = new MutableLiveData<>(Step.PHONE);
     final EnumSet<SignupTerm> accepted = EnumSet.noneOf(SignupTerm.class);
@@ -30,6 +38,10 @@ public final class SignupViewModel extends AndroidViewModel {
     private long verifiedUntil;
     private String phone = "";
     private String email = "";
+    private final ExecutorService reader = Executors.newSingleThreadExecutor();
+    private Bitmap portrait;
+    private Bitmap proof;
+    private Step picking;
     int error;
 
     public SignupViewModel(Application application) {
@@ -131,22 +143,91 @@ public final class SignupViewModel extends AndroidViewModel {
         show(Step.PASSWORD, 0);
     }
 
-    void password(String password, String repeat) {
+    void password(UserRole role, String password, String repeat) {
         if (step.getValue() != Step.PASSWORD || !verifiedSession()) return;
         if (!SignupForm.validPassword(password)) show(Step.PASSWORD, R.string.signup_password_hint);
         else if (!password.equals(repeat)) show(Step.PASSWORD, R.string.signup_password_error);
-        else show(Step.TERMS, 0);
+        else show(role == UserRole.MANAGER ? Step.PORTRAIT : Step.TERMS, 0);
+    }
+
+    Bitmap preview(Step page) {
+        if (page == Step.PORTRAIT) return portrait;
+        return page == Step.QUALIFICATION ? proof : null;
+    }
+
+    boolean beginPick(Step page) {
+        if (busy() || picking != null || page != step.getValue()
+                || (page != Step.PORTRAIT && page != Step.QUALIFICATION)
+                || !verifiedSession()) return false;
+        picking = page;
+        return true;
+    }
+
+    void pickFailed() {
+        if (picking != null && picking == step.getValue()) show(picking, R.string.manager_signup_picker_error);
+        picking = null;
+    }
+
+    void picked(Uri uri, Bitmap camera) {
+        Step target = picking;
+        picking = null;
+        if (target == null || target != step.getValue() || busy() || !verifiedSession()) return;
+        if (uri == null) {
+            if (camera != null) setImage(target, camera);
+            return;
+        }
+        start(Work.IMAGE);
+        reader.execute(() -> {
+            Bitmap bitmap;
+            try {
+                bitmap = SignupImageReader.read(getApplication().getContentResolver(), uri);
+            } catch (IOException | RuntimeException invalid) {
+                bitmap = null;
+            }
+            Bitmap decoded = bitmap;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (!reader.isShutdown() && target == step.getValue() && verifiedSession()) {
+                    setImage(target, decoded);
+                }
+            });
+        });
+    }
+
+    private void setImage(Step target, Bitmap image) {
+        if (image == null || image.isRecycled()) {
+            show(target, R.string.manager_signup_image_error);
+            return;
+        }
+        if (target == Step.PORTRAIT) portrait = image;
+        else proof = image;
+        show(target, 0);
+    }
+
+    void nextImage(boolean hasPassword) {
+        if (busy() || !verifiedSession()) return;
+        if (step.getValue() == Step.PORTRAIT && portrait != null) show(Step.QUALIFICATION, 0);
+        else if (step.getValue() == Step.QUALIFICATION && portrait != null && proof != null) {
+            if (hasPassword) show(Step.TERMS, 0);
+            else show(Step.PASSWORD, R.string.manager_signup_password_again);
+        }
+    }
+
+    private void clearImages() {
+        portrait = proof = null;
+        picking = null;
     }
 
     void register(UserRole role, String password, String repeat) {
         if (busy() || step.getValue() != Step.TERMS || !verifiedSession()
-                || !SignupTerm.requiredAccepted(accepted)) return;
+                || !SignupTerm.requiredAccepted(accepted)
+                || (role == UserRole.MANAGER && (portrait == null || proof == null))) return;
         if (!SignupForm.validPassword(password) || !password.equals(repeat)) {
             show(Step.PASSWORD, R.string.signup_password_hint);
             return;
         }
         start(Work.REGISTER);
         service.register(email, password, role, accepted, result -> {
+            clearImages();
             switch (result) {
                 case CREATED: show(Step.COMPLETE, 0); break;
                 case MAIL_FAILED: show(Step.COMPLETE, R.string.signup_email_pending); break;
@@ -164,22 +245,30 @@ public final class SignupViewModel extends AndroidViewModel {
 
     void back() {
         if (busy()) return;
+        picking = null;
         switch (step.getValue()) {
             case CODE:
             case EMAIL: resetPhone(0); break;
-            case PASSWORD: accepted.clear(); show(Step.EMAIL, 0); break;
-            case TERMS: show(Step.PASSWORD, 0); break;
+            case PASSWORD: clearImages(); accepted.clear(); show(Step.EMAIL, 0); break;
+            case PORTRAIT: show(Step.PASSWORD, 0); break;
+            case QUALIFICATION: show(Step.PORTRAIT, 0); break;
+            case TERMS: show(proof == null ? Step.PASSWORD : Step.QUALIFICATION, 0); break;
             default: break;
         }
     }
 
     private void resetPhone(int message) {
         service.reset();
+        clearImages();
         accepted.clear();
         email = "";
         deadline = verifiedUntil = 0;
         show(Step.PHONE, message);
     }
 
-    @Override protected void onCleared() { service.close(); }
+    @Override protected void onCleared() {
+        reader.shutdownNow();
+        clearImages();
+        service.close();
+    }
 }

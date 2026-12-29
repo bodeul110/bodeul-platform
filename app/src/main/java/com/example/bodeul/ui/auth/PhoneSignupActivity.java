@@ -33,6 +33,7 @@ public final class PhoneSignupActivity extends AppCompatActivity {
     private SignupViewModel model;
     private Step rendered;
     private SignupSheet sheet;
+    private SignupImages images;
     private EditText input, repeat;
     private TextView title, error, timer, next, retry;
     private final Runnable tick = this::refresh;
@@ -57,6 +58,7 @@ public final class PhoneSignupActivity extends AppCompatActivity {
             return insets;
         });
         model = new ViewModelProvider(this).get(SignupViewModel.class);
+        if (role == UserRole.MANAGER) images = new SignupImages(this, model);
         input = findViewById(R.id.signupInput);
         repeat = findViewById(R.id.signupRepeat);
         title = findViewById(R.id.signupTitle);
@@ -113,7 +115,9 @@ public final class PhoneSignupActivity extends AppCompatActivity {
                 break;
             case CODE: model.verify(value); break;
             case EMAIL: if (!value.isEmpty()) model.email(value); break;
-            case PASSWORD: model.password(value, repeat.getText().toString()); break;
+            case PASSWORD: model.password(role, value, repeat.getText().toString()); break;
+            case PORTRAIT:
+            case QUALIFICATION: model.nextImage(!value.isEmpty() && repeat.length() > 0); break;
             default: break;
         }
     }
@@ -137,27 +141,50 @@ public final class PhoneSignupActivity extends AppCompatActivity {
             sheet = null;
             Step previous = rendered;
             rendered = page;
-            if (page == Step.TERMS || page == Step.COMPLETE) {
+            boolean imageStep = page == Step.PORTRAIT || page == Step.QUALIFICATION;
+            if (imageStep) {
+                WindowCompat.getInsetsController(getWindow(), input).hide(WindowInsetsCompat.Type.ime());
+                input.clearFocus();
+                repeat.clearFocus();
+                findViewById(R.id.signupField).setVisibility(View.GONE);
+                repeat.setVisibility(View.GONE);
+                boolean photo = page == Step.PORTRAIT;
+                title.setText(photo ? R.string.manager_signup_photo_title : R.string.final_documents_registration_heading);
+                TextView subtitle = findViewById(R.id.signupSubtitle);
+                subtitle.setVisibility(View.VISIBLE);
+                subtitle.setText(photo ? R.string.manager_signup_photo_body : R.string.final_documents_registration_body);
+                findViewById(R.id.signupScroll).scrollTo(0, 0);
+            } else if (page == Step.TERMS || page == Step.COMPLETE) {
                 WindowCompat.getInsetsController(getWindow(), input).hide(WindowInsetsCompat.Type.ime());
                 if (page == Step.COMPLETE) {
+                    if (images != null) images.bind(page);
                     input.setText(null);
                     repeat.setText(null);
                     model.error = message;
                 }
                 sheet = new SignupSheet(this, model, () -> model.register(role,
                         input.getText().toString(), repeat.getText().toString()), this::complete);
-            } else if (previous != Step.TERMS || page != Step.PASSWORD) {
+            } else if (page == Step.PASSWORD && (previous == Step.PORTRAIT || previous == Step.TERMS)
+                    && input.length() > 0) {
+                findViewById(R.id.signupField).setVisibility(View.VISIBLE);
+                repeat.setVisibility(View.VISIBLE);
+                title.setText(R.string.signup_password_title);
+                findViewById(R.id.signupSubtitle).setVisibility(View.GONE);
+            } else {
                 bindFields(page);
             }
         } else if (page == Step.CODE && !model.busy() && message == 0) {
             input.setText(null);
         }
         model.error = message;
+        if (images != null && page != Step.TERMS && page != Step.COMPLETE) images.bind(page);
         if (sheet != null) sheet.update();
         refresh();
     }
 
     private void bindFields(Step page) {
+        findViewById(R.id.signupField).setVisibility(View.VISIBLE);
+        ((TextView) findViewById(R.id.signupSubtitle)).setText(R.string.signup_phone_subtitle);
         input.setText(null);
         repeat.setText(null);
         boolean code = page == Step.CODE;
@@ -209,6 +236,13 @@ public final class PhoneSignupActivity extends AppCompatActivity {
         input.setEnabled(!busy);
         repeat.setEnabled(!busy);
         findViewById(R.id.signupBack).setEnabled(!busy);
+        if (rendered == Step.PORTRAIT || rendered == Step.QUALIFICATION) {
+            next.setVisibility(View.VISIBLE);
+            next.setEnabled(!busy && model.preview(rendered) != null);
+            next.setText(busy ? R.string.manager_signup_processing : rendered == Step.PORTRAIT
+                    ? R.string.signup_next : R.string.manager_signup_finish);
+            return;
+        }
         boolean visible = input.length() > 0 && (rendered != Step.PASSWORD || repeat.length() > 0);
         next.setVisibility(visible || busy ? View.VISIBLE : View.GONE);
         next.setText(busy ? getString(R.string.signup_busy)
@@ -231,6 +265,7 @@ public final class PhoneSignupActivity extends AppCompatActivity {
     }
 
     @Override protected void onDestroy() {
+        if (images != null) images.dismiss();
         if (sheet != null) sheet.dismiss();
         super.onDestroy();
     }
