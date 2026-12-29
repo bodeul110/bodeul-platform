@@ -46,7 +46,12 @@ public final class FirebasePhoneSignup {
     public enum Result { SENT, VERIFIED, WRONG_CODE, PHONE_USED, EMAIL_USED, LIMITED, FAILED, CREATED, MAIL_FAILED }
     public interface Callback { void accept(Result result); }
 
-    public static synchronized FirebasePhoneSignup local(Context context) {
+    public static FirebasePhoneSignup local(Context context) {
+        FirebaseApp app = localApp(context);
+        return new FirebasePhoneSignup(FirebaseAuth.getInstance(app), FirebaseFirestore.getInstance(app));
+    }
+
+    static synchronized FirebaseApp localApp(Context context) {
         if (!BuildConfig.DEBUG || !BuildConfig.PHONE_SIGNUP_EMULATOR) {
             throw new IllegalStateException("로컬 회원가입 전용 빌드가 아닙니다.");
         }
@@ -64,7 +69,7 @@ public final class FirebasePhoneSignup {
                     .setLocalCacheSettings(MemoryCacheSettings.newBuilder().build()).build());
             store.useEmulator("127.0.0.1", 8919);
         }
-        return new FirebasePhoneSignup(FirebaseAuth.getInstance(app), FirebaseFirestore.getInstance(app));
+        return app;
     }
 
     private FirebasePhoneSignup(FirebaseAuth auth, FirebaseFirestore db) {

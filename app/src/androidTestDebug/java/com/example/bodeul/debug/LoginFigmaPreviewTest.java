@@ -195,15 +195,37 @@ public class LoginFigmaPreviewTest {
         try (ActivityScenario<LoginFigmaPreviewActivity> scenario = launch(UserRole.MANAGER)) {
             fillCredentials();
             openRecovery(0);
-            scenario.onActivity(activity -> assertEquals("reset", activity.repository.action));
+            onView(withId(R.id.recoveryEmail)).check(matches(withText("login@example.invalid")))
+                    .perform(replaceText("other@example.invalid"), closeSoftKeyboard());
+            onView(withId(R.id.recoverySend)).perform(scrollTo(), click());
+            onView(withId(R.id.recoverySend)).check(matches(not(isEnabled())));
+            onView(withId(R.id.recoveryChallenge)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+            onView(withText(R.string.recovery_link)).perform(scrollTo()).check(matches(isDisplayed()));
+            onView(withId(R.id.recoveryNext)).perform(scrollTo(), click());
+            onView(withId(R.id.inputEmail)).check(matches(withText("other@example.invalid")));
+            onView(withId(R.id.inputPassword)).check(matches(withText("")));
+            fillCredentials();
             openRecovery(1);
             scenario.onActivity(activity -> assertEquals("resend", activity.repository.action));
             onView(withId(R.id.textResendVerification)).perform(scrollTo()).check(matches(not(isEnabled())));
             openRecovery(1);
-            scenario.onActivity(activity -> assertEquals(2, activity.repository.calls));
+            scenario.onActivity(activity -> assertEquals(1, activity.repository.calls));
             scenario.recreate();
             onView(withId(R.id.textResendVerification)).perform(scrollTo()).check(matches(not(isEnabled())));
             openRecovery(1);
+            scenario.onActivity(activity -> assertEquals(0, activity.repository.calls));
+        }
+    }
+
+    @Test public void recoveryCanStartWithoutLoginAndCancelWithoutSending() {
+        try (ActivityScenario<LoginFigmaPreviewActivity> scenario = launch(UserRole.PATIENT)) {
+            openRecovery(0);
+            onView(withId(R.id.recoveryEmail)).check(matches(withText("")))
+                    .perform(replaceText("wrong"), closeSoftKeyboard());
+            onView(withId(R.id.recoverySend)).perform(scrollTo(), click());
+            onView(withText(R.string.error_email_invalid)).perform(scrollTo()).check(matches(isDisplayed()));
+            onView(withId(R.id.recoveryBack)).perform(click());
+            onView(withId(R.id.inputEmail)).check(matches(withText("")));
             scenario.onActivity(activity -> assertEquals(0, activity.repository.calls));
         }
     }

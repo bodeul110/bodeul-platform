@@ -160,6 +160,11 @@
             android:name=".ui.auth.ProfileCompletionActivity"
             android:exported="false" />
         <activity
+            android:name=".ui.auth.PasswordRecoveryActivity"
+            android:label="@string/recovery_label"
+            android:theme="@style/Theme.Bodeul.MemberEntry"
+            android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".ui.auth.LoginActivity"
             android:theme="@style/Theme.Bodeul.MemberEntry"
             android:exported="false"

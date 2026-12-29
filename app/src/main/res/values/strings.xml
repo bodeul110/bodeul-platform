@@ -843,7 +843,6 @@
     <string name="guide_photo_hint">예: 접수표 확인 완료, 검사실 안내문 촬영 메모</string>
     <string name="guide_photo_save">현장 메모 저장</string>
     <string name="toast_role_required">사용자 유형을 선택해주세요.</string>
-    <string name="toast_password_reset_sent">비밀번호 재설정 메일을 보냈습니다. 메일함을 확인해주세요.</string>
     <string name="toast_register_success_verify">회원가입이 완료되었습니다. 이메일 인증을 마친 뒤 로그인해주세요.</string>
     <string name="toast_register_success_demo">회원가입이 완료되었습니다. 방금 만든 계정으로 로그인해주세요.</string>
     <string name="toast_verification_email_resent">인증 메일을 다시 보냈습니다. 받은 편지함과 스팸함을 확인해주세요.</string>
