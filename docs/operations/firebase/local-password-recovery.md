@@ -16,13 +16,13 @@ firebase emulators:start --only auth,firestore --config firebase.signup.json --p
 $device = "emulator-5596"
 adb -s $device reverse tcp:9909 tcp:9909
 adb -s $device reverse tcp:8919 tcp:8919
-adb -s $device reverse tcp:9910 tcp:9910
+adb -s $device reverse localabstract:bodeul-recovery tcp:9910
 .\gradlew.bat assembleDebug assembleDebugAndroidTest -PbodeulPhoneSignupEmulator=true --console=plain
 adb -s $device install -r -t app/build/outputs/apk/debug/app-debug.apk
 adb -s $device install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 ```
 
-세 번째 창에서 [가상 메일함](../../../tools/firebase/local-recovery-mailbox.js)을 실행한다. 이 도구는 `127.0.0.1:9910`에서만 요청을 받는다. 메일함 입력은 터미널에서 직접 실행할 때만 가능하다. Firebase 에뮬레이터에 표시되는 링크와 코드가 포함된 로그는 공유하지 않는다.
+세 번째 창에서 [가상 메일함](../../../tools/firebase/local-recovery-mailbox.js)을 실행한다. 앱은 기기 내부의 ADB 소켓으로만 가상 메일함에 접속한다. PC의 도구는 `127.0.0.1:9910`에서만 한 줄짜리 JSON 요청을 받으며 HTTP 서버를 열지 않는다. 메일함 입력은 터미널에서 직접 실행할 때만 가능하다. Firebase 에뮬레이터에 표시되는 링크와 코드가 포함된 로그는 공유하지 않는다.
 
 ```powershell
 node tools/firebase/local-recovery-mailbox.js
@@ -55,7 +55,7 @@ Android 14 에뮬레이터에서 재발급 전 코드 거절, 회전 시 입력�
 첫 번째와 세 번째 창을 각각 Ctrl+C로 종료한다. 두 번째 창에서 테스트용 연결을 해제하고 일반 앱을 다시 빌드한다. 설치된 앱도 일반 빌드로 되돌릴 때는 그 APK를 다시 설치한다.
 
 ```powershell
-adb -s $device reverse --remove tcp:9910
+adb -s $device reverse --remove localabstract:bodeul-recovery
 adb -s $device reverse --remove tcp:8919
 adb -s $device reverse --remove tcp:9909
 .\gradlew.bat assembleDebug --console=plain

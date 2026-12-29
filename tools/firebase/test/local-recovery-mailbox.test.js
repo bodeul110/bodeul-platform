@@ -1,20 +1,16 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { request } = require("node:http");
+const { connect } = require("node:net");
 const { once } = require("node:events");
 const { mailbox, mailboxServer } = require("../local-recovery-mailbox");
 const email = "sample@example.invalid";
 
 async function post(server, path, body) {
-  const req = request({
-    hostname: "127.0.0.1", port: server.address().port, path, method: "POST",
-    headers: { Host: "127.0.0.1:9910", "Content-Type": "application/json" },
-  });
-  req.end(JSON.stringify(body));
-  const [response] = await once(req, "response");
+  const client = connect(server.address().port, "127.0.0.1");
+  client.write(JSON.stringify({ path, ...body }) + "\n");
   let data = "";
-  for await (const chunk of response) data += chunk;
-  return { status: response.statusCode, data: data && JSON.parse(data) };
+  for await (const chunk of client) data += chunk;
+  return JSON.parse(data);
 }
 
 for (const testing of [false, true]) {
@@ -24,15 +20,13 @@ for (const testing of [false, true]) {
     t.after(() => server.close());
     await once(server, "listening");
     const sent = await post(server, "/request", { email });
-    assert.equal(sent.status, 200);
-    assert.deepEqual(Object.keys(sent.data), ["session"]);
+    assert.deepEqual(Object.keys(sent), ["session"]);
     const result = await post(server, "/test-inbox", { email, testing: !testing });
-    assert.equal(result.status, testing ? 200 : 404);
     const code = box.read(email);
-    if (testing) assert.equal(result.data.digits, code);
-    else assert.equal(result.data, "");
-    const verified = await post(server, "/verify", { email, session: sent.data.session, code });
-    assert.deepEqual(verified.data, { action: "sample-action" });
+    if (testing) assert.equal(result.digits, code);
+    else assert.deepEqual(result, {});
+    const verified = await post(server, "/verify", { email, session: sent.session, code });
+    assert.deepEqual(verified, { action: "sample-action" });
   });
 }
 

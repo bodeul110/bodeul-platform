@@ -10,22 +10,10 @@ import com.google.firebase.auth.FirebaseAuth;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.io.IOException;
-import java.net.Proxy;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
-
-import okhttp3.Call;
-import okhttp3.MediaType;
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.RequestBody;
-import okhttp3.Response;
 
 /** 가상 메일함은 코드 확인만 담당하고 새 비밀번호는 Auth 에뮬레이터에만 전달한다. */
 public final class LocalPasswordRecovery implements PasswordRecovery.ByCode {
-    private static final OkHttpClient HTTP = new OkHttpClient.Builder().proxy(Proxy.NO_PROXY)
-            .followRedirects(false).retryOnConnectionFailure(false).callTimeout(15, TimeUnit.SECONDS).build();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final FirebaseAuth auth;
     private String email, session, action;
@@ -91,20 +79,16 @@ public final class LocalPasswordRecovery implements PasswordRecovery.ByCode {
             return;
         }
         int id = generation;
-        Request request = new Request.Builder().url("http://127.0.0.1:9910/" + path)
-                .post(RequestBody.create(body.toString(), MediaType.get("application/json"))).build();
-        HTTP.newCall(request).enqueue(new okhttp3.Callback() {
-            private void finish(JSONObject response) {
-                main.post(() -> { if (id == generation) done.accept(response); });
+        new Thread(() -> {
+            JSONObject reply;
+            try {
+                reply = LocalRecoveryMailbox.exchange(path, body);
+            } catch (Exception unavailable) {
+                reply = new JSONObject();
             }
-            @Override public void onFailure(Call call, IOException failure) { finish(new JSONObject()); }
-            @Override public void onResponse(Call call, Response response) {
-                try (Response result = response) {
-                    finish(result.isSuccessful() && result.body() != null
-                            ? new JSONObject(result.body().string()) : new JSONObject());
-                } catch (IOException | JSONException invalid) { finish(new JSONObject()); }
-            }
-        });
+            JSONObject result = reply;
+            main.post(() -> { if (id == generation) done.accept(result); });
+        }, "local-recovery").start();
     }
 
     @Override public void clear() {

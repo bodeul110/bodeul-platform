@@ -1,5 +1,5 @@
 // demo-bodeul-signup 전용 가상 메일함. Firebase 배포 대상이 아니다.
-const { createServer } = require("node:http");
+const { createServer } = require("node:net");
 const { randomInt, randomUUID } = require("node:crypto");
 const { createInterface } = require("node:readline");
 
@@ -79,28 +79,28 @@ function mailboxServer(box, testing = false) {
     ["/verify", ({ email, session, code }) => box.verify(email, session, code)],
   ]);
   if (testing === true) routes.set("/test-inbox", ({ email }) => ({ digits: box.read(email) }));
-  return createServer(async (req, res) => {
-    res.setHeader("Cache-Control", "no-store");
-    res.setHeader("Content-Type", "application/json");
-    if (req.method !== "POST" || req.headers.host !== host + ":9910" || req.headers.origin
-        || req.headers["content-type"]?.split(";")[0] !== "application/json") {
-      return res.writeHead(403).end();
-    }
-    const handle = routes.get(req.url);
-    if (!handle) return res.writeHead(404).end();
-    try {
-      let payload = "";
-      for await (const chunk of req) {
-        payload += chunk;
-        if (payload.length > 1024) return res.writeHead(413).end();
+  return createServer(socket => {
+    socket.setTimeout(12000, () => socket.destroy());
+    socket.on("error", () => socket.destroy());
+    socket.setEncoding("utf8");
+    let payload = "";
+    async function read(chunk) {
+      payload += chunk;
+      if (payload.length > 1024) return socket.destroy();
+      if (!payload.includes("\n")) return;
+      socket.off("data", read);
+      try {
+        const input = JSON.parse(payload);
+        const handle = routes.get(input.path);
+        if (!handle || typeof input.email !== "string" || !testAddress.test(input.email)) {
+          return socket.end("{}\n");
+        }
+        socket.end(JSON.stringify(await handle(input)) + "\n");
+      } catch {
+        socket.end("{}\n");
       }
-      const input = JSON.parse(payload);
-      if (typeof input.email !== "string" || !testAddress.test(input.email)) return res.writeHead(400).end();
-      const result = await handle(input);
-      res.end(JSON.stringify(result));
-    } catch {
-      res.writeHead(400).end();
     }
+    socket.on("data", read);
   });
 }
 

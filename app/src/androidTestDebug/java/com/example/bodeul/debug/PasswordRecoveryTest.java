@@ -21,6 +21,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
 import com.example.bodeul.data.firebase.FirebasePhoneSignup;
+import com.example.bodeul.data.firebase.LocalRecoveryMailbox;
 import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.auth.FirebaseAuth;
@@ -37,12 +38,6 @@ import java.io.FileOutputStream;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
-
-import okhttp3.MediaType;
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.RequestBody;
-import okhttp3.Response;
 
 @RunWith(AndroidJUnit4.class)
 public final class PasswordRecoveryTest {
@@ -86,15 +81,10 @@ public final class PasswordRecoveryTest {
     }
 
     private String inbox(String address) throws Exception {
-        Request request = new Request.Builder().url("http://127.0.0.1:9910/test-inbox")
-                .post(RequestBody.create(new JSONObject().put("email", address).toString(),
-                        MediaType.get("application/json"))).build();
-        try (Response response = new OkHttpClient().newCall(request).execute()) {
-            assertTrue(response.isSuccessful());
-            String digits = new JSONObject(response.body().string()).getString("digits");
-            assertTrue(digits.matches("[0-9]{6}"));
-            return digits;
-        }
+        String digits = LocalRecoveryMailbox.exchange("test-inbox",
+                new JSONObject().put("email", address)).getString("digits");
+        assertTrue(digits.matches("[0-9]{6}"));
+        return digits;
     }
 
     @Test public void localResetReplacesPasswordForSameUidWithoutSigningIn() throws Exception {
