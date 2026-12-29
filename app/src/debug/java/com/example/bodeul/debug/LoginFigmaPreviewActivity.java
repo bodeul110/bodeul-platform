@@ -1,6 +1,7 @@
 package com.example.bodeul.debug;
 
 import android.app.Activity;
+import android.content.Intent;
 
 import com.example.bodeul.data.AuthRepository;
 import com.example.bodeul.data.RepositoryCallback;
@@ -15,6 +16,7 @@ public class LoginFigmaPreviewActivity extends LoginActivity {
 
     @Override protected AuthRepository provideAuthRepository() { return repository; }
     @Override protected boolean usePhoneSignup() { return false; }
+    @Override protected Intent recoveryIntent() { return new Intent(this, RecoveryPreviewActivity.class); }
     @Override protected void onAuthenticated(User user) { authenticatedUser = user; }
 
     static final class RecordingAuthRepository implements AuthRepository {

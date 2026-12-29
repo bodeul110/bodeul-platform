@@ -63,6 +63,17 @@ public class LoginActivity extends AppCompatActivity {
                 }
             });
 
+    private final ActivityResultLauncher<Intent> recovery =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() != RESULT_OK) return;
+                this.inputPassword.setText(null);
+                if (usePhoneSignup()) {
+                    showAuthMessage(R.string.recovery_local_changed);
+                } else if (result.getData() != null) {
+                    this.inputEmail.setText(result.getData().getStringExtra(PasswordRecoveryActivity.EMAIL));
+                    this.inputPassword.requestFocus();
+                }
+            });
     private AuthRepository authRepository;
     private UserRole roleHint;
     private boolean memberEntry;
@@ -587,29 +598,19 @@ public class LoginActivity extends AppCompatActivity {
         authRepository.signInWithNaver(this, selectedRole, signInCallback);
     }
 
-    private void requestPasswordReset() {
-        clearErrors();
-
-        // 비밀번호 재설정은 이메일만 있으면 실행할 수 있다.
-        String email = UserProfileSanitizer.normalizeEmail(valueOf(inputEmail));
-        if (!validateEmail(email)) {
-            return;
+    protected Intent recoveryIntent() {
+        if (BuildConfig.PHONE_SIGNUP_EMULATOR && usePhoneSignup()) {
+            return new Intent().setClassName(this, "com.example.bodeul.debug.LocalRecoveryActivity");
         }
+        return new Intent(this, PasswordRecoveryActivity.class);
+    }
 
-        setLoading(true);
-        authRepository.resetPassword(email, new RepositoryCallback<Void>() {
-            @Override
-            public void onSuccess(Void result) {
-                setLoading(false);
-                showAuthMessage(R.string.toast_password_reset_sent);
-            }
-
-            @Override
-            public void onError(String message) {
-                setLoading(false);
-                showAuthMessage(message);
-            }
-        });
+    private void requestPasswordReset() {
+        if (loading) return;
+        clearErrors();
+        Intent intent = recoveryIntent();
+        if (!usePhoneSignup()) intent.putExtra(PasswordRecoveryActivity.EMAIL, valueOf(inputEmail));
+        recovery.launch(intent);
     }
 
     private void requestVerificationEmailResend() {

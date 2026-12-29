@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recovery_email_title">가입하신 이메일을 입력해주세요.</string>
+    <string name="recovery_request">인증받기</string>
+    <string name="recovery_retry">다시받기</string>
+    <string name="recovery_wait">%1$d초 후</string>
+    <string name="recovery_email_short">가입 이메일</string>
+    <string name="recovery_code_short">인증번호 6자리</string>
+    <string name="recovery_password_short">새 비밀번호 (8자 이상)</string>
+    <string name="recovery_repeat_short">새 비밀번호 확인</string>
+    <string name="recovery_code_help">3분 이내로 인증번호(6자리)를 입력해주세요.\n번호를 받지 못했다면 ‘다시받기’를 눌러주세요.</string>
+    <string name="recovery_label">비밀번호 찾기</string>
+    <string name="recovery_link">가입한 이메일이면 비밀번호 재설정 링크가 전송됩니다. 메일에서 새 비밀번호를 설정한 후 로그인해주세요.</string>
+    <string name="recovery_login">로그인하러 가기</string>
+    <string name="recovery_mail_failed">재설정 메일을 요청하지 못했습니다. 연결을 확인하고 다시 시도해주세요.</string>
+    <string name="recovery_unavailable">데모 계정에는 재설정 메일을 보낼 수 없습니다.</string>
+    <string name="recovery_local_only">로컬 검수용입니다. @example.invalid로 끝나는 가상 이메일을 입력해주세요.</string>
+    <string name="recovery_local_failed">로컬 인증을 진행하지 못했습니다. 테스트 계정과 가상 메일함 연결을 확인해주세요.</string>
+    <string name="recovery_resent">인증번호를 재전송했습니다.</string>
+    <string name="recovery_password_title">새 비밀번호를 입력해주세요.</string>
+    <string name="recovery_password_hint">8자 이상 새 비밀번호를 입력해주세요.</string>
+    <string name="recovery_repeat_hint">8자 이상 새 비밀번호를 재입력해주세요.</string>
+    <string name="recovery_change">비밀번호 변경하고 로그인하러 가기!</string>
+    <string name="recovery_change_failed">비밀번호를 변경하지 못했습니다. 인증번호를 다시 받아주세요.</string>
+    <string name="recovery_local_changed">로컬 테스트 계정의 비밀번호를 변경했습니다. 일반 계정은 변경되지 않았습니다.</string>
+</resources>

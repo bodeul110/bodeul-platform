@@ -411,8 +411,11 @@ public class FirebaseAuthRepository implements AuthRepository {
         // Firebase가 제공하는 비밀번호 재설정 메일 발송 기능을 그대로 사용한다.
         firebaseAuth.sendPasswordResetEmail(UserProfileSanitizer.normalizeEmail(email))
                 .addOnSuccessListener(unused -> callback.onSuccess(null))
-                .addOnFailureListener(exception ->
-                        callback.onError(resolveResetPasswordMessage(exception)));
+                .addOnFailureListener(exception -> {
+                    // 로그인 전에는 메일 요청 결과로 계정의 존재 여부를 구분하지 않는다.
+                    if (exception instanceof FirebaseAuthInvalidUserException) callback.onSuccess(null);
+                    else callback.onError(resolveResetPasswordMessage(exception));
+                });
     }
 
     @Override
@@ -1003,9 +1006,6 @@ public class FirebaseAuthRepository implements AuthRepository {
     private String resolveResetPasswordMessage(Exception exception) {
         if (exception instanceof FirebaseAuthInvalidCredentialsException) {
             return "올바른 이메일 형식을 입력해주세요.";
-        }
-        if (exception instanceof FirebaseAuthInvalidUserException) {
-            return "가입한 이메일 정보를 찾지 못했습니다.";
         }
         return "비밀번호 재설정 메일을 보내지 못했습니다. 잠시 후 다시 시도해주세요.";
     }
