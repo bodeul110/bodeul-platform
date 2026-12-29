@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="EntryTypeRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingStart">@dimen/final_screen_gutter</item>
+        <item name="android:paddingEnd">@dimen/final_screen_gutter</item>
+        <item name="android:paddingTop">@dimen/final_section_gap</item>
+        <item name="android:paddingBottom">@dimen/final_section_gap</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+        <item name="android:background">@drawable/bg_entry_type</item>
+    </style>
+    <style name="EntryTypeLabel" parent="FinalHomeTitle">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:minHeight">22dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="lineHeight">22sp</item>
+    </style>
+    <style name="EntryTypeBody" parent="FinalProfileBody">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">5dp</item>
+        <item name="android:minHeight">40dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:breakStrategy">balanced</item>
+        <item name="android:textSize">@dimen/final_body_size</item>
+        <item name="android:textColor">@color/final_text_secondary</item>
+        <item name="lineHeight">@dimen/final_body_line_height</item>
+    </style>
+    <style name="EntryTypeArrow">
+        <item name="android:layout_width">20dp</item>
+        <item name="android:layout_height">20dp</item>
+        <item name="android:padding">3dp</item>
+        <item name="android:layout_marginStart">10dp</item>
+        <item name="android:background">@drawable/bg_final_guide_circle</item>
+        <item name="android:src">@drawable/final_settings_arrow_next_black</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+    <style name="EntryLogo">
+        <item name="android:layout_width">80dp</item>
+        <item name="android:layout_height">80dp</item>
+        <item name="android:src">@drawable/bodeul_final_logo</item>
+        <item name="android:paddingStart">5.93dp</item>
+        <item name="android:paddingEnd">5.92dp</item>
+        <item name="android:paddingTop">10.17dp</item>
+        <item name="android:paddingBottom">2.97dp</item>
+        <item name="android:scaleType">fitCenter</item>
+    </style>
+    <style name="EntryTransition">
+        <item name="android:activityOpenEnterAnimation">@anim/entry_slide_in</item>
+        <item name="android:activityOpenExitAnimation">@anim/entry_hold</item>
+        <item name="android:activityCloseEnterAnimation">@anim/entry_hold</item>
+        <item name="android:activityCloseExitAnimation">@anim/entry_slide_out</item>
+    </style>
+    <style name="Theme.Bodeul.MemberEntry" parent="Theme.Bodeul.FinalAuth">
+        <item name="android:windowAnimationStyle">@style/EntryTransition</item>
+    </style>
+</resources>

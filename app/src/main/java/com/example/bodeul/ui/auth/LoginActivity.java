@@ -45,6 +45,7 @@ import com.google.android.material.textfield.TextInputLayout;
  */
 public class LoginActivity extends AppCompatActivity {
     private static final String EXTRA_ROLE_HINT = "role_hint";
+    private static final String EXTRA_MEMBER_ENTRY = "member_entry";
     private static final String STATE_REGISTER_MODE = "state_register_mode";
     private static final String STATE_SELECTED_ROLE = "state_selected_role";
     private static final String STATE_RESEND_REVEALED = "state_resend_revealed";
@@ -54,6 +55,7 @@ public class LoginActivity extends AppCompatActivity {
 
     private AuthRepository authRepository;
     private UserRole roleHint;
+    private boolean memberEntry;
     private boolean registerMode;
     private boolean loading;
     private boolean imeVisible;
@@ -92,6 +94,10 @@ public class LoginActivity extends AppCompatActivity {
     private MaterialButton buttonSocialNaver;
     private ProgressBar progressBar;
 
+    public static Intent createMemberIntent(Context context) {
+        return createIntent(context, UserRole.PATIENT).putExtra(EXTRA_MEMBER_ENTRY, true);
+    }
+
     public static Intent createIntent(Context context, UserRole roleHint) {
         Intent intent = new Intent(context, LoginActivity.class);
         intent.putExtra(EXTRA_ROLE_HINT, roleHint.name());
@@ -115,6 +121,13 @@ public class LoginActivity extends AppCompatActivity {
                 getIntent().getStringExtra(EXTRA_ROLE_HINT),
                 UserRole.MANAGER
         );
+
+        memberEntry = !isAdminRoleHint() && getIntent().getBooleanExtra(EXTRA_MEMBER_ENTRY, false);
+        if (memberEntry && savedInstanceState != null) {
+            UserRole saved = SafeEnumParser.parseOrNull(UserRole.class,
+                    savedInstanceState.getString(STATE_SELECTED_ROLE));
+            roleHint = saved == UserRole.MANAGER || saved == UserRole.GUARDIAN ? saved : UserRole.PATIENT;
+        }
 
         textLoginTitle = findViewById(R.id.textLoginTitle);
         textLoginSubtitle = findViewById(R.id.textLoginSubtitle);
@@ -152,8 +165,23 @@ public class LoginActivity extends AppCompatActivity {
         applyDemoCredentials();
         restoreVerificationResendCooldown();
 
+        getSupportFragmentManager().setFragmentResultListener(RegistrationTypeSheet.RESULT, this,
+                (key, result) -> {
+                    if (!memberEntry || loading || registerMode) return;
+                    registerMode = true;
+                    clearErrors();
+                    selectMemberRole(result.getBoolean(RegistrationTypeSheet.MANAGER)
+                            ? UserRole.MANAGER : UserRole.PATIENT);
+                    scrollLogin.scrollTo(0, 0);
+                });
         buttonSubmit.setOnClickListener(view -> withSelectedRole(this::submitAuth));
         textSwitchMode.setOnClickListener(view -> {
+            if (loading) return;
+            if (memberEntry && !registerMode) {
+                WindowCompat.getInsetsController(getWindow(), view).hide(WindowInsetsCompat.Type.ime());
+                RegistrationTypeSheet.open(getSupportFragmentManager());
+                return;
+            }
             registerMode = !registerMode;
             clearErrors();
             bindMode();
@@ -195,26 +223,34 @@ public class LoginActivity extends AppCompatActivity {
         textAuthMessage.postDelayed(hideAuthMessage, timeout);
     }
 
+    private void selectMemberRole(UserRole role) {
+        roleHint = role;
+        configureRoleChips();
+        bindMode();
+        bindFirebaseBanner();
+        applyDemoCredentials();
+    }
+
     private void withSelectedRole(Runnable action) {
         if (loading) {
             return;
         }
-        if (isFixedRoleHint() || registerMode) {
+        if (registerMode || (!memberEntry && isFixedRoleHint())) {
             action.run();
             return;
         }
 
         // 첫 화면은 피그마를 따르고, 기존 역할 검증에 필요한 선택은 인증 직전에 받는다.
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.final_login_role_title)
-                .setItems(new CharSequence[]{getString(R.string.login_role_patient),
-                        getString(R.string.login_role_guardian)}, (dialog, which) -> {
-                    roleChipGroup.check(which == 0 ? R.id.chipRolePatient : R.id.chipRoleGuardian);
-                    applyDemoCredentials();
-                    action.run();
-                })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+        MemberRolePicker.show(this, memberEntry, role -> {
+            if (loading || isFinishing()) return;
+            if (memberEntry) {
+                selectMemberRole(role);
+            } else {
+                roleChipGroup.check(role == UserRole.PATIENT ? R.id.chipRolePatient : R.id.chipRoleGuardian);
+                applyDemoCredentials();
+            }
+            action.run();
+        });
     }
 
     private void showAccountRecovery() {
@@ -602,12 +638,7 @@ public class LoginActivity extends AppCompatActivity {
     };
 
     protected void onAuthenticated(User result) {
-        ServiceLocator.provideNotificationTokenRegistrar(this).syncCurrentUserToken();
-        // 로그인 직후에도 프로필 보완이 필요하면 먼저 보완 화면으로 보낸다.
-        Intent intent = AuthFlowRouter.createPostAuthIntent(this, result);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        startActivity(intent);
-        finish();
+        AuthFlowRouter.completeSignIn(this, result);
     }
 
     private final RepositoryCallback<User> registerCallback = new RepositoryCallback<User>() {

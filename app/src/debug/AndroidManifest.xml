@@ -32,6 +32,10 @@
         <activity android:name="com.example.bodeul.debug.ClientCalendarPreviewActivity"
             android:exported="true" android:theme="@style/Theme.Bodeul" />
         <activity
+            android:name="com.example.bodeul.debug.QuickStartPreviewActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Bodeul.MemberEntry" />
+        <activity
             android:name="com.example.bodeul.debug.LoginFigmaPreviewActivity"
             android:exported="true"
             android:theme="@style/Theme.Bodeul.FinalAuth"

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="60dp">
+        <View android:layout_width="50dp" android:layout_height="5dp" android:layout_gravity="center_horizontal"
+            android:layout_marginTop="10dp" android:background="@drawable/bg_final_booking_sheet_handle" />
+        <ImageButton android:id="@+id/buttonRegistrationClose" style="@style/FinalProfileIconButton"
+            android:layout_gravity="end|center_vertical" android:layout_marginEnd="6dp"
+            android:padding="9dp" android:src="@drawable/bodeul_final_document_close"
+            android:contentDescription="@string/common_close" />
+    </FrameLayout>
+    <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="wrap_content">
+        <include layout="@layout/include_entry_types" />
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

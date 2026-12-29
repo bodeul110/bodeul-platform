@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="entry_quick">빠르게 시작하기</string>
+    <string name="entry_email">이메일로 시작하기</string>
+    <string name="entry_member">이미 회원이신가요?</string>
+    <string name="entry_login">로그인하기</string>
+    <string name="entry_welcome">보들에 오신 걸 환영합니다!</string>
+    <string name="entry_type_prompt">보들 서비스 이용을 위해\n사용자의 유형을 선택해주세요.</string>
+    <string name="entry_type_client">환자 또는 보호자</string>
+    <string name="entry_type_manager">병원 동행 매니저</string>
+    <string name="entry_client_body">병원 동행이 필요하신가요?\n보들과 쉽고 편리하게 이용해보세요.</string>
+    <string name="entry_manager_body">보들이 도와드립니다.\n환자분의 든든한 매니저가 되어주세요.</string>
+</resources>

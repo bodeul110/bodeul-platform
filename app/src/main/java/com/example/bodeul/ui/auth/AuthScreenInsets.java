@@ -14,16 +14,11 @@ final class AuthScreenInsets {
     private AuthScreenInsets() {
     }
 
-    static void apply(ScrollView content, View bottomAction) {
+    static void apply(View content) {
         int contentLeft = content.getPaddingLeft();
         int contentTop = content.getPaddingTop();
         int contentRight = content.getPaddingRight();
         int contentBottom = content.getPaddingBottom();
-        int actionLeft = bottomAction.getPaddingLeft();
-        int actionTop = bottomAction.getPaddingTop();
-        int actionRight = bottomAction.getPaddingRight();
-        int actionBottom = bottomAction.getPaddingBottom();
-
         ViewCompat.setOnApplyWindowInsetsListener(content, (view, windowInsets) -> {
             Insets systemInsets = windowInsets.getInsets(
                     WindowInsetsCompat.Type.systemBars()
@@ -37,6 +32,15 @@ final class AuthScreenInsets {
             );
             return windowInsets;
         });
+        ViewCompat.requestApplyInsets(content);
+    }
+
+    static void apply(ScrollView content, View bottomAction) {
+        apply(content);
+        int actionLeft = bottomAction.getPaddingLeft();
+        int actionTop = bottomAction.getPaddingTop();
+        int actionRight = bottomAction.getPaddingRight();
+        int actionBottom = bottomAction.getPaddingBottom();
         ViewCompat.setOnApplyWindowInsetsListener(bottomAction, (view, windowInsets) -> {
             Insets systemInsets = windowInsets.getInsets(
                     WindowInsetsCompat.Type.navigationBars()
@@ -50,7 +54,6 @@ final class AuthScreenInsets {
             );
             return windowInsets;
         });
-        ViewCompat.requestApplyInsets(content);
         ViewCompat.requestApplyInsets(bottomAction);
     }
 }
