@@ -78,6 +78,7 @@ public class ManagerDocumentRegistrationActivity extends AppCompatActivity
     private int loadGeneration;
     @Nullable private ManagerDocumentRegistrationScreenModel screenModel;
     @Nullable private androidx.appcompat.app.AlertDialog typeSelector;
+    @Nullable private android.app.Dialog uploadNotice;
     private static final String EXTRA_MANAGEMENT = "manager_document_management";
 
     public static Intent createIntent(Context context) {
@@ -179,6 +180,7 @@ public class ManagerDocumentRegistrationActivity extends AppCompatActivity
 
     @Override protected void onStop() {
         if (typeSelector != null) { typeSelector.dismiss(); typeSelector = null; }
+        if (uploadNotice != null) { uploadNotice.dismiss(); uploadNotice = null; }
         loadGeneration++;
         screenReady = false;
         currentUser = null;
@@ -204,8 +206,7 @@ public class ManagerDocumentRegistrationActivity extends AppCompatActivity
             return;
         }
         
-        viewModel.setPendingDocumentSelection(currentUser.getId(), fileType);
-        launchDocumentPicker(QUALIFICATION_IMAGE_MIME_TYPES);
+        confirmDocumentPicker(currentUser.getId(), fileType);
     }
 
     @Override
@@ -247,13 +248,25 @@ public class ManagerDocumentRegistrationActivity extends AppCompatActivity
                 .setTitle(R.string.manager_document_registration_document_nursing_or_elderly_care_license)
                 .setItems(options, (dialog, which) -> {
                     if (screenReady && currentUser != null && managerUserId.equals(currentUser.getId())) {
-                        viewModel.setPendingDocumentSelection(managerUserId, types[which]);
-                        launchDocumentPicker(QUALIFICATION_IMAGE_MIME_TYPES);
+                        confirmDocumentPicker(managerUserId, types[which]);
                     }
                 })
                 .create();
         typeSelector.setOnDismissListener(dialog -> typeSelector = null);
         typeSelector.show();
+    }
+
+    private void confirmDocumentPicker(String owner, ManagerDocumentFileType type) {
+        if (uploadNotice != null) return;
+        uploadNotice = QualificationNotice.show(this, false, () -> {
+            if (!isActivityUsable() || !screenReady || operationInFlight || currentUser == null
+                    || !owner.equals(currentUser.getId())) return;
+            viewModel.setPendingDocumentSelection(owner, type);
+            launchDocumentPicker(QUALIFICATION_IMAGE_MIME_TYPES);
+        });
+        uploadNotice.setOnDismissListener(dialog -> {
+            if (uploadNotice == dialog) uploadNotice = null;
+        });
     }
 
     protected void launchDocumentPicker(String[] mimeTypes) { documentPickerLauncher.launch(mimeTypes); }

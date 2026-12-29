@@ -13,6 +13,7 @@
 | 회원 유형 | 기존 이메일 로그인 화면의 가입 시트에서 매니저 또는 이용자를 선택한다. 이용자는 환자와 보호자를 명시적으로 구분한다. 관리자는 가입할 수 없다. |
 | [번호 확인](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-13921) | 국내 010 번호를 확인한다. 발급 응답부터 3분, 재전송 대기 30초, 번호 확인 후 가입 유효시간 10분이다. 뒤의 두 값은 검수 설정이다. 번호 변경·재전송 시 이전 인증 세션을 폐기한다. |
 | [이메일](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-13857)과 [비밀번호](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-13836) | 이메일 형식, 8자 이상, 두 입력의 일치를 확인한다. 중복 이메일은 실제 연결 시점에만 판정하고 주소를 다시 받는다. 비밀번호와 코드는 화면 상태에 저장하지 않는다. |
+| [매니저 사진·자격 증빙](figma-manager-signup.md) | 매니저만 사진과 자격 이미지 한 장씩을 선택한 뒤 약관으로 이동한다. 검수용 미리보기로만 사용한다. |
 | [약관](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-14350) | 개인정보처리방침·서비스 이용약관·민감정보·위치 4개 필수, 추가 수집·프로모션 2개 선택. 전체 동의와 개별 체크를 동기화한다. 원문이 없는 상세는 검수용이라는 안내만 표시한다. |
 | [완료](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-14339) | 같은 UID에 이메일·비밀번호를 연결하고 로컬 프로필, 약관 선택과 기록 시각을 저장한다. 인증 메일 요청 후 보조 세션을 종료한다. 기존 번호 가입은 중단하고 다른 사람의 계정에 이메일을 연결하지 않는다. |
 
@@ -47,7 +48,9 @@ adb -s $device shell am instrument -w -e class com.example.bodeul.debug.PhoneSig
 - 이름은 임의로 만들지 않는다. 기존 첫 로그인 프로필 보완과 매니저 심사 경로는 변경하지 않았다. 매니저 사진·범죄경력 서류 원본 수집, 실제 이메일 수신 및 일반 로그인 연계는 이번 검증에 포함하지 않는다.
 - 서버·관리자 웹·공용 DB·Firebase Rules는 변경하지 않는다. 로컬 `signupConsent` 선택값이 위치·건강정보 조회나 매니저 승인의 근거가 되지 않는다.
 
-## 검증 결과
+## 최초 검증 결과 (#609)
+
+사진·서류 단계 추가 후 검증은 [매니저 가입 기록](figma-manager-signup.md)을 따른다.
 
 - `assembleDebug`, `assembleDebugAndroidTest`, `testDebugUnitTest`(641개), `:app:verifyReleaseAppCheckClasspath`, `node tools/android/check-environment-boundary.mjs`(4개) 통과. 일반 APK에서 전용 네트워크 리소스가 제외되고 활성화 플래그가 꺼지는지 확인했다.
 - Android 14에서 [가입 시나리오](../../app/src/androidTestDebug/java/com/example/bodeul/debug/PhoneSignupTest.java) 5개를 확인했다. 잘못된 번호, 등록된 번호·이메일, 코드 오입력과 재발급, 화면 재생성, 8자·재입력, 약관 상세와 필수만 선택한 가입을 다뤘다. 375×812dp와 320×640dp·글자 150%에서 4개를 실행했고, 3분 경과 후 올바른 코드 거절은 작은 화면에서 별도로 확인했다.

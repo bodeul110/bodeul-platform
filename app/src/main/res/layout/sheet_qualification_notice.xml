@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+    android:paddingBottom="34dp">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="60dp">
+        <View android:layout_width="50dp" android:layout_height="5dp" android:layout_gravity="center_horizontal"
+            android:background="@drawable/bg_final_booking_sheet_handle" android:layout_marginTop="10dp" />
+        <ImageButton android:id="@+id/qualificationNoticeClose" style="@style/FinalProfileIconButton"
+            android:layout_gravity="end|center_vertical" android:layout_marginEnd="6dp" android:padding="9dp"
+            android:src="@drawable/bodeul_final_document_close" android:contentDescription="@string/common_close" />
+    </FrameLayout>
+    <androidx.core.widget.NestedScrollView android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:paddingStart="15dp" android:paddingEnd="15dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:paddingBottom="40dp">
+            <com.google.android.material.textview.MaterialTextView android:id="@+id/qualificationNoticeTitle"
+                style="@style/FinalDocumentTitle" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:text="@string/qualification_notice_heading" />
+            <LinearLayout android:id="@+id/qualificationNoticeItems" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical"
+                android:layout_marginTop="15dp" android:paddingStart="15dp" android:paddingEnd="15dp"
+                android:paddingTop="20dp" android:paddingBottom="25dp" android:background="@drawable/bg_qualification_notice" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+    <androidx.appcompat.widget.AppCompatButton android:id="@+id/qualificationNoticeConfirm"
+        style="@style/SignupAction" android:layout_marginStart="15dp" android:layout_marginEnd="15dp"
+        android:text="@string/qualification_notice_ok" />
+</LinearLayout>

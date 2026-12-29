@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qualification_notice_heading">꼭 확인해주세요!</string>
+    <string name="qualification_notice_mask">주민등록번호, 주소 등 불필요한 개인정보를 반드시 가려주세요.</string>
+    <string name="qualification_notice_whole">선택한 자격증의 명칭과 전체 내용이 선명하게 보이는 사진을 준비해주세요.</string>
+    <string name="qualification_notice_scope">간호사 면허증 또는 직무 관련 자격 증빙 한 장만 제출해주세요. 신분증이나 범죄경력회보서는 제출하지 마세요.</string>
+    <string name="qualification_notice_demo">가입 검수용입니다. 실제 서류 대신 가상의 자격 이미지 한 장을 선택해주세요. 심사에 제출되지 않습니다.</string>
+    <string name="qualification_notice_ok">확인했습니다.</string>
+    <string name="manager_signup_photo_title">프로필 이미지를 등록해주세요.</string>
+    <string name="manager_signup_photo_body">얼굴이 정면으로 보이는 사진을 선택해주세요.\n가입 검수에는 샘플 이미지만 사용해주세요.</string>
+    <string name="manager_signup_photo_add">프로필 이미지 선택</string>
+    <string name="manager_signup_photo_change">프로필 이미지 변경</string>
+    <string name="manager_signup_evidence_body">검수용 미리보기입니다. 사진과 서류를 저장하거나 실제 심사에 제출하지 않습니다.</string>
+    <string name="manager_signup_evidence_type">직무 자격 증빙 또는 간호사 면허증</string>
+    <string name="manager_signup_finish">완료</string>
+    <string name="manager_signup_album">앨범에서 선택</string>
+    <string name="manager_signup_file">파일에서 선택</string>
+    <string name="manager_signup_camera">촬영</string>
+    <string name="manager_signup_picker_error">선택 도구를 열 수 없습니다. 다른 방법으로 시도해주세요.</string>
+    <string name="manager_signup_image_error">사진을 읽을 수 없습니다. 10MB 이하의 JPEG, PNG, WebP 이미지를 선택해주세요.</string>
+    <string name="manager_signup_processing">사진 확인 중</string>
+    <string name="manager_signup_password_again">가입을 마치려면 비밀번호를 다시 입력해주세요.</string>
+</resources>

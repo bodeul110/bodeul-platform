@@ -50,6 +50,8 @@
   - 원본 자산·예약 진입·실제 진행 상태·안내 4개·5탭, 기존 기능과 검증 범위
 - [시작 화면과 회원 유형 선택](figma-member-entry.md)
   - 이메일 로그인·가입, 소셜 빠른 시작과 역할 선택, 인증 연동 범위
+- [휴대폰 가입 검증](figma-phone-signup.md) · [매니저 사진·자격 증빙](figma-manager-signup.md)
+  - 로컬 가입 절차와 일반 앱 서류 제출 전 확인을 구분
 - [완성본 공통 스타일·로그인](figma-final-login-implementation-2026-11-07.md)
   - 원본 자산·색상·입력창·3개 소셜 버튼, 기존 인증 경로와 시스템 영역 처리
 - [보호자 예약 수신함](guardian-booking-inbox.md)

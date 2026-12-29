@@ -109,6 +109,21 @@ public class ManagerDocumentsFigmaTest {
             assertEquals(0, uploads); assertEquals(0, submissions);
         }
     }
+    @Test public void noticeRequiresConfirmationForNewAndReplacementFiles() {
+        try (ActivityScenario<ManagerDocumentsFigmaPreviewActivity> scenario = launch(false)) {
+            onView(withId(R.id.buttonManagerDocumentPrimaryUpload)).perform(scrollTo(), click());
+            onView(withText(R.string.manager_document_registration_document_nursing_license)).inRoot(isDialog()).perform(click());
+            onView(withText(R.string.qualification_notice_scope)).inRoot(isDialog()).perform(scrollTo());
+            capture("notice");
+            onView(withId(R.id.qualificationNoticeClose)).inRoot(isDialog()).perform(click());
+            assertEquals(0, ManagerDocumentsFigmaPreviewActivity.pickerCount);
+            scenario.onActivity(a -> a.onDocumentUploadRequested(ManagerDocumentFileType.LICENSE));
+            onView(withText(R.string.qualification_notice_mask)).inRoot(isDialog()).perform(scrollTo());
+            scenario.recreate();
+            assertEquals(0, ManagerDocumentsFigmaPreviewActivity.pickerCount);
+            assertEquals(0, uploads);
+        }
+    }
     @Test public void pickerCancellationAndRecreationKeepTypeWithoutUploadingTwice() {
         try (ActivityScenario<ManagerDocumentsFigmaPreviewActivity> scenario = launch(false)) {
             chooseType(true);
@@ -174,6 +189,7 @@ public class ManagerDocumentsFigmaTest {
             geometry(scenario); capture("empty");
             onView(withId(R.id.cardManagerDocumentSummary)).perform(click());
             onView(withText(R.string.manager_document_registration_document_nursing_license)).inRoot(isDialog()).perform(click());
+            onView(withId(R.id.qualificationNoticeConfirm)).inRoot(isDialog()).perform(click());
             assertEquals(1, ManagerDocumentsFigmaPreviewActivity.pickerCount);
             scenario.onActivity(a -> a.deliverFile(null));
             onView(withId(R.id.buttonManagerDocumentHistory)).perform(scrollTo(), click());
@@ -280,6 +296,7 @@ public class ManagerDocumentsFigmaTest {
     private void chooseType(boolean nursing) {
         onView(withId(R.id.buttonManagerDocumentPrimaryUpload)).perform(scrollTo(), click());
         onView(withText(nursing ? R.string.manager_document_registration_document_nursing_license : R.string.manager_document_registration_document_elderly_care_license)).inRoot(isDialog()).perform(click());
+        onView(withId(R.id.qualificationNoticeConfirm)).inRoot(isDialog()).perform(click());
     }
     private ActivityScenario<ManagerDocumentsFigmaPreviewActivity> launch(boolean management) {
         Intent intent = management ? ManagerDocumentRegistrationActivity.createManagementIntent(context()) : ManagerDocumentRegistrationActivity.createIntent(context());

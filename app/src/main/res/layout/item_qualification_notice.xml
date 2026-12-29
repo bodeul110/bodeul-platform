@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="horizontal" android:baselineAligned="false">
+    <TextView android:id="@+id/qualificationNoticeNumber" android:layout_width="14dp"
+        android:layout_height="14dp" android:layout_marginTop="2dp" android:gravity="center"
+        android:fontFamily="@font/pretendard_semibold" android:background="@drawable/bg_qualification_number"
+        android:includeFontPadding="false" android:textSize="11sp" android:textColor="@color/final_surface"
+        android:importantForAccessibility="no" />
+    <com.google.android.material.textview.MaterialTextView android:id="@+id/qualificationNoticeText"
+        style="@style/FinalDocumentCaption" android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="wrap_content" android:layout_marginStart="5dp"
+        android:breakStrategy="balanced" android:textColor="@color/final_text_primary" />
+</LinearLayout>
