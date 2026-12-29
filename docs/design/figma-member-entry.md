@@ -20,7 +20,7 @@
 
 스플래시의 기존 세션 판별과 권한 안내, 관리자 전용 로그인, 매니저 심사는 변경하지 않았다. Android 화면 변경이며 서버·DB·Firebase 설정에는 변경이 없다.
 
-시안의 [이용자](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-13690)·[매니저](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-14026) 휴대폰 본인인증은 아직 연결하지 않았다. 기존 이메일 인증을 본인인증 완료로 간주하지 않는다. Apple은 미지원 안내만 표시하고 Naver는 기존 설정을 따른다.
+시안의 [이용자](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-13690)·[매니저](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-14026) 휴대폰 번호 확인은 [단계별 가입 검증 빌드](figma-phone-signup.md)에서만 동작한다. 기존 이메일 인증을 본인인증 완료로 간주하지 않는다. Apple은 미지원 안내만 표시하고 Naver는 기존 설정을 따른다.
 
 ## 검증
 

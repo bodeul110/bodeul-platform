@@ -5,7 +5,10 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
-    <application>
+    <application android:networkSecurityConfig="${signupNetwork}">
+        <activity android:name=".ui.auth.PhoneSignupActivity"
+            android:exported="false" android:theme="@style/Theme.Bodeul.MemberEntry"
+            android:windowSoftInputMode="adjustResize" />
         <activity android:name="com.example.bodeul.debug.ManagerDocumentsFigmaPreviewActivity"
             android:exported="false" android:theme="@style/Theme.Bodeul.FinalAuth" />
         <activity android:name="com.example.bodeul.debug.CompanionChatPreviewActivity"

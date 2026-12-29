@@ -1,0 +1,237 @@
+package com.example.bodeul.ui.auth;
+
+import android.content.Context;
+import android.content.Intent;
+import android.os.Bundle;
+import android.text.Editable;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
+import android.widget.TextView;
+
+import androidx.activity.OnBackPressedCallback;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.lifecycle.ViewModelProvider;
+
+import com.example.bodeul.BuildConfig;
+import com.example.bodeul.R;
+import com.example.bodeul.domain.model.UserRole;
+import com.example.bodeul.ui.auth.SignupViewModel.Step;
+import com.example.bodeul.util.SafeEnumParser;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
+public final class PhoneSignupActivity extends AppCompatActivity {
+    private static final String ROLE = "signup.role";
+    private UserRole role;
+    private SignupViewModel model;
+    private Step rendered;
+    private SignupSheet sheet;
+    private EditText input, repeat;
+    private TextView title, error, timer, next, retry;
+    private final Runnable tick = this::refresh;
+
+    public static Intent intent(Context host, UserRole role) {
+        return new Intent(host, PhoneSignupActivity.class).putExtra(ROLE, role.name());
+    }
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        role = SafeEnumParser.parseOrDefault(UserRole.class, getIntent().getStringExtra(ROLE), UserRole.ADMIN);
+        if (!BuildConfig.PHONE_SIGNUP_EMULATOR || role == UserRole.ADMIN) {
+            finish();
+            return;
+        }
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        setContentView(R.layout.activity_phone_signup);
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.signupRoot), (view, insets) -> {
+            Insets safe = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                    | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
+            view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+            return insets;
+        });
+        model = new ViewModelProvider(this).get(SignupViewModel.class);
+        input = findViewById(R.id.signupInput);
+        repeat = findViewById(R.id.signupRepeat);
+        title = findViewById(R.id.signupTitle);
+        error = findViewById(R.id.signupError);
+        timer = findViewById(R.id.signupTimer);
+        next = findViewById(R.id.signupNext);
+        retry = findViewById(R.id.signupRetry);
+        ViewCompat.setAccessibilityHeading(title, true);
+        TextWatcher watcher = new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) {
+                model.error = 0;
+                refresh();
+            }
+        };
+        input.addTextChangedListener(watcher);
+        repeat.addTextChangedListener(watcher);
+        TextView.OnEditorActionListener action = (field, id, event) -> {
+            if (id == EditorInfo.IME_ACTION_NEXT && field == input && repeat.isShown()) {
+                repeat.requestFocus();
+            } else if (id == EditorInfo.IME_ACTION_DONE) {
+                advance();
+            } else return false;
+            return true;
+        };
+        input.setOnEditorActionListener(action);
+        repeat.setOnEditorActionListener(action);
+        findViewById(R.id.signupBack).setOnClickListener(v -> back());
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() { back(); }
+        });
+        retry.setOnClickListener(v -> model.send(this, ""));
+        next.setOnClickListener(v -> advance());
+        // 회전으로 입력란이 사라졌을 때 약관에서 빈 비밀번호로 제출하지 않는다.
+        if (model.step.getValue() == Step.TERMS && !model.busy()) model.back();
+        model.step.observe(this, this::render);
+    }
+
+    private void advance() {
+        if (model.busy()) return;
+        String value = input.getText().toString();
+        switch (rendered) {
+            case PHONE:
+                if (value.isEmpty() || model.waitSeconds() > 0) return;
+                if (SignupForm.phone(value).isEmpty()) {
+                    model.send(this, value);
+                    return;
+                }
+                new MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.signup_local_title).setMessage(R.string.signup_local_notice)
+                        .setPositiveButton(R.string.signup_send, (dialog, which) -> model.send(this, value))
+                        .setNegativeButton(android.R.string.cancel, null).show();
+                break;
+            case CODE: model.verify(value); break;
+            case EMAIL: if (!value.isEmpty()) model.email(value); break;
+            case PASSWORD: model.password(value, repeat.getText().toString()); break;
+            default: break;
+        }
+    }
+
+    private void back() {
+        if (model.busy()) return;
+        if (rendered == Step.PHONE) finish();
+        else if (rendered == Step.COMPLETE) complete();
+        else model.back();
+    }
+
+    private void complete() {
+        setResult(RESULT_OK);
+        finish();
+    }
+
+    private void render(Step page) {
+        int message = model.error;
+        if (page != rendered) {
+            if (sheet != null) sheet.dismiss();
+            sheet = null;
+            Step previous = rendered;
+            rendered = page;
+            if (page == Step.TERMS || page == Step.COMPLETE) {
+                WindowCompat.getInsetsController(getWindow(), input).hide(WindowInsetsCompat.Type.ime());
+                if (page == Step.COMPLETE) {
+                    input.setText(null);
+                    repeat.setText(null);
+                    model.error = message;
+                }
+                sheet = new SignupSheet(this, model, () -> model.register(role,
+                        input.getText().toString(), repeat.getText().toString()), this::complete);
+            } else if (previous != Step.TERMS || page != Step.PASSWORD) {
+                bindFields(page);
+            }
+        } else if (page == Step.CODE && !model.busy() && message == 0) {
+            input.setText(null);
+        }
+        model.error = message;
+        if (sheet != null) sheet.update();
+        refresh();
+    }
+
+    private void bindFields(Step page) {
+        input.setText(null);
+        repeat.setText(null);
+        boolean code = page == Step.CODE;
+        boolean phone = page == Step.PHONE;
+        boolean password = page == Step.PASSWORD;
+        title.setText(password ? R.string.signup_password_title
+                : page == Step.EMAIL ? R.string.signup_email_title : R.string.signup_phone_title);
+        findViewById(R.id.signupSubtitle).setVisibility(code || phone ? View.VISIBLE : View.GONE);
+        findViewById(R.id.signupHelp).setVisibility(code ? View.VISIBLE : View.GONE);
+        timer.setVisibility(code ? View.VISIBLE : View.GONE);
+        retry.setVisibility(code ? View.VISIBLE : View.GONE);
+        repeat.setVisibility(password ? View.VISIBLE : View.GONE);
+        input.setHint(phone ? R.string.signup_phone_hint : code ? R.string.signup_code_hint
+                : password ? R.string.signup_password_hint : R.string.signup_email_hint);
+        input.setFilters(code ? new InputFilter[]{new InputFilter.LengthFilter(6)} : new InputFilter[0]);
+        input.setInputType(phone ? InputType.TYPE_CLASS_PHONE : code ? InputType.TYPE_CLASS_NUMBER
+                : InputType.TYPE_CLASS_TEXT | (password ? InputType.TYPE_TEXT_VARIATION_PASSWORD
+                        : InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS));
+        input.setTypeface(repeat.getTypeface());
+        input.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI
+                | (password ? EditorInfo.IME_ACTION_NEXT : EditorInfo.IME_ACTION_DONE));
+        input.setText(model.value());
+        input.setSelection(input.length());
+        findViewById(R.id.signupScroll).scrollTo(0, 0);
+        if (!model.busy()) {
+            input.requestFocus();
+            WindowCompat.getInsetsController(getWindow(), input).show(WindowInsetsCompat.Type.ime());
+        }
+    }
+
+    private void refresh() {
+        timer.removeCallbacks(tick);
+        if (rendered == null || rendered == Step.TERMS || rendered == Step.COMPLETE) return;
+        boolean code = rendered == Step.CODE;
+        boolean phone = rendered == Step.PHONE;
+        boolean waiting = (phone || code) && model.waitSeconds() > 0;
+        boolean busy = model.busy();
+        if (code) {
+            timer.setText(model.countdown());
+            retry.setEnabled(!waiting && !busy);
+            retry.setText(waiting ? getString(R.string.signup_wait, model.waitSeconds())
+                    : getString(R.string.signup_resend));
+        }
+        if ((waiting || code && !model.expired()) && !isFinishing()) timer.postDelayed(tick, 500);
+        int message = code && model.expired() && !busy ? R.string.signup_code_expired : model.error;
+        error.setVisibility(message == 0 ? View.GONE : View.VISIBLE);
+        if (message != 0) error.setText(message);
+
+        input.setEnabled(!busy);
+        repeat.setEnabled(!busy);
+        findViewById(R.id.signupBack).setEnabled(!busy);
+        boolean visible = input.length() > 0 && (rendered != Step.PASSWORD || repeat.length() > 0);
+        next.setVisibility(visible || busy ? View.VISIBLE : View.GONE);
+        next.setText(busy ? getString(R.string.signup_busy)
+                : phone && waiting ? getString(R.string.signup_wait, model.waitSeconds())
+                : getString(phone ? R.string.signup_send : R.string.signup_next));
+        next.setEnabled(!busy && !(phone && waiting) && (!code || input.length() == 6 && !model.expired()));
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        if (model != null) refresh();
+    }
+
+    @Override protected void onStop() {
+        super.onStop();
+        if (model != null) {
+            timer.removeCallbacks(tick);
+            model.stopSending();
+        }
+    }
+
+    @Override protected void onDestroy() {
+        if (sheet != null) sheet.dismiss();
+        super.onDestroy();
+    }
+}

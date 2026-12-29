@@ -14,6 +14,7 @@ public class LoginFigmaPreviewActivity extends LoginActivity {
     User authenticatedUser;
 
     @Override protected AuthRepository provideAuthRepository() { return repository; }
+    @Override protected boolean usePhoneSignup() { return false; }
     @Override protected void onAuthenticated(User user) { authenticatedUser = user; }
 
     static final class RecordingAuthRepository implements AuthRepository {

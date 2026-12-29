@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/signupRoot" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:orientation="vertical"
+    android:importantForAutofill="noExcludeDescendants">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="60dp">
+        <ImageButton android:id="@+id/signupBack" style="@style/FinalProfileIconButton"
+            android:layout_gravity="start|center_vertical" android:layout_marginStart="6dp"
+            android:padding="9dp" android:src="@drawable/bodeul_final_back"
+            android:contentDescription="@string/guide_back" />
+    </FrameLayout>
+
+    <ScrollView android:id="@+id/signupScroll" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:paddingStart="15dp" android:paddingEnd="15dp"
+            android:paddingTop="20dp" android:paddingBottom="20dp">
+            <com.google.android.material.textview.MaterialTextView android:id="@+id/signupTitle"
+                style="@style/SignupHeading" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="26dp" android:breakStrategy="balanced" />
+            <com.google.android.material.textview.MaterialTextView android:id="@+id/signupSubtitle"
+                style="@style/FinalProfileBody" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="5dp"
+                android:minHeight="18dp" android:textSize="13sp" app:lineHeight="18sp"
+                android:textColor="@color/final_text_secondary" android:text="@string/signup_phone_subtitle" />
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="30dp" android:gravity="center_vertical"
+                android:background="@drawable/bg_final_settings_group">
+                <androidx.appcompat.widget.AppCompatEditText android:id="@+id/signupInput"
+                    style="@style/AccountPasswordField" android:layout_width="0dp" android:layout_weight="1"
+                    android:background="@null" android:imeOptions="actionDone|flagNoExtractUi"
+                    android:inputType="phone" android:hint="@string/signup_phone_hint" />
+                <TextView android:id="@+id/signupTimer" style="@style/FinalProfileBody"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginEnd="15dp" android:textSize="13sp"
+                    android:textColor="@color/final_text_error" android:visibility="gone" />
+            </LinearLayout>
+            <androidx.appcompat.widget.AppCompatEditText android:id="@+id/signupRepeat"
+                style="@style/AccountPasswordField" android:layout_marginTop="10dp"
+                android:inputType="textPassword" android:imeOptions="actionDone|flagNoExtractUi"
+                android:hint="@string/signup_repeat_hint" android:visibility="gone" />
+            <TextView android:id="@+id/signupError" style="@style/FinalProfileBody"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="10dp" android:accessibilityLiveRegion="polite"
+                android:textColor="@color/final_text_error" android:textSize="12sp" android:visibility="gone" />
+            <com.google.android.material.textview.MaterialTextView android:id="@+id/signupHelp"
+                style="@style/FinalProfileBody" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="10dp"
+                app:lineHeight="16sp" android:textColor="@color/final_text_secondary"
+                android:textSize="12sp" android:text="@string/signup_code_help" android:visibility="gone" />
+            <Space android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/signupRetry"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" android:layout_gravity="center_horizontal"
+                android:minWidth="112dp" android:minHeight="48dp" android:textSize="12sp"
+                android:fontFamily="@font/pretendard_medium" android:letterSpacing="0"
+                android:textColor="@color/final_text_secondary" android:text="@string/signup_resend"
+                android:visibility="gone" app:cornerRadius="24dp" app:strokeColor="@color/final_line" />
+            <androidx.appcompat.widget.AppCompatButton android:id="@+id/signupNext"
+                style="@style/SignupAction" android:layout_marginTop="16dp" android:visibility="gone"/>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

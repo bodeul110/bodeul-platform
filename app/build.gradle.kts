@@ -271,9 +271,13 @@ val bodeulSupabaseReleaseKey = localGradleOrEnvironmentProperty(
 )
 val naverClientId = localOrGradleProperty("naverClientId")
 val naverClientName = localOrGradleProperty("naverClientName")
+val signupEmulator = providers.gradleProperty("bodeulPhoneSignupEmulator").orNull == "true"
     .ifEmpty { "보들" }
 
 android {
+    if (signupEmulator) {
+        sourceSets.getByName("debug").res.srcDir("src/signupEmulator/res")
+    }
     namespace = "com.example.bodeul"
     compileSdk = 37
 
@@ -285,6 +289,7 @@ android {
         versionName = "1.0"
         buildConfigField("boolean", "MATCH_PAYMENT_PREVIEW", "false")
         buildConfigField("boolean", "VOICE_PREVIEW", "false")
+        buildConfigField("boolean", "PHONE_SIGNUP_EMULATOR", "false")
         manifestPlaceholders["kakaoScheme"] = "kakao$kakaoNativeAppKey"
         resValue("string", "kakao_native_app_key", kakaoNativeAppKey)
         resValue("string", "naver_client_id", naverClientId)
@@ -308,6 +313,8 @@ android {
 
     buildTypes {
         debug {
+            buildConfigField("boolean", "PHONE_SIGNUP_EMULATOR", signupEmulator.toString())
+            manifestPlaceholders["signupNetwork"] = if (signupEmulator) "@xml/signup_local_network" else "@null"
             buildConfigField("boolean", "MATCH_PAYMENT_PREVIEW",
                 localOrGradleProperty("bodeulMatchPaymentPreviewEnabled").equals("true", ignoreCase = true).toString())
             buildConfigField("boolean", "VOICE_PREVIEW",
