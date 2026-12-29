@@ -4,6 +4,7 @@ import static org.junit.Assert.*;
 
 import android.content.Context;
 import android.content.Intent;
+import android.text.InputType;
 import android.text.method.PasswordTransformationMethod;
 import android.view.View;
 import android.view.WindowManager;
@@ -80,6 +81,9 @@ public class AccountPasswordScreenTest {
             assertEquals(0, input.length());
             assertFalse(input.isSaveEnabled());
             assertTrue(input.getTransformationMethod() instanceof PasswordTransformationMethod);
+            assertEquals(InputType.TYPE_TEXT_VARIATION_PASSWORD, input.getInputType() & InputType.TYPE_MASK_VARIATION);
+            assertTrue((input.getInputType() & InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0);
+            assertTrue((input.getImeOptions() & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0);
         }
     }
 
