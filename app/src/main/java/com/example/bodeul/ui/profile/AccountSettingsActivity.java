@@ -35,6 +35,12 @@ public class AccountSettingsActivity extends SettingsDetailActivity {
                 ready();
                 account = info;
                 binder = new AccountSettingsBinder(content, info, new AccountSettingsBinder.Actions() {
+                    @Override public void changePassword() {
+                        if (isCurrent(attempt) && account == info && info.canResetPassword()
+                                && reset.status().getValue() == AccountPasswordResetViewModel.Status.IDLE) {
+                            startActivity(AccountPasswordActivity.createIntent(AccountSettingsActivity.this, info.getUserId()));
+                        }
+                    }
                     @Override public void resetPassword() { confirmPasswordReset(); }
                     @Override public void consent() { message(R.string.final_settings_optional_terms, R.string.final_settings_consent_unavailable); }
                     @Override public void link() { message(R.string.final_settings_link_heading, R.string.final_settings_link_unavailable); }

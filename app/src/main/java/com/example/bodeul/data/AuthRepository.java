@@ -54,6 +54,11 @@ public interface AuthRepository {
         callback.onError("현재 계정의 비밀번호 재설정을 이용할 수 없습니다.");
     }
 
+    default void changeCurrentAccountPassword(AccountSignInInfo expected, String currentPassword,
+                                              String newPassword, RepositoryCallback<Void> callback) {
+        callback.onError("현재 계정의 비밀번호를 변경할 수 없습니다.");
+    }
+
     // 현재 세션을 종료하고 다음 진입에서 다시 로그인하도록 만든다.
     void signOut();
 
