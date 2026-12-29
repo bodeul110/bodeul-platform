@@ -207,3 +207,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: bash db/verification/verify_patient_final_check_migration.sh
+
+      - name: 이메일 비밀번호 복구 V34 만료·동시 사용·권한·롤백 검증
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: bash db/verification/verify_email_recovery_migration.sh

@@ -7,6 +7,8 @@ import com.bodeul.core.auth.VoiceWorkerAuthenticationFilter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -43,6 +45,10 @@ public class SecurityConfig {
                                 "요청한 기능을 사용할 권한이 없습니다.")))
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers("/health", "/health/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/password-recovery/request",
+                                "/api/auth/password-recovery/verify")
+                            .access((authentication, context) -> new AuthorizationDecision(
+                                    firebaseAppCheckFilter.allowsRecovery(context.getRequest())))
                         // 작업기 열쇠로만 들어온다. 로그인한 사용자도 이 경로에는 들어오지 못한다.
                         .requestMatchers(VoiceWorkerAuthenticationFilter.PATH_PREFIX + "**")
                                 .hasRole(VoiceWorkerAuthenticationFilter.ROLE)

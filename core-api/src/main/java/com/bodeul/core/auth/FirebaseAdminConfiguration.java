@@ -111,7 +111,7 @@ class FirebaseAdminConfiguration {
         return idToken -> auth.verifyIdToken(idToken).getUid();
     }
 
-    private static synchronized FirebaseApp getOrInitializeApp(String projectId) throws Exception {
+    static synchronized FirebaseApp getOrInitializeApp(String projectId) throws Exception {
         FirebaseApp app = FirebaseApp.getApps().stream()
                 .filter(candidate -> APP_NAME.equals(candidate.getName()))
                 .findFirst().orElse(null);

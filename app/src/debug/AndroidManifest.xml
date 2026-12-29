@@ -6,6 +6,8 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <application android:networkSecurityConfig="${signupNetwork}">
+        <activity android:name=".debug.EmailRecoveryActivity" android:exported="false"
+            android:theme="@style/Theme.Bodeul.MemberEntry" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".debug.LocalRecoveryActivity" android:exported="false"
             android:theme="@style/Theme.Bodeul.MemberEntry" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".debug.RecoveryPreviewActivity" android:exported="false"

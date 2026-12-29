@@ -72,6 +72,9 @@ public class LoginActivity extends AppCompatActivity {
                 } else if (result.getData() != null) {
                     this.inputEmail.setText(result.getData().getStringExtra(PasswordRecoveryActivity.EMAIL));
                     this.inputPassword.requestFocus();
+                    if (result.getData().getBooleanExtra(PasswordRecoveryActivity.CHANGED, false)) {
+                        showAuthMessage(R.string.recovery_changed);
+                    }
                 }
             });
     private AuthRepository authRepository;
@@ -601,6 +604,9 @@ public class LoginActivity extends AppCompatActivity {
     protected Intent recoveryIntent() {
         if (BuildConfig.PHONE_SIGNUP_EMULATOR && usePhoneSignup()) {
             return new Intent().setClassName(this, "com.example.bodeul.debug.LocalRecoveryActivity");
+        }
+        if (BuildConfig.EMAIL_RECOVERY_PREVIEW) {
+            return new Intent().setClassName(this, "com.example.bodeul.debug.EmailRecoveryActivity");
         }
         return new Intent(this, PasswordRecoveryActivity.class);
     }
