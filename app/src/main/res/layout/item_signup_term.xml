@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+    <androidx.appcompat.widget.AppCompatCheckBox android:id="@+id/signupChoice"
+        style="@style/SignupCheck" android:layout_width="0dp" android:layout_weight="1"
+        android:drawableStart="@drawable/signup_check" />
+    <ImageButton android:id="@+id/signupDetail" style="@style/FinalProfileIconButton"
+        android:layout_width="42dp" android:layout_height="32dp"
+        android:padding="0dp" android:paddingStart="28dp" android:paddingEnd="0dp"
+        android:contentDescription="@string/signup_agreements"
+        android:scaleType="center" android:src="@drawable/signup_detail" />
+</LinearLayout>

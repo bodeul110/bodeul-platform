@@ -14,6 +14,8 @@ import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -25,6 +27,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
 import com.example.bodeul.data.AuthRepository;
 import com.example.bodeul.data.RepositoryCallback;
@@ -52,6 +55,13 @@ public class LoginActivity extends AppCompatActivity {
     private static final String STATE_VERIFICATION_RESEND_AVAILABLE_AT =
             "state_verification_resend_available_at";
     private static final long VERIFICATION_EMAIL_RESEND_COOLDOWN_MS = 60_000L;
+    private final ActivityResultLauncher<Intent> phoneSignup =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() == RESULT_OK) {
+                    this.inputPassword.setText(null);
+                    showAuthMessage(R.string.signup_local_success);
+                }
+            });
 
     private AuthRepository authRepository;
     private UserRole roleHint;
@@ -168,6 +178,13 @@ public class LoginActivity extends AppCompatActivity {
         getSupportFragmentManager().setFragmentResultListener(RegistrationTypeSheet.RESULT, this,
                 (key, result) -> {
                     if (!memberEntry || loading || registerMode) return;
+                    if (usePhoneSignup()) {
+                        MemberRolePicker.Selection start = role ->
+                                phoneSignup.launch(PhoneSignupActivity.intent(this, role));
+                        if (result.getBoolean(RegistrationTypeSheet.MANAGER)) start.onSelected(UserRole.MANAGER);
+                        else MemberRolePicker.show(this, false, start);
+                        return;
+                    }
                     registerMode = true;
                     clearErrors();
                     selectMemberRole(result.getBoolean(RegistrationTypeSheet.MANAGER)
@@ -206,6 +223,8 @@ public class LoginActivity extends AppCompatActivity {
     protected AuthRepository provideAuthRepository() {
         return ServiceLocator.provideAuthRepository(this);
     }
+
+    protected boolean usePhoneSignup() { return BuildConfig.PHONE_SIGNUP_EMULATOR; }
 
     private void showAuthMessage(int messageRes) {
         showAuthMessage(getString(messageRes));
