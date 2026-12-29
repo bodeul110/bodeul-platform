@@ -24,6 +24,7 @@ import com.example.bodeul.data.ServiceLocator;
 import com.example.bodeul.ui.auth.PasswordRecoveryViewModel.Step;
 
 public class PasswordRecoveryActivity extends AppCompatActivity {
+    static final String CHANGED = "password_changed";
     static final String EMAIL = "recovery.email";
     private PasswordRecoveryViewModel model;
     private EditText email, code, password, repeat;
@@ -139,7 +140,8 @@ public class PasswordRecoveryActivity extends AppCompatActivity {
         if (page == Step.COMPLETE) {
             password.setText(null);
             repeat.setText(null);
-            setResult(RESULT_OK);
+            if (model.localOnly()) setResult(RESULT_OK);
+            else setResult(RESULT_OK, new Intent().putExtra(EMAIL, model.email).putExtra(CHANGED, true));
             finish();
             return;
         }
@@ -153,7 +155,7 @@ public class PasswordRecoveryActivity extends AppCompatActivity {
             password.setVisibility(changing ? View.VISIBLE : View.GONE);
             repeat.setVisibility(changing ? View.VISIBLE : View.GONE);
             int hint = page == Step.LINK ? R.string.recovery_link : page == Step.CODE
-                    ? R.string.recovery_code_help : page == Step.EMAIL && model.byCode() ? R.string.recovery_local_only : 0;
+                    ? R.string.recovery_code_help : page == Step.EMAIL && model.localOnly() ? R.string.recovery_local_only : 0;
             help.setVisibility(hint != 0 ? View.VISIBLE : View.GONE);
             if (hint != 0) help.setText(hint);
             findViewById(R.id.recoveryScroll).scrollTo(0, 0);

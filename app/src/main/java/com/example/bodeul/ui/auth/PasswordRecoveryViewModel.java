@@ -28,6 +28,7 @@ public final class PasswordRecoveryViewModel extends ViewModel {
     }
 
     boolean byCode() { return service instanceof PasswordRecovery.ByCode; }
+    boolean localOnly() { return byCode() && ((PasswordRecovery.ByCode) service).localOnly(); }
     int waitSeconds() { return SignupForm.secondsLeft(retryAt, SystemClock.elapsedRealtime()); }
     String remaining() { return SignupForm.remaining(deadline, SystemClock.elapsedRealtime()); }
     boolean expired() { return SystemClock.elapsedRealtime() >= deadline; }
@@ -52,24 +53,25 @@ public final class PasswordRecoveryViewModel extends ViewModel {
             show(Step.EMAIL, R.string.error_email_invalid);
             return;
         }
-        if (byCode() && !value.matches("[a-z0-9._+-]{1,64}@example[.]invalid")) {
+        if (localOnly() && !value.matches("[a-z0-9._+-]{1,64}@example[.]invalid")) {
             show(Step.EMAIL, R.string.recovery_local_only);
             return;
         }
         email = value;
         start();
+        long requestedAt = SystemClock.elapsedRealtime();
         service.request(value, result -> {
             if (closed) return;
             if (result == Result.LINK || result == Result.SENT) {
                 long now = SystemClock.elapsedRealtime();
                 retryAt = now + SignupForm.RETRY_DELAY;
-                deadline = now + SignupForm.CODE_LIFETIME;
+                deadline = (localOnly() ? now : requestedAt) + SignupForm.CODE_LIFETIME;
                 show(result == Result.LINK ? Step.LINK : Step.CODE, 0);
             } else {
                 if (result == Result.LIMITED) retryAt = SystemClock.elapsedRealtime() + SignupForm.RETRY_DELAY;
                 show(Step.EMAIL, result == Result.LIMITED ? R.string.signup_code_limit
                         : result == Result.UNAVAILABLE ? R.string.recovery_unavailable
-                        : byCode() ? R.string.recovery_local_failed : R.string.recovery_mail_failed);
+                        : localOnly() ? R.string.recovery_local_failed : R.string.recovery_mail_failed);
             }
         });
     }
@@ -89,7 +91,8 @@ public final class PasswordRecoveryViewModel extends ViewModel {
             } else if (result == Result.EXPIRED || expired()) {
                 restart(R.string.signup_code_expired);
             } else {
-                show(Step.CODE, result == Result.INVALID ? R.string.signup_code_error : R.string.recovery_local_failed);
+                show(Step.CODE, result == Result.INVALID ? R.string.signup_code_error
+                        : localOnly() ? R.string.recovery_local_failed : R.string.recovery_verify_failed);
             }
         });
     }

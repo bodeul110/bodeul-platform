@@ -23,4 +23,6 @@
     <string name="recovery_change">비밀번호 변경하고 로그인하러 가기!</string>
     <string name="recovery_change_failed">비밀번호를 변경하지 못했습니다. 인증번호를 다시 받아주세요.</string>
     <string name="recovery_local_changed">로컬 테스트 계정의 비밀번호를 변경했습니다. 일반 계정은 변경되지 않았습니다.</string>
+    <string name="recovery_verify_failed">인증번호를 확인하지 못했습니다. 연결을 확인하고 다시 시도해주세요.</string>
+    <string name="recovery_changed">비밀번호를 변경했습니다. 새 비밀번호로 로그인해주세요.</string>
 </resources>

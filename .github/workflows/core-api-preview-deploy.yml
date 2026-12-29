@@ -57,6 +57,9 @@ jobs:
       BODEUL_VOICE_ANALYSIS_ENABLED: ${{ vars.BODEUL_VOICE_ANALYSIS_ENABLED || 'false' }}
       VOICE_WORKER_KEY_VERSION: ${{ vars.VOICE_WORKER_KEY_VERSION }}
       VOICE_RECORDING_BUCKET: ${{ vars.VOICE_RECORDING_BUCKET }}
+      BODEUL_EMAIL_RECOVERY_ENABLED: ${{ vars.BODEUL_EMAIL_RECOVERY_ENABLED || 'false' }}
+      RESEND_API_KEY_VERSION: ${{ vars.RESEND_API_KEY_VERSION }}
+      RECOVERY_HMAC_KEY_VERSION: ${{ vars.RECOVERY_HMAC_KEY_VERSION }}
       BODEUL_SESSION_LEGACY_MANAGER_LOCATION_ENABLED: ${{ vars.BODEUL_SESSION_LEGACY_MANAGER_LOCATION_ENABLED || 'false' }}
 
     steps:
@@ -135,6 +138,19 @@ jobs:
 
           if [[ "${BODEUL_MATCH_PAYMENT_PREVIEW_ENABLED}" != "false" && "${BODEUL_MATCH_PAYMENT_PREVIEW_ENABLED}" != "true" ]]; then
             echo "매칭 후 모의 결제 설정은 false 또는 true여야 합니다." >&2
+            exit 1
+          fi
+
+          if [[ "${BODEUL_EMAIL_RECOVERY_ENABLED}" == "true" ]]; then
+            if [[ ! "${RESEND_API_KEY_VERSION}" =~ ^[1-9][0-9]*$ ||
+                  ! "${RECOVERY_HMAC_KEY_VERSION}" =~ ^[1-9][0-9]*$ ]]; then
+              echo "개발 인증 메일 키 두 개의 고정 버전을 확인해 주세요." >&2
+              exit 1
+            fi
+            echo "resend_secret=BODEUL_RESEND_API_KEY=bodeul-core-api-preview-resend-api-key:${RESEND_API_KEY_VERSION}" >> "$GITHUB_OUTPUT"
+            echo "recovery_secret=BODEUL_RECOVERY_HMAC_KEY=bodeul-core-api-preview-recovery-hmac-key:${RECOVERY_HMAC_KEY_VERSION}" >> "$GITHUB_OUTPUT"
+          elif [[ "${BODEUL_EMAIL_RECOVERY_ENABLED}" != "false" ]]; then
+            echo "인증 메일 설정은 false 또는 true여야 합니다." >&2
             exit 1
           fi
 
@@ -257,6 +273,7 @@ jobs:
             CORE_DB_POOL_MAX=5
             BODEUL_VOICE_ANALYSIS_ENABLED=${{ env.BODEUL_VOICE_ANALYSIS_ENABLED }}
             ${{ steps.config.outputs.voice_bucket }}
+            BODEUL_EMAIL_RECOVERY_ENABLED=${{ env.BODEUL_EMAIL_RECOVERY_ENABLED }}
           env_vars_update_strategy: overwrite
           secrets: |-
             CORE_DB_JDBC_URL=bodeul-core-api-preview-db-jdbc-url:${{ env.CORE_DB_JDBC_URL_SECRET_VERSION }}
@@ -264,6 +281,8 @@ jobs:
             CORE_DB_PASSWORD=bodeul-core-api-preview-db-password:${{ env.CORE_DB_PASSWORD_SECRET_VERSION }}
             KAKAO_LOCAL_REST_API_KEY=bodeul-core-api-preview-kakao-local-rest-api-key:${{ env.KAKAO_LOCAL_REST_API_KEY_SECRET_VERSION }}
             ${{ steps.config.outputs.voice_secret }}
+            ${{ steps.config.outputs.resend_secret }}
+            ${{ steps.config.outputs.recovery_secret }}
           secrets_update_strategy: overwrite
           labels: |-
             environment=preview

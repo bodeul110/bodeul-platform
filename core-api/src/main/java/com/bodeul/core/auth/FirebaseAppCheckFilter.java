@@ -100,6 +100,12 @@ public class FirebaseAppCheckFilter extends OncePerRequestFilter {
         }
     }
 
+    // 로그인 전이므로 일반 사용자 필터의 관찰 모드와 관계없이 직접 검증한다.
+    public boolean allowsRecovery(HttpServletRequest request) {
+        VerificationResult result = verify(request);
+        return result.verdict() == Verdict.VALID && result.appId().startsWith("1:533563500316:android:");
+    }
+
     private VerificationResult verify(HttpServletRequest request) {
         List<String> headers = Collections.list(request.getHeaders(APP_CHECK_HEADER));
         if (headers.isEmpty()) {
