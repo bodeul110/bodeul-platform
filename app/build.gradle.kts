@@ -271,8 +271,8 @@ val bodeulSupabaseReleaseKey = localGradleOrEnvironmentProperty(
 )
 val naverClientId = localOrGradleProperty("naverClientId")
 val naverClientName = localOrGradleProperty("naverClientName")
-val signupEmulator = providers.gradleProperty("bodeulPhoneSignupEmulator").orNull == "true"
     .ifEmpty { "보들" }
+val signupEmulator = providers.gradleProperty("bodeulPhoneSignupEmulator").orNull == "true"
 
 android {
     if (signupEmulator) {
