@@ -1,7 +1,40 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { mailbox } = require("../local-recovery-mailbox");
+const { request } = require("node:http");
+const { once } = require("node:events");
+const { mailbox, mailboxServer } = require("../local-recovery-mailbox");
 const email = "sample@example.invalid";
+
+async function post(server, path, body) {
+  const req = request({
+    hostname: "127.0.0.1", port: server.address().port, path, method: "POST",
+    headers: { Host: "127.0.0.1:9910", "Content-Type": "application/json" },
+  });
+  req.end(JSON.stringify(body));
+  const [response] = await once(req, "response");
+  let data = "";
+  for await (const chunk of response) data += chunk;
+  return { status: response.statusCode, data: data && JSON.parse(data) };
+}
+
+for (const testing of [false, true]) {
+  test(`가상 메일함의 코드 조회는 기동 모드로만 결정된다 (자동 검수: ${testing})`, async t => {
+    const box = mailbox(async () => "sample-action");
+    const server = mailboxServer(box, testing).listen(0, "127.0.0.1");
+    t.after(() => server.close());
+    await once(server, "listening");
+    const sent = await post(server, "/request", { email });
+    assert.equal(sent.status, 200);
+    assert.deepEqual(Object.keys(sent.data), ["session"]);
+    const result = await post(server, "/test-inbox", { email, testing: !testing });
+    assert.equal(result.status, testing ? 200 : 404);
+    const code = box.read(email);
+    if (testing) assert.equal(result.data.digits, code);
+    else assert.equal(result.data, "");
+    const verified = await post(server, "/verify", { email, session: sent.data.session, code });
+    assert.deepEqual(verified.data, { action: "sample-action" });
+  });
+}
 
 test("가상 메일만 허용하고 발급 응답으로 인증값을 노출하지 않는다", async () => {
   let issued = 0;

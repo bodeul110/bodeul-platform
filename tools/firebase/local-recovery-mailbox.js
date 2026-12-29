@@ -72,34 +72,42 @@ function mailbox(issue = issueAction, now = Date.now) {
   };
 }
 
-if (require.main === module) {
-  const box = mailbox();
-  const testing = process.argv[2] === "--instrumentation";
-  createServer(async (req, res) => {
+function mailboxServer(box, testing = false) {
+  // 테스트용 읽기는 실행 시에만 등록한다. 요청 내용으로 검수 모드를 선택할 수 없다.
+  const routes = new Map([
+    ["/request", ({ email }) => box.request(email)],
+    ["/verify", ({ email, session, code }) => box.verify(email, session, code)],
+  ]);
+  if (testing === true) routes.set("/test-inbox", ({ email }) => ({ digits: box.read(email) }));
+  return createServer(async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Content-Type", "application/json");
     if (req.method !== "POST" || req.headers.host !== host + ":9910" || req.headers.origin
         || req.headers["content-type"]?.split(";")[0] !== "application/json") {
       return res.writeHead(403).end();
     }
+    const handle = routes.get(req.url);
+    if (!handle) return res.writeHead(404).end();
     try {
       let payload = "";
       for await (const chunk of req) {
         payload += chunk;
         if (payload.length > 1024) return res.writeHead(413).end();
       }
-      const { email, session, code } = JSON.parse(payload);
-      if (typeof email !== "string" || !testAddress.test(email)) return res.writeHead(400).end();
-      let result;
-      if (req.url === "/request") result = await box.request(email);
-      else if (req.url === "/verify") result = box.verify(email, session, code);
-      else if (testing && req.url === "/test-inbox") result = { digits: box.read(email) };
-      else return res.writeHead(404).end();
+      const input = JSON.parse(payload);
+      if (typeof input.email !== "string" || !testAddress.test(input.email)) return res.writeHead(400).end();
+      const result = await handle(input);
       res.end(JSON.stringify(result));
     } catch {
       res.writeHead(400).end();
     }
-  }).listen(9910, host);
+  });
+}
+
+if (require.main === module) {
+  const box = mailbox();
+  const testing = process.argv[2] === "--instrumentation";
+  mailboxServer(box, testing).listen(9910, host);
   // 실제 복구 링크와 사용자 주소는 기록하지 않는다. 가상 코드도 수동 확인 때만 표시한다.
   if (!testing && process.stdin.isTTY && process.stdout.isTTY) {
     const terminal = createInterface({ input: process.stdin, output: process.stdout });
@@ -111,4 +119,4 @@ if (require.main === module) {
     });
   }
 }
-module.exports = { mailbox };
+module.exports = { mailbox, mailboxServer };
