@@ -21,9 +21,16 @@
             android:textColor="@color/final_text_accent_accessible" android:text="@string/final_settings_link_complete" android:visibility="gone" />
     </LinearLayout>
     <LinearLayout android:id="@+id/accountPasswordSection" style="@style/FinalSettingsSection" android:visibility="gone">
-        <TextView style="@style/FinalSettingsLabel" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="@string/final_settings_password" />
-        <TextView android:id="@+id/buttonAccountPassword" style="@style/FinalSettingsAction" android:layout_marginTop="10dp"
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical">
+            <TextView style="@style/FinalSettingsLabel" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:text="@string/final_settings_password" />
+            <TextView android:id="@+id/buttonAccountResetMail" style="@style/BodeulFinalLink"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxWidth="170dp"
+                android:gravity="center" android:textColor="@color/final_text_accent_accessible"
+                android:text="@string/account_password_mail" />
+        </LinearLayout>
+        <TextView android:id="@+id/buttonAccountPassword" style="@style/FinalSettingsAction"
             android:minHeight="50dp" android:paddingStart="15dp" android:paddingEnd="15dp" android:textSize="14sp"
             android:background="@drawable/bg_final_settings_group" app:drawableEndCompat="@drawable/final_settings_arrow_next_black"
             android:text="@string/final_settings_password_change" />

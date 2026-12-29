@@ -36,6 +36,7 @@ import com.example.bodeul.domain.model.UserRole;
 import com.example.bodeul.firebase.CompanionChatPushNotifier;
 import com.example.bodeul.ui.auth.ProfileCompletionActivity;
 import com.example.bodeul.ui.manager.ManagerSupportActivity;
+import com.example.bodeul.ui.profile.AccountPasswordActivity;
 import com.example.bodeul.ui.profile.AccountSettingsActivity;
 import com.example.bodeul.ui.profile.NotificationSettingsActivity;
 import com.example.bodeul.ui.support.ClientSupportActivity;
@@ -163,9 +164,17 @@ public class SettingsDetailFigmaTest {
             onView(withId(R.id.accountProviderName)).check(matches(withText(R.string.final_settings_provider_kakao)));
         }
     }
-    @Test public void resetCancellationDoesNotSendEmail() {
+    @Test public void changePasswordOpensFormWithoutSendingResetMail() {
         try (ActivityScenario<AccountSettingsPreviewActivity> scenario = accountScreen()) {
             onView(withId(R.id.buttonAccountPassword)).perform(scrollTo(), click());
+            assertTarget(AccountPasswordActivity.class);
+            assertEquals(1, ProfilePreviewDependencies.lastNavigation.getExtras().size());
+            assertEquals(0, resets);
+        }
+    }
+    @Test public void resetCancellationDoesNotSendEmail() {
+        try (ActivityScenario<AccountSettingsPreviewActivity> scenario = accountScreen()) {
+            onView(withId(R.id.buttonAccountResetMail)).perform(scrollTo(), click());
             onView(withText(R.string.final_settings_cancel)).inRoot(isDialog()).perform(click());
             assertEquals(0, resets);
         }
@@ -175,7 +184,9 @@ public class SettingsDetailFigmaTest {
             confirmReset();
             scenario.onActivity(a -> {
                 assertFalse(a.findViewById(R.id.buttonAccountPassword).isEnabled());
+                assertFalse(a.findViewById(R.id.buttonAccountResetMail).isEnabled());
                 a.findViewById(R.id.buttonAccountPassword).performClick();
+                assertNull(ProfilePreviewDependencies.lastNavigation);
             });
             scenario.recreate();
             scenario.onActivity(a -> assertFalse(a.findViewById(R.id.buttonAccountPassword).isEnabled()));
@@ -201,7 +212,7 @@ public class SettingsDetailFigmaTest {
     }
     @Test public void changedEmailAfterConfirmationCannotShowSuccessfulReset() {
         try (ActivityScenario<AccountSettingsPreviewActivity> scenario = accountScreen()) {
-            onView(withId(R.id.buttonAccountPassword)).perform(scrollTo(), click());
+            onView(withId(R.id.buttonAccountResetMail)).perform(scrollTo(), click());
             email = "changed@example.test";
             onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
             onView(withText(R.string.final_settings_password_error)).inRoot(isDialog()).check(matches(isDisplayed()));
@@ -228,7 +239,7 @@ public class SettingsDetailFigmaTest {
             onView(withText(result)).inRoot(isDialog()).check(matches(isDisplayed()));
             onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
             scenario.recreate();
-            onView(withId(R.id.buttonAccountPassword)).perform(scrollTo(), click());
+            onView(withId(R.id.buttonAccountResetMail)).perform(scrollTo(), click());
             onView(withText(R.string.final_settings_cancel)).inRoot(isDialog()).perform(click());
             assertEquals(1, resets);
         }
@@ -243,7 +254,7 @@ public class SettingsDetailFigmaTest {
             user = new User("other", UserRole.GUARDIAN, "다른 계정", email, "01000000000");
             scenario.moveToState(Lifecycle.State.RESUMED);
             onView(withId(R.id.accountSettingsEmail)).check(matches(withText(email)));
-            onView(withId(R.id.buttonAccountPassword)).perform(scrollTo(), click());
+            onView(withId(R.id.buttonAccountResetMail)).perform(scrollTo(), click());
             onView(withText(R.string.final_settings_cancel)).inRoot(isDialog()).perform(click());
             assertEquals(1, resets);
         }
@@ -487,7 +498,7 @@ public class SettingsDetailFigmaTest {
     }
 
     private void confirmReset() {
-        onView(withId(R.id.buttonAccountPassword)).perform(scrollTo(), click());
+        onView(withId(R.id.buttonAccountResetMail)).perform(scrollTo(), click());
         onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
     }
     private ActivityScenario<AccountSettingsPreviewActivity> accountScreen() { return ActivityScenario.launch(AccountSettingsPreviewActivity.class); }

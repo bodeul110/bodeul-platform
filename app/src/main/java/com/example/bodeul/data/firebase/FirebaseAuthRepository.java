@@ -400,6 +400,13 @@ public class FirebaseAuthRepository implements AuthRepository {
     }
 
     @Override
+    public void changeCurrentAccountPassword(AccountSignInInfo expected, String currentPassword,
+                                             String newPassword, RepositoryCallback<Void> callback) {
+        new FirebasePasswordChanger(appContext, firebaseAuth)
+                .change(expected, currentPassword, newPassword, callback);
+    }
+
+    @Override
     public void resetPassword(String email, RepositoryCallback<Void> callback) {
         // Firebase가 제공하는 비밀번호 재설정 메일 발송 기능을 그대로 사용한다.
         firebaseAuth.sendPasswordResetEmail(UserProfileSanitizer.normalizeEmail(email))

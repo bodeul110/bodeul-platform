@@ -10,8 +10,9 @@ import com.example.bodeul.domain.model.AccountSignInInfo;
 import com.example.bodeul.domain.model.AccountSignInInfo.Provider;
 
 final class AccountSettingsBinder {
-    interface Actions { void resetPassword(); void consent(); void link(); void withdraw(); }
+    interface Actions { void changePassword(); void resetPassword(); void consent(); void link(); void withdraw(); }
     private final TextView password;
+    private final TextView resetMail;
 
     AccountSettingsBinder(LinearLayout parent, AccountSignInInfo info, Actions actions) {
         View root = LayoutInflater.from(parent.getContext()).inflate(R.layout.include_account_settings_detail, parent, false);
@@ -19,7 +20,9 @@ final class AccountSettingsBinder {
         TextView email = root.findViewById(R.id.accountSettingsEmail);
         email.setText(info.getEmail().isEmpty() ? parent.getContext().getString(R.string.final_profile_unknown) : info.getEmail());
         password = root.findViewById(R.id.buttonAccountPassword);
-        password.setOnClickListener(view -> actions.resetPassword());
+        password.setOnClickListener(view -> actions.changePassword());
+        resetMail = root.findViewById(R.id.buttonAccountResetMail);
+        resetMail.setOnClickListener(view -> actions.resetPassword());
         root.findViewById(R.id.accountPasswordSection).setVisibility(info.canResetPassword() ? View.VISIBLE : View.GONE);
         Provider primary = info.getPrimaryProvider();
         if (primary != Provider.EMAIL) {
@@ -53,7 +56,8 @@ final class AccountSettingsBinder {
     }
     void setSending(boolean sending) {
         password.setEnabled(!sending);
-        password.setText(sending ? R.string.final_settings_password_sending : R.string.final_settings_password_change);
+        resetMail.setEnabled(!sending);
+        resetMail.setText(sending ? R.string.final_settings_password_sending : R.string.account_password_mail);
     }
     private static int label(Provider provider) {
         switch (provider) {
