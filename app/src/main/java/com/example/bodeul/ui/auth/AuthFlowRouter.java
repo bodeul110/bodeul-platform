@@ -1,5 +1,6 @@
 package com.example.bodeul.ui.auth;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.text.TextUtils;
@@ -7,6 +8,7 @@ import android.text.TextUtils;
 import androidx.annotation.NonNull;
 
 import com.example.bodeul.MainActivity;
+import com.example.bodeul.data.ServiceLocator;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
 import com.example.bodeul.ui.admin.AdminActivity;
@@ -17,6 +19,14 @@ import com.example.bodeul.ui.manager.ManagerActivity;
  */
 public final class AuthFlowRouter {
     private AuthFlowRouter() {
+    }
+
+    static void completeSignIn(Activity host, User user) {
+        ServiceLocator.provideNotificationTokenRegistrar(host).syncCurrentUserToken();
+        Intent intent = createPostAuthIntent(host, user);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        host.startActivity(intent);
+        host.finish();
     }
 
     public static boolean requiresProfileCompletion(User user) {

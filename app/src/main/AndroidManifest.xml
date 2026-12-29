@@ -161,12 +161,15 @@
             android:exported="false" />
         <activity
             android:name=".ui.auth.LoginActivity"
-            android:theme="@style/Theme.Bodeul.FinalAuth"
+            android:theme="@style/Theme.Bodeul.MemberEntry"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".ui.auth.RoleSelectionActivity"
+            android:theme="@style/Theme.Bodeul.MemberEntry"
             android:exported="false" />
+        <activity android:name=".ui.auth.QuickStartRoleActivity"
+            android:theme="@style/Theme.Bodeul.MemberEntry" android:exported="false" />
         <activity
             android:name=".ui.auth.SplashActivity"
             android:exported="true"

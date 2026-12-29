@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:gravity="center_horizontal"
+    android:paddingStart="@dimen/final_screen_gutter" android:paddingEnd="@dimen/final_screen_gutter"
+    android:paddingBottom="50dp">
+
+    <ImageView android:id="@+id/entryTypeLogo" style="@style/EntryLogo"
+        android:contentDescription="@string/app_name" />
+
+    <TextView android:id="@+id/entryTypeTitle" style="@style/FinalHomeTitle"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center"
+        android:layout_marginTop="30dp"
+        android:textSize="22sp" android:minHeight="28dp" app:lineHeight="28sp" android:text="@string/entry_welcome" />
+
+    <TextView style="@style/FinalProfileBody" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:minHeight="44dp" android:gravity="center"
+        android:layout_marginTop="10dp" android:layout_marginBottom="40dp"
+        android:textColor="@color/final_text_secondary" android:text="@string/entry_type_prompt" />
+
+    <LinearLayout android:id="@+id/cardPatientType" style="@style/EntryTypeRow">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+            android:orientation="vertical" android:layout_weight="1">
+            <TextView style="@style/EntryTypeLabel" android:text="@string/entry_type_client" />
+            <TextView style="@style/EntryTypeBody" android:text="@string/entry_client_body" />
+        </LinearLayout>
+        <ImageView style="@style/EntryTypeArrow" android:contentDescription="@null" />
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/cardManagerType" style="@style/EntryTypeRow"
+        android:layout_marginTop="@dimen/final_control_gap">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+            android:orientation="vertical" android:layout_weight="1">
+            <TextView style="@style/EntryTypeLabel" android:text="@string/entry_type_manager" />
+            <TextView style="@style/EntryTypeBody" android:text="@string/entry_manager_body" />
+        </LinearLayout>
+        <ImageView style="@style/EntryTypeArrow" android:contentDescription="@null" />
+    </LinearLayout>
+</LinearLayout>

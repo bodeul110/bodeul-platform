@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/layoutSocialButtons"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="15dp"
+    android:gravity="center"
+    android:orientation="horizontal">
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/buttonSocialKakao"
+        android:layout_width="50dp"
+        android:layout_height="50dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/social_login_kakao_content_description"
+        android:padding="0dp"
+        app:srcCompat="@drawable/bodeul_final_kakao" />
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/buttonSocialGoogle"
+        android:layout_width="50dp"
+        android:layout_height="50dp"
+        android:layout_marginStart="15dp"
+        android:background="@drawable/bodeul_final_google_background"
+        android:contentDescription="@string/social_login_google_content_description"
+        android:padding="10dp"
+        app:srcCompat="@drawable/bodeul_final_google_mark" />
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/buttonSocialApple"
+        android:layout_width="50dp"
+        android:layout_height="50dp"
+        android:layout_marginStart="15dp"
+        android:background="@drawable/bodeul_final_apple_background"
+        android:contentDescription="@string/final_login_apple_description"
+        android:padding="10dp"
+        app:srcCompat="@drawable/bodeul_final_apple_mark" />
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/buttonSocialNaver"
+        android:layout_width="50dp"
+        android:layout_height="50dp"
+        android:layout_marginStart="15dp"
+        android:insetLeft="0dp"
+        android:insetTop="0dp"
+        android:insetRight="0dp"
+        android:insetBottom="0dp"
+        android:minWidth="0dp"
+        android:padding="0dp"
+        android:text="@string/social_login_naver_short"
+        android:textColor="@color/white"
+        android:contentDescription="@string/social_login_naver_short"
+        android:visibility="gone"
+        app:backgroundTint="@color/figma_mvp_naver"
+        app:cornerRadius="25dp" />
+</LinearLayout>
