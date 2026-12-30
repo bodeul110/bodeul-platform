@@ -4,10 +4,10 @@ import android.app.Application;
 
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.appcheck.FirebaseAppCheck;
-import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory;
+import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory;
 
 /**
- * 릴리스 환경에서는 Play Integrity provider로 App Check를 설치한다.
+ * 개발자가 직접 설치하는 일반 Debug에서만 등록된 디버그 토큰을 사용한다.
  */
 public final class AppCheckInstaller {
     private AppCheckInstaller() {
@@ -21,7 +21,7 @@ public final class AppCheckInstaller {
 
         FirebaseAppCheck firebaseAppCheck = FirebaseAppCheck.getInstance();
         firebaseAppCheck.installAppCheckProviderFactory(
-                PlayIntegrityAppCheckProviderFactory.getInstance()
+                DebugAppCheckProviderFactory.getInstance()
         );
         firebaseAppCheck.setTokenAutoRefreshEnabled(true);
     }

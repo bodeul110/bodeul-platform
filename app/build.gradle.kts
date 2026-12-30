@@ -163,7 +163,7 @@ abstract class VerifyEnvironmentBoundary : DefaultTask() {
     }
 }
 
-abstract class VerifyReleaseAppCheckClasspath : DefaultTask() {
+abstract class VerifyPlayIntegrityClasspath : DefaultTask() {
     @get:Input
     abstract val rootComponent: Property<ResolvedComponentResult>
 
@@ -195,20 +195,20 @@ abstract class VerifyReleaseAppCheckClasspath : DefaultTask() {
 
         if (unresolved.isNotEmpty()) {
             throw GradleException(
-                "릴리스 런타임 의존성 일부를 해석하지 못했습니다: ${unresolved.distinct().joinToString(", ")}"
+                "런타임 의존성 일부를 해석하지 못했습니다: ${unresolved.distinct().joinToString(", ")}"
             )
         }
 
         val debugProvider = "com.google.firebase:firebase-appcheck-debug"
         val playIntegrityProvider = "com.google.firebase:firebase-appcheck-playintegrity"
         if (debugProvider in modules) {
-            throw GradleException("릴리스 런타임에 Firebase App Check debug provider가 포함되어 있습니다.")
+            throw GradleException("Play Integrity 전용 런타임에 App Check debug provider가 포함되어 있습니다.")
         }
         if (playIntegrityProvider !in modules) {
-            throw GradleException("릴리스 런타임에 Firebase App Check Play Integrity provider가 없습니다.")
+            throw GradleException("런타임에 Firebase App Check Play Integrity provider가 없습니다.")
         }
 
-        logger.lifecycle("릴리스 App Check provider 의존성 경계를 확인했습니다.")
+        logger.lifecycle("$name: App Check Play Integrity 전용 의존성을 확인했습니다.")
     }
 }
 
@@ -303,12 +303,16 @@ val prepareReviewClips = tasks.register<Sync>("prepareReviewClips") {
 }
 
 android {
+    // 통합 검수본에는 디버그 인증 코드도, 디버그 인증 라이브러리도 넣지 않는다.
+    val integritySources = "src/playIntegrity/java"
+    sourceSets.getByName("release").java.directories.add(integritySources)
+    sourceSets.getByName("debug").java.directories.add(if (integratedPreview) integritySources else "src/localDebug/java")
     if (integratedPreview) {
-        sourceSets.getByName("debug").assets.srcDir(layout.buildDirectory.dir("generated/integratedClips").get().asFile)
+        sourceSets.getByName("debug").assets.directories.add(layout.buildDirectory.dir("generated/integratedClips").get().asFile.path)
         tasks.matching { it.name == "preDebugBuild" }.configureEach { dependsOn(prepareReviewClips) }
     }
     if (signupEmulator) {
-        sourceSets.getByName("debug").res.srcDir("src/signupEmulator/res")
+        sourceSets.getByName("debug").res.directories.add("src/signupEmulator/res")
     }
     namespace = "com.example.bodeul"
     compileSdk = 37
@@ -493,7 +497,7 @@ dependencies {
     implementation(libs.kakao.map)
     implementation(libs.naver.oauth)
     implementation(libs.okhttp)
-    debugImplementation(libs.firebase.appcheck.debug)
+    if (!integratedPreview) debugImplementation(libs.firebase.appcheck.debug)
     testImplementation(libs.junit4)
     testImplementation(libs.json.test)
     testImplementation(libs.arch.core.testing)
@@ -501,22 +505,20 @@ dependencies {
     androidTestImplementation(libs.espresso.core)
 }
 
-val verifyReleaseAppCheckClasspath = tasks.register<VerifyReleaseAppCheckClasspath>(
-    "verifyReleaseAppCheckClasspath"
-) {
-    group = "verification"
-    description = "릴리스 런타임에 Play Integrity만 포함되고 App Check debug provider가 없는지 확인합니다."
-}
-
-configurations.configureEach {
-    if (name == "releaseRuntimeClasspath") {
-        val releaseRootComponent = incoming.resolutionResult.rootComponent
-        verifyReleaseAppCheckClasspath.configure {
-            rootComponent.set(releaseRootComponent)
+fun checkPlayIntegrityRuntime(variant: String, taskName: String) {
+    val checkProvider = tasks.register<VerifyPlayIntegrityClasspath>(taskName) {
+        group = "verification"
+        description = "Play Integrity만 포함되고 App Check debug provider가 없는지 확인합니다."
+    }
+    configurations.configureEach {
+        if (name == "${variant}RuntimeClasspath") {
+            val root = incoming.resolutionResult.rootComponent
+            checkProvider.configure { rootComponent.set(root) }
         }
     }
+    tasks.matching { it.name == "pre${variant.replaceFirstChar { it.uppercase() }}Build" }
+        .configureEach { dependsOn(checkProvider) }
 }
 
-tasks.matching { it.name == "preReleaseBuild" }.configureEach {
-    dependsOn(verifyReleaseAppCheckClasspath)
-}
+checkPlayIntegrityRuntime("release", "verifyReleaseAppCheckClasspath")
+if (integratedPreview) checkPlayIntegrityRuntime("debug", "verifyIntegratedAppCheckClasspath")

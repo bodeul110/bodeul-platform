@@ -33,8 +33,8 @@ App Check enforcement를 켜면 유효한 App Check 토큰이 없는 요청은 �
 
 | 영역 | 현재 상태 | 파일 |
 | --- | --- | --- |
-| Android debug | Debug provider 설치, 토큰 자동 갱신 활성화 | `app/src/debug/java/com/example/bodeul/firebase/AppCheckInstaller.java` |
-| Android release | Play Integrity provider 설치, 토큰 자동 갱신 활성화, 서명 입력 누락 시 릴리스 산출물 차단 | `app/src/release/java/com/example/bodeul/firebase/AppCheckInstaller.java`, `app/build.gradle.kts` |
+| Android 일반 Debug | 디버그 제공자 설치, 개발 토큰 등록 필요 | `app/src/localDebug/java/com/example/bodeul/firebase/AppCheckInstaller.java` |
+| Android 통합 검수본·Release | Play Integrity, 토큰 자동 갱신, 디버그 제공자 포함 차단. 릴리스 서명 검사 유지 | `app/src/playIntegrity/java/com/example/bodeul/firebase/AppCheckInstaller.java`, [통합 검수 절차](../design/integrated-dev-preview.md) |
 | 앱 시작점 | Firebase App Check provider 설치를 앱 시작 시 호출 | `app/src/main/java/com/example/bodeul/BodeulApplication.java` |
 | 관리자 웹 | Next.js에서 reCAPTCHA Enterprise provider와 header 전달을 구현하고 Vercel Production에서 client를 활성화 | [`bodeul-admin-web` PR #37](https://github.com/bodeul110/bodeul-admin-web/pull/37) |
 | 관리자 웹 rollback | Vite build도 공용 Enterprise provider를 사용하며 빌드·런타임 rollback 자산으로만 유지 | `bodeul-admin-web` |

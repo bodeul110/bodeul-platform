@@ -496,15 +496,10 @@ npm run seed:manager-docs:dry-run
 ### Android 앱
 
 - [BodeulApplication.java](../../../app/src/main/java/com/example/bodeul/BodeulApplication.java) 시작 시 App Check를 설치한다.
-- `debug` 변형:
-  - [app/src/debug/java/com/example/bodeul/firebase/AppCheckInstaller.java](../../../app/src/debug/java/com/example/bodeul/firebase/AppCheckInstaller.java)
-  - Debug provider 사용
-- `release` 변형:
-  - [app/src/release/java/com/example/bodeul/firebase/AppCheckInstaller.java](../../../app/src/release/java/com/example/bodeul/firebase/AppCheckInstaller.java)
-  - Play Integrity provider 사용
-- Firebase Console에서 Android 앱을 App Check 대상으로 등록한 뒤, 디버그 실행 시 logcat에 출력되는 debug token을 allowlist에 등록해야 한다.
+- 일반 Debug는 [디버그 제공자](../../../app/src/localDebug/java/com/example/bodeul/firebase/AppCheckInstaller.java)를 사용한다. 이 경우에만 개발 Firebase Console에 기기별 디버그 토큰을 등록한다.
+- [통합 개발 검수본](../../design/integrated-dev-preview.md)과 Release는 각각의 Firebase 프로젝트에서 [Play Integrity](../../../app/src/playIntegrity/java/com/example/bodeul/firebase/AppCheckInstaller.java)를 사용한다. 배포용 APK에는 디버그 제공자를 포함하지 않는다.
 - Core API 요청 전 `FirebaseAppCheck.getAppCheckToken(false)`를 호출하고, 발급된 token은 URL이 아니라 `X-Firebase-AppCheck` 헤더로 보낸다.
-- token 발급 실패 시 observe 단계에서는 헤더를 생략해 기존 fallback을 유지한다. 서버 enforce는 실기기 `valid` 관측 후에만 전환한다.
+- 토큰 발급 실패 시 일반 요청은 관찰 모드로 통과할 수 있지만 위치·매칭·알림 등 필수 경로와 이메일 인증번호 요청은 차단된다.
 
 ### 관리자 웹
 

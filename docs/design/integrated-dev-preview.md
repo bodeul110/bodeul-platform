@@ -1,19 +1,41 @@
 # Android 통합 개발 검수본
 
-[개발 서버·에뮬레이터 검증 결과](../reports/2026-12-30-integrated-dev.md)
+[Play Integrity 직접 설치 검증](../reports/2026-12-30-play-integrity-dev.md) · [이전 디버그 토큰 검수 결과](../reports/2026-12-30-integrated-dev.md)
 
 - 작업 목적: 한 APK에서 환자·보호자·매니저의 같은 동행을 확인한다.
 - 선택한 방식: 개발 Preview 전용 스위치로 검증 기능을 묶고, 환자 위치는 예약별 동의와 별도 시작을 모두 요구한다.
 - 대안: 각 기능의 기본값을 켜거나 로컬 인증 모드를 같이 넣는 방식은 일반 앱과 인증 대상이 바뀔 수 있어 제외했다.
 - 선택 이유: 검수용 단일 빌드를 재현하고 일반 Debug·Release 및 운영 데이터 접근 경계를 유지한다.
-- 리스크: 서버가 지원하지 않는 경로, 미등록 기기, 동의 만료, 누락된 영상 때문에 화면만으로 동작을 보증할 수 없다.
+- 리스크: 서버가 지원하지 않는 경로, 기기 무결성 인증 실패, 동의 만료, 누락된 영상 때문에 화면만으로 동작을 보증할 수 없다.
 
 ## 빌드
 
 개발 Firebase 설정과 로컬 공개 설정, 음성·원본 메타데이터를 제거한 내부용 영상 두 편을 준비한다.
 저장소 밖의 배포·공개는 금지한다. 검수 영상은 추적하지 않는 `.tmp/integrated/assets/route-review` 아래
 `clinic.mp4`, `entrance.mp4`로 둔다. `.\gradlew.bat assembleDebug -PbodeulIntegratedPreview=true --console=plain`으로 만든다.
-기본 Debug의 기기별 App Check 등록은 유지한다. 로컬 휴대폰 인증 에뮬레이터와 이 빌드를 혼용하지 않는다.
+통합 APK에는 개발 Firebase의 Play Integrity만 넣는다. 일반 Debug는 개발자용 디버그 토큰 방식을 유지한다.
+로컬 휴대폰 인증 에뮬레이터와 이 빌드를 혼용하지 않는다.
+
+## 기기 자동 인증
+
+- 목적: 내부 검수용 APK를 직접 배포할 때 기기마다 디버그 토큰을 등록하지 않는다.
+- 방식: 통합 Debug와 Release에서 [동일한 초기화 코드](../../app/src/playIntegrity/java/com/example/bodeul/firebase/AppCheckInstaller.java)를 사용한다. 개발·운영 Firebase, 서버, 서명은 별개로 유지한다.
+- 대안: APK에 공통 디버그 토큰을 넣거나 서버 검증을 끄지 않는다. 두 방식 모두 검수 기기와 그 외 요청을 구별하지 못한다.
+- 이유: 일반 Debug에서만 디버그 SDK를 포함하고, 통합본은 빌드 시 런타임 의존성까지 검사한다. 토큰 발급 실패 시 디버그 방식으로 우회하지 않는다.
+- 리스크: 인증된 실제 Android 기기와 Google Play 서비스, 프로젝트 연결이 필요하다. 에뮬레이터의 설치 성공이나 기존 토큰이 남은 기기의 로그인을 자동 인증 성공으로 간주하지 않는다.
+
+개발 Firebase의 직접 설치 조건은 [공식 가이드](https://firebase.google.com/docs/app-check/android/play-integrity-provider)에 따라 Play 스토어 인식·라이선스 요구 없이 기기 무결성(`MEETS_DEVICE_INTEGRITY`)을 요구한다. 서명 SHA-256 등록 외에 Play Console의 앱 무결성에서 개발 Cloud 프로젝트 연결도 확인한다. 운영 설정은 변경하지 않는다.
+
+## 실기기 확인
+
+인증 이력이 없는 테스트 휴대폰에 APK를 직접 설치한다. 로그인 전에는 새 토큰 발급을 확인하고, 이후 각 역할로 로그인한 상태에서 예약 알림과 채팅 활동을 조회한다. 일반 API는 관찰 모드로 통과할 수 있어 근거로 쓰지 않는다. 데이터 삭제나 토큰 공유는 필요 없다.
+
+계측에는 같은 옵션으로 빌드한 `assembleDebugAndroidTest`와 [인증 검사](../../app/src/androidTestDebug/java/com/example/bodeul/debug/IntegratedAppCheckTest.java)를 사용한다. 아래 명령은 테스트용 기기 한 대만 연결하고 앱과 계측 APK를 설치한 상태를 전제로 한다. 두 번째 명령의 역할은 실제 로그인에 맞게 `PATIENT`, `GUARDIAN`, `MANAGER` 순으로 바꾼다. 인자 없이 건너뛴 온라인 검사는 성공으로 세지 않는다.
+
+```powershell
+adb shell am instrument -w -e integrityProbe fresh -e class com.example.bodeul.debug.IntegratedAppCheckTest#freshTokenWithoutLogin com.example.bodeul.test/androidx.test.runner.AndroidJUnitRunner
+adb shell am instrument -w -e integrityProbe PATIENT -e class com.example.bodeul.debug.IntegratedAppCheckTest#signedInProtectedReads com.example.bodeul.test/androidx.test.runner.AndroidJUnitRunner
+```
 
 ## 계정 전환
 

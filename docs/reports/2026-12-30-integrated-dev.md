@@ -1,5 +1,7 @@
 # Android 통합 개발 검수 결과
 
+> 디버그 토큰으로 검수한 이전 통합본의 결과다. [Play Integrity 직접 설치 검증](2026-12-30-play-integrity-dev.md)과 구별한다.
+
 [빌드와 계정별 사용 순서](../design/integrated-dev-preview.md) · [역할별 홈](../design/figma-role-home-entrypoints.md) · [매니저 증빙](../design/manager-qualification-preview.md) · [위치 공유](../design/patient-location-preview.md)
 
 ## 대상

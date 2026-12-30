@@ -1734,8 +1734,8 @@ Firebase Auth·FCM·App Check·Storage와 인증 프로필·지원·서류 관�
 
 - Android 앱에 App Check 초기화 경로를 추가했다.
   - [BodeulApplication.java](../../app/src/main/java/com/example/bodeul/BodeulApplication.java)에서 시작 시 App Check를 설치한다.
-  - `debug` 변형은 [app/src/debug/java/com/example/bodeul/firebase/AppCheckInstaller.java](../../app/src/debug/java/com/example/bodeul/firebase/AppCheckInstaller.java)에서 Debug provider를 사용한다.
-  - `release` 변형은 [app/src/release/java/com/example/bodeul/firebase/AppCheckInstaller.java](../../app/src/release/java/com/example/bodeul/firebase/AppCheckInstaller.java)에서 Play Integrity provider를 사용한다.
+  - 일반 Debug는 [개발자용 초기화](../../app/src/localDebug/java/com/example/bodeul/firebase/AppCheckInstaller.java)에서 디버그 제공자를 사용한다.
+  - Release와 [통합 개발 검수본](../design/integrated-dev-preview.md)은 [Play Integrity 초기화](../../app/src/playIntegrity/java/com/example/bodeul/firebase/AppCheckInstaller.java)를 사용한다.
 - [app/build.gradle.kts](../../app/build.gradle.kts), [libs.versions.toml](../../gradle/libs.versions.toml)에 App Check 의존성을 추가했다.
 - 관리자 웹에 선택적 App Check 초기화 경로를 추가했다.
   - [admin-web/src/appCheck.ts](https://github.com/bodeul110/bodeul-admin-web/blob/master/src/appCheck.ts)
@@ -1750,8 +1750,8 @@ Firebase Auth·FCM·App Check·Storage와 인증 프로필·지원·서류 관�
 - `gradle/libs.versions.toml`
 - `app/build.gradle.kts`
 - `app/src/main/java/com/example/bodeul/BodeulApplication.java`
-- `app/src/debug/java/com/example/bodeul/firebase/AppCheckInstaller.java`
-- `app/src/release/java/com/example/bodeul/firebase/AppCheckInstaller.java`
+- `app/src/localDebug/java/com/example/bodeul/firebase/AppCheckInstaller.java`
+- `app/src/playIntegrity/java/com/example/bodeul/firebase/AppCheckInstaller.java`
 - `admin-web/firebase.ts`
 - `admin-web/src/appCheck.ts`
 - `admin-web/src/main.tsx`
