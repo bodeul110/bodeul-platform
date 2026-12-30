@@ -33,6 +33,11 @@ on:
         required: false
         default: false
         type: boolean
+      enable_patient_location_preview:
+        description: 개발 DB V35 최초 적용 시 환자의 위치 공유 범위 선택을 허용합니다.
+        required: false
+        default: false
+        type: boolean
       companion_session_seed_sha256:
         description: 백필 적용 시 생성 SQL의 SHA-256을 입력하세요.
         required: false
@@ -301,7 +306,13 @@ jobs:
           MIGRATION_DB_JDBC_URL: ${{ secrets.MIGRATION_DB_JDBC_URL }}
           MIGRATION_DB_USERNAME: ${{ secrets.MIGRATION_DB_USERNAME }}
           MIGRATION_DB_PASSWORD: ${{ secrets.MIGRATION_DB_PASSWORD }}
-        run: ./gradlew migrateDatabase --console=plain
+          ENABLE_PATIENT_LOCATION: ${{ inputs.enable_patient_location_preview }}
+        run: |
+          if [[ "$ENABLE_PATIENT_LOCATION" == "true" ]]; then
+            [[ "$MIGRATION_TARGET" == "preview" && "$GITHUB_REF" == "refs/heads/dev" ]] || exit 1
+            export SPRING_FLYWAY_INITSQLS_0="SET bodeul.patient_location_preview = 'on'"
+          fi
+          ./gradlew migrateDatabase --console=plain
 
       - name: 계정 삭제 영향도 DB 계약 검증
         if: inputs.hospital_guide_v1_action == 'none'

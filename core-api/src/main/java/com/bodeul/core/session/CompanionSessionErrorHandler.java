@@ -18,6 +18,7 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
 @RestControllerAdvice(assignableTypes = {
         CompanionSessionController.class,
         CompanionRealtimeController.class,
+        PatientLocationController.class,
         CompanionSessionArtifactController.class
 })
 @Profile({"database", "companion-session-test", "companion-realtime-test"})

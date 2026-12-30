@@ -13,6 +13,7 @@ import java.util.UUID;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.env.Environment;
 import org.springframework.dao.DataRetrievalFailureException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -31,10 +32,14 @@ class JdbcGuardianSharingConsentRepository implements GuardianSharingConsentRepo
 
     private final JdbcClient jdbcClient;
     private final ObjectMapper objectMapper;
+    private final boolean patientLocationEnabled;
 
-    JdbcGuardianSharingConsentRepository(JdbcClient jdbcClient, ObjectMapper objectMapper) {
+    JdbcGuardianSharingConsentRepository(JdbcClient jdbcClient, ObjectMapper objectMapper, Environment environment) {
         this.jdbcClient = jdbcClient;
         this.objectMapper = objectMapper;
+        // DB에서 범위가 열려 있어도 개발 API를 끈 배포에서는 새 위치 동의를 받지 않는다.
+        this.patientLocationEnabled = environment.matchesProfiles("preview & !production")
+                && environment.getProperty("bodeul.patient-location-preview.enabled", Boolean.class, false);
     }
 
     @Override
@@ -46,7 +51,7 @@ class JdbcGuardianSharingConsentRepository implements GuardianSharingConsentRepo
                         """)
                 .query((resultSet, rowNumber) -> new ConsentSettings(
                         resultSet.getString("policy_version"),
-                        resultSet.getBoolean("location_sharing_enabled")))
+                        patientLocationEnabled && resultSet.getBoolean("location_sharing_enabled")))
                 .single();
     }
 
