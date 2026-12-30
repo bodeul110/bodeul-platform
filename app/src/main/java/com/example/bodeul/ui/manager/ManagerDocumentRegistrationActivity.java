@@ -10,6 +10,7 @@ import android.widget.ProgressBar;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.PickVisualMediaRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.EdgeToEdge;
@@ -43,6 +44,8 @@ import com.example.bodeul.util.DocumentPreviewLauncher;
 import com.example.bodeul.util.StatePanelHelper;
 import com.google.android.material.button.MaterialButton;
 
+import java.io.IOException;
+
 /**
  * 매니저 홈의 서류 등록 전용 화면에서 인증 서류 업로드와 검토 요청 흐름을 제어한다.
  */
@@ -59,6 +62,12 @@ public class ManagerDocumentRegistrationActivity extends AppCompatActivity
     private ManagerDocumentRegistrationBinder binder;
     private ManagerDocumentRegistrationViewModel viewModel;
     private ActivityResultLauncher<String[]> documentPickerLauncher;
+    private ActivityResultLauncher<PickVisualMediaRequest> gallery;
+    private ActivityResultLauncher<Uri> camera;
+    private QualificationDraft draft;
+    @Nullable private android.app.Dialog sourceSheet;
+    @Nullable private android.app.Dialog previewSheet;
+    private boolean confirming;
 
     @Nullable
     private User currentUser;
@@ -136,6 +145,12 @@ public class ManagerDocumentRegistrationActivity extends AppCompatActivity
                 new ActivityResultContracts.OpenDocument(),
                 this::handleDocumentPicked
         );
+        gallery = registerForActivityResult(new ActivityResultContracts.PickVisualMedia(), this::handleDocumentPicked);
+        camera = registerForActivityResult(new ActivityResultContracts.TakePicture(), this::handleCapture);
+        draft = new ViewModelProvider(this).get(QualificationDraft.class);
+        getLifecycle().addObserver((androidx.lifecycle.LifecycleEventObserver) (owner, event) -> {
+            if (event == Lifecycle.Event.ON_RESUME) showDraft();
+        });
 
         statePanel = findViewById(R.id.managerDocumentStatePanel);
         contentContainer = findViewById(R.id.managerDocumentContentContainer);
@@ -149,7 +164,7 @@ public class ManagerDocumentRegistrationActivity extends AppCompatActivity
 
         buttonBack.setOnClickListener(view -> requestExit());
         findViewById(R.id.buttonManagerDocumentHistory).setOnClickListener(view -> {
-            if (screenReady && !operationInFlight) startActivity(ManagerProfileActivity.createIntent(this));
+            if (screenReady && !operationInFlight && !draftBusy()) startActivity(ManagerProfileActivity.createIntent(this));
         });
         buttonRequest.setOnClickListener(view -> submitRegistrationRequest());
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -158,10 +173,16 @@ public class ManagerDocumentRegistrationActivity extends AppCompatActivity
                 requestExit();
             }
         });
-        viewModel.getOperationInFlight().observe(
-                this,
-                inFlight -> setOperationInFlight(Boolean.TRUE.equals(inFlight))
-        );
+        viewModel.getOperationInFlight().observe(this, inFlight -> {
+            if (!Boolean.TRUE.equals(inFlight)) draft.finishUpload();
+            setOperationInFlight(Boolean.TRUE.equals(inFlight));
+        });
+        draft.reading.observe(this, reading -> {
+            if (draft.consumeFailure()) Toast.makeText(this, R.string.manager_signup_image_error, Toast.LENGTH_SHORT).show();
+            updateProgressVisibility();
+            updateInteractions();
+            showDraft();
+        });
         viewModel.getUiEvent().observe(this, this::handleUiState);
         contentContainer.setVisibility(View.GONE);
     }
@@ -181,6 +202,9 @@ public class ManagerDocumentRegistrationActivity extends AppCompatActivity
     @Override protected void onStop() {
         if (typeSelector != null) { typeSelector.dismiss(); typeSelector = null; }
         if (uploadNotice != null) { uploadNotice.dismiss(); uploadNotice = null; }
+        if (sourceSheet != null) { sourceSheet.dismiss(); sourceSheet = null; }
+        dismissPreview();
+        confirming = false;
         loadGeneration++;
         screenReady = false;
         currentUser = null;
@@ -193,7 +217,7 @@ public class ManagerDocumentRegistrationActivity extends AppCompatActivity
 
     @Override
     public void onDocumentUploadRequested(@Nullable ManagerDocumentFileType fileType) {
-        if (operationInFlight || !screenReady) {
+        if (operationInFlight || draftBusy() || !screenReady) {
             return;
         }
         if (currentUser == null) {
@@ -261,8 +285,7 @@ public class ManagerDocumentRegistrationActivity extends AppCompatActivity
         uploadNotice = QualificationNotice.show(this, false, () -> {
             if (!isActivityUsable() || !screenReady || operationInFlight || currentUser == null
                     || !owner.equals(currentUser.getId())) return;
-            viewModel.setPendingDocumentSelection(owner, type);
-            launchDocumentPicker(QUALIFICATION_IMAGE_MIME_TYPES);
+            showSources(owner, type);
         });
         uploadNotice.setOnDismissListener(dialog -> {
             if (uploadNotice == dialog) uploadNotice = null;
@@ -271,10 +294,45 @@ public class ManagerDocumentRegistrationActivity extends AppCompatActivity
 
     protected void launchDocumentPicker(String[] mimeTypes) { documentPickerLauncher.launch(mimeTypes); }
 
+    private void showSources(String owner, ManagerDocumentFileType type) {
+        if (sourceSheet != null || confirming) return;
+        sourceSheet = QualificationSheets.sources(this, view -> {
+            if (!screenReady || operationInFlight || currentUser == null || !owner.equals(currentUser.getId())) return;
+            viewModel.setPendingDocumentSelection(owner, type);
+            try {
+                if (view.getId() == R.id.signupCamera) {
+                    launchCamera(draft.prepareCamera());
+                } else if (view.getId() == R.id.signupGallery) {
+                    launchGallery();
+                } else {
+                    launchDocumentPicker(QUALIFICATION_IMAGE_MIME_TYPES);
+                }
+            } catch (IOException | android.content.ActivityNotFoundException | SecurityException unavailable) {
+                viewModel.consumePendingDocumentSelection();
+                draft.discardCapture();
+                Toast.makeText(this, R.string.manager_signup_picker_error, Toast.LENGTH_SHORT).show();
+            }
+        });
+        sourceSheet.setOnDismissListener(dialog -> { if (sourceSheet == dialog) sourceSheet = null; });
+        sourceSheet.show();
+    }
+
+    protected void launchCamera(Uri output) { camera.launch(output); }
+
+    protected void launchGallery() {
+        gallery.launch(new PickVisualMediaRequest.Builder()
+                .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build());
+    }
+
+    protected void handleCapture(boolean success) {
+        handleDocumentPicked(success ? draft.cameraUri() : null);
+    }
+
     protected void handleDocumentPicked(@Nullable Uri fileUri) {
         ManagerDocumentRegistrationViewModel.PendingDocumentSelection selection =
                 viewModel.consumePendingDocumentSelection();
         if (fileUri == null || selection == null) {
+            draft.discardCapture();
             return;
         }
 
@@ -282,25 +340,81 @@ public class ManagerDocumentRegistrationActivity extends AppCompatActivity
                 selection.getFileType()
         );
         if (!TextUtils.isEmpty(fileTypeError)) {
+            draft.discardCapture();
             Toast.makeText(this, fileTypeError, Toast.LENGTH_SHORT).show();
             return;
         }
+        dismissPreview();
+        draft.read(selection, fileUri);
+    }
 
-        // 외부 파일 선택기에서 돌아올 때는 선택 당시 계정이 여전히 매니저인지 확인한다.
+    private void dismissPreview() {
+        if (previewSheet != null) {
+            previewSheet.dismiss();
+            previewSheet = null;
+        }
+    }
+
+    private void showDraft() {
+        QualificationDraft.Preview item = draft.preview.getValue();
+        if (item == null || !screenReady || screenLoading || operationInFlight || currentUser == null
+                || Boolean.TRUE.equals(draft.reading.getValue()) || previewSheet != null || confirming
+                || !isActivityUsable() || !getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)) return;
+        String owner = item.selection.getManagerUserId();
+        ManagerDocumentFileType type = item.selection.getFileType();
+        if (!owner.equals(currentUser.getId())) {
+            draft.discard();
+            return;
+        }
+        withConfirmedOwner(item, () -> {
+            if (!getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)) return;
+            previewSheet = QualificationSheets.preview(this, getDocumentTypeLabel(type), item.image,
+                    () -> showSources(owner, type), () -> confirmUpload(item), () -> {
+                        if (draft.preview.getValue() == item) draft.discard();
+                        previewSheet = null;
+                    });
+            previewSheet.show();
+        });
+    }
+
+    private void confirmUpload(QualificationDraft.Preview item) {
+        if (confirming || !screenReady || operationInFlight || draft.preview.getValue() != item) return;
+        dismissPreview();
+        withConfirmedOwner(item, () -> {
+            draft.beginUpload(item);
+            if (!viewModel.uploadDocument(item.selection.getManagerUserId(), item.selection.getFileType(), item.uri)) {
+                draft.finishUpload();
+                showOperationInProgressMessage();
+            }
+        });
+    }
+
+    // 외부 앱에서 돌아올 때와 미리보기 후 저장할 때 각각 선택한 매니저 계정을 확인한다.
+    private void withConfirmedOwner(QualificationDraft.Preview item, Runnable proceed) {
+        confirming = true;
+        int generation = loadGeneration;
+        updateProgressVisibility();
+        updateInteractions();
         authRepository.getCurrentUser(new RepositoryCallback<User>() {
             @Override public void onSuccess(User user) {
-                if (!isActivityUsable()) return;
+                if (!isActivityUsable() || generation != loadGeneration || draft.preview.getValue() != item) return;
+                confirming = false;
+                updateProgressVisibility();
+                updateInteractions();
                 if (user == null || user.getRole() != UserRole.MANAGER || AuthFlowRouter.requiresProfileCompletion(user)
-                        || !selection.getManagerUserId().equals(user.getId())) {
+                        || !item.selection.getManagerUserId().equals(user.getId())) {
+                    draft.discard();
                     Toast.makeText(ManagerDocumentRegistrationActivity.this, R.string.final_documents_identity_changed, Toast.LENGTH_SHORT).show();
                     loadScreen();
                     return;
                 }
-                persistDocumentReadPermission(fileUri);
-                if (!viewModel.uploadDocument(selection.getManagerUserId(), selection.getFileType(), fileUri)) showOperationInProgressMessage();
+                proceed.run();
             }
             @Override public void onError(String message) {
-                if (isActivityUsable()) { setLoading(false); showAuthState(); }
+                if (!isActivityUsable() || generation != loadGeneration) return;
+                confirming = false;
+                setLoading(false);
+                showAuthState();
             }
         });
     }
@@ -313,22 +427,8 @@ public class ManagerDocumentRegistrationActivity extends AppCompatActivity
         return currentOverview.getProfile().getDocumentFile(fileType);
     }
 
-    private void persistDocumentReadPermission(@Nullable Uri fileUri) {
-        if (fileUri == null) {
-            return;
-        }
-        try {
-            getContentResolver().takePersistableUriPermission(
-                    fileUri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-            );
-        } catch (SecurityException | IllegalArgumentException ignored) {
-            // 일부 공급자는 지속 권한을 주지 않아도 현재 세션 업로드는 가능하다.
-        }
-    }
-
     private void submitRegistrationRequest() {
-        if (operationInFlight || !screenReady) {
+        if (operationInFlight || draftBusy() || !screenReady) {
             return;
         }
         if (currentUser == null || currentOverview == null) {
@@ -469,7 +569,7 @@ public class ManagerDocumentRegistrationActivity extends AppCompatActivity
     }
 
     private void updateInteractions() {
-        binder.setInteractionsEnabled(screenReady && !screenLoading && !operationInFlight);
+        binder.setInteractionsEnabled(screenReady && !screenLoading && !operationInFlight && !draftBusy());
         findViewById(R.id.layoutManagerDocumentBottomAction).setVisibility(screenReady ? View.VISIBLE : View.GONE);
         androidx.fragment.app.Fragment sheet = getSupportFragmentManager().findFragmentByTag(ManagerDocumentDetailSheet.TAG);
         if (sheet instanceof ManagerDocumentDetailSheet) bindDocumentDetails((ManagerDocumentDetailSheet) sheet);
@@ -489,9 +589,13 @@ public class ManagerDocumentRegistrationActivity extends AppCompatActivity
         sheet.bind(screenReady ? screenModel : null, screenReady && !screenLoading && !operationInFlight);
     }
 
+    private boolean draftBusy() {
+        return confirming || Boolean.TRUE.equals(draft.reading.getValue());
+    }
+
     private void updateProgressVisibility() {
         progressBar.setVisibility(
-                screenLoading || operationInFlight ? View.VISIBLE : View.GONE
+                screenLoading || operationInFlight || draftBusy() ? View.VISIBLE : View.GONE
         );
     }
 
@@ -577,6 +681,7 @@ public class ManagerDocumentRegistrationActivity extends AppCompatActivity
     ) {
         dispatchOperationEvent(event);
         showCompletionDialogIfNeeded();
+        showDraft();
     }
 
     protected boolean openDocumentPreview(Uri uri, String contentType) {
@@ -683,6 +788,8 @@ public class ManagerDocumentRegistrationActivity extends AppCompatActivity
         screenReady = false;
         currentOverview = null;
         screenModel = null;
+        dismissPreview();
+        draft.discard();
         updateInteractions();
         StatePanelHelper.show(
                 statePanel,

@@ -273,10 +273,40 @@ val naverClientId = localOrGradleProperty("naverClientId")
 val naverClientName = localOrGradleProperty("naverClientName")
     .ifEmpty { "보들" }
 val signupEmulator = providers.gradleProperty("bodeulPhoneSignupEmulator").orNull == "true"
-val emailRecoveryPreview = providers.gradleProperty("bodeulEmailRecoveryPreviewEnabled").orNull == "true"
+val integratedPreview = providers.gradleProperty("bodeulIntegratedPreview").orNull == "true"
+val emailRecoveryPreview = integratedPreview || providers.gradleProperty("bodeulEmailRecoveryPreviewEnabled").orNull == "true"
 check(!signupEmulator || !emailRecoveryPreview) { "로컬 가입과 개발 이메일 발송은 함께 사용할 수 없습니다." }
+if (integratedPreview) {
+    check(!releaseArtifactRequested && !bodeulLegacyManagerLocationEnabled) {
+        "통합 검수본은 개발용이며 이전 매니저 위치 전송과 함께 쓸 수 없습니다."
+    }
+    check(file("google-services.json").isFile || file("src/debug/google-services.json").isFile) {
+        "통합 검수에는 개발 Firebase 설정이 필요합니다."
+    }
+    check(effectiveBodeulCoreApiDebugBaseUrl in setOf(
+        "https://bodeul-core-api-preview-cyvvxy3kia-an.a.run.app",
+        "https://bodeul-core-api-preview-533563500316.asia-northeast1.run.app"
+    ) && bodeulSupabaseDebugKey.isNotBlank() && bodeulSupabaseDebugUrl.isNotBlank() && kakaoNativeAppKey.isNotBlank()) {
+        "개발 Preview 주소, Realtime 공개 설정, 카카오 앱 키를 확인하세요."
+    }
+}
+
+val integratedClips = rootProject.file(".tmp/integrated/assets/route-review")
+if (integratedPreview) {
+    check(listOf("clinic.mp4", "entrance.mp4").all { integratedClips.resolve(it).length() > 0 }) {
+        "내부 검수용 길안내 영상 두 편이 필요합니다."
+    }
+}
+val prepareReviewClips = tasks.register<Sync>("prepareReviewClips") {
+    from(integratedClips) { include("clinic.mp4", "entrance.mp4") }
+    into(layout.buildDirectory.dir("generated/integratedClips/route-review"))
+}
 
 android {
+    if (integratedPreview) {
+        sourceSets.getByName("debug").assets.srcDir(layout.buildDirectory.dir("generated/integratedClips").get().asFile)
+        tasks.matching { it.name == "preDebugBuild" }.configureEach { dependsOn(prepareReviewClips) }
+    }
     if (signupEmulator) {
         sourceSets.getByName("debug").res.srcDir("src/signupEmulator/res")
     }
@@ -293,6 +323,7 @@ android {
         buildConfigField("boolean", "VOICE_PREVIEW", "false")
         buildConfigField("boolean", "PHONE_SIGNUP_EMULATOR", "false")
         buildConfigField("boolean", "EMAIL_RECOVERY_PREVIEW", "false")
+        buildConfigField("boolean", "INTEGRATED_PREVIEW", "false")
         manifestPlaceholders["kakaoScheme"] = "kakao$kakaoNativeAppKey"
         resValue("string", "kakao_native_app_key", kakaoNativeAppKey)
         resValue("string", "naver_client_id", naverClientId)
@@ -318,12 +349,13 @@ android {
         debug {
             buildConfigField("boolean", "PHONE_SIGNUP_EMULATOR", signupEmulator.toString())
             buildConfigField("boolean", "EMAIL_RECOVERY_PREVIEW", emailRecoveryPreview.toString())
+            buildConfigField("boolean", "INTEGRATED_PREVIEW", integratedPreview.toString())
             manifestPlaceholders["signupNetwork"] = if (signupEmulator) "@xml/signup_local_network" else "@null"
             buildConfigField("boolean", "MATCH_PAYMENT_PREVIEW",
-                localOrGradleProperty("bodeulMatchPaymentPreviewEnabled").equals("true", ignoreCase = true).toString())
+                (integratedPreview || localOrGradleProperty("bodeulMatchPaymentPreviewEnabled").equals("true", ignoreCase = true)).toString())
             buildConfigField("boolean", "VOICE_PREVIEW",
-                localOrGradleProperty("bodeulVoicePreviewEnabled").equals("true", ignoreCase = true).toString())
-            resValue("bool", "bodeul_guardian_booking_inbox_enabled", bodeulGuardianBookingInboxEnabled.toString())
+                (integratedPreview || localOrGradleProperty("bodeulVoicePreviewEnabled").equals("true", ignoreCase = true)).toString())
+            resValue("bool", "bodeul_guardian_booking_inbox_enabled", (integratedPreview || bodeulGuardianBookingInboxEnabled).toString())
             resValue("string", "bodeul_supabase_url", bodeulSupabaseDebugUrl)
             resValue("string", "bodeul_supabase_publishable_key", bodeulSupabaseDebugKey)
             // 공개 Preview 주소를 기본으로 사용하되 local.properties로 다른 개발 서버를 선택할 수 있다.

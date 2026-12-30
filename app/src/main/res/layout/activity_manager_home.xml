@@ -174,12 +174,15 @@
                         android:layout_height="wrap_content"
                         android:orientation="vertical">
                         <LinearLayout
+                            android:id="@+id/buttonManagerMatchingHistory"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:minHeight="48dp"
                             android:paddingHorizontal="15dp"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
+                            android:focusable="true"
+                            android:foreground="?attr/selectableItemBackground"
                             android:background="@drawable/bg_final_manager_matching_header">
                             <TextView
                                 style="@style/FinalHomeTitle"
@@ -190,10 +193,13 @@
                                 android:textSize="15sp"
                                 app:lineHeight="22sp" />
                             <TextView
-                                android:id="@+id/buttonManagerMatchingHistory"
+                                android:id="@+id/textManagerMatchingHistory"
                                 style="@style/BodeulFinalLink"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
+                                android:background="@null"
+                                android:focusable="false"
+                                android:clickable="false"
                                 android:gravity="center"
                                 android:paddingHorizontal="5dp"
                                 android:text="@string/final_manager_matching_history"
@@ -215,9 +221,13 @@
                             android:orientation="horizontal"
                             android:gravity="center_vertical">
                             <LinearLayout
+                                android:id="@+id/buttonManagerOngoingHistory"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
+                                android:minHeight="@dimen/final_touch_target"
+                                android:background="?attr/selectableItemBackground"
+                                android:focusable="true"
                                 android:orientation="vertical"
                                 android:gravity="center">
                                 <TextView
@@ -238,9 +248,13 @@
                                 android:layout_height="32dp"
                                 android:background="@color/final_line" />
                             <LinearLayout
+                                android:id="@+id/buttonManagerCompletedHistory"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
+                                android:minHeight="@dimen/final_touch_target"
+                                android:background="?attr/selectableItemBackground"
+                                android:focusable="true"
                                 android:orientation="vertical"
                                 android:gravity="center">
                                 <TextView
@@ -261,9 +275,13 @@
                                 android:layout_height="32dp"
                                 android:background="@color/final_line" />
                             <LinearLayout
+                                android:id="@+id/buttonManagerCanceledHistory"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
+                                android:minHeight="@dimen/final_touch_target"
+                                android:background="?attr/selectableItemBackground"
+                                android:focusable="true"
                                 android:orientation="vertical"
                                 android:gravity="center">
                                 <TextView

@@ -88,7 +88,7 @@ public class ManagerHomeFigmaPreviewTest {
                 assertDocumentContrast(activity);
                 TextView subtitle = activity.findViewById(R.id.textManagerSubtitle);
                 assertTrue(ColorUtils.calculateContrast(subtitle.getCurrentTextColor(), Color.rgb(196, 242, 255)) >= 4.5);
-                TextView header = activity.findViewById(R.id.buttonManagerMatchingHistory);
+                TextView header = activity.findViewById(R.id.textManagerMatchingHistory);
                 assertTrue(ColorUtils.calculateContrast(header.getCurrentTextColor(), activity.getColor(R.color.final_brand_primary)) >= 4.5);
                 assertEquals(1, activity.appointmentLoads);
             });
@@ -103,6 +103,64 @@ public class ManagerHomeFigmaPreviewTest {
                 content.draw(canvas);
                 save(activity, bitmap, "empty-content");
             });
+        }
+    }
+
+    @Test public void managerHomeUsesDocumentFilesAndReviewStatusTogether() {
+        try (var scenario = launch("documents-pending")) {
+            onView(withId(R.id.textManagerSubtitle)).check(matches(withText(R.string.final_manager_review_subtitle)));
+            onView(withId(R.id.buttonManagerDocuments)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+            onView(withId(R.id.cardManagerMatching)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+            onView(withId(R.id.textManagerCountState)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+            onView(withId(R.id.navManagerProfile)).perform(click());
+            scenario.onActivity(a -> assertTarget(a.lastNavigation, com.example.bodeul.ui.profile.ManagerMyPageActivity.class));
+        }
+        try (var scenario = launch("documents-approved")) {
+            onView(withId(R.id.textManagerSubtitle)).check(matches(withText(R.string.final_manager_subtitle)));
+            onView(withId(R.id.buttonManagerDocuments)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+            onView(withId(R.id.cardManagerMatching)).check(matches(withEffectiveVisibility(Visibility.VISIBLE)));
+        }
+        for (String mode : new String[]{"documents-rejected", "documents-missing"}) {
+            try (var scenario = launch(mode)) {
+                onView(withId(R.id.textManagerDocuments)).check(matches(withText("documents-rejected".equals(mode)
+                        ? R.string.manager_document_status_rejected : R.string.final_manager_docs)));
+                onView(withId(R.id.buttonManagerDocuments)).perform(scrollTo(), click());
+                scenario.onActivity(a -> assertTarget(a.lastNavigation, ManagerDocumentRegistrationActivity.class));
+            }
+        }
+    }
+
+    @Test public void matchingShortcutsOpenTheirOwnFilterWithoutChangingTheCalendar() {
+        try (ActivityScenario<ManagerHomeFigmaPreviewActivity> scenario = launch("mixed")) {
+            int[] buttons = {R.id.buttonManagerCompletedHistory, R.id.buttonManagerOngoingHistory,
+                    R.id.buttonManagerCanceledHistory, R.id.buttonManagerMatchingHistory};
+            int[] filters = {R.id.chipManagerCompleted, R.id.chipManagerOngoing,
+                    R.id.chipManagerCanceled, R.id.chipManagerOngoing};
+            int[] counts = {1, 2, 1, 2};
+            for (int i = 0; i < buttons.length; i++) {
+                onView(withId(buttons[i])).perform(scrollTo(), click());
+                onView(withId(filters[i])).check(matches(isChecked()));
+                int expected = counts[i];
+                scenario.onActivity(activity -> {
+                    assertEquals(R.id.navManagerMatching, ((BottomNavigationView)
+                            activity.findViewById(R.id.layoutManagerHomeBottomNav)).getSelectedItemId());
+                    assertEquals(expected, ((LinearLayout) activity.findViewById(R.id.layoutManagerAppointmentsList)).getChildCount());
+                    assertEquals(1, activity.appointmentLoads);
+                    assertEquals(0, activity.saves);
+                });
+                onView(withId(R.id.navManagerHome)).perform(click());
+            }
+            onView(withId(R.id.navManagerCalendar)).perform(click());
+            onView(withId(R.id.chipManagerAll)).check(matches(isChecked()));
+        }
+    }
+
+    @Test public void completedHistoryShortcutSurvivesRecreationWithNoMatches() {
+        try (ActivityScenario<ManagerHomeFigmaPreviewActivity> scenario = launch("empty")) {
+            onView(withId(R.id.buttonManagerCompletedHistory)).perform(scrollTo(), click());
+            scenario.recreate();
+            onView(withId(R.id.chipManagerCompleted)).check(matches(isChecked()));
+            onView(withId(R.id.textManagerAppointmentsState)).check(matches(withText(R.string.final_manager_empty_matches)));
         }
     }
 

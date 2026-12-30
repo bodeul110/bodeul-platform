@@ -17,6 +17,7 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 import androidx.lifecycle.Lifecycle;
 import androidx.core.graphics.ColorUtils;
+import androidx.core.content.FileProvider;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -41,6 +42,7 @@ public class ManagerDocumentsFigmaTest {
     private boolean failRead, delayRead, failDraft;
     private int uploads, drafts, submissions, previews, reads;
     private ManagerDocumentFileType uploadedType;
+    private File sample;
     private RepositoryCallback<ManagerDocumentFileMetadata> upload;
     private RepositoryCallback<ManagerHomeProfile> submit;
     private final List<RepositoryCallback<ManagerDocumentOverview>> pendingReads = new ArrayList<>();
@@ -49,6 +51,7 @@ public class ManagerDocumentsFigmaTest {
         user = new User("owner", UserRole.MANAGER, "검증 매니저", "test@example.test", "01000000000");
         profile = profile(ManagerDocumentStatus.NOT_SUBMITTED);
         ManagerDocumentsFigmaPreviewActivity.pickerCount = 0;
+        ManagerDocumentsFigmaPreviewActivity.cameraOutput = null;
         ManagerDocumentsFigmaPreviewActivity.openedPreviews = 0;
         ManagerDocumentsFigmaPreviewActivity.pickerMimeTypes = null;
         ManagerDocumentsFigmaPreviewActivity.lastNavigation = null;
@@ -92,6 +95,8 @@ public class ManagerDocumentsFigmaTest {
         };
     }
     @After public void cleanup() {
+        if (sample != null) assertTrue(sample.delete());
+        ManagerDocumentsFigmaPreviewActivity.cameraOutput = null;
         ManagerDocumentsFigmaPreviewActivity.auth = null;
         ManagerDocumentsFigmaPreviewActivity.repository = null;
         ManagerDocumentsFigmaPreviewActivity.uploader = null;
@@ -133,7 +138,11 @@ public class ManagerDocumentsFigmaTest {
             assertEquals(0, uploads);
             chooseType(false);
             scenario.recreate();
-            scenario.onActivity(a -> { a.deliverFile(Uri.parse("content://test/qualification.png")); a.deliverFile(Uri.parse("content://test/duplicate.png")); });
+            deliverSample(scenario);
+            scenario.onActivity(a -> a.deliverFile(Uri.parse("content://test/duplicate.png")));
+            assertEquals(0, uploads);
+            scenario.recreate();
+            savePreview();
             assertEquals(1, uploads); assertEquals(ManagerDocumentFileType.LICENSE, uploadedType);
             onView(withId(R.id.buttonManagerDocumentRequest)).check(matches(not(isEnabled())));
             scenario.recreate();
@@ -190,6 +199,7 @@ public class ManagerDocumentsFigmaTest {
             onView(withId(R.id.cardManagerDocumentSummary)).perform(click());
             onView(withText(R.string.manager_document_registration_document_nursing_license)).inRoot(isDialog()).perform(click());
             onView(withId(R.id.qualificationNoticeConfirm)).inRoot(isDialog()).perform(click());
+            onView(withId(R.id.signupFiles)).inRoot(isDialog()).perform(click());
             assertEquals(1, ManagerDocumentsFigmaPreviewActivity.pickerCount);
             scenario.onActivity(a -> a.deliverFile(null));
             onView(withId(R.id.buttonManagerDocumentHistory)).perform(scrollTo(), click());
@@ -199,10 +209,14 @@ public class ManagerDocumentsFigmaTest {
     @Test public void uploadAndDraftFailureDoNotCreateSubmittedState() {
         try (ActivityScenario<ManagerDocumentsFigmaPreviewActivity> scenario = launch(false)) {
             chooseType(false);
-            scenario.onActivity(a -> { a.deliverFile(Uri.parse("content://test/file.png")); upload.onError("테스트 업로드 실패"); });
+            deliverSample(scenario);
+            savePreview();
+            scenario.onActivity(a -> upload.onError("테스트 업로드 실패"));
             onView(withId(R.id.buttonManagerDocumentRequest)).check(matches(not(isEnabled())));
             chooseType(false); failDraft = true;
-            scenario.onActivity(a -> { a.deliverFile(Uri.parse("content://test/file.png")); upload.onSuccess(file(ManagerDocumentFileType.LICENSE)); });
+            deliverSample(scenario);
+            savePreview();
+            scenario.onActivity(a -> upload.onSuccess(file(ManagerDocumentFileType.LICENSE)));
             onView(withId(R.id.buttonManagerDocumentRequest)).check(matches(not(isEnabled())));
             assertEquals(2, uploads); assertEquals(1, drafts); assertEquals(0, submissions);
         }
@@ -251,7 +265,67 @@ public class ManagerDocumentsFigmaTest {
         try (ActivityScenario<ManagerDocumentsFigmaPreviewActivity> scenario = launch(false)) {
             chooseType(false);
             user = new User("another", UserRole.MANAGER, "다른 매니저", "another@example.test", "01000000000");
-            scenario.onActivity(a -> a.deliverFile(Uri.parse("content://test/file.png")));
+            deliverSample(scenario);
+            onView(withId(R.id.buttonManagerDocumentRequest)).check(matches(not(isEnabled())));
+            assertEquals(0, uploads); assertEquals(0, drafts);
+        }
+    }
+    @Test public void changedAccountWhilePreviewingCannotUpload() {
+        try (ActivityScenario<ManagerDocumentsFigmaPreviewActivity> scenario = launch(false)) {
+            chooseType(false);
+            deliverSample(scenario);
+            user = new User("another", UserRole.MANAGER, "다른 매니저", "another@example.test", "01000000000");
+            savePreview();
+            assertEquals(0, uploads); assertEquals(0, drafts);
+        }
+    }
+    @Test public void cancelledReplacementKeepsImageButClosingPreviewNeverUploads() {
+        try (ActivityScenario<ManagerDocumentsFigmaPreviewActivity> scenario = launch(false)) {
+            chooseType(true);
+            deliverSample(scenario);
+            onView(withId(R.id.qualificationPreviewReplace)).inRoot(isDialog()).perform(scrollTo(), click());
+            onView(withId(R.id.signupGallery)).inRoot(isDialog()).perform(click());
+            scenario.onActivity(a -> a.deliverFile(null));
+            onView(withId(R.id.qualificationPreviewImage)).inRoot(isDialog()).perform(scrollTo());
+            onView(withId(R.id.qualificationPreviewClose)).inRoot(isDialog()).perform(scrollTo(), click());
+            scenario.recreate();
+            onView(withId(R.id.buttonManagerDocumentRequest)).check(matches(not(isEnabled())));
+            assertEquals(2, ManagerDocumentsFigmaPreviewActivity.pickerCount);
+            assertEquals(0, uploads); assertEquals(0, drafts);
+        }
+    }
+    @Test public void cameraOriginalRemovedAfterUploadNotAtConfirmation() throws Exception {
+        try (ActivityScenario<ManagerDocumentsFigmaPreviewActivity> scenario = launch(false)) {
+            chooseSource(true, R.id.signupCamera);
+            Uri output = ManagerDocumentsFigmaPreviewActivity.cameraOutput;
+            assertNotNull(output);
+            try (java.io.OutputStream file = context().getContentResolver().openOutputStream(output)) {
+                assertTrue(Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, file));
+            }
+            scenario.recreate();
+            scenario.onActivity(a -> a.deliverCamera(true));
+            waitForRead(scenario);
+            assertEquals(0, uploads);
+            savePreview();
+            assertEquals(1, uploads);
+            assertEquals(ManagerDocumentFileType.NURSING_LICENSE, uploadedType);
+            try (java.io.InputStream file = context().getContentResolver().openInputStream(output)) {
+                assertTrue(file.read() >= 0);
+            }
+            scenario.onActivity(a -> upload.onSuccess(file(ManagerDocumentFileType.NURSING_LICENSE)));
+            try (java.io.InputStream ignored = context().getContentResolver().openInputStream(output)) {
+                fail("전송 후 촬영 임시 파일이 남았습니다.");
+            } catch (java.io.FileNotFoundException expected) {
+                assertEquals(1, drafts); assertEquals(0, submissions);
+            }
+        }
+    }
+    @Test public void invalidPhotoDoesNotUpload() {
+        try (ActivityScenario<ManagerDocumentsFigmaPreviewActivity> scenario = launch(false)) {
+            chooseSource(false, R.id.signupGallery);
+            scenario.onActivity(a -> a.deliverFile(Uri.parse("content://test/invalid.png")));
+            waitForRead(scenario);
+            onView(withId(R.id.buttonManagerDocumentRequest)).check(matches(not(isEnabled())));
             assertEquals(0, uploads); assertEquals(0, drafts);
         }
     }
@@ -294,9 +368,49 @@ public class ManagerDocumentsFigmaTest {
         }
     }
     private void chooseType(boolean nursing) {
+        chooseSource(nursing, R.id.signupFiles);
+    }
+    private void chooseSource(boolean nursing, int source) {
         onView(withId(R.id.buttonManagerDocumentPrimaryUpload)).perform(scrollTo(), click());
         onView(withText(nursing ? R.string.manager_document_registration_document_nursing_license : R.string.manager_document_registration_document_elderly_care_license)).inRoot(isDialog()).perform(click());
         onView(withId(R.id.qualificationNoticeConfirm)).inRoot(isDialog()).perform(click());
+        onView(withId(source)).inRoot(isDialog()).perform(scrollTo(), click());
+    }
+    private void deliverSample(ActivityScenario<ManagerDocumentsFigmaPreviewActivity> scenario) {
+        try {
+            if (sample == null) {
+                File dir = new File(context().getCacheDir(), "qualification-capture");
+                assertTrue(dir.isDirectory() || dir.mkdirs());
+                sample = File.createTempFile("test-", ".png", dir);
+                try (FileOutputStream output = new FileOutputStream(sample)) {
+                    assertTrue(Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, output));
+                }
+            }
+            Uri uri = FileProvider.getUriForFile(context(), context().getPackageName() + ".fileprovider", sample);
+            scenario.onActivity(a -> a.deliverFile(uri));
+            waitForRead(scenario);
+        } catch (java.io.IOException error) { throw new AssertionError(error); }
+    }
+    private static void waitForRead(ActivityScenario<ManagerDocumentsFigmaPreviewActivity> scenario) {
+        CountDownLatch ready = new CountDownLatch(1);
+        scenario.onActivity(a -> {
+            View progress = a.findViewById(R.id.progressManagerDocumentRegistration);
+            progress.postOnAnimation(new Runnable() {
+                @Override public void run() {
+                    if (progress.getVisibility() != View.VISIBLE) ready.countDown();
+                    else if (progress.isAttachedToWindow()) progress.postOnAnimation(this);
+                }
+            });
+        });
+        try { assertTrue(ready.await(5, TimeUnit.SECONDS)); }
+        catch (InterruptedException e) { throw new AssertionError(e); }
+    }
+    private static void savePreview() {
+        onView(withId(R.id.qualificationPreviewContent)).inRoot(isDialog()).check((v, error) -> {
+            if (error != null) throw error;
+            assertTextFits(v);
+        });
+        onView(withId(R.id.qualificationPreviewSave)).inRoot(isDialog()).perform(scrollTo(), click());
     }
     private ActivityScenario<ManagerDocumentsFigmaPreviewActivity> launch(boolean management) {
         Intent intent = management ? ManagerDocumentRegistrationActivity.createManagementIntent(context()) : ManagerDocumentRegistrationActivity.createIntent(context());

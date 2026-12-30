@@ -156,6 +156,18 @@ public class ManagerHomeFigmaPreviewActivity extends ManagerActivity {
             }
             @Override public void getManagerHomeProfile(String uid, RepositoryCallback<ManagerHomeProfile> callback) {
                 if (profileFailure || "profile-error".equals(mode())) { callback.onError("합성 프로필 오류"); return; }
+                if (mode() != null && mode().startsWith("documents-")) {
+                    ManagerDocumentStatus status = switch (mode()) {
+                        case "documents-pending" -> ManagerDocumentStatus.PENDING_REVIEW;
+                        case "documents-rejected" -> ManagerDocumentStatus.REJECTED;
+                        default -> ManagerDocumentStatus.APPROVED;
+                    };
+                    List<ManagerDocumentFileMetadata> files = "documents-missing".equals(mode()) ? Collections.emptyList()
+                            : Collections.singletonList(new ManagerDocumentFileMetadata(
+                                    ManagerDocumentFileType.LICENSE, "preview/license.jpg", "license.jpg", "image/jpeg", 1L));
+                    callback.onSuccess(new ManagerHomeProfile("합성 서류", "", status, "", 1L, 0L, "", files));
+                    return;
+                }
                 callback.onSuccess(new ManagerHomeProfile("합성 서류", savedNote == null ? "평일 오전 가능" : savedNote));
             }
             @Override public void saveManagerAvailabilitySummary(String uid, String value, RepositoryCallback<ManagerHomeProfile> callback) {

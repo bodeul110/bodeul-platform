@@ -3,4 +3,7 @@
     <cache-path
         name="companion_chat_attachments"
         path="companion-chat-attachments/" />
+    <cache-path
+        name="qualification_capture"
+        path="qualification-capture/" />
 </paths>

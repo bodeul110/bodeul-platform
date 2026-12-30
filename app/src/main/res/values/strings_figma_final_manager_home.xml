@@ -3,6 +3,8 @@
     <string name="final_manager_greeting">%1$s 매니저님\n안녕하세요!</string>
     <string name="final_manager_name_fallback">보들</string>
     <string name="final_manager_subtitle">오늘도 따뜻한 동행을 시작해볼까요?</string>
+    <string name="final_manager_review_greeting">%1$s 매니저님\n가입 심사가 진행 중입니다.</string>
+    <string name="final_manager_review_subtitle">영업일 기준 최대 3일 소요 예정</string>
     <string name="final_manager_profile">내 프로필</string>
     <string name="final_manager_matching">매칭</string>
     <string name="final_manager_matching_status">매칭 현황</string>

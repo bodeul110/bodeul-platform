@@ -1,0 +1,4 @@
+<resources>
+    <string name="patient_location_title">환자 위치 공유</string>
+    <string name="patient_location_needs_appointment">환자 위치를 공유하려면 예약 정보도 선택해 주세요.</string>
+</resources>

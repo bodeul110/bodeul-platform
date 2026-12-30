@@ -34,6 +34,12 @@
   - 분류별 목록·단일 답변 펼침·빈 상태, 기존 마이페이지·문의 왕복과 확대 글꼴 검증
 - [완성본 매니저 서류 등록·관리](figma-final-manager-documents-2026-11-17.md)
   - 등록 카드·상태별 목록·상세 시트, 기존 업로드·미리보기·재검토 유지, 재생성·계정 경계·확대 글꼴 검증과 다중 서류 미연동 경계
+- [Android 통합 개발 검수본](integrated-dev-preview.md)
+  - 단일 APK 빌드, 계정별 확인 순서, 환자의 위치 공유와 중단
+- [역할별 홈 바로가기와 서류 상태](figma-role-home-entrypoints.md)
+  - 예약 카드·매칭 필터 진입과 심사 상태별 노출
+- [매니저 증빙 선택과 저장](manager-qualification-preview.md)
+  - 파일·앨범·촬영, 원본 업로드 전 확인과 재첨부, 매니저 계정 재확인 및 촬영 임시 파일 정리
 - [완성본 고객센터·문의](figma-final-support-implementation-2026-11-16.md)
   - 목록·작성·답변 상세, 기존 역할별 저장·예약 연결·알림 유지, 초안·인증 수명주기·IME 검증과 사진 첨부 미연동 경계
 - [완성본 일반·매니저 마이페이지와 설정 진입](figma-final-profile-implementation-2026-11-16.md)

@@ -22,6 +22,10 @@ public class BodeulApplication extends Application {
         super.onCreate();
         if (BuildConfig.DEBUG) {
             com.example.bodeul.data.VoiceRecordingStore.cleanup(getNoBackupFilesDir());
+            if (BuildConfig.INTEGRATED_PREVIEW) {
+                new Thread(() -> com.example.bodeul.data.guide.HospitalRouteVideoSource
+                        .prepareBundled(this), "guide-clips").start();
+            }
         }
 
         // 카카오 로그인은 앱 시작 시 네이티브 앱 키로 SDK를 초기화해야 한다.

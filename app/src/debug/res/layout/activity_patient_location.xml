@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/locationRoot" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:minHeight="60dp" android:gravity="center_vertical" android:paddingHorizontal="8dp">
+        <ImageButton android:id="@+id/locationBack" android:layout_width="48dp" android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/bodeul_final_back"
+            android:contentDescription="@string/guide_back" />
+        <TextView style="@style/FinalBookingLabel" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="@string/patient_location_title" />
+    </LinearLayout>
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:padding="20dp">
+            <TextView android:id="@+id/locationStatus" style="@style/FinalBookingLabel"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityLiveRegion="polite" />
+            <TextView android:id="@+id/locationHint" style="@style/FinalBookingReviewBody"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" />
+            <FrameLayout android:id="@+id/locationMapFrame" android:layout_width="match_parent"
+                android:layout_height="300dp" android:layout_marginTop="20dp" android:visibility="gone" />
+            <TextView android:id="@+id/locationMapError" style="@style/FinalBookingReviewBody"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                android:text="@string/location_map_error" android:visibility="gone" />
+        </LinearLayout>
+    </ScrollView>
+    <Button android:id="@+id/locationAction" style="@style/BodeulFinalPrimaryButton" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_margin="20dp" android:enabled="false" />
+</LinearLayout>

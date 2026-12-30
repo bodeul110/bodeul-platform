@@ -14,6 +14,7 @@ import com.example.bodeul.R;
 import com.example.bodeul.ui.common.HospitalThumbnail;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentStatus;
+import com.example.bodeul.domain.model.ManagerHomeProfile;
 import com.example.bodeul.domain.model.ManagerSchedule;
 import com.example.bodeul.domain.model.ManagerSchedule.Action;
 import com.example.bodeul.domain.model.User;
@@ -35,9 +36,23 @@ public final class ManagerHomeDashboardBinder {
                 new ClientHomeNoticeProvider().createNotices(UserRole.MANAGER));
     }
 
-    public void bindUser(User user) {
+    public void bindUser(User user, @Nullable ManagerHomeProfile profile, boolean profileFailed) {
+        ManagerDocumentDisplayState documents = profile == null ? null : ManagerDocumentDisplayState.from(profile);
+        boolean pending = documents == ManagerDocumentDisplayState.PENDING;
+        boolean showRegistration = !pending && documents != ManagerDocumentDisplayState.APPROVED
+                && (profile != null || profileFailed);
         String name = TextUtils.isEmpty(user.getName()) ? context.getString(R.string.final_manager_name_fallback) : user.getName();
-        text(R.id.textManagerGreeting, context.getString(R.string.final_manager_greeting, name));
+        text(R.id.textManagerGreeting, context.getString(
+                pending ? R.string.final_manager_review_greeting : R.string.final_manager_greeting, name));
+        text(R.id.textManagerSubtitle, context.getString(
+                pending ? R.string.final_manager_review_subtitle : R.string.final_manager_subtitle));
+        root.findViewById(R.id.buttonManagerProfile).setVisibility(pending ? View.GONE : View.VISIBLE);
+        root.findViewById(R.id.cardManagerMatching).setVisibility(pending ? View.GONE : View.VISIBLE);
+        root.findViewById(R.id.textManagerCountState).setVisibility(pending ? View.GONE : View.VISIBLE);
+        if (pending) root.findViewById(R.id.buttonManagerCountRetry).setVisibility(View.GONE);
+        root.findViewById(R.id.buttonManagerDocuments).setVisibility(showRegistration ? View.VISIBLE : View.GONE);
+        text(R.id.textManagerDocuments, context.getString(documents == ManagerDocumentDisplayState.REJECTED
+                ? R.string.manager_document_status_rejected : R.string.final_manager_docs));
     }
 
     public void bindCounts(@Nullable ManagerMatchingOverview overview, boolean failed) {

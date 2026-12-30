@@ -12,6 +12,7 @@ public final class ManagerDocumentsFigmaPreviewActivity extends ManagerDocumentR
     static ManagerDocumentStorageUploader uploader;
     static ManagerDocumentPreviewResolver resolver;
     static String[] pickerMimeTypes;
+    static Uri cameraOutput;
     static int pickerCount, openedPreviews;
     static Intent lastNavigation;
     @Override protected AuthRepository provideAuthRepository() { return auth; }
@@ -19,6 +20,9 @@ public final class ManagerDocumentsFigmaPreviewActivity extends ManagerDocumentR
     @Override protected ManagerDocumentStorageUploader provideStorageUploader() { return uploader; }
     @Override protected ManagerDocumentPreviewResolver providePreviewResolver() { return resolver; }
     @Override protected void launchDocumentPicker(String[] mimeTypes) { pickerMimeTypes = mimeTypes; pickerCount++; }
+    @Override protected void launchGallery() { pickerCount++; }
+    @Override protected void launchCamera(Uri output) { cameraOutput = output; }
+    public void deliverCamera(boolean success) { handleCapture(success); }
     @Override protected boolean openDocumentPreview(Uri uri, String contentType) { openedPreviews++; return true; }
     public void deliverFile(Uri uri) { handleDocumentPicked(uri); }
     @Override public void startActivity(Intent intent) { lastNavigation = intent; }

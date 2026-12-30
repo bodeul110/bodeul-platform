@@ -33,9 +33,10 @@ import org.junit.runner.RunWith;
 /** 실제 계정·서버를 사용하지 않는 수신함 UI 검증이다. */
 @RunWith(AndroidJUnit4.class)
 public class GuardianBookingInboxPreviewTest {
-    @Test public void realEntryIsDisabledAndNotExported() throws Exception {
+    @Test public void integratedEntryIsEnabledButNeverExported() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        assertFalse(context.getResources().getBoolean(R.bool.bodeul_guardian_booking_inbox_enabled));
+        assertEquals(com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW,
+                context.getResources().getBoolean(R.bool.bodeul_guardian_booking_inbox_enabled));
         assertFalse(context.getPackageManager().getActivityInfo(
                 new ComponentName(context, GuardianBookingInboxActivity.class), 0).exported);
     }

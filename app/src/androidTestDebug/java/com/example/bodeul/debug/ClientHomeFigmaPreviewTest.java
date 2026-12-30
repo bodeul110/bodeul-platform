@@ -93,6 +93,20 @@ public class ClientHomeFigmaPreviewTest {
         }
     }
 
+    @Test public void tappingBookingCardTitleUsesLocationEntryAndKeepsRoleChecksInTheForm() {
+        for (String mode : new String[]{"empty", "guardian"}) {
+            try (ActivityScenario<ClientHomeFigmaPreviewActivity> scenario = launch(mode)) {
+                onView(withText(R.string.final_home_booking_title)).perform(scrollTo(), click());
+                scenario.onActivity(activity -> {
+                    assertTarget(activity.lastNavigation, BookingActivity.class);
+                    assertEquals("LOCATION", activity.lastNavigation.getStringExtra("homeEntry"));
+                    assertEquals(1, activity.lastNavigation.getExtras().size());
+                    assertEquals(1, activity.loadCalls);
+                });
+            }
+        }
+    }
+
     @Test public void bookingEntryPointsDelegateToExistingFormWithoutSubmitting() {
         try (ActivityScenario<ClientHomeFigmaPreviewActivity> scenario = launch("empty")) {
             int[] buttons = {R.id.buttonHomePickup, R.id.buttonHomeDate, R.id.buttonHomeTime, R.id.buttonHomeHeroPrimary};
