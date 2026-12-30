@@ -94,6 +94,11 @@ class DefaultGuardianSharingConsentService implements GuardianSharingConsentServ
             throw GuardianSharingConsentException.invalidRequest(
                     "현재 위치 공유 기능이 비활성화되어 LOCATION 범위를 선택할 수 없습니다.");
         }
+        if (normalizedScopes.contains(InformationScope.LOCATION)
+                && !normalizedScopes.contains(InformationScope.APPOINTMENT)) {
+            throw GuardianSharingConsentException.invalidRequest(
+                    "위치를 공유하려면 예약 정보도 함께 선택해 주세요.");
+        }
         AppUserRepository.AppUser guardian = appUserRepository.findById(appointment.guardianUserId())
                 .filter(user -> user.role() == AppUserRole.GUARDIAN)
                 .orElseThrow(() -> GuardianSharingConsentException.invalidRequest(

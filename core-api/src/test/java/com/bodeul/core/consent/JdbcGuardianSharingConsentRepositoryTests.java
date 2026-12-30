@@ -16,6 +16,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.env.MockEnvironment;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -34,6 +35,7 @@ class JdbcGuardianSharingConsentRepositoryTests {
     private static final Instant CARE_ENDED_AT = GRANTED_AT.plus(1, ChronoUnit.HOURS);
 
     private PreparedStatement statement;
+    private JdbcClient client;
     private JdbcGuardianSharingConsentRepository repository;
 
     @BeforeEach
@@ -43,8 +45,27 @@ class JdbcGuardianSharingConsentRepositoryTests {
         statement = mock(PreparedStatement.class);
         when(dataSource.getConnection()).thenReturn(connection);
         when(connection.prepareStatement(anyString())).thenReturn(statement);
-        repository = new JdbcGuardianSharingConsentRepository(
-                JdbcClient.create(dataSource), new ObjectMapper());
+        client = JdbcClient.create(dataSource);
+        repository = new JdbcGuardianSharingConsentRepository(client, new ObjectMapper(), new MockEnvironment());
+    }
+
+    @Test
+    void locationScopeNeedsDatabaseAndExplicitPreviewConfiguration() throws Exception {
+        assertThat(locationAvailable(true, false, "preview")).isFalse();
+        assertThat(locationAvailable(false, true, "preview")).isFalse();
+        assertThat(locationAvailable(true, true, "preview", "production")).isFalse();
+        assertThat(locationAvailable(true, true, "preview")).isTrue();
+    }
+
+    private boolean locationAvailable(boolean inDatabase, boolean enabled, String... profiles) throws Exception {
+        var env = new MockEnvironment().withProperty("bodeul.patient-location-preview.enabled", String.valueOf(enabled));
+        env.setActiveProfiles(profiles);
+        ResultSet rows = mock(ResultSet.class);
+        when(statement.executeQuery()).thenReturn(rows);
+        when(rows.next()).thenReturn(true, false);
+        when(rows.getBoolean("location_sharing_enabled")).thenReturn(inDatabase);
+        return new JdbcGuardianSharingConsentRepository(client, new ObjectMapper(), env)
+                .getSettings().locationSharingEnabled();
     }
 
     @Test

@@ -13,6 +13,11 @@ on:
         description: "배포 대상 확인을 위해 bodeul-core-api-preview를 입력하세요"
         required: true
         type: string
+      enable_patient_location_preview:
+        description: 개발 환자 위치 공유 사용 (V35와 위치 동의 설정 필요)
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -54,6 +59,7 @@ jobs:
       BODEUL_SESSION_PRE_CONSULTATION_ENFORCEMENT: ${{ vars.BODEUL_SESSION_PRE_CONSULTATION_ENFORCEMENT || 'false' }}
       BODEUL_SESSION_COMPLETION_ENFORCEMENT: ${{ vars.BODEUL_SESSION_COMPLETION_ENFORCEMENT || 'false' }}
       BODEUL_MATCH_PAYMENT_PREVIEW_ENABLED: ${{ vars.BODEUL_MATCH_PAYMENT_PREVIEW_ENABLED || 'false' }}
+      BODEUL_PATIENT_LOCATION_PREVIEW_ENABLED: ${{ inputs.enable_patient_location_preview || (github.event_name == 'push' && vars.BODEUL_PATIENT_LOCATION_PREVIEW_ENABLED == 'true') }}
       BODEUL_VOICE_ANALYSIS_ENABLED: ${{ vars.BODEUL_VOICE_ANALYSIS_ENABLED || 'false' }}
       VOICE_WORKER_KEY_VERSION: ${{ vars.VOICE_WORKER_KEY_VERSION }}
       VOICE_RECORDING_BUCKET: ${{ vars.VOICE_RECORDING_BUCKET }}
@@ -177,6 +183,10 @@ jobs:
             echo "Preview의 기존 매니저 위치 공유 설정은 false 또는 true여야 합니다." >&2
             exit 1
           fi
+          if [[ "$BODEUL_PATIENT_LOCATION_PREVIEW_ENABLED" == "true" && "$BODEUL_SESSION_LEGACY_MANAGER_LOCATION_ENABLED" == "true" ]]; then
+            echo "매니저 위치 공유와 환자 위치 공유는 동시에 켤 수 없습니다." >&2
+            exit 1
+          fi
 
           registry="${GCP_REGION}-docker.pkg.dev"
           image="${registry}/${GCP_PROJECT_ID}/${CLOUD_RUN_ARTIFACT_REPOSITORY}/bodeul-core-api"
@@ -270,6 +280,7 @@ jobs:
             BODEUL_SESSION_PRE_CONSULTATION_ENFORCEMENT=${{ env.BODEUL_SESSION_PRE_CONSULTATION_ENFORCEMENT }}
             BODEUL_SESSION_COMPLETION_ENFORCEMENT=${{ env.BODEUL_SESSION_COMPLETION_ENFORCEMENT }}
             BODEUL_SESSION_LEGACY_MANAGER_LOCATION_ENABLED=${{ env.BODEUL_SESSION_LEGACY_MANAGER_LOCATION_ENABLED }}
+            BODEUL_PATIENT_LOCATION_PREVIEW_ENABLED=${{ env.BODEUL_PATIENT_LOCATION_PREVIEW_ENABLED }}
             CORE_DB_POOL_MAX=5
             BODEUL_VOICE_ANALYSIS_ENABLED=${{ env.BODEUL_VOICE_ANALYSIS_ENABLED }}
             ${{ steps.config.outputs.voice_bucket }}

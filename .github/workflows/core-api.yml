@@ -214,3 +214,8 @@ jobs:
           PGUSER: postgres
           PGPASSWORD: postgres
         run: bash db/verification/verify_email_recovery_migration.sh
+
+      - name: 환자 위치 V35 권한·주기·철회·종료·롤백 검증
+        env:
+          PGPASSWORD: postgres
+        run: bash db/verification/verify_patient_location_migration.sh
