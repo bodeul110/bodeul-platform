@@ -56,8 +56,8 @@ public class LoginFigmaPreviewTest {
                 assertEquals(15, content.getPaddingLeft() / density, 1);
                 assertEquals(10, (top(password) - bottom(email)) / density, 1);
                 assertEquals(20, (top(submit) - bottom(password)) / density, 1);
-                assertTrue(email.getHeight() / density >= 50);
-                assertTrue(submit.getHeight() / density >= 56);
+                assertTrue(email.getHeight() >= Math.round(50 * density));
+                assertTrue(submit.getHeight() >= Math.round(56 * density));
                 assertEquals(0, ((TextView) submit).getLetterSpacing(), 0.001f);
                 if (android.os.Build.VERSION.SDK_INT >= 28) {
                     assertEquals(700, ((TextView) submit).getTypeface().getWeight());

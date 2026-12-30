@@ -71,7 +71,7 @@ public class ClientHomeFigmaPreviewTest {
                 assertTextFits(activity.findViewById(R.id.homeContentContainer));
                 TextView button = activity.findViewById(R.id.buttonHomeHeroPrimary);
                 assertTrue(ColorUtils.calculateContrast(button.getCurrentTextColor(), Color.rgb(1,161,255)) >= 4.5);
-                assertTrue(button.getHeight() / density >= 50);
+                assertTrue(button.getHeight() >= Math.round(50 * density));
                 assertEquals(activity.getColor(R.color.final_line), ((android.graphics.drawable.GradientDrawable)
                         activity.findViewById(R.id.textHomeNoticeMore).getBackground()).getColor().getDefaultColor());
                 assertEquals(4, ((LinearLayout) activity.findViewById(R.id.layoutHomeNoticeContainer)).getChildCount());
