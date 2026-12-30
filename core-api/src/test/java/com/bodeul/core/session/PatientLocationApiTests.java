@@ -92,7 +92,7 @@ class PatientLocationApiTests {
     @Test
     void noConsentInvalidPointAndOtherRolesCannotSend() {
         var db = mock(JdbcTemplate.class);
-        var locations = new PatientLocationService(db, "bodeul-dev", "533563500316");
+        var locations = new PatientLocationService(db, "bodeul-dev", "533563500316", false);
         var guardian = new AppUserRepository.AppUser(UUID.randomUUID(), "guardian", AppUserRole.GUARDIAN);
         var manager = new AppUserRepository.AppUser(UUID.randomUUID(), "manager", AppUserRole.MANAGER);
         assertThatThrownBy(() -> locations.start(patient, SESSION, false)).isInstanceOf(CompanionSessionException.class);
@@ -119,7 +119,9 @@ class PatientLocationApiTests {
                         assertThat(context).doesNotHaveBean(PatientLocationService.class);
                     });
         }
-        assertThatThrownBy(() -> new PatientLocationService(mock(JdbcTemplate.class), "other", "533563500316"))
+        assertThatThrownBy(() -> new PatientLocationService(mock(JdbcTemplate.class), "other", "533563500316", false))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new PatientLocationService(mock(JdbcTemplate.class), "bodeul-dev", "533563500316", true))
                 .isInstanceOf(IllegalStateException.class);
     }
 }

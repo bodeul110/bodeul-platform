@@ -25,9 +25,13 @@ class PatientLocationService {
     private final JdbcTemplate db;
 
     PatientLocationService(JdbcTemplate db, @Value("${FIREBASE_PROJECT_ID:}") String project,
-            @Value("${bodeul.app-check.project-number:}") String projectNumber) {
+            @Value("${bodeul.app-check.project-number:}") String projectNumber,
+            @Value("${bodeul.session.legacy-manager-location-enabled:false}") boolean legacyManagerLocation) {
         if (!"bodeul-dev".equals(project) || !"533563500316".equals(projectNumber)) {
             throw new IllegalStateException("개발 Firebase에서만 환자 위치를 공유할 수 있습니다.");
+        }
+        if (legacyManagerLocation) {
+            throw new IllegalStateException("매니저 위치 공유와 환자 위치 공유는 동시에 켤 수 없습니다.");
         }
         this.db = db;
     }

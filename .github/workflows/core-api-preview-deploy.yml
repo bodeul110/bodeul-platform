@@ -59,7 +59,7 @@ jobs:
       BODEUL_SESSION_PRE_CONSULTATION_ENFORCEMENT: ${{ vars.BODEUL_SESSION_PRE_CONSULTATION_ENFORCEMENT || 'false' }}
       BODEUL_SESSION_COMPLETION_ENFORCEMENT: ${{ vars.BODEUL_SESSION_COMPLETION_ENFORCEMENT || 'false' }}
       BODEUL_MATCH_PAYMENT_PREVIEW_ENABLED: ${{ vars.BODEUL_MATCH_PAYMENT_PREVIEW_ENABLED || 'false' }}
-      BODEUL_PATIENT_LOCATION_PREVIEW_ENABLED: ${{ inputs.enable_patient_location_preview || vars.BODEUL_PATIENT_LOCATION_PREVIEW_ENABLED == 'true' }}
+      BODEUL_PATIENT_LOCATION_PREVIEW_ENABLED: ${{ inputs.enable_patient_location_preview || (github.event_name == 'push' && vars.BODEUL_PATIENT_LOCATION_PREVIEW_ENABLED == 'true') }}
       BODEUL_VOICE_ANALYSIS_ENABLED: ${{ vars.BODEUL_VOICE_ANALYSIS_ENABLED || 'false' }}
       VOICE_WORKER_KEY_VERSION: ${{ vars.VOICE_WORKER_KEY_VERSION }}
       VOICE_RECORDING_BUCKET: ${{ vars.VOICE_RECORDING_BUCKET }}
@@ -181,6 +181,10 @@ jobs:
 
           if [[ "${BODEUL_SESSION_LEGACY_MANAGER_LOCATION_ENABLED}" != "false" && "${BODEUL_SESSION_LEGACY_MANAGER_LOCATION_ENABLED}" != "true" ]]; then
             echo "Preview의 기존 매니저 위치 공유 설정은 false 또는 true여야 합니다." >&2
+            exit 1
+          fi
+          if [[ "$BODEUL_PATIENT_LOCATION_PREVIEW_ENABLED" == "true" && "$BODEUL_SESSION_LEGACY_MANAGER_LOCATION_ENABLED" == "true" ]]; then
+            echo "매니저 위치 공유와 환자 위치 공유는 동시에 켤 수 없습니다." >&2
             exit 1
           fi
 

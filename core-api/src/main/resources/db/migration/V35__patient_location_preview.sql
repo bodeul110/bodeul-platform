@@ -129,8 +129,8 @@ begin
         return;
     end if;
 
-    -- 시작/저장은 동행별로 직렬화한다. 보호자 동의가 철회되기 전에 이미 들어온 요청도
-    -- 동의 행과 동일한 순서로 완료되어야 새 권한으로 예전 좌표를 열람할 수 없다.
+    -- 종료와 단계 진행이 예약·동행 행을 서로 다른 순서로 잠근다. 위치 확인은
+    -- 어느 행이든 사용 중이면 기다리지 않고 확보한 잠금까지 풀어 업무 처리를 우선한다.
     select a.id, c.id, c.version into v_appointment, v_consent, v_version
     from bodeul.appointment_requests a
     join bodeul.companion_sessions s on s.appointment_request_id = a.id
@@ -146,7 +146,7 @@ begin
       and c.granted_at <= clock_timestamp() and not c.expiry_finalized
       and c.revoked_at is null and c.policy_version = cfg.policy_version and cfg.location_sharing_enabled
       and c.scopes @> '["APPOINTMENT","LOCATION"]'::jsonb
-    for share of a, c, cfg for update of s;
+    for share of a, c, cfg nowait for update of s nowait;
     if not found then
         return next;
         return;
@@ -196,6 +196,10 @@ begin
     longitude := v_share.longitude;
     captured_at := v_share.captured_at;
     expires_at := v_share.expires_at;
+    return next;
+exception when lock_not_available then
+    decision := 'CONFLICT';
+    sharing := false;
     return next;
 end;
 $$;

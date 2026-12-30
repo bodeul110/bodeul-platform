@@ -78,6 +78,10 @@ psql --dbname "$database" --set ON_ERROR_STOP=1 \
 psql --dbname "$database" --set ON_ERROR_STOP=1 \
     --file db/bootstrap/rollback/005_guardian_sharing_realtime_authorization_rollback.sql
 
+# V17 동의 행을 참조하는 V35를 먼저 되돌려야 보호 장치 자체의 실패를 검증할 수 있다.
+psql --dbname "$database" --set ON_ERROR_STOP=1 \
+    --file db/rollback/V35__remove_patient_location_preview.sql
+
 # 행이 남은 rollback은 반드시 실패하고, export 증적 뒤 빈 테이블만 제거할 수 있어야 한다.
 psql --dbname "$database" --set ON_ERROR_STOP=1 <<'SQL'
 insert into bodeul.app_users (id, firebase_uid, role)
