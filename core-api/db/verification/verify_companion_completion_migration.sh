@@ -96,6 +96,10 @@ psql --dbname bodeul_completion_upgrade --set ON_ERROR_STOP=1 \
 psql --dbname bodeul_completion_upgrade --set ON_ERROR_STOP=1 \
     --file db/verification/013_companion_completion_checks.sql
 
+# V35 위치 종료 트리거가 V18의 care_ended_at을 참조한다.
+psql --dbname bodeul_completion_upgrade --set ON_ERROR_STOP=1 \
+    --file db/rollback/V35__remove_patient_location_preview.sql
+
 if psql --dbname bodeul_completion_upgrade --set ON_ERROR_STOP=1 \
         --file db/rollback/V18__merge_companion_care_completion.sql; then
     echo "첨부 행이 있는데 V18 rollback이 성공했습니다." >&2
@@ -209,6 +213,8 @@ env -u SPRING_FLYWAY_TARGET \
     ./gradlew migrateDatabase --console=plain
 psql --dbname bodeul_completion_clean_rollback --set ON_ERROR_STOP=1 \
     --file db/bootstrap/006_companion_completion_realtime_authorization.sql
+psql --dbname bodeul_completion_clean_rollback --set ON_ERROR_STOP=1 \
+    --file db/rollback/V35__remove_patient_location_preview.sql
 injected_rollback="${RUNNER_TEMP:-/tmp}/bodeul-v18-injected-rollback.sql"
 sed 's/^commit;$/select 1\/0;\ncommit;/' \
     db/rollback/V18__merge_companion_care_completion.sql > "$injected_rollback"
