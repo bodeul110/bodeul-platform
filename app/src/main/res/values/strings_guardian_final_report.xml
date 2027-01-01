@@ -5,10 +5,6 @@
     <string name="guardian_final_report_back_description">이전 화면으로 이동</string>
     <string name="guardian_final_report_menu_description">리포트 메뉴 열기</string>
     <string name="guardian_final_report_refresh_action">새로고침</string>
-    <string name="guardian_final_report_badge">동행 리포트</string>
-    <string name="guardian_final_report_completion_title">동행을\n안전하게 마쳤습니다</string>
-    <string name="guardian_final_report_verified">안전하게 동행 완료</string>
-    <string name="guardian_final_report_decorative_image">화면 연출 이미지</string>
     <string name="guardian_final_report_visit_summary">방문 정보</string>
     <string name="guardian_final_report_hospital_label">방문 병원</string>
     <string name="guardian_final_report_department_label">진료과</string>

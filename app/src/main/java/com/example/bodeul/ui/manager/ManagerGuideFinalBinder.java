@@ -181,7 +181,7 @@ final class ManagerGuideFinalBinder {
     }
 
     private void styleDetails(ManagerGuideScreenModel screen) {
-        for (int id : new int[]{R.id.guideDefaultToolbar, R.id.finalGuideLegacyToolbars,
+        for (int id : new int[]{R.id.guideDefaultToolbar,
                 R.id.cardGuideLegacySummary, R.id.textGuideSubtitle, R.id.textGuideActionsTitle,
                 R.id.textGuideActionsHelper, R.id.textGuideMode}) root.findViewById(id).setVisibility(View.GONE);
         root.findViewById(R.id.guideScrollContent).setPadding(dp(15), dp(20), dp(15), dp(24));

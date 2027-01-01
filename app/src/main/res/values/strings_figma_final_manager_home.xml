@@ -10,7 +10,6 @@
     <string name="final_manager_matching_status">매칭 현황</string>
     <string name="final_manager_matching_history">매칭내역</string>
     <string name="final_manager_recent_scope">조회된 배정 내역 기준 · 최대 100건</string>
-    <string name="final_manager_scope_detail">진행중은 배정 완료와 동행 진행 상태를 합친 수치입니다. 조회된 최대 100건만 집계하므로 전체 누적 실적과 다를 수 있습니다.</string>
     <string name="final_manager_ongoing">진행중</string>
     <string name="final_manager_completed">완료</string>
     <string name="final_manager_canceled">취소</string>

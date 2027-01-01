@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -14,6 +15,7 @@ import android.widget.Toast;
 import com.example.bodeul.R;
 import com.example.bodeul.data.map.KakaoPlaceCoordinate;
 import com.example.bodeul.domain.model.AppointmentRequest;
+import com.example.bodeul.ui.common.DialogContent;
 import com.example.bodeul.ui.common.HospitalThumbnail;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 
@@ -29,7 +31,9 @@ final class BookingHospitalMapDialog {
         if (active != null || name.isEmpty() || activity.isFinishing() || activity.isDestroyed()) return;
 
         BottomSheetDialog dialog = new BottomSheetDialog(activity);
-        View root = LayoutInflater.from(dialog.getContext()).inflate(R.layout.sheet_match_map, null, false);
+        View root = DialogContent.inflate(LayoutInflater.from(dialog.getContext()), R.layout.sheet_match_map);
+        // 예약 상세에서는 매칭 화면과 달리 시트 전체 높이에서 헤더를 뺀 영역을 지도에 할당한다.
+        root.getLayoutParams().height = ViewGroup.LayoutParams.MATCH_PARENT;
         LinearLayout.LayoutParams frame = (LinearLayout.LayoutParams) root.findViewById(R.id.frameMatchMap)
                 .getLayoutParams();
         frame.height = 0;

@@ -3,8 +3,7 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@color/final_surface">
+    android:layout_height="match_parent">
     <View
         android:id="@+id/managerHomeGradient"
         android:layout_width="0dp"
@@ -61,32 +60,30 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:contentDescription="@string/inbox_title">
-                <FrameLayout
-                    android:layout_width="30dp"
-                    android:layout_height="30dp"
-                    android:layout_gravity="center"
-                    android:importantForAccessibility="noHideDescendants">
-                    <ImageView
-                        android:layout_width="32dp"
-                        android:layout_height="32dp"
-                        android:layout_marginStart="-2dp"
-                        android:src="@drawable/bodeul_final_home_bell_base"
-                        android:contentDescription="@null" />
-                    <ImageView
-                        android:layout_width="10.25dp"
-                        android:layout_height="6dp"
-                        android:layout_marginStart="9.8dp"
-                        android:layout_marginTop="19.4dp"
-                        android:src="@drawable/bodeul_final_home_bell_lower"
-                        android:contentDescription="@null" />
-                    <ImageView
-                        android:layout_width="19dp"
-                        android:layout_height="16.75dp"
-                        android:layout_marginStart="5.5dp"
-                        android:layout_marginTop="4.4dp"
-                        android:src="@drawable/bodeul_final_home_bell_upper"
-                        android:contentDescription="@null" />
-                </FrameLayout>
+                <ImageView
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:layout_marginStart="7dp"
+                    android:layout_marginTop="9dp"
+                    android:src="@drawable/bodeul_final_home_bell_base"
+                    android:importantForAccessibility="no"
+                    android:contentDescription="@null" />
+                <ImageView
+                    android:layout_width="10.25dp"
+                    android:layout_height="6dp"
+                    android:layout_marginStart="18.8dp"
+                    android:layout_marginTop="28.4dp"
+                    android:src="@drawable/bodeul_final_home_bell_lower"
+                    android:importantForAccessibility="no"
+                    android:contentDescription="@null" />
+                <ImageView
+                    android:layout_width="19dp"
+                    android:layout_height="16.75dp"
+                    android:layout_marginStart="14.5dp"
+                    android:layout_marginTop="13.4dp"
+                    android:src="@drawable/bodeul_final_home_bell_upper"
+                    android:importantForAccessibility="no"
+                    android:contentDescription="@null" />
             </FrameLayout>
         </LinearLayout>
     </LinearLayout>

@@ -3,8 +3,7 @@
     android:id="@+id/guardianBookingReviewRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true"
-    android:background="@color/bodeul_background">
+    android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"

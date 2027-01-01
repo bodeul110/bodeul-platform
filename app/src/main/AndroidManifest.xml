@@ -50,6 +50,7 @@
         </service>
         <activity
             android:name=".ui.auth.PermissionGuideActivity"
+            android:theme="@style/Theme.Bodeul.MvpWindow"
             android:exported="false" />
         <activity
             android:name=".ui.booking.BookingCompletionActivity"
@@ -57,6 +58,7 @@
             android:exported="false" />
         <activity
             android:name=".ui.booking.BookingHealthProfileActivity"
+            android:theme="@style/Theme.Bodeul.MvpWindow"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
@@ -105,12 +107,14 @@
             android:exported="false" />
         <activity
             android:name=".ui.manager.ManagerGuideActivity"
+            android:theme="@style/Theme.Bodeul.SurfaceWindow"
             android:exported="false" />
         <activity
             android:name=".ui.admin.AdminActivity"
             android:exported="false" />
         <activity
             android:name=".ui.report.GuardianReportActivity"
+            android:theme="@style/Theme.Bodeul.SurfaceWindow"
             android:exported="false" />
         <activity
             android:name=".ui.report.FinalReportActivity"

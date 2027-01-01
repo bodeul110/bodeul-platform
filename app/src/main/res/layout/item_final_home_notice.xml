@@ -7,7 +7,7 @@
     android:orientation="horizontal"
     android:gravity="center_vertical"
     android:minHeight="70dp"
-    android:background="?attr/selectableItemBackground"
+    android:foreground="?attr/selectableItemBackground"
     android:clickable="true"
     android:focusable="true">
     <com.google.android.material.imageview.ShapeableImageView
@@ -27,9 +27,7 @@
         <TextView
             android:id="@+id/textNoticeTitle"
             android:breakStrategy="balanced"
-            android:textLocale="ko-KR"
-            android:lineBreakWordStyle="phrase"
-            style="@style/FinalHomeValue"
+            style="@style/FinalHomeNoticeTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:textColor="@color/final_text_primary" />

@@ -69,11 +69,12 @@
             android:layout_height="wrap_content" android:orientation="vertical" />
         <TextView android:id="@+id/careQuestionError" style="@style/BookingCareError"
             android:text="@string/booking_care_invalid_question" />
-        <TextView style="@style/BookingCareLabel" android:labelFor="@id/careEmergency"
+        <TextView style="@style/BookingCareLabel"
             android:text="@string/booking_care_emergency" />
         <EditText android:id="@+id/careEmergency" style="@style/FinalBookingInput"
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:background="@drawable/bg_final_booking_choice" android:inputType="phone"
+            android:importantForAutofill="no"
             android:hint="@string/booking_care_emergency_hint" android:saveEnabled="false" />
         <TextView android:id="@+id/careEmergencyError" style="@style/BookingCareError"
             android:text="@string/booking_care_invalid_emergency" />
@@ -145,7 +146,7 @@
             <TextView android:id="@+id/visitPharmacyChoose" style="@style/FinalBookingLabel"
                 android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
                 android:minHeight="56dp" android:padding="15dp" android:gravity="center_vertical"
-                android:focusable="true" android:drawableEnd="@drawable/ic_figma_hospital_search_chevron"
+                android:focusable="true" app:drawableEndCompat="@drawable/ic_figma_hospital_search_chevron"
                 android:drawablePadding="8dp" android:background="?attr/selectableItemBackground"
                 android:saveEnabled="false" android:text="@string/visit_pharmacy_action" />
             <ImageButton android:id="@+id/visitPharmacyClear" android:visibility="gone"

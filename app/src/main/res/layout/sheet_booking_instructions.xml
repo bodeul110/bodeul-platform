@@ -26,13 +26,11 @@
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:layout_marginVertical="6dp" android:labelFor="@id/inputInstructionsCondition"
                         style="@style/FinalBookingCaption" android:text="@string/instructions_condition" />
-                    <EditText android:id="@+id/inputInstructionsCondition" style="@style/InstructionsInput"
-                        android:hint="@string/instructions_condition" />
+                    <EditText android:id="@+id/inputInstructionsCondition" style="@style/InstructionsInput" />
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:layout_marginVertical="6dp" android:labelFor="@id/inputInstructionsMedication"
                         style="@style/FinalBookingCaption" android:text="@string/instructions_medication" />
-                    <EditText android:id="@+id/inputInstructionsMedication" style="@style/InstructionsInput"
-                        android:hint="@string/instructions_medication" />
+                    <EditText android:id="@+id/inputInstructionsMedication" style="@style/InstructionsInput" />
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:layout_marginTop="6dp" android:orientation="horizontal">
                         <com.google.android.material.button.MaterialButton android:id="@+id/applyInstructionsMedical"
@@ -53,12 +51,16 @@
                 <TextView android:id="@+id/readInstructionsQuestions" style="@style/InstructionsBody" />
                 <LinearLayout android:id="@+id/formInstructionsQuestions" style="@style/InstructionsForm">
                     <EditText android:id="@+id/inputInstructionsQuestion1" style="@style/InstructionsInput"
+                        android:hint="@string/booking_care_question_label"
                         android:layout_marginTop="6dp" />
                     <EditText android:id="@+id/inputInstructionsQuestion2" style="@style/InstructionsInput"
+                        android:hint="@string/booking_care_question_label"
                         android:layout_marginTop="6dp" />
                     <EditText android:id="@+id/inputInstructionsQuestion3" style="@style/InstructionsInput"
+                        android:hint="@string/booking_care_question_label"
                         android:layout_marginTop="6dp" />
                     <EditText android:id="@+id/inputInstructionsQuestion4" style="@style/InstructionsInput"
+                        android:hint="@string/booking_care_question_label"
                         android:layout_marginTop="6dp" />
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:layout_marginTop="6dp" android:orientation="horizontal">
@@ -81,8 +83,7 @@
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:layout_marginVertical="6dp" android:labelFor="@id/inputInstructionsNotes"
                         style="@style/FinalBookingCaption" android:text="@string/instructions_notes" />
-                    <EditText android:id="@+id/inputInstructionsNotes" style="@style/InstructionsInput"
-                        android:hint="@string/instructions_notes" />
+                    <EditText android:id="@+id/inputInstructionsNotes" style="@style/InstructionsInput" />
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:layout_marginTop="6dp" android:orientation="horizontal">
                         <com.google.android.material.button.MaterialButton android:id="@+id/applyInstructionsNotes"

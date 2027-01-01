@@ -17,6 +17,7 @@ import com.example.bodeul.R;
 import com.example.bodeul.domain.model.BookingCareDetails;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
+import com.example.bodeul.ui.common.DialogContent;
 import com.example.bodeul.ui.support.ClientSupportActivity;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
@@ -231,7 +232,7 @@ final class BookingCareForm {
     private void showNotice() {
         if (!active() || loading || notice != null) return;
         BottomSheetDialog sheet = new BottomSheetDialog(activity);
-        View root = activity.getLayoutInflater().inflate(R.layout.sheet_booking_guardianship, null);
+        View root = DialogContent.inflate(activity.getLayoutInflater(), R.layout.sheet_booking_guardianship);
         sheet.setContentView(root);
         if (sheet.getWindow() != null) sheet.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         root.findViewById(R.id.careClose).setOnClickListener(v -> sheet.dismiss());

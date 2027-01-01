@@ -3,7 +3,6 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:minHeight="76dp"
-    android:background="@color/figma_mvp_surface"
     android:orientation="vertical"
     android:paddingStart="16dp"
     android:paddingTop="12dp"

@@ -10,27 +10,8 @@
     <color name="figma_mvp_text_secondary">#424752</color>
     <color name="figma_mvp_text_tertiary">#737784</color>
     <color name="figma_mvp_text_hint">#5F6470</color>
-    <color name="figma_mvp_text_disabled">#C3C6D4</color>
-    <color name="figma_mvp_manager_icon_background">#D8E2FF</color>
-    <color name="figma_mvp_patient_icon_background">#FEB64C</color>
-    <color name="figma_mvp_kakao">#FEE500</color>
     <color name="figma_mvp_naver">#03C75A</color>
-    <color name="figma_mvp_hero_content">#CCFFFFFF</color>
-    <color name="figma_mvp_hero_overlay">#1AFFFFFF</color>
-    <color name="figma_mvp_hero_action_text">#291800</color>
-    <color name="figma_mvp_icon_blue_background">#EFF6FF</color>
-    <color name="figma_mvp_icon_yellow_background">#FFF7ED</color>
-    <color name="figma_mvp_icon_purple_background">#EEF2FF</color>
-    <color name="figma_mvp_icon_green_background">#F0FDF4</color>
-    <color name="figma_mvp_nav_inactive">#94A3B8</color>
     <color name="figma_mvp_gold_text">#835500</color>
     <color name="figma_mvp_card_outline">#1AC3C6D4</color>
-    <color name="figma_mvp_subtle_divider">#F2F4F7</color>
-    <color name="figma_mvp_bottom_surface">#E6F7F9FC</color>
     <color name="guide_medication_neutral_card">#F2F4F7</color>
-    <color name="guide_medication_new_card">#1AD8E2FF</color>
-    <color name="guide_medication_new_outline">#1A1958B7</color>
-    <color name="guide_medication_accent">#FEB64C</color>
-    <color name="guide_medication_badge_background">#1A704800</color>
-    <color name="guide_medication_item_surface">#99FFFFFF</color>
 </resources>

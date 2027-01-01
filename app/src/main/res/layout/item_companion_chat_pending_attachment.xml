@@ -7,7 +7,7 @@
         <TextView android:id="@+id/textCompanionChatPendingAttachmentTitle" style="@style/BodeulFinalChatText"
             android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp"/>
         <TextView android:id="@+id/textCompanionChatPendingAttachmentMeta" style="@style/BodeulFinalChatText"
-            android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="10sp" android:textColor="@color/final_text_secondary"/>
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="@color/final_text_secondary"/>
     </LinearLayout>
     <androidx.appcompat.widget.AppCompatImageButton android:id="@+id/buttonCompanionChatAttachmentPreview" style="@style/BodeulFinalChatIcon"
         android:layout_width="48dp" android:layout_height="48dp" android:src="@android:drawable/ic_menu_view" android:contentDescription="@string/companion_chat_attachment_preview"/>

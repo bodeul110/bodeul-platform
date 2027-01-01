@@ -5,7 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="64dp"
     android:layout_gravity="bottom"
-    android:background="@color/final_surface"
+    app:backgroundTint="@color/final_surface"
     android:elevation="4dp"
     android:importantForAccessibility="yes"
     android:paddingTop="4dp"

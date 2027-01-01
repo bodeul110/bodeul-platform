@@ -193,8 +193,6 @@ public final class ManagerGuidePreviewActivity extends ManagerGuideActivity {
     }
 
     private void disableServerBackedDestinations() {
-        findViewById(R.id.navGuideHistory).setOnClickListener(view -> showLocalOnlyMessage());
-        findViewById(R.id.navGuideProfile).setOnClickListener(view -> showLocalOnlyMessage());
         findViewById(R.id.buttonGuideOpenChat).setOnClickListener(view -> showLocalOnlyMessage());
         findViewById(R.id.buttonGuideMeetingOpenChat).setOnClickListener(
                 view -> showLocalOnlyMessage());

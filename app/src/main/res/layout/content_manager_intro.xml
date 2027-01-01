@@ -6,9 +6,8 @@
     <TextView android:id="@+id/managerIntroName" style="@style/FinalHomeTitle" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:layout_marginTop="14dp" android:gravity="center" android:textSize="22sp"/>
     <TextView style="@style/FinalProfileBody" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="40dp" android:textSize="13sp" android:text="@string/public_manager_intro"
-        android:labelFor="@+id/managerIntroInput"/>
-    <EditText android:id="@id/managerIntroInput" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="40dp" android:textSize="13sp" android:text="@string/public_manager_intro"/>
+    <EditText android:id="@+id/managerIntroInput" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:minHeight="150dp" android:layout_marginTop="10dp" android:gravity="top|start" android:padding="15dp"
         android:inputType="textMultiLine|textCapSentences" android:background="@drawable/bg_final_guide_input"
         android:fontFamily="@font/pretendard_medium" android:textSize="15sp" android:lineSpacingExtra="3dp"

@@ -19,9 +19,6 @@
     <string name="guardian_booking_create">승인된 내용으로 예약 접수</string>
     <string name="guardian_booking_retry">같은 요청으로 접수 결과 확인</string>
     <string name="guardian_booking_refresh">다시 불러오기</string>
-    <string name="guardian_booking_close">닫기</string>
-    <string name="guardian_booking_active">유효한 생성 승인</string>
-    <string name="guardian_booking_inactive">유효한 생성 승인 없음</string>
     <string name="guardian_booking_receipt">접수 번호: %1$s</string>
     <string name="guardian_booking_request_summary">환자: %1$s\n연락처: %2$s\n이메일: %3$s\n병원: %4$s\n진료과: %5$s\n병원 좌표: %6$s\n예약 일시: %7$s\n만남 장소: %8$s\n환자 상태: %9$s\n복약: %10$s\n요청사항: %11$s\n이동 보조: %12$s\n이동 범위: %13$s\n매니저 성별: %14$s\n결제 수단: %15$s\n쿠폰: 없음\n예약 금액: %16$s원</string>
     <string name="guardian_booking_participants">환자 식별자: %1$s\n보호자 식별자: %2$s\n요청 식별자: %3$s</string>

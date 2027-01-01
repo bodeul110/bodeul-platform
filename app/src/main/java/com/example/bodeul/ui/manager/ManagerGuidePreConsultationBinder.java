@@ -16,9 +16,7 @@ import com.google.android.material.checkbox.MaterialCheckBox;
 /** 문진 준비 단계의 화면·로컬 체크리스트를 서버의 단일 확인 상태와 연결한다. */
 final class ManagerGuidePreConsultationBinder {
     private final View content;
-    private final View toolbar;
     private final View defaultToolbar;
-    private final View bottomNav;
     private final View legacySummary;
     private final View legacyFocus;
     private final View actionsTitle;
@@ -49,9 +47,7 @@ final class ManagerGuidePreConsultationBinder {
 
     ManagerGuidePreConsultationBinder(View root) {
         content = root.findViewById(R.id.managerGuidePreConsultationContent);
-        toolbar = root.findViewById(R.id.guidePreConsultationToolbar);
         defaultToolbar = root.findViewById(R.id.guideDefaultToolbar);
-        bottomNav = root.findViewById(R.id.managerGuideBottomNav);
         legacySummary = root.findViewById(R.id.cardGuideLegacySummary);
         legacyFocus = root.findViewById(R.id.cardGuideLegacyFocus);
         actionsTitle = root.findViewById(R.id.textGuideActionsTitle);
@@ -86,8 +82,6 @@ final class ManagerGuidePreConsultationBinder {
         boolean preConsultationStep = "PRE_CONSULTATION".equals(
                 model.getPresentationStepCode());
         content.setVisibility(preConsultationStep ? View.VISIBLE : View.GONE);
-        toolbar.setVisibility(preConsultationStep ? View.VISIBLE : View.GONE);
-        bottomNav.setVisibility(preConsultationStep ? View.GONE : View.VISIBLE);
         footerHint.setVisibility(preConsultationStep ? View.VISIBLE : View.GONE);
         footerButton.setVisibility(preConsultationStep ? View.VISIBLE : View.GONE);
         legacyAdvanceButton.setVisibility(preConsultationStep ? View.GONE : View.VISIBLE);
@@ -169,8 +163,6 @@ final class ManagerGuidePreConsultationBinder {
 
     void hideForState() {
         content.setVisibility(View.GONE);
-        toolbar.setVisibility(View.GONE);
-        bottomNav.setVisibility(View.VISIBLE);
         footerHint.setVisibility(View.GONE);
         footerButton.setVisibility(View.GONE);
         legacyAdvanceButton.setVisibility(View.VISIBLE);

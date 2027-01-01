@@ -10,6 +10,14 @@
         <item name="android:windowBackground">@color/bodeul_background</item>
     </style>
 
+    <style name="Theme.Bodeul.MvpWindow" parent="Theme.Bodeul">
+        <item name="android:windowBackground">@color/figma_mvp_background</item>
+    </style>
+
+    <style name="Theme.Bodeul.SurfaceWindow" parent="Theme.Bodeul">
+        <item name="android:windowBackground">@color/final_surface</item>
+    </style>
+
     <style name="Theme.Bodeul.Splash" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowBackground">@color/figma_mvp_background</item>

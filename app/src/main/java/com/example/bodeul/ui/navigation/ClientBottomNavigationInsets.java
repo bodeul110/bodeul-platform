@@ -21,9 +21,12 @@ public final class ClientBottomNavigationInsets {
         navigation.setTag(R.id.client_bottom_navigation_insets_applied, true);
         int initialHeight = navigation.getLayoutParams().height;
         int initialLeft = navigation.getPaddingLeft();
-        int initialTop = navigation.getPaddingTop();
         int initialRight = navigation.getPaddingRight();
         int initialBottom = navigation.getPaddingBottom();
+        // 420dpi에서는 상하 4dp가 각각 11px로 반올림되어 64dp 안에 56dp 메뉴가 1px 넘친다.
+        int availableTop = initialHeight - initialBottom - navigation.getMinimumHeight();
+        int initialTop = availableTop >= 0
+                ? Math.min(navigation.getPaddingTop(), availableTop) : navigation.getPaddingTop();
 
         ViewCompat.setOnApplyWindowInsetsListener(navigation, (view, windowInsets) -> {
             Insets safeInsets = windowInsets.getInsets(

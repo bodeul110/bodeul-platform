@@ -30,7 +30,6 @@ final class ManagerGuidePaymentBinder {
     }
 
     private final View content;
-    private final View toolbar;
     private final View defaultToolbar;
     private final LinearLayout scrollContent;
     private final View mode;
@@ -63,7 +62,6 @@ final class ManagerGuidePaymentBinder {
     ManagerGuidePaymentBinder(View root, DraftListener draftListener) {
         this.draftListener = draftListener;
         content = root.findViewById(R.id.managerGuidePaymentContent);
-        toolbar = root.findViewById(R.id.guidePaymentToolbar);
         defaultToolbar = root.findViewById(R.id.guideDefaultToolbar);
         scrollContent = root.findViewById(R.id.guideScrollContent);
         mode = root.findViewById(R.id.textGuideMode);
@@ -116,7 +114,6 @@ final class ManagerGuidePaymentBinder {
         boolean paymentStep = "PAYMENT_EVIDENCE".equals(
                 model.getPresentationStepCode());
         content.setVisibility(paymentStep ? View.VISIBLE : View.GONE);
-        toolbar.setVisibility(paymentStep ? View.VISIBLE : View.GONE);
         if (!paymentStep) {
             resetBoundState();
             return;
@@ -173,7 +170,6 @@ final class ManagerGuidePaymentBinder {
 
     void hideForState() {
         content.setVisibility(View.GONE);
-        toolbar.setVisibility(View.GONE);
         defaultToolbar.setVisibility(View.VISIBLE);
         setScrollTopPadding(24);
     }

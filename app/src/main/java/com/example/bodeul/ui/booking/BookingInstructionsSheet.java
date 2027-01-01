@@ -13,6 +13,7 @@ import com.example.bodeul.R;
 import com.example.bodeul.domain.model.BookingCareDetails;
 import com.example.bodeul.domain.model.BookingInstructions;
 import com.example.bodeul.ui.common.BookingCareText;
+import com.example.bodeul.ui.common.DialogContent;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -36,7 +37,7 @@ final class BookingInstructionsSheet {
         this.original = original;
         this.submit = submit;
         dialog = new BottomSheetDialog(context);
-        View root = LayoutInflater.from(dialog.getContext()).inflate(R.layout.sheet_booking_instructions, null);
+        View root = DialogContent.inflate(LayoutInflater.from(dialog.getContext()), R.layout.sheet_booking_instructions);
         dialog.setContentView(root);
         if (dialog.getWindow() != null) dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         dialog.setOnDismissListener(unused -> closed.run());

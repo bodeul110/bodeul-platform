@@ -30,7 +30,6 @@
             android:paddingTop="15dp" android:paddingBottom="9dp">
             <TextView
                 style="@style/FinalGuideLabel"
-                android:labelFor="@+id/inputGuideReceptionQueue"
                 android:text="@string/guide_reception_queue_label"
                 android:textSize="13sp"
                 app:lineHeight="18sp"
@@ -39,6 +38,7 @@
                 android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
                 <EditText
                     android:id="@+id/inputGuideReceptionQueue"
+                    android:importantForAutofill="no"
                     style="@style/GuideReceptionInput"
                     android:inputType="textCapCharacters|textNoSuggestions"
                     android:imeOptions="actionNext|flagNoPersonalizedLearning"
@@ -62,7 +62,6 @@
             android:paddingTop="15dp" android:paddingBottom="9dp">
             <TextView
                 style="@style/FinalGuideLabel"
-                android:labelFor="@id/inputGuideReceptionWaitMinutes"
                 android:text="@string/guide_reception_wait_label"
                 android:textSize="13sp"
                 app:lineHeight="18sp"
@@ -71,6 +70,7 @@
                 android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
                 <EditText
                     android:id="@+id/inputGuideReceptionWaitMinutes"
+                    android:importantForAutofill="no"
                     style="@style/GuideReceptionInput"
                     android:inputType="number"
                     android:imeOptions="actionDone|flagNoPersonalizedLearning"

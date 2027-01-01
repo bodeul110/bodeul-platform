@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@color/final_surface" android:focusableInTouchMode="true">
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:focusableInTouchMode="true">
     <FrameLayout android:layout_width="match_parent" android:layout_height="60dp">
         <TextView style="@style/FinalGuideLabel" android:layout_height="match_parent" android:gravity="center" android:textSize="14sp" android:textColor="@color/final_text_accent_accessible" android:text="@string/final_check_toolbar"/>
         <ImageButton android:id="@+id/finalCheckBack" android:layout_width="52dp" android:layout_height="match_parent" android:layout_marginStart="4dp" android:padding="11dp" android:src="@drawable/bodeul_final_back" android:scaleType="centerInside" android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="@string/final_check_back"/>
@@ -9,7 +9,7 @@
             <TextView style="@style/FinalGuideHeading" android:text="@string/final_check_heading"/>
             <TextView style="@style/FinalGuideHelper" android:layout_marginTop="8dp" android:text="@string/final_check_helper"/>
             <TextView style="@style/FinalGuideLabel" android:layout_marginTop="40dp" android:text="@string/final_check_condition"/>
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="15dp" android:orientation="horizontal">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="15dp" android:baselineAligned="false" android:orientation="horizontal">
                 <FrameLayout android:id="@+id/finalCheckGood" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="56dp" android:background="@drawable/final_check_tile" android:foreground="?attr/selectableItemBackground" android:clickable="true" android:focusable="true" android:contentDescription="@string/final_check_good">
                     <TextView style="@style/FinalCheckOption" android:text="@string/final_check_good"/>
                     <ImageView android:layout_width="14dp" android:layout_height="14dp" android:layout_gravity="end|top" android:layout_margin="5dp" android:src="@drawable/bodeul_final_document_check" android:importantForAccessibility="no" android:visibility="invisible"/>

@@ -19,7 +19,6 @@ import java.util.List;
 final class ManagerGuideCareCompletionBinder {
     private final LayoutInflater inflater;
     private final View content;
-    private final View toolbar;
     private final View defaultToolbar;
     private final LinearLayout scrollContent;
     private final View mode;
@@ -42,7 +41,6 @@ final class ManagerGuideCareCompletionBinder {
     ManagerGuideCareCompletionBinder(LayoutInflater inflater, View root) {
         this.inflater = inflater;
         content = root.findViewById(R.id.managerGuideCareCompletionContent);
-        toolbar = root.findViewById(R.id.guideCareCompletionToolbar);
         defaultToolbar = root.findViewById(R.id.guideDefaultToolbar);
         scrollContent = root.findViewById(R.id.guideScrollContent);
         mode = root.findViewById(R.id.textGuideMode);
@@ -67,7 +65,6 @@ final class ManagerGuideCareCompletionBinder {
         boolean completionStep = "CARE_COMPLETION".equals(
                 model.getPresentationStepCode());
         content.setVisibility(completionStep ? View.VISIBLE : View.GONE);
-        toolbar.setVisibility(completionStep ? View.VISIBLE : View.GONE);
         if (!completionStep) {
             memoContainer.removeAllViews();
             return;
@@ -84,7 +81,6 @@ final class ManagerGuideCareCompletionBinder {
 
     void hideForState() {
         content.setVisibility(View.GONE);
-        toolbar.setVisibility(View.GONE);
         defaultToolbar.setVisibility(View.VISIBLE);
         memoContainer.removeAllViews();
         setScrollTopPadding(24);
@@ -98,7 +94,8 @@ final class ManagerGuideCareCompletionBinder {
         String hospitalName = valueOrUnknown(request == null ? "" : request.getHospitalName());
         String departmentName = valueOrUnknown(
                 request == null ? "" : request.getDepartmentName());
-        hospital.setText(hospitalName + " · " + departmentName);
+        hospital.setText(hospital.getContext().getString(
+                R.string.guide_route_destination, hospitalName, departmentName));
     }
 
     private void bindMemos(List<ManagerGuideMemoItem> items) {

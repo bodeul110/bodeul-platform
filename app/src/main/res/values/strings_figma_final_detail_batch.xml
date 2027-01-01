@@ -14,7 +14,6 @@
     <string name="batch_update">업데이트</string>
     <string name="batch_event">이벤트</string>
     <string name="batch_other">기타</string>
-    <string name="batch_guide">앱 이용 안내</string>
     <string name="batch_payment_card">카드 등록 안내</string>
     <string name="batch_payment_methods">결제 수단</string>
     <string name="batch_payment_card_unavailable">저장된 카드 조회와 카드 등록은 아직 지원하지 않습니다.</string>

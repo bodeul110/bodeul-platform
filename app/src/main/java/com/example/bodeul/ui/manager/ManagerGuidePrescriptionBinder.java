@@ -17,7 +17,6 @@ import java.util.List;
 /** Figma 처방 자료 화면을 기존 선택 첨부 계약과 연결한다. */
 final class ManagerGuidePrescriptionBinder {
     private final View content;
-    private final View toolbar;
     private final View defaultToolbar;
     private final LinearLayout scrollContent;
     private final View mode;
@@ -44,7 +43,6 @@ final class ManagerGuidePrescriptionBinder {
 
     ManagerGuidePrescriptionBinder(View root) {
         content = root.findViewById(R.id.managerGuidePrescriptionContent);
-        toolbar = root.findViewById(R.id.guidePrescriptionToolbar);
         defaultToolbar = root.findViewById(R.id.guideDefaultToolbar);
         scrollContent = root.findViewById(R.id.guideScrollContent);
         mode = root.findViewById(R.id.textGuideMode);
@@ -73,7 +71,6 @@ final class ManagerGuidePrescriptionBinder {
         boolean prescriptionStep = "PRESCRIPTION_DOCUMENTS".equals(
                 model.getPresentationStepCode());
         content.setVisibility(prescriptionStep ? View.VISIBLE : View.GONE);
-        toolbar.setVisibility(prescriptionStep ? View.VISIBLE : View.GONE);
         if (!prescriptionStep) {
             boundSessionId = "";
             fieldNoteExpanded = false;
@@ -119,7 +116,6 @@ final class ManagerGuidePrescriptionBinder {
 
     void hideForState() {
         content.setVisibility(View.GONE);
-        toolbar.setVisibility(View.GONE);
         defaultToolbar.setVisibility(View.VISIBLE);
         setScrollTopPadding(24);
         boundSessionId = "";

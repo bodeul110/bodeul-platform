@@ -6,4 +6,4 @@
     android:layout_width="wrap_content" android:layout_height="wrap_content"
     android:background="@drawable/bg_public_badge"
     android:paddingStart="5dp" android:paddingEnd="5dp" android:paddingTop="4dp" android:paddingBottom="4dp"
-    android:textColor="@color/final_text_accent_accessible" android:textSize="10sp" app:lineHeight="14sp" />
+    android:textColor="@color/final_text_accent_accessible" android:textSize="11sp" app:lineHeight="14sp" />
