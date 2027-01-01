@@ -92,6 +92,18 @@ class JdbcAppointmentRepository implements AppointmentRepository, AppointmentNot
         return columns().schedule();
     }
 
+    @Override
+    public boolean hasMatchGuide(String hospital, String department) {
+        // 매니저 목록(V38)에서 사용하는 병원·진료과 조합 및 단계 계약과 일치해야 한다.
+        return Boolean.TRUE.equals(jdbcTemplate.getJdbcTemplate().queryForObject("""
+                select exists (
+                    select 1 from bodeul.hospital_guides
+                     where hospital_name = ? and department_name = ?
+                       and step_contract_version = 1 and jsonb_array_length(steps) > 0
+                )
+                """, Boolean.class, hospital, department));
+    }
+
     private String selectColumns() {
         return columns().project(SELECT_COLUMNS);
     }

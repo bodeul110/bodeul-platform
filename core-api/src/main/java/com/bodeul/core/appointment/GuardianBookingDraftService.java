@@ -65,6 +65,7 @@ class GuardianBookingDraftService {
         if (booking.receiptForRequest(guardian, normalized.clientRequestId()).isPresent()) {
             throw GuardianBookingException.draftConflict();
         }
+        GuardianBookingService.requireSupportedMobility(normalized.draft().mobilitySupportCode());
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         if (drafts.countActive(guardian.id(), now) >= 20) throw GuardianBookingException.draftLimitExceeded();
         Instant appointmentAt = AppointmentDraftNormalizer.normalize(normalized.draft()).appointmentAt();

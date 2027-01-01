@@ -32,7 +32,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-/** 목록은 예약 요약과 읽음 여부만 읽고, 선택한 방의 권한 검증과 읽음 처리는 기존 상세에 맡긴다. */
+/** 채팅 요약은 현재 계정의 화면에만 쓰고 상세에서 권한을 다시 확인한 뒤 읽음 처리한다. */
 public class ChatRoomsActivity extends SettingsDetailActivity {
     private ChatRoomsBinder binder;
     private BottomNavigationView nav;

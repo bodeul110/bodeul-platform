@@ -180,6 +180,7 @@ public class BookingActivity extends AppCompatActivity {
         }
         formBinder = new BookingFormBinder(
                 this,
+                bookingRepository.isMatchPaymentPreviewEnabled(),
                 careForm,
                 formatter,
                 new BookingPriceEstimator(),

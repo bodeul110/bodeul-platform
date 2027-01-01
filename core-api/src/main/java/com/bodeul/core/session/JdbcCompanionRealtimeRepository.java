@@ -60,7 +60,7 @@ class JdbcCompanionRealtimeRepository implements CompanionRealtimeRepository, Ch
     }
 
     @Override
-    public List<ChatActivitySource.Room> listChatActivity(UUID userId, AppUserRole role) {
+    public List<ChatActivitySource.Room> listChatActivity(UUID userId, AppUserRole role, boolean includePreview) {
         String column = switch (role) {
             case PATIENT -> "patient_user_id";
             case GUARDIAN -> "guardian_user_id";
@@ -78,15 +78,16 @@ class JdbcCompanionRealtimeRepository implements CompanionRealtimeRepository, Ch
                 select a.id, a.firestore_id, a.patient_user_id, a.guardian_user_id, s.manager_user_id,
                        (s.care_ended_at is not null or s.current_status in ('CARE_ENDED','COMPLETED')
                         or a.status = 'COMPLETED') as ended,
-                       latest.sent_at,
-                       exists (
+                       latest.sent_at, latest.preview,
+                       (select count(*) from (
                            select 1 from bodeul.companion_chat_messages m
                            where m.companion_session_id = s.id and m.sender_user_id <> :viewer
                              and m.deleted_at is null
                              and (m.expires_at is null or m.expires_at > now() or m.legal_hold_until > now())
                              and (r.user_id is null or (m.sent_at, m.id) > (cursor_message.sent_at, cursor_message.id)
                                   or (cursor_message.id is null and m.sent_at > r.last_read_at))
-                       ) as unread
+                           limit :countLimit
+                       ) unread_messages) as unread_count
                 from recent a
                 join bodeul.companion_sessions s on s.appointment_request_id = a.id
                 left join bodeul.companion_chat_read_receipts r
@@ -94,7 +95,8 @@ class JdbcCompanionRealtimeRepository implements CompanionRealtimeRepository, Ch
                 left join bodeul.companion_chat_messages cursor_message
                   on cursor_message.companion_session_id = s.id and cursor_message.id = r.last_read_message_id
                 left join lateral (
-                    select sent_at from bodeul.companion_chat_messages m
+                    select sent_at, case when :preview then left(m.body, 64) end as preview
+                    from bodeul.companion_chat_messages m
                     where m.companion_session_id = s.id and m.deleted_at is null
                       and (m.expires_at is null or m.expires_at > now() or m.legal_hold_until > now())
                     order by sent_at desc, id desc limit 1
@@ -102,13 +104,15 @@ class JdbcCompanionRealtimeRepository implements CompanionRealtimeRepository, Ch
                 where a.status in ('MATCHED','IN_PROGRESS','COMPLETED') and s.current_status <> 'CANCELED'
                   and (not :manager or s.manager_user_id = a.manager_user_id)
                 """.formatted(column);
-        var parameters = new MapSqlParameterSource("viewer", userId).addValue("manager", role == AppUserRole.MANAGER);
+        // 기존 앱은 한 건만 확인하고 새 앱도 99+ 표시에 필요한 범위까지만 센다.
+        var parameters = new MapSqlParameterSource("viewer", userId).addValue("manager", role == AppUserRole.MANAGER)
+                .addValue("preview", includePreview).addValue("countLimit", includePreview ? 100 : 1);
         return jdbcTemplate.query(sql, parameters, (rs, row) -> {
             Timestamp last = rs.getTimestamp("sent_at");
             return new ChatActivitySource.Room(rs.getObject("id", UUID.class), rs.getString("firestore_id"),
                     rs.getObject("patient_user_id", UUID.class), rs.getObject("guardian_user_id", UUID.class),
                     rs.getObject("manager_user_id", UUID.class), rs.getBoolean("ended"),
-                    last == null ? null : last.toInstant(), rs.getBoolean("unread"));
+                    last == null ? null : last.toInstant(), rs.getInt("unread_count"), rs.getString("preview"));
         });
     }
 

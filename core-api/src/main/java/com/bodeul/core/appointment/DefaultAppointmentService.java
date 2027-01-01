@@ -169,6 +169,7 @@ class DefaultAppointmentService implements AppointmentService {
         // 과거 요청의 재시도는 저장된 견적을 반환하고, 새 예약만 현재 가격 계약을 요구한다.
         AppointmentPricePolicy.requireConfirmation(command);
         requireFutureAppointment(draft);
+        if (command.previewPayment()) requireDirectMatchOptions(draft, null);
         if (!"NONE".equals(draft.couponCode())) {
             throw AppointmentException.invalidRequest("현재 신규 예약에는 쿠폰을 적용할 수 없습니다.");
         }
@@ -239,6 +240,7 @@ class DefaultAppointmentService implements AppointmentService {
                 || existing.previewExpired(clock.instant()))) {
             throw AppointmentException.stateConflict();
         }
+        if (existing.previewPayment()) requireDirectMatchOptions(draft, existing);
         if (existing.hospitalAppointmentAt() != null && draft.hospitalAppointmentAt() == null
                 && !existing.appointmentAt().equals(draft.appointmentAt())) {
             throw AppointmentException.invalidRequest("일정을 바꿀 때는 병원 예약 시간도 함께 확인해 주세요.");
@@ -276,6 +278,23 @@ class DefaultAppointmentService implements AppointmentService {
         return appointmentRepository.update(appointmentId, command.version(), mutation)
                 .map(appointment -> toViewForReader(appUser, appointment))
                 .orElseThrow(AppointmentException::versionConflict);
+    }
+
+    private void requireDirectMatchOptions(NormalizedDraft draft, @Nullable AppointmentRecord existing) {
+        // 이전 예약의 일정·메모만 수정할 때는 기존 선택을 다시 제한하지 않는다.
+        if ("WHEELCHAIR".equals(draft.mobilitySupportCode())
+                && (existing == null || !draft.mobilitySupportCode().equals(existing.mobilitySupportCode()))) {
+            throw AppointmentException.invalidRequest("휠체어·와상 동행은 아직 신청할 수 없습니다. 고객센터에 문의해 주세요.");
+        }
+        if (!"ANY".equals(draft.managerGenderPreferenceCode())
+                && (existing == null || !draft.managerGenderPreferenceCode().equals(existing.managerGenderPreferenceCode()))) {
+            throw AppointmentException.invalidRequest("직접 매칭은 매니저 성별을 ‘성별 무관’으로 선택해 주세요.");
+        }
+        if ((existing == null || !draft.hospitalName().equals(existing.hospitalName())
+                || !draft.departmentName().equals(existing.departmentName()))
+                && !appointmentRepository.hasMatchGuide(draft.hospitalName(), draft.departmentName())) {
+            throw AppointmentException.invalidRequest("이 병원·진료과는 아직 직접 매칭을 지원하지 않습니다. 병원·진료과를 다시 선택해 주세요.");
+        }
     }
 
     @Override
@@ -536,16 +555,12 @@ class DefaultAppointmentService implements AppointmentService {
         AppUserRole linkedRole = appUser.role() == AppUserRole.PATIENT
                 ? AppUserRole.GUARDIAN
                 : AppUserRole.PATIENT;
-        var linkedProfile = resolveLinkedProfile(
-                linkedRole,
-                draft.linkedParticipantEmail(),
-                draft.linkedParticipantPhone());
-        ParticipantSnapshot linkedSnapshot = linkedProfile
-                .map(this::toSnapshot)
-                .orElseGet(() -> new ParticipantSnapshot(
-                        draft.linkedParticipantName(),
-                        draft.linkedParticipantPhone(),
-                        draft.linkedParticipantEmail()));
+        // 타인의 가입 정보로 예약자가 입력하지 않은 연락처를 채우지 않는다.
+        ParticipantSnapshot linkedSnapshot = new ParticipantSnapshot(
+                draft.linkedParticipantName(),
+                draft.linkedParticipantPhone(),
+                draft.linkedParticipantEmail());
+        var linkedProfile = resolveLinkedProfile(linkedRole, linkedSnapshot);
 
         if (appUser.role() == AppUserRole.PATIENT) {
             return new ParticipantPair(
@@ -563,23 +578,25 @@ class DefaultAppointmentService implements AppointmentService {
 
     private java.util.Optional<AppUserProfile> resolveLinkedProfile(
             AppUserRole role,
-            String email,
-            String phone) {
+            ParticipantSnapshot submitted) {
         Map<UUID, AppUserProfile> candidates = new LinkedHashMap<>();
-        if (!email.isEmpty()) {
-            for (AppUserProfile profile : profileRepository.findByEmail(role, email)) {
+        if (!submitted.email().isEmpty()) {
+            for (AppUserProfile profile : profileRepository.findByEmail(role, submitted.email())) {
                 candidates.put(profile.id(), profile);
             }
         }
-        if (!phone.isEmpty()) {
-            for (AppUserProfile profile : profileRepository.findByPhone(role, phone)) {
+        if (!submitted.phone().isEmpty()) {
+            for (AppUserProfile profile : profileRepository.findByPhone(role, submitted.phone())) {
                 candidates.put(profile.id(), profile);
             }
         }
         if (candidates.size() > 1) {
             throw AppointmentException.participantAmbiguous();
         }
-        return candidates.values().stream().findFirst();
+        return candidates.values().stream().findFirst().filter(profile ->
+                submitted.name().equals(normalizeName(profile.name()))
+                        && submitted.phone().equals(normalizePhone(profile.phone()))
+                        && (submitted.email().isEmpty() || submitted.email().equals(normalizeEmail(profile.email()))));
     }
 
     private ParticipantSnapshot requireCompleteProfile(AppUserProfile profile) {

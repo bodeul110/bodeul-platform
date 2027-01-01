@@ -21,6 +21,9 @@ public final class ClientSupportRequest {
     private final long responseReadAtMillis;
     private final int responseReminderCount;
     private final long responseReminderSentAtMillis;
+    private final SupportPhoto photo;
+
+    public SupportPhoto getPhoto() { return photo; }
 
     public ClientSupportRequest(
             String id,
@@ -41,6 +44,17 @@ public final class ClientSupportRequest {
             int responseReminderCount,
             long responseReminderSentAtMillis
     ) {
+        this(id, userId, userName, userRole, appointmentRequestId, category, title, body, status,
+                createdAtMillis, responseText, respondedAtMillis, respondedByName, responseReadByUser,
+                responseReadAtMillis, responseReminderCount, responseReminderSentAtMillis, null);
+    }
+
+    public ClientSupportRequest(String id, String userId, String userName, UserRole userRole,
+            String appointmentRequestId, ClientSupportCategory category, String title, String body,
+            ClientSupportStatus status, long createdAtMillis, String responseText, long respondedAtMillis,
+            String respondedByName, boolean responseReadByUser, long responseReadAtMillis,
+            int responseReminderCount, long responseReminderSentAtMillis, SupportPhoto photo) {
+        this.photo = photo;
         this.id = id == null ? "" : id;
         this.userId = userId == null ? "" : userId;
         this.userName = userName == null ? "" : userName;

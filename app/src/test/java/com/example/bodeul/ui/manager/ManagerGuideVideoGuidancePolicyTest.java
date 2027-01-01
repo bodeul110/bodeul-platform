@@ -13,6 +13,8 @@ import com.example.bodeul.domain.model.ManagerDashboard;
 import com.example.bodeul.domain.model.SessionStatus;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
+import com.example.bodeul.data.guide.HospitalRouteVideoSource.Clip;
+import com.example.bodeul.data.guide.HospitalRouteVideoSource.Segment;
 
 import org.junit.Test;
 
@@ -50,6 +52,21 @@ public class ManagerGuideVideoGuidancePolicyTest {
                 dashboard(route, "서울대병원", "신경과", "manager", AppointmentStatus.CANCELED), route));
         active.getSession().setStatus(SessionStatus.COMPLETED);
         assertFalse(ManagerGuideVideoGuidancePolicy.canReview(active, route));
+    }
+
+    @Test public void resumeRequiresTheSameGuideStepAndClipVersionAndCareMustStillBeActive() {
+        GuideStep step = new GuideStep("HOSPITAL_ROUTE", 2, "", "");
+        var active = dashboard(step, "서울대병원", "신경과", "manager", AppointmentStatus.IN_PROGRESS);
+        var file = new java.io.File("clinic.mp4");
+        var clips = Collections.singletonList(new Clip(Segment.CLINIC, file, 100, 42, 5));
+        var changed = Collections.singletonList(new Clip(Segment.CLINIC, file, 100, 42, 6));
+        var key = ManagerGuideVideoGuidancePolicy.resumeKey(active, step, clips);
+        org.junit.Assert.assertArrayEquals(key, ManagerGuideVideoGuidancePolicy.resumeKey(active, step, clips));
+        assertFalse(java.util.Arrays.equals(key, ManagerGuideVideoGuidancePolicy.resumeKey(active, step, changed)));
+        assertFalse(java.util.Arrays.equals(key, ManagerGuideVideoGuidancePolicy.resumeKey(
+                active, new GuideStep("HOSPITAL_ROUTE", 3, "", ""), clips)));
+        active.getSession().applyCompletionState(123, "", "", 0, "", 0, Collections.emptyList());
+        assertFalse(ManagerGuideVideoGuidancePolicy.canReview(active, step));
     }
 
     @Test public void legacyRouteIsScopedToTheExactStep() {

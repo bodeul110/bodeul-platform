@@ -2,6 +2,7 @@ package com.example.bodeul.ui.booking;
 
 import android.view.inputmethod.InputMethodManager;
 import android.view.View;
+import android.widget.AdapterView;
 import android.widget.EditText;
 import android.widget.ScrollView;
 import android.widget.Spinner;
@@ -26,8 +27,21 @@ final class GuardianBookingComposeBinder {
     }
 
     void bind(GuardianBookingInboxCoordinator coordinator) {
+        Spinner mobility = root.findViewById(R.id.guardianFormMobility);
+        mobility.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> parent, View item, int position, long id) {
+                if (lastPhase == Phase.EDITING && BookingMobilitySupport.values()[position] == BookingMobilitySupport.WHEELCHAIR) {
+                    BookingMobilityNotice.show(mobility);
+                }
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent) { }
+        });
         root.findViewById(R.id.guardianFormWhen).setOnClickListener(v -> pickDate());
         root.findViewById(R.id.guardianFormReview).setOnClickListener(v -> {
+            if (BookingMobilitySupport.values()[index(R.id.guardianFormMobility)] == BookingMobilitySupport.WHEELCHAIR) {
+                BookingMobilityNotice.show(v);
+                return;
+            }
             if (hospital != null) coordinator.review(input(R.id.guardianFormCode), draft());
         });
         root.findViewById(R.id.guardianFormEdit).setOnClickListener(v -> coordinator.edit());

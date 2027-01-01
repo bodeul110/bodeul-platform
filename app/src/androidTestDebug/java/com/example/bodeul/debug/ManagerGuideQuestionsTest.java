@@ -51,6 +51,43 @@ public class ManagerGuideQuestionsTest {
         assertFalse(list.isSaveEnabled());
     }
 
+    private static TextView answer(ManagerGuidePreviewActivity activity, int index) {
+        android.widget.LinearLayout rows = activity.findViewById(R.id.guideConsultationAnswerRows);
+        return rows.getChildAt(index).findViewById(R.id.guideQuestionAnswer);
+    }
+
+    @Test public void answersSurviveReentryAndSaveWithoutCopyingQuestionOrSendingGuardianMessage() {
+        org.junit.Assume.assumeTrue(BuildConfig.CARE_DETAILS_PREVIEW);
+        try (var scenario = start("CONSULTATION_SUPPORT", true)) {
+            AtomicReference<String> guardian = new AtomicReference<>();
+            scenario.onActivity(activity -> {
+                open(activity);
+                TextView note = activity.findViewById(R.id.inputGuideConsultationFieldNote);
+                guardian.set(((TextView) activity.findViewById(R.id.inputGuideConsultationGuardian)).getText().toString());
+                note.setText("기존 메모");
+                assertFalse(answer(activity, 0).isSaveEnabled());
+                answer(activity, 0).setText("동일 용량");
+                answer(activity, 1).setText("다음 주");
+                assertEquals("기존 메모\n[질문 1 답변] 동일 용량\n[질문 2 답변] 다음 주", note.getText().toString());
+            });
+            scenario.recreate();
+            scenario.onActivity(activity -> {
+                assertEquals("동일 용량", answer(activity, 0).getText().toString());
+                answer(activity, 0).setText("변경 없음");
+                activity.findViewById(R.id.buttonGuideConsultationSaveFieldNote).performClick();
+                activity.findViewById(R.id.buttonFinalGuideBack).performClick();
+                open(activity);
+                assertEquals("변경 없음", answer(activity, 0).getText().toString());
+                assertEquals("다음 주", answer(activity, 1).getText().toString());
+                var model = new androidx.lifecycle.ViewModelProvider(activity)
+                        .get(com.example.bodeul.ui.manager.ManagerGuideViewModel.class);
+                var session = model.getUiState().getValue().dashboard.getSession();
+                assertEquals("기존 메모\n[질문 1 답변] 변경 없음\n[질문 2 답변] 다음 주", session.getFieldPhotoNote());
+                assertEquals(guardian.get(), ((TextView) activity.findViewById(R.id.inputGuideConsultationGuardian)).getText().toString());
+            });
+        }
+    }
+
     @Test public void onlyCurrentDetailReadsQuestionsWithoutCopyingIntoNotes() {
         for (String step : new String[]{"PRE_CONSULTATION", "CONSULTATION_SUPPORT"}) {
             int panelId = step.equals("PRE_CONSULTATION") ? R.id.guidePreparationQuestions

@@ -52,6 +52,40 @@ public class ManagerGuideReceptionTest {
         closeSoftKeyboard();
     }
 
+    @Test public void scanShowsOnlyQueueAndWaitAndRequiresExplicitReviewAndShare() {
+        try (var scenario = launch()) {
+            AtomicReference<String> original = new AtomicReference<>();
+            scenario.onActivity(a -> {
+                original.set(session(a).getGuardianUpdate());
+                a.nextTicket = com.google.android.gms.tasks.Tasks.forResult("대기번호 A-01 대기시간 35분");
+            });
+            onView(withId(R.id.buttonGuideScanTicket)).perform(scrollTo(), click());
+            onView(withId(android.R.id.button1)).perform(click());
+            onView(withId(R.id.inputGuideReceptionQueue)).check(matches(withText("A-01")));
+            onView(withId(R.id.inputGuideReceptionWaitMinutes)).check(matches(withText("35")));
+            scenario.onActivity(a -> a.nextTicket = com.google.android.gms.tasks.Tasks.forResult("0511"));
+            onView(withId(R.id.buttonGuideScanTicket)).perform(scrollTo(), click());
+            onView(withId(android.R.id.button1)).perform(click());
+            closeSoftKeyboard();
+            onView(withId(R.id.inputGuideReceptionQueue)).check(matches(withText("0511")));
+            onView(withId(R.id.inputGuideReceptionWaitMinutes)).check(matches(withText("")));
+            onView(withId(R.id.buttonGuideReceptionShare)).check(matches(not(isEnabled())));
+            scenario.onActivity(a -> assertEquals(original.get(), session(a).getGuardianUpdate()));
+        }
+    }
+
+    @Test public void unknownCodeLeavesExistingManualEntryUnchanged() {
+        try (var scenario = launch()) {
+            fill();
+            scenario.onActivity(a -> a.nextTicket = com.google.android.gms.tasks.Tasks.forResult(
+                    "https://example.invalid/patient/123456"));
+            onView(withId(R.id.buttonGuideScanTicket)).perform(scrollTo(), click());
+            onView(withId(R.id.textGuideScanStatus)).check(matches(withText(R.string.guide_ticket_invalid)));
+            onView(withId(R.id.inputGuideReceptionQueue)).check(matches(withText("A-12")));
+            onView(withId(R.id.inputGuideReceptionWaitMinutes)).check(matches(withText("35")));
+        }
+    }
+
     @Test public void receiptRequiresBothFieldsAndImeDoneDoesNotSend() {
         try (ActivityScenario<ManagerGuidePreviewActivity> scenario = launch()) {
             onView(withId(R.id.buttonGuideReceptionShare)).check(matches(not(isEnabled())));

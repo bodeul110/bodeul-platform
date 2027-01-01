@@ -7,6 +7,23 @@ import java.util.Collections;
 import org.junit.Test;
 
 public class AccountSignInInfoTest {
+    @Test public void googleChangesRequireVerifiedPasswordAndMatchingGoogleIdentity() {
+        var password = Collections.singleton("password");
+        var eligible = new AccountSignInInfo("u", "user@example.test", null, password, null, true);
+        assertTrue(eligible.canManageGoogle());
+        assertTrue(eligible.canLinkGoogle("USER@example.test"));
+        assertFalse(eligible.canLinkGoogle("other@example.test"));
+        assertFalse(new AccountSignInInfo("u", "user@example.test", password, null).canManageGoogle());
+        assertFalse(new AccountSignInInfo("u", "", "user@example.test", password, null, true).canManageGoogle());
+        assertFalse(new AccountSignInInfo("kakao_1", "user@example.test", null, password, "KAKAO", true).canManageGoogle());
+        assertFalse(new AccountSignInInfo("u", "user@example.test", null,
+                Collections.singleton("google.com"), null, true).canManageGoogle());
+        var linked = new AccountSignInInfo("u", "user@example.test", null,
+                Arrays.asList("password", "google.com"), null, true);
+        assertTrue(linked.canManageGoogle());
+        assertFalse(linked.canLinkGoogle("user@example.test"));
+    }
+
     @Test public void emailAddressAloneDoesNotEnablePasswordReset() {
         AccountSignInInfo info = new AccountSignInInfo("user", "user@gmail.com", null, "EMAIL");
         assertFalse(info.canResetPassword());

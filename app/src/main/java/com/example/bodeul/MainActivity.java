@@ -34,6 +34,7 @@ import com.example.bodeul.ui.navigation.ClientBottomNavigationTab;
 import com.example.bodeul.ui.navigation.ClientBottomNavigationVisibility;
 import com.example.bodeul.ui.report.GuardianReportActivity;
 import com.example.bodeul.ui.notifications.AppointmentInboxActivity;
+import com.example.bodeul.firebase.HomeAppointmentAlerts;
 import com.example.bodeul.ui.support.ClientSupportActivity;
 import com.example.bodeul.util.EnvironmentModeBadgeHelper;
 import com.example.bodeul.util.StatePanelHelper;
@@ -43,6 +44,7 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
  * 환자와 보호자가 서비스 신청, 진행 현황, 안내 정보를 한곳에서 보는 메인 홈 화면이다.
  */
 public class MainActivity extends AppCompatActivity {
+    private final HomeAppointmentAlerts appointmentAlerts = new HomeAppointmentAlerts();
     private AuthRepository authRepository;
     private ClientHomeCoordinator clientHomeCoordinator;
 
@@ -143,12 +145,14 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onStop() {
+        appointmentAlerts.stop();
         loadGeneration++;
         bindVisit(null);
         super.onStop();
     }
 
     private void reloadHome() {
+        appointmentAlerts.stop();
         int generation = ++loadGeneration;
         currentDashboard = null;
         bindVisit(null);
@@ -195,6 +199,7 @@ public class MainActivity extends AppCompatActivity {
             public void onSuccess(ClientHomeDashboard result) {
                 if (generation != loadGeneration) return;
                 currentDashboard = result;
+                appointmentAlerts.start(MainActivity.this, currentUser);
                 setLoading(false);
                 hideBlockingState();
                 getDashboardBinder().bindDashboard(result);

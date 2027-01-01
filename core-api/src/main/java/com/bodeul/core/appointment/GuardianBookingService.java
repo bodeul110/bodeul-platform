@@ -86,6 +86,7 @@ class GuardianBookingService {
         approvals.requireParticipants(patient, patient.id(), guardianId);
         NormalizedDraft draft = normalize(command);
         requireNewRequest(command, draft);
+        requireSupportedMobility(draft.mobilitySupportCode());
         requirePatientProfile(patient.id(), draft);
         requireProfile(guardianId, AppUserRole.GUARDIAN);
         if (appointments.findByClientRequestId(guardianId, command.clientRequestId()).isPresent()) {
@@ -111,6 +112,7 @@ class GuardianBookingService {
         if (existing.isPresent()) return retryReceipt(existing.get(), patientId, guardian.id(), fingerprint);
 
         requireNewRequest(command, draft);
+        requireSupportedMobility(draft.mobilitySupportCode());
         ParticipantSnapshot patient = requirePatientProfile(patientId, draft);
         ParticipantSnapshot guardianProfile = requireProfile(guardian.id(), AppUserRole.GUARDIAN);
         // 이 호출이 얻은 승인 행 잠금은 아래 INSERT와 트랜잭션 종료까지 유지된다.
@@ -131,6 +133,12 @@ class GuardianBookingService {
             throw GuardianBookingException.invalid("예약 요청 ID가 필요합니다.");
         }
         return AppointmentDraftNormalizer.normalize(command.draft());
+    }
+
+    static void requireSupportedMobility(String mobility) {
+        if ("WHEELCHAIR".equals(mobility)) {
+            throw GuardianBookingException.invalid("휠체어·와상 동행은 아직 신청할 수 없습니다. 고객센터에 문의해 주세요.");
+        }
     }
 
     private void requireNewRequest(CreateAppointmentCommand command, NormalizedDraft draft) {

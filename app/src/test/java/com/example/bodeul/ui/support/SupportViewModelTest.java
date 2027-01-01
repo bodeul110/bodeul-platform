@@ -14,6 +14,82 @@ import java.util.*;
 public class SupportViewModelTest {
     @Rule public final InstantTaskExecutorRule executor = new InstantTaskExecutorRule();
 
+    private static SupportPhoto photo() {
+        return SupportPhoto.fromJpeg(new byte[]{-1, -40, 1, 2, -1, -39});
+    }
+
+    @Test public void photoIsBoundToTheConfirmedImageAndSentOnceForBothRepositories() {
+        for (UserRole role : new UserRole[]{UserRole.PATIENT, UserRole.GUARDIAN, UserRole.MANAGER}) {
+            Harness h = new Harness(role == UserRole.MANAGER);
+            h.user = user("owner", role);
+            h.start(); h.draft();
+            assertEquals(0, h.model.beginPhoto());
+            h.photos = true;
+            int token = h.model.beginPhoto();
+            assertNotEquals(0, token);
+            assertFalse(h.model.canSubmit());
+            SupportPhoto first = photo();
+            h.model.finishPhoto(token, first, false);
+            assertTrue(h.model.canSubmit());
+            assertFalse(h.model.submit());
+            SupportPhoto replacement = photo();
+            h.model.finishPhoto(h.model.beginPhoto(), replacement, false);
+            assertFalse(h.model.submit(first));
+            assertTrue(h.model.submit(replacement));
+            assertFalse(h.model.submit(replacement));
+            assertSame(replacement, h.payload[h.payload.length - 2]);
+            assertEquals(1, h.writes);
+            h.save.onSuccess(Collections.emptyList());
+            assertNull(h.model.photo());
+            assertFalse(h.model.hasDraft());
+        }
+    }
+
+    @Test public void photoNeverPersistsInSavedStateOrSilentlyDisappearsFromSubmit() {
+        Harness h = new Harness(false);
+        h.photos = true;
+        h.start(); h.draft();
+        h.model.finishPhoto(h.model.beginPhoto(), photo(), false);
+        for (String key : h.state.keys()) {
+            assertFalse(h.state.get(key) instanceof SupportPhoto);
+            assertFalse(h.state.get(key) instanceof byte[]);
+        }
+        h.model.stop(); h.restore(); h.start();
+        assertTrue(h.model.hasPhotoDraft());
+        assertNull(h.model.photo());
+        assertFalse(h.model.submit());
+        h.model.removePhoto();
+        assertTrue(h.model.submit());
+    }
+
+    @Test public void switchingAccountDropsLateAndAlreadySelectedPhotos() {
+        Harness h = new Harness(false);
+        h.photos = true;
+        h.start(); h.draft();
+        h.model.finishPhoto(h.model.beginPhoto(), photo(), false);
+        int token = h.model.beginPhoto();
+        h.model.stop();
+        h.user = user("other", UserRole.PATIENT);
+        h.start();
+        h.model.finishPhoto(token, photo(), false);
+        assertNull(h.model.photo());
+        assertFalse(h.model.hasDraft());
+        assertEquals(0, h.writes);
+    }
+
+    @Test public void oversizedOrNonJpegBytesAreRejectedAndReturnedCopiesAreIsolated() {
+        assertNull(SupportPhoto.fromJpeg(null));
+        assertNull(SupportPhoto.fromJpeg(new byte[]{1, 2, 3, 4}));
+        byte[] large = new byte[SupportPhoto.MAX_BYTES + 1];
+        large[0] = large[large.length - 2] = -1;
+        large[1] = -40;
+        large[large.length - 1] = -39;
+        assertNull(SupportPhoto.fromJpeg(large));
+        SupportPhoto value = photo();
+        value.bytes()[2] = 0;
+        assertEquals(1, value.bytes()[2]);
+    }
+
     @Test public void listFiltersAndDetailKeepFullMultilineText() {
         Harness h = new Harness(false);
         h.start();
@@ -359,7 +435,7 @@ public class SupportViewModelTest {
 
     private static final class Harness {
         User user;
-        boolean failRead, failContext, deferRead, deferAuth, deferContext;
+        boolean failRead, failContext, deferRead, deferAuth, deferContext, photos;
         int reads, writes, readMarks;
         Object[] payload;
         RepositoryCallback<User> authCallback;
@@ -384,6 +460,7 @@ public class SupportViewModelTest {
             });
             Class<?> type = managerMode ? ManagerRepository.class : ClientSupportRepository.class;
             Object repo = Proxy.newProxyInstance(type.getClassLoader(), new Class[]{type}, (p, m, a) -> {
+                if (m.getName().equals("supportsClientPhoto") || m.getName().equals("supportsManagerPhoto")) return photos;
                 if (m.getName().equals("getClientSupportRequests") || m.getName().equals("getSupportInquiries")) {
                     reads++;
                     RepositoryCallback callback = (RepositoryCallback) a[1];

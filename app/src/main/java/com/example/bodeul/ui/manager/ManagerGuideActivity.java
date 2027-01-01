@@ -352,7 +352,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
                 (MaterialButton) findViewById(R.id.buttonToggleMedicationGuidanceCompleted),
                 (MaterialButton) findViewById(R.id.buttonSubmitReport)
         );
-        managerGuideReceptionBinder = new ManagerGuideReceptionBinder(findViewById(android.R.id.content));
+        managerGuideReceptionBinder = new ManagerGuideReceptionBinder(this, viewModel);
         guideQuestions = new ManagerGuideQuestions(findViewById(android.R.id.content), viewModel);
         managerGuidePreConsultationBinder = new ManagerGuidePreConsultationBinder(
                 findViewById(android.R.id.content));
@@ -604,6 +604,10 @@ public class ManagerGuideActivity extends AppCompatActivity {
         if (finalGuideBinder == null || !finalGuideBinder.backToTimeline()) {
             attemptExit(this::finish);
         }
+    }
+
+    protected com.google.android.gms.tasks.Task<String> scanReceptionTicket() {
+        return ManagerGuideTicketScanner.readBarcode(this);
     }
 
     private void showGuideQuestions(boolean details) {
@@ -1670,6 +1674,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        managerGuideContentContainer.post(managerGuideReceptionBinder::resumeScan);
         if (activityVisible && pharmacySearchNavigationInProgress) {
             pharmacySearchNavigationInProgress = false;
         }

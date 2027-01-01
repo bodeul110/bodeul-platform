@@ -63,6 +63,8 @@ public class SettingsDetailFigmaTest {
     private String email, provider;
     private boolean failAuth, failInfo, delayInfo, chatEnabled, arrivalEnabled;
     private int resets, infoReads, chatOpens, appOpens, arrivalOpens;
+    private boolean googleAvailable, googleLinked;
+    private int linkChanges;
     private RepositoryCallback<Void> resetCallback;
     private final List<RepositoryCallback<AccountSignInInfo>> pendingInfo = new ArrayList<>();
 
@@ -87,6 +89,16 @@ public class SettingsDetailFigmaTest {
                             else if (failInfo) info.onError("로그인 정보 조회 실패");
                             else info.onSuccess(account());
                             return null;
+                        case "changeGoogleLink":
+                            AccountSignInInfo expected = (AccountSignInInfo) args[1];
+                            assertTrue(expected.canManageGoogle());
+                            assertEquals(googleLinked, expected.has(AccountSignInInfo.Provider.GOOGLE));
+                            assertEquals("patient", expected.getUserId());
+                            assertFalse(((String) args[2]).isEmpty());
+                            linkChanges++;
+                            googleLinked = !googleLinked;
+                            ((RepositoryCallback<Void>) args[3]).onSuccess(null);
+                            return null;
                         case "resetCurrentAccountPassword":
                             resets++;
                             resetCallback = (RepositoryCallback<Void>) args[2];
@@ -100,6 +112,17 @@ public class SettingsDetailFigmaTest {
                     }
                 });
         ProfilePreviewDependencies.notifications = new NotificationSettingsRepository() {
+            @Override public boolean supportsHomeAlerts() { return true; }
+            @Override public boolean isReminderEnabled() { return true; }
+            @Override public boolean isMatchEnabled() { return false; }
+            @Override public Intent reminderSettingsIntent() {
+                return new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_CHANNEL_ID, com.example.bodeul.firebase.HomeAppointmentAlerts.REMINDER);
+            }
+            @Override public Intent matchSettingsIntent() {
+                return new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_CHANNEL_ID, com.example.bodeul.firebase.HomeAppointmentAlerts.MATCH);
+            }
             @Override public boolean isArrivalEnabled() { return arrivalEnabled; }
             @Override public Intent arrivalSettingsIntent() {
                 arrivalOpens++;
@@ -118,6 +141,8 @@ public class SettingsDetailFigmaTest {
         ProfilePreviewDependencies.rejectNotificationSettings = false;
     }
     private AccountSignInInfo account() {
+        if (googleAvailable) return new AccountSignInInfo(user.getId(), email, null,
+                googleLinked ? java.util.Arrays.asList(provider, "google.com") : Collections.singleton(provider), null, true);
         return new AccountSignInInfo(user.getId(), email, Collections.singleton(provider),
                 "custom".equals(provider) ? "KAKAO" : null);
     }
@@ -383,6 +408,29 @@ public class SettingsDetailFigmaTest {
         assertEquals(1, infoReads);
         assertEquals(0, resets);
     }
+    @Test public void googleChangeRequiresPasswordAndRefreshesProviderListWithoutSignIn() {
+        googleAvailable = true;
+        try (ActivityScenario<AccountSettingsPreviewActivity> scenario = accountScreen()) {
+            for (boolean linked : new boolean[]{false, true}) {
+                scenario.onActivity(a -> {
+                    View row = ((LinearLayout) a.findViewById(R.id.accountProviderRows)).getChildAt(1);
+                    assertEquals(a.getString(linked ? R.string.google_link_disconnect : R.string.google_link_start),
+                            text(row.findViewById(R.id.providerRowState)));
+                    row.performClick();
+                });
+                onView(withId(R.id.googleLinkPassword)).inRoot(isDialog()).check(matches(withText("")));
+                onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+                assertEquals(linked ? 1 : 0, linkChanges);
+                onView(withId(R.id.googleLinkPassword)).inRoot(isDialog()).perform(replaceText("synthetic"), closeSoftKeyboard());
+                onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+                assertEquals(!linked, googleLinked);
+            }
+            assertEquals(2, linkChanges);
+            assertEquals(0, resets);
+            assertNull(ProfilePreviewDependencies.lastNavigation);
+        }
+    }
+
     @Test public void unsupportedConsentAndLinkActionsDoNotPretendToSave() {
         try (ActivityScenario<AccountSettingsPreviewActivity> scenario = accountScreen()) {
             for (int id : new int[]{R.id.buttonAccountPrivacyConsent, R.id.buttonAccountMarketingConsent}) {
@@ -443,8 +491,8 @@ public class SettingsDetailFigmaTest {
             scenario.onActivity(a -> {
                 LinearLayout rows = a.findViewById(R.id.settingsDetailContent);
                 assertEquals(6, rows.getChildCount());
-                for (int i = 0; i < 5; i++) assertEquals(a.getString(i == 3 ? R.string.final_settings_notification_on
-                                : i == 2 ? R.string.final_settings_notification_off : R.string.final_settings_link_pending),
+                for (int i = 0; i < 5; i++) assertEquals(a.getString(i == 3 || i == 0 ? R.string.final_settings_notification_on
+                                : i == 2 || i == 1 ? R.string.final_settings_notification_off : R.string.final_settings_link_pending),
                         text(rows.getChildAt(i).findViewById(R.id.notificationSettingState)));
                 assertTextFits(a.findViewById(android.R.id.content));
                 View toggle = rows.getChildAt(3).findViewById(R.id.notificationSettingSwitch);
@@ -540,14 +588,25 @@ public class SettingsDetailFigmaTest {
             assertEquals(0, chatOpens + appOpens);
         }
     }
+    @Test public void matchAndReminderOpenSeparateAndroidChannels() {
+        try (ActivityScenario<NotificationSettingsPreviewActivity> scenario = notificationScreen()) {
+            scenario.onActivity(a -> {
+                LinearLayout rows = a.findViewById(R.id.settingsDetailContent);
+                rows.getChildAt(0).findViewById(R.id.notificationSettingSwitch).performClick();
+                assertEquals(com.example.bodeul.firebase.HomeAppointmentAlerts.REMINDER,
+                        ProfilePreviewDependencies.lastNavigation.getStringExtra(Settings.EXTRA_CHANNEL_ID));
+                rows.getChildAt(1).findViewById(R.id.notificationSettingSwitch).performClick();
+                assertEquals(com.example.bodeul.firebase.HomeAppointmentAlerts.MATCH,
+                        ProfilePreviewDependencies.lastNavigation.getStringExtra(Settings.EXTRA_CHANNEL_ID));
+            });
+        }
+    }
     @Test public void pendingNotificationsNeverOpenSystemSettingsOrStoreOptIn() {
         try (ActivityScenario<NotificationSettingsPreviewActivity> scenario = notificationScreen()) {
-            for (int i : new int[]{0, 1, 4}) {
-                scenario.onActivity(a -> ((LinearLayout) a.findViewById(R.id.settingsDetailContent))
-                        .getChildAt(i).findViewById(R.id.notificationSettingSwitch).performClick());
-                onView(withText(R.string.final_settings_notification_pending)).inRoot(isDialog()).check(matches(isDisplayed()));
-                onView(withText(R.string.permission_guide_confirm)).perform(click());
-            }
+            scenario.onActivity(a -> ((LinearLayout) a.findViewById(R.id.settingsDetailContent))
+                    .getChildAt(4).findViewById(R.id.notificationSettingSwitch).performClick());
+            onView(withText(R.string.final_settings_notification_pending)).inRoot(isDialog()).check(matches(isDisplayed()));
+            onView(withText(R.string.permission_guide_confirm)).perform(click());
             assertEquals(0, chatOpens + arrivalOpens + appOpens);
             assertNull(ProfilePreviewDependencies.lastNavigation);
         }

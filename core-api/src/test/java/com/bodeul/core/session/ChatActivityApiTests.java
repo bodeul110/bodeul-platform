@@ -45,12 +45,21 @@ class ChatActivityApiTests {
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.error").value("missing_app_check"));
         verifyNoInteractions(activity);
         UUID booking = UUID.randomUUID();
-        when(activity.list(patient)).thenReturn(List.of(new ChatActivityService.Item(
-                booking.toString(), 2000L, true)));
+        when(activity.list(patient, false)).thenReturn(List.of(new ChatActivityService.Item(
+                booking.toString(), 2000L, true, null, null)));
         mvc.perform(get(PATH).header("Authorization", "Bearer valid").header("X-Firebase-AppCheck", "app"))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(content().json("""
                         {"rooms":[{"appointmentId":"%s","lastMessageAtMillis":2000,"unread":true}]}
+                        """.formatted(booking), JsonCompareMode.STRICT));
+        when(activity.list(patient, true)).thenReturn(List.of(new ChatActivityService.Item(
+                booking.toString(), 2000L, true, 2, "합성 메시지")));
+        mvc.perform(get(PATH).param("includePreview", "true").header("Authorization", "Bearer valid")
+                        .header("X-Firebase-AppCheck", "app"))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(content().json("""
+                        {"rooms":[{"appointmentId":"%s","lastMessageAtMillis":2000,"unread":true,
+                                   "unreadCount":2,"preview":"합성 메시지"}]}
                         """.formatted(booking), JsonCompareMode.STRICT));
     }
 }

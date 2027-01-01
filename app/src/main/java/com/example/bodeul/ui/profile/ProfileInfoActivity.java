@@ -8,6 +8,10 @@ import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.activity.result.ActivityResultLauncher;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import androidx.annotation.Nullable;
 import androidx.lifecycle.ViewModelProvider;
 import com.example.bodeul.BuildConfig;
@@ -36,12 +40,19 @@ public class ProfileInfoActivity extends SettingsDetailActivity {
     private ProfileActionRouter accountActions;
     private ProfileReadingPage<?> reading;
     private ManagerIntroductionViewModel introduction;
+    private PortraitDraft portrait;
+    private final ActivityResultLauncher<String> album =
+            registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
+                if (portrait != null) portrait.picked(uri);
+            });
     @Override protected void onPrivateStateCleared() {
         if (accountActions != null) accountActions.dismiss();
         if (introduction != null) introduction.status().removeObservers(this);
+        if (portrait != null) portrait.changes.removeObservers(this);
     }
     @Override protected void onAccessRejected() {
         if (introduction != null) introduction.clear();
+        if (portrait != null) portrait.clear();
     }
     private int tab;
     public static Intent createIntent(Context c, Page page) {
@@ -60,6 +71,8 @@ public class ProfileInfoActivity extends SettingsDetailActivity {
         if (page == Page.NOTICE) reading = new NoticePage(this, state);
         if (page == Page.EDIT && getIntent().hasExtra(MANAGER_ACCOUNT)) {
             introduction = new ViewModelProvider(this).get(ManagerIntroductionViewModel.class);
+        } else if (page == Page.EDIT && BuildConfig.INTEGRATED_PREVIEW) {
+            portrait = new ViewModelProvider(this).get(PortraitDraft.class);
         }
     }
     @Override protected int titleResource() { return page == null ? R.string.final_profile_settings : page.title; }
@@ -119,8 +132,31 @@ public class ProfileInfoActivity extends SettingsDetailActivity {
         name.setOnClickListener(explainEdit);
         View photo = content.findViewById(R.id.batchEditPhoto);
         photo.setClipToOutline(true);
-        photo.setOnClickListener(explainEdit);
-        content.findViewById(R.id.batchEditAction).setOnClickListener(explainEdit);
+        View submit = content.findViewById(R.id.batchEditAction);
+        if (portrait == null) {
+            photo.setOnClickListener(v -> message(R.string.batch_edit_photo, R.string.portrait_unavailable));
+            submit.setOnClickListener(v -> finish());
+        } else {
+            int attempt = currentAttempt();
+            portrait.bind(current.getId(), auth);
+            portrait.changes.observe(this, ignored -> {
+                if (!isCurrent(attempt)) return;
+                if (portrait.saved) { finish(); return; }
+                ClientProfileActivity.displayPortrait(content.findViewById(R.id.ownPortrait), portrait.photo, 18);
+                photo.setEnabled(!portrait.busy);
+                submit.setEnabled(!portrait.busy);
+                if (portrait.error != 0) {
+                    Toast.makeText(this, portrait.error, Toast.LENGTH_LONG).show();
+                    portrait.error = 0;
+                }
+            });
+            photo.setOnClickListener(v -> choosePortrait(attempt));
+            submit.setOnClickListener(v -> {
+                if (!isCurrent(attempt)) return;
+                if (portrait.edited) portrait.save(current.getId(), auth);
+                else finish();
+            });
+        }
         accountActions = new ProfileActionRouter(this);
         bindLink(content.findViewById(R.id.batchEditAccount), R.string.final_profile_account,
                 R.drawable.bodeul_final_profile_account, () -> accountActions.showAccount(current, false));
@@ -128,6 +164,24 @@ public class ProfileInfoActivity extends SettingsDetailActivity {
         if (current.getRole() == UserRole.MANAGER) health.setVisibility(View.GONE);
         else bindLink(health, R.string.final_profile_health, R.drawable.bodeul_final_profile_report,
                 () -> startActivity(HealthInfoActivity.createIntent(this)));
+    }
+    private void choosePortrait(int attempt) {
+        dismissDialog();
+        dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.batch_edit_photo).setMessage(R.string.portrait_scope)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setNeutralButton(R.string.portrait_reset, (d, w) -> {
+                    if (isCurrent(attempt)) portrait.replace(null);
+                })
+                .setPositiveButton(R.string.portrait_choose, (d, w) -> {
+                    if (!isCurrent(attempt)) return;
+                    portrait.picking();
+                    try { album.launch("image/*"); }
+                    catch (android.content.ActivityNotFoundException unavailable) {
+                        portrait.picked(null);
+                        message(R.string.batch_edit_photo, R.string.portrait_failure);
+                    }
+                }).show();
     }
     private static void bindLink(View row, int title, int icon, Runnable action) {
         ((TextView) row.findViewById(R.id.textProfileMenuLabel)).setText(title);

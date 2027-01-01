@@ -68,7 +68,8 @@ final class CoreApiCompanionSessionClient {
 
     void getChatActivity(String uid, RepositoryCallback<Map<String, ChatRoomUpdate>> callback) {
         authenticatedClient.executeForAccount(uid, (token, check) -> parseChatActivity(
-                authenticatedClient.requestJson("GET", "/api/companion-sessions/chat-activity", null, token, check)),
+                authenticatedClient.requestJson("GET", "/api/companion-sessions/chat-activity?includePreview=true",
+                        null, token, check)),
                 callback, "채팅 읽음 정보를 불러오지 못했습니다.", "채팅 목록 API");
     }
 
@@ -87,7 +88,18 @@ final class CoreApiCompanionSessionClient {
             }
             long millis = ((Number) time).longValue();
             if (millis < 0 || (millis == 0 && unread)) throw new JSONException("채팅 시각 오류");
-            result.put(id, new ChatRoomUpdate(millis, unread));
+            if (!room.has("unreadCount") && !room.has("preview")) {
+                result.put(id, new ChatRoomUpdate(millis, unread));
+                continue;
+            }
+            Object count = room.get("unreadCount");
+            Object preview = room.has("preview") ? room.get("preview") : "";
+            if (!(count instanceof Integer total) || total < 0 || total > 100 || (total > 0) != unread
+                    || !(preview instanceof String text) || text.codePointCount(0, text.length()) > 64
+                    || (millis == 0 && !text.isEmpty()) || text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0) {
+                throw new JSONException("채팅 요약 형식 오류");
+            }
+            result.put(id, new ChatRoomUpdate(millis, unread, total, text));
         }
         return Collections.unmodifiableMap(result);
     }

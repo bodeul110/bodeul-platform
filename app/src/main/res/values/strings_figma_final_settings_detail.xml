@@ -23,7 +23,7 @@
     <string name="final_settings_link_heading">계정연동</string>
     <string name="final_settings_link_complete">연동완료</string>
     <string name="final_settings_link_pending">준비 중</string>
-    <string name="final_settings_link_unavailable">추가 계정 연동과 해제는 아직 지원하지 않습니다. 현재 로그인 계정은 변경되지 않습니다.</string>
+    <string name="final_settings_link_unavailable">이 로그인 수단은 아직 추가하거나 해제할 수 없습니다. 현재 로그인 계정은 변경되지 않습니다.</string>
     <string name="final_settings_provider_email">이메일 로그인</string>
     <string name="final_settings_provider_google">구글</string>
     <string name="final_settings_provider_kakao">카카오</string>

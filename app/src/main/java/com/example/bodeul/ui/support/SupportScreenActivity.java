@@ -4,14 +4,21 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.Bitmap;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -24,12 +31,18 @@ import androidx.lifecycle.ViewModelProvider;
 import com.example.bodeul.R;
 import com.example.bodeul.data.AuthRepository;
 import com.example.bodeul.data.ServiceLocator;
+import com.example.bodeul.data.SupportPhotoCodec;
+import com.example.bodeul.domain.model.SupportPhoto;
 import com.example.bodeul.firebase.ClientSupportPushContract;
 import com.example.bodeul.ui.auth.AuthFlowRouter;
 import com.example.bodeul.ui.auth.ProfileCompletionActivity;
 import com.example.bodeul.ui.auth.RoleSelectionActivity;
 import com.example.bodeul.util.StatePanelHelper;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
+import java.io.IOException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** 역할별 진입점은 유지하고 입력·탐색과 공통 화면 연결만 담당한다. */
 public abstract class SupportScreenActivity extends AppCompatActivity {
@@ -39,6 +52,8 @@ public abstract class SupportScreenActivity extends AppCompatActivity {
     private AlertDialog dialog;
     private Toast noticeToast;
     private boolean receiverRegistered;
+    private final ActivityResultLauncher<String> imagePicker = registerForActivityResult(
+            new ActivityResultContracts.GetContent(), this::readSelectedImage);
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             model.onPush(intent == null ? "" : intent.getStringExtra(ClientSupportPushContract.EXTRA_SUPPORT_REQUEST_ID));
@@ -73,10 +88,18 @@ public abstract class SupportScreenActivity extends AppCompatActivity {
         findViewById(R.id.supportFilterAnswered).setOnClickListener(view -> model.filter(SupportViewModel.Filter.ANSWERED));
         findViewById(R.id.supportCategory).setOnClickListener(view -> chooseCategory());
         findViewById(R.id.supportAttachment).setOnClickListener(view -> showAttachmentNotice());
+        findViewById(R.id.supportRemovePhoto).setOnClickListener(view -> model.removePhoto());
+        findViewById(R.id.supportPhoto).setOnClickListener(view -> showPhoto(model.photo()));
+        findViewById(R.id.supportDetailPhoto).setOnClickListener(view -> {
+            SupportTicket selected = model.selectedTicket();
+            if (selected != null) showPhoto(selected.photo);
+        });
         findViewById(R.id.supportBookingRetry).setOnClickListener(view -> model.refresh());
         findViewById(R.id.supportSubmit).setOnClickListener(view -> {
             hideKeyboard();
-            if (model.mode() == SupportViewModel.Mode.LIST) model.compose(); else model.submit();
+            if (model.mode() == SupportViewModel.Mode.LIST) model.compose();
+            else if (model.photo() != null) confirmPhoto(model.photo());
+            else model.submit();
         });
         TextWatcher watcher = new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
@@ -109,6 +132,7 @@ public abstract class SupportScreenActivity extends AppCompatActivity {
         super.onStop();
     }
     private void render() {
+        if (!model.isReady() && dialog != null) { dialog.dismiss(); dialog = null; }
         binder.bind();
         SupportViewModel.Gate gate = model.gate();
         if (gate != SupportViewModel.Gate.NONE) {
@@ -153,8 +177,62 @@ public abstract class SupportScreenActivity extends AppCompatActivity {
                 }).setNegativeButton(R.string.final_support_cancel, null).show();
     }
     private void showAttachmentNotice() {
+        if (source.allowsPhoto()) {
+            hideKeyboard();
+            dialog = new MaterialAlertDialogBuilder(this).setTitle(R.string.final_support_attachment)
+                    .setMessage(R.string.support_photo_notice)
+                    .setNegativeButton(R.string.final_support_cancel, null)
+                    .setPositiveButton(R.string.support_photo_choose, (d, which) -> {
+                        int token = model.beginPhoto();
+                        if (token == 0) return;
+                        try {
+                            imagePicker.launch("image/*");
+                        } catch (android.content.ActivityNotFoundException e) {
+                            model.finishPhoto(token, null, true);
+                        }
+                    }).show();
+            return;
+        }
         dialog = new MaterialAlertDialogBuilder(this).setTitle(R.string.final_support_attachment)
                 .setMessage(R.string.final_support_attachment_unavailable).setPositiveButton(R.string.final_support_confirm, null).show();
+    }
+
+    private void readSelectedImage(@Nullable Uri uri) {
+        SupportViewModel owner = model;
+        int token = owner.currentSelection();
+        if (token == 0) return;
+        if (uri == null) { owner.finishPhoto(token, null, false); return; }
+        var resolver = getApplicationContext().getContentResolver();
+        Handler main = new Handler(Looper.getMainLooper());
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        worker.execute(() -> {
+            try {
+                SupportPhoto photo = SupportPhotoCodec.read(resolver, uri);
+                main.post(() -> owner.finishPhoto(token, photo, photo == null));
+            } catch (IOException | RuntimeException error) {
+                main.post(() -> owner.finishPhoto(token, null, true));
+            }
+        });
+        worker.shutdown();
+    }
+
+    private void confirmPhoto(SupportPhoto photo) {
+        dialog = new MaterialAlertDialogBuilder(this).setTitle(R.string.support_photo_send_title)
+                .setMessage(R.string.support_photo_send_body).setNegativeButton(R.string.final_support_cancel, null)
+                .setPositiveButton(R.string.support_photo_confirm, (d, which) -> model.submit(photo)).show();
+    }
+
+    private void showPhoto(@Nullable SupportPhoto photo) {
+        if (!model.isReady() || photo == null) return;
+        Bitmap image = SupportPhotoCodec.decode(photo);
+        if (image == null) { showNotice(R.string.support_photo_error); return; }
+        ImageView preview = new ImageView(this);
+        preview.setImageBitmap(image);
+        preview.setAdjustViewBounds(true);
+        preview.setContentDescription(getString(R.string.support_photo_view));
+        preview.setSaveEnabled(false);
+        dialog = new MaterialAlertDialogBuilder(this).setView(preview)
+                .setPositiveButton(R.string.final_support_confirm, null).show();
     }
     private void navigateBack() {
         if (model.isSubmitting()) { showNotice(R.string.final_support_sending); return; }

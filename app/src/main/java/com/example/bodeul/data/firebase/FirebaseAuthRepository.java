@@ -173,7 +173,12 @@ public class FirebaseAuthRepository implements AuthRepository {
             return;
         }
 
-        requestGoogleCredential(activity, serverClientId, true, expectedRole, callback);
+        requestGoogleCredential(activity, serverClientId, true, new RepositoryCallback<>() {
+            @Override public void onSuccess(GoogleIdTokenCredential credential) {
+                firebaseAuthWithGoogle(credential.getIdToken(), expectedRole, callback);
+            }
+            @Override public void onError(String message) { callback.onError(message); }
+        });
     }
 
     @Override
@@ -367,7 +372,10 @@ public class FirebaseAuthRepository implements AuthRepository {
             List<String> providers = new ArrayList<>();
             for (UserInfo info : refreshed.getProviderData()) providers.add(info.getProviderId());
             if (!expectedUserId.startsWith("kakao_") && !expectedUserId.startsWith("naver_")) {
-                callback.onSuccess(new AccountSignInInfo(expectedUserId, refreshed.getEmail(), providers, null));
+                boolean available = com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW && refreshed.isEmailVerified()
+                        && !TextUtils.isEmpty(resolveGoogleServerClientId(appContext));
+                callback.onSuccess(new AccountSignInInfo(expectedUserId, refreshed.getEmail(), null, providers, null,
+                        available));
                 return;
             }
             firestore.collection("users").document(expectedUserId).get(Source.SERVER)
@@ -405,6 +413,18 @@ public class FirebaseAuthRepository implements AuthRepository {
                                              String newPassword, RepositoryCallback<Void> callback) {
         new FirebasePasswordChanger(appContext, firebaseAuth)
                 .change(expected, currentPassword, newPassword, callback);
+    }
+
+    @Override
+    public void changeGoogleLink(Activity activity, AccountSignInInfo expected, String currentPassword,
+                                 RepositoryCallback<Void> callback) {
+        String serverId = resolveGoogleServerClientId(activity);
+        if (TextUtils.isEmpty(serverId) || !com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW) {
+            callback.onError(appContext.getString(R.string.google_link_unavailable));
+            return;
+        }
+        new FirebaseGoogleLinkChanger(firebaseAuth, activity, expected, callback).change(currentPassword,
+                result -> requestGoogleCredential(activity, serverId, false, result));
     }
 
     @Override
@@ -575,8 +595,7 @@ public class FirebaseAuthRepository implements AuthRepository {
             Activity activity,
             String serverClientId,
             boolean filterByAuthorizedAccounts,
-            UserRole expectedRole,
-            RepositoryCallback<User> callback
+            RepositoryCallback<GoogleIdTokenCredential> callback
     ) {
         GetGoogleIdOption googleIdOption = new GetGoogleIdOption.Builder()
                 .setFilterByAuthorizedAccounts(filterByAuthorizedAccounts)
@@ -596,13 +615,13 @@ public class FirebaseAuthRepository implements AuthRepository {
                 new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
                     @Override
                     public void onResult(GetCredentialResponse result) {
-                        handleGoogleCredential(result.getCredential(), expectedRole, callback);
+                        handleGoogleCredential(result.getCredential(), callback);
                     }
 
                     @Override
                     public void onError(@NonNull GetCredentialException exception) {
                         if (filterByAuthorizedAccounts && exception instanceof NoCredentialException) {
-                            requestGoogleCredential(activity, serverClientId, false, expectedRole, callback);
+                            requestGoogleCredential(activity, serverClientId, false, callback);
                             return;
                         }
                         callback.onError(resolveGoogleRequestMessage(exception));
@@ -613,10 +632,9 @@ public class FirebaseAuthRepository implements AuthRepository {
 
     private void handleGoogleCredential(
             Credential credential,
-            UserRole expectedRole,
-            RepositoryCallback<User> callback
+            RepositoryCallback<GoogleIdTokenCredential> callback
     ) {
-        // Credential Manager가 돌려준 값이 구글 ID 토큰인지 확인한 뒤 Firebase 인증으로 교환한다.
+        // 로그인과 연동은 계정 선택까지만 공유한다. 연동 도중에는 로그인 세션을 교체하지 않는다.
         if (!(credential instanceof CustomCredential)
                 || !GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) {
             callback.onError("구글 계정 인증 정보를 확인하지 못했습니다.");
@@ -624,13 +642,14 @@ public class FirebaseAuthRepository implements AuthRepository {
         }
 
         CustomCredential customCredential = (CustomCredential) credential;
+        GoogleIdTokenCredential googleIdTokenCredential;
         try {
-            GoogleIdTokenCredential googleIdTokenCredential =
-                    GoogleIdTokenCredential.createFrom(customCredential.getData());
-            firebaseAuthWithGoogle(googleIdTokenCredential.getIdToken(), expectedRole, callback);
+            googleIdTokenCredential = GoogleIdTokenCredential.createFrom(customCredential.getData());
         } catch (RuntimeException exception) {
             callback.onError("구글 계정 인증 정보를 해석하지 못했습니다.");
+            return;
         }
+        callback.onSuccess(googleIdTokenCredential);
     }
 
     private void firebaseAuthWithGoogle(
@@ -808,6 +827,50 @@ public class FirebaseAuthRepository implements AuthRepository {
                         handleLoadedUserProfile(documentSnapshot, expectedRole, callback, 0))
                 .addOnFailureListener(exception ->
                         callback.onError("사용자 정보를 불러오지 못했습니다."));
+    }
+
+    private static final String PHOTO_FIELD = "privateProfileThumbnailV1";
+
+    @Override public void loadOwnPhoto(String uid, RepositoryCallback<byte[]> callback) {
+        if (!canUsePortrait(uid)) {
+            callback.onError("로그인 정보를 확인해 주세요.");
+            return;
+        }
+        firestore.collection("users").document(uid).get(Source.SERVER).addOnCompleteListener(task -> {
+            if (!task.isSuccessful() || !isCurrentAccount(uid) || !task.getResult().exists()) {
+                callback.onError("프로필 사진을 불러오지 못했습니다.");
+                return;
+            }
+            Object value = task.getResult().get(PHOTO_FIELD);
+            byte[] bytes = value instanceof com.google.firebase.firestore.Blob
+                    ? ((com.google.firebase.firestore.Blob) value).toBytes() : null;
+            callback.onSuccess(bytes != null && bytes.length <= com.example.bodeul.data.ProfileThumbnail.MAX_BYTES ? bytes : null);
+        });
+    }
+
+    @Override public void saveOwnPhoto(String uid, byte[] jpeg, RepositoryCallback<Void> callback) {
+        if (!canUsePortrait(uid) || (jpeg != null && com.example.bodeul.data.ProfileThumbnail.decode(jpeg) == null)) {
+            callback.onError("프로필 사진을 저장할 수 없습니다.");
+            return;
+        }
+        Object value = jpeg == null ? com.google.firebase.firestore.FieldValue.delete()
+                : com.google.firebase.firestore.Blob.fromBytes(jpeg);
+        // 오프라인 갱신이 대기열에 남지 않도록 현재 본인 문서에서만 트랜잭션으로 저장한다.
+        var ref = firestore.collection("users").document(uid);
+        firestore.runTransaction(transaction -> {
+            if (!transaction.get(ref).exists() || !isCurrentAccount(uid)) return false;
+            transaction.update(ref, PHOTO_FIELD, value);
+            return true;
+        }).addOnCompleteListener(task -> {
+            if (task.isSuccessful() && Boolean.TRUE.equals(task.getResult()) && isCurrentAccount(uid)) {
+                callback.onSuccess(null);
+            } else callback.onError("프로필 사진을 저장하지 못했습니다.");
+        });
+    }
+
+    private boolean canUsePortrait(String uid) {
+        return com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW && uid != null && isCurrentAccount(uid)
+                && "bodeul-dev".equals(firestore.getApp().getOptions().getProjectId());
     }
 
     private boolean isCurrentAccount(String uid) {

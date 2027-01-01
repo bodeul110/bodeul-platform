@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="google_link_start">연동하기</string>
+    <string name="google_link_disconnect">연동 해제</string>
+    <string name="google_link_title">구글 계정 연동</string>
+    <string name="google_link_confirm">보들 비밀번호를 확인한 뒤 같은 이메일 주소의 구글 계정을 선택해 주세요.</string>
+    <string name="google_link_disconnect_confirm">구글 로그인을 해제하면 보들 이메일과 비밀번호로 계속 로그인할 수 있습니다.</string>
+    <string name="google_link_password">현재 비밀번호</string>
+    <string name="google_link_unavailable">현재 계정에서는 구글 연동을 변경할 수 없습니다. 인증된 이메일과 비밀번호가 필요합니다.</string>
+    <string name="google_link_email_mismatch">보들에 등록된 이메일과 같은 구글 계정을 선택해 주세요.</string>
+    <string name="google_link_selection_failed">구글 계정 선택을 완료하지 않았습니다. 연동 상태는 바뀌지 않았습니다.</string>
+    <string name="google_link_conflict">이미 다른 계정에 연동된 로그인 수단입니다. 계정은 합쳐지지 않습니다.</string>
+    <string name="google_link_failed">연동 결과를 확인할 수 없습니다. 계정설정을 다시 열어 확인해 주세요.</string>
+    <string name="google_link_done">구글 계정을 연동했습니다.</string>
+    <string name="google_link_removed">구글 계정 연동을 해제했습니다.</string>
+    <string name="google_link_wait">확인 중</string>
+</resources>

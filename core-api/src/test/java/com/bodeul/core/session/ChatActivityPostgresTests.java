@@ -62,9 +62,9 @@ class ChatActivityPostgresTests {
                     appointment.equals(appt) && patient.id().equals(client) && guardian.id().equals(linked)
                             && scopes.contains(scope));
             sql.execute("set local role bodeul_core_runtime");
-            assertThat(service.list(patient))
-                    .containsExactly(new ChatActivityService.Item(appointment.toString(), 0, false));
-            assertThat(service.list(new AppUser(UUID.randomUUID(), "other", AppUserRole.PATIENT))).isEmpty();
+            assertThat(service.list(patient, true))
+                    .containsExactly(new ChatActivityService.Item(appointment.toString(), 0, false, 0, null));
+            assertThat(service.list(new AppUser(UUID.randomUUID(), "other", AppUserRole.PATIENT), true)).isEmpty();
             sql.execute("reset role");
             UUID first = new UUID(0, 1);
             UUID next = new UUID(0, 2);
@@ -84,29 +84,44 @@ class ChatActivityPostgresTests {
                     """, session, patient.id(), session, manager.id(), session, manager.id());
             long latest = sql.queryForObject("select (extract(epoch from (now()-interval '30 minutes')) * 1000)::bigint", Long.class);
             sql.execute("set local role bodeul_core_runtime");
-            var summary = service.list(patient).getFirst();
+            var original = service.list(patient, false).getFirst();
+            assertThat(original.unread()).isTrue();
+            assertThat(original.unreadCount()).isNull();
+            assertThat(original.preview()).isNull();
+            var summary = service.list(patient, true).getFirst();
             assertThat(Math.abs(summary.lastMessageAtMillis() - latest)).isLessThanOrEqualTo(1);
             assertThat(summary.unread()).isTrue();
+            assertThat(summary.unreadCount()).isEqualTo(2);
+            assertThat(summary.preview()).isEqualTo("내 글");
+            assertThat(summary.toString()).doesNotContain("내 글");
             assertThat(repo.findReadReceipts(session)).isEmpty();
             repo.upsertReadReceipt(session, patient.id(), first).orElseThrow();
-            assertThat(service.list(patient).getFirst().unread()).isTrue();
+            assertThat(service.list(patient, true).getFirst().unreadCount()).isEqualTo(1);
             repo.upsertReadReceipt(session, patient.id(), next).orElseThrow();
-            assertThat(service.list(patient).getFirst().unread()).isFalse();
-            assertThat(service.list(manager).getFirst().unread()).isTrue();
-            assertThat(service.list(guardian).getFirst().unread()).isTrue();
+            assertThat(service.list(patient, true).getFirst().unread()).isFalse();
+            assertThat(service.list(manager, true).getFirst().unreadCount()).isEqualTo(1);
+            assertThat(service.list(guardian, true).getFirst().unreadCount()).isEqualTo(3);
             scopes.remove(InformationScope.CHAT);
-            assertThat(service.list(guardian)).isEmpty();
+            assertThat(service.list(guardian, true)).isEmpty();
             scopes.add(InformationScope.CHAT);
             scopes.remove(InformationScope.APPOINTMENT);
-            assertThat(service.list(guardian)).isEmpty();
+            assertThat(service.list(guardian, true)).isEmpty();
             scopes.add(InformationScope.APPOINTMENT);
             assertThat(repo.findReadReceipts(session)).hasSize(1);
             sql.execute("reset role");
+            sql.update("""
+                    insert into bodeul.companion_chat_messages
+                        (companion_session_id, client_message_id, sender_user_id, sender_role, body, sent_at)
+                    select ?, gen_random_uuid(), ?, 'MANAGER', '첫줄' || chr(10) || repeat('가', 90), now()
+                    from generate_series(1, 103)
+                    """, session, manager.id());
             sql.update("update bodeul.companion_sessions set care_ended_at = now() where id = ?", session);
             sql.execute("set local role bodeul_core_runtime");
-            assertThat(service.list(manager)).isEmpty();
-            assertThat(service.list(guardian)).isEmpty();
-            assertThat(service.list(patient)).hasSize(1);
+            assertThat(service.list(manager, true)).isEmpty();
+            assertThat(service.list(guardian, true)).isEmpty();
+            var capped = service.list(patient, true).getFirst();
+            assertThat(capped.unreadCount()).isEqualTo(100);
+            assertThat(capped.preview()).isEqualTo("첫줄 " + "가".repeat(61));
         });
     }
 }

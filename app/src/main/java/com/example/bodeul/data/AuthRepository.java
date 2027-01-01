@@ -31,6 +31,14 @@ public interface AuthRepository {
     // 현재 로그인한 사용자의 이름과 연락처를 보완 저장한다.
     void updateCurrentUserProfile(String name, String phone, RepositoryCallback<User> callback);
 
+    default void loadOwnPhoto(String uid, RepositoryCallback<byte[]> callback) {
+        callback.onError("프로필 사진을 불러오지 못했습니다.");
+    }
+
+    default void saveOwnPhoto(String uid, byte[] jpeg, RepositoryCallback<Void> callback) {
+        callback.onError("프로필 사진을 저장하지 못했습니다.");
+    }
+
     // 새 사용자 계정을 만들고 바로 로그인 가능한 상태로 준비한다.
     void register(
             String name,
@@ -57,6 +65,11 @@ public interface AuthRepository {
     default void changeCurrentAccountPassword(AccountSignInInfo expected, String currentPassword,
                                               String newPassword, RepositoryCallback<Void> callback) {
         callback.onError("현재 계정의 비밀번호를 변경할 수 없습니다.");
+    }
+
+    default void changeGoogleLink(Activity activity, AccountSignInInfo expected, String currentPassword,
+                                  RepositoryCallback<Void> callback) {
+        callback.onError("현재 계정의 구글 연동 상태를 변경할 수 없습니다.");
     }
 
     // 현재 세션을 종료하고 다음 진입에서 다시 로그인하도록 만든다.

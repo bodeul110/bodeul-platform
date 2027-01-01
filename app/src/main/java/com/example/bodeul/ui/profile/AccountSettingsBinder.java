@@ -10,9 +10,11 @@ import com.example.bodeul.domain.model.AccountSignInInfo;
 import com.example.bodeul.domain.model.AccountSignInInfo.Provider;
 
 final class AccountSettingsBinder {
-    interface Actions { void changePassword(); void resetPassword(); void consent(); void link(); void withdraw(); }
+    interface Actions { void changePassword(); void resetPassword(); void consent(); void link(Provider provider); void withdraw(); }
     private final TextView password;
     private final TextView resetMail;
+    private View googleRow;
+    private int googleAction;
 
     AccountSettingsBinder(LinearLayout parent, AccountSignInInfo info, Actions actions) {
         View root = LayoutInflater.from(parent.getContext()).inflate(R.layout.include_account_settings_detail, parent, false);
@@ -47,17 +49,31 @@ final class AccountSettingsBinder {
                 View row = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_account_provider, rows, false);
                 bindIcon(row.findViewById(R.id.providerRowIcon), provider);
                 ((TextView) row.findViewById(R.id.providerRowName)).setText(label(provider));
-                ((TextView) row.findViewById(R.id.providerRowState)).setText(info.has(provider)
-                        ? R.string.final_settings_link_complete : R.string.final_settings_link_pending);
-                row.setOnClickListener(view -> actions.link());
+                TextView state = row.findViewById(R.id.providerRowState);
+                if (provider == Provider.GOOGLE && info.canManageGoogle()) {
+                    googleRow = row;
+                    googleAction = info.has(provider) ? R.string.google_link_disconnect : R.string.google_link_start;
+                    state.setText(googleAction);
+                    state.setPaintFlags(state.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+                    state.setTextColor(parent.getContext().getColor(R.color.final_text_accent_accessible));
+                } else {
+                    state.setText(info.has(provider)
+                            ? R.string.final_settings_link_complete : R.string.final_settings_link_pending);
+                }
+                row.setOnClickListener(view -> actions.link(provider));
                 rows.addView(row);
             }
         }
     }
-    void setSending(boolean sending) {
-        password.setEnabled(!sending);
-        resetMail.setEnabled(!sending);
+    void setSending(boolean sending, boolean linking) {
+        password.setEnabled(!sending && !linking);
+        resetMail.setEnabled(!sending && !linking);
         resetMail.setText(sending ? R.string.final_settings_password_sending : R.string.account_password_mail);
+        if (googleRow != null) {
+            googleRow.setEnabled(!sending && !linking);
+            ((TextView) googleRow.findViewById(R.id.providerRowState))
+                    .setText(linking ? R.string.google_link_wait : googleAction);
+        }
     }
     private static int label(Provider provider) {
         switch (provider) {

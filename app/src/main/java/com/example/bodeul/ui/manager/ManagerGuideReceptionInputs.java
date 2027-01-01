@@ -113,6 +113,14 @@ final class ManagerGuideReceptionInputs {
         render();
     }
 
+    void applyScan(ReceptionTicket ticket) {
+        if (!writable) return;
+        clear();
+        queue.setText(ticket.queue());
+        wait.setText(ticket.minutes());
+        if (ticket.minutes().isEmpty()) focus(wait);
+    }
+
     private boolean validQueue() {
         return ManagerGuideReceptionInputPolicy.isValidQueue(queue.getText().toString());
     }

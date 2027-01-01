@@ -18,6 +18,7 @@ final class ManagerGuideQuestions {
     private final View preparation;
     private final View consultation;
     private final ManagerGuideViewModel viewModel;
+    private final ManagerGuideAnswers answers;
     private Scope current;
     private ManagerDashboard lastDashboard;
     private View panel;
@@ -25,6 +26,7 @@ final class ManagerGuideQuestions {
     ManagerGuideQuestions(View root, ManagerGuideViewModel viewModel) {
         preparation = root.findViewById(R.id.guidePreparationQuestions);
         consultation = root.findViewById(R.id.guideConsultationQuestions);
+        answers = new ManagerGuideAnswers(root);
         this.viewModel = viewModel;
     }
 
@@ -45,6 +47,7 @@ final class ManagerGuideQuestions {
     }
 
     void clear() {
+        answers.clear();
         current = null;
         lastDashboard = null;
         if (panel == null) return;
@@ -76,6 +79,7 @@ final class ManagerGuideQuestions {
                     return;
                 }
                 questions.setText(BookingCareText.questions(questions, care));
+                if (panel == consultation) answers.bind(care.questions());
             }
 
             @Override public void onError(String ignored) {

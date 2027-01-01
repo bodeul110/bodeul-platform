@@ -72,6 +72,28 @@ public class BookingFigmaPreviewTest {
         }
     }
 
+    @Test public void unsupportedMobilityShowsHelpAndNeverFallsBackToIndependent() {
+        try (ActivityScenario<BookingFigmaPreviewActivity> scenario = launch()) {
+            selectAndFillContact(scenario);
+            onView(withId(R.id.buttonBookingNext)).perform(click());
+            scenario.onActivity(activity -> fillVisit(form(activity)));
+            onView(withId(R.id.buttonBookingNext)).perform(click());
+            scenario.onActivity(activity -> set(activity, R.id.inputBookingHealthSummary, "검증용"));
+            onView(withId(R.id.buttonBookingMobilityWheelchair)).perform(scrollTo(), click());
+            onView(withId(R.id.careNoticeTitle)).check(matches(withText(R.string.booking_mobility_notice_title)));
+            onView(withId(R.id.careInquire)).check(matches(isClickable()));
+            capture("mobility-notice");
+            onView(withId(R.id.careConfirm)).perform(scrollTo(), click());
+            onView(withId(R.id.buttonBookingNext)).perform(click());
+            onView(withId(R.id.careClose)).perform(click());
+            onView(withId(R.id.buttonBookingMobilityWalkingAid)).perform(scrollTo(), click());
+            onView(withId(R.id.buttonBookingNext)).perform(click());
+            onView(withText(R.string.final_booking_payment)).check(matches(isDisplayed()));
+            scenario.onActivity(activity -> assertEquals(BookingMobilitySupport.WALKING_AID,
+                    form(activity).buildDraft().getMobilitySupport()));
+        }
+    }
+
     @Test public void stagesKeepDataAndBuildTheSameBookingContract() {
         try (ActivityScenario<BookingFigmaPreviewActivity> scenario = launch()) {
             selectAndFillContact(scenario);

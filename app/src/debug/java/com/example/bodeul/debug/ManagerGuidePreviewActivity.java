@@ -54,6 +54,15 @@ public final class ManagerGuidePreviewActivity extends ManagerGuideActivity {
     @Nullable
     private ManagerGuidePreviewDependencies dependencies;
 
+    @Nullable com.google.android.gms.tasks.Task<String> nextTicket;
+
+    @Override protected com.google.android.gms.tasks.Task<String> scanReceptionTicket() {
+        if (nextTicket == null) return super.scanReceptionTicket();
+        var ticket = nextTicket;
+        nextTicket = null;
+        return ticket;
+    }
+
     static Intent createIntent(Context context, String stepCode) {
         return createIntent(context, stepCode, false);
     }

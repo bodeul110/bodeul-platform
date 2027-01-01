@@ -49,11 +49,26 @@
             style="@style/VoiceMode"
             android:text="@string/final_guide_manual" />
     </RadioGroup>
+    <include
+        android:id="@+id/guideConsultationQuestions"
+        layout="@layout/include_guide_assigned_questions" />
     <LinearLayout
         android:id="@+id/guideManualFields"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical">
+        <LinearLayout
+            android:id="@+id/guideConsultationAnswerRows"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:saveEnabled="false" />
+        <TextView
+            android:id="@+id/guideAnswerHelp"
+            style="@style/FinalGuideHelper"
+            android:gravity="start"
+            android:text="@string/guide_answer_help"
+            android:visibility="gone" />
         <TextView
             android:id="@+id/textGuideConsultationFieldNoteLabel"
             style="@style/FinalGuideSection"
@@ -78,9 +93,6 @@
             style="@style/FinalGuideSecondaryButton"
             android:text="@string/guide_consultation_field_save" />
     </LinearLayout>
-    <include
-        android:id="@+id/guideConsultationQuestions"
-        layout="@layout/include_guide_assigned_questions" />
     <LinearLayout
         android:id="@+id/guideManualGuardianFields"
         android:layout_width="match_parent"

@@ -44,6 +44,9 @@ export BOOKING_TEST_DB_PASSWORD="$PGPASSWORD"
 ./gradlew guardianBookingApprovalPostgresTest --console=plain
 node --test ../functions/postgres-tests/guardian-booking-retention.test.js
 
+psql --dbname "$database" --set ON_ERROR_STOP=1 --file db/verification/member_enrollment.sql
+psql --dbname "$database" --set ON_ERROR_STOP=1 --file db/rollback/V39__remove_new_member_enrollment.sql
+
 # 반납한 동행과 새 동행의 접근 범위, 결제 유지, 보관 자료 집계를 검사한다.
 psql --dbname "$database" --set ON_ERROR_STOP=1 --file db/verification/manager_rematch.sql
 psql --dbname "$database" --set ON_ERROR_STOP=1 --file db/rollback/V38__remove_appointment_cancellation_and_rematch.sql

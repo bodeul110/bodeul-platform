@@ -14,6 +14,15 @@
         android:text="@string/booking_main_hospital_search"
         android:layout_marginTop="10dp" />
     <TextView
+        android:id="@+id/bookingMatchGuideNotice"
+        style="@style/FinalBookingCaption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/booking_match_guide_notice"
+        android:textColor="@color/final_text_secondary"
+        android:visibility="gone" />
+    <TextView
         android:id="@+id/textBookingHospitalSelectionError"
         style="@style/FinalBookingCaption"
         android:layout_width="match_parent"
