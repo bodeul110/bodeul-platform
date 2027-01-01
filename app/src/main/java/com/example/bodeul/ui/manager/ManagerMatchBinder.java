@@ -9,7 +9,9 @@ import android.widget.TextView;
 
 import androidx.annotation.Nullable;
 
+import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
+import com.example.bodeul.ui.common.BookingCareText;
 import com.example.bodeul.ui.common.HospitalThumbnail;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.ManagerMatchOffer;
@@ -94,7 +96,17 @@ final class ManagerMatchBinder {
         String medicine = safe(confirmed.getMedicationSummary());
         String combined = condition + (condition.isEmpty() || medicine.isEmpty() ? "" : "\n") + medicine;
         addInfo(parent, R.layout.item_match_note, R.string.match_medical, combined);
+        var care = BuildConfig.CARE_DETAILS_PREVIEW ? confirmed.getCareDetails() : null;
+        if (care != null) {
+            View card = addInfo(parent, R.layout.item_match_note, R.string.instructions_questions, "");
+            TextView questions = card.findViewById(R.id.textMatchValue);
+            questions.setText(BookingCareText.questions(questions, care));
+        }
         addInfo(parent, R.layout.item_match_note, R.string.match_notice, confirmed.getSpecialNotes());
+        if (care != null) {
+            addInfo(parent, R.layout.item_match_note, R.string.instructions_emergency,
+                    BookingCareText.emergencyPhone(care));
+        }
     }
 
     static void note(LinearLayout card, int message) {

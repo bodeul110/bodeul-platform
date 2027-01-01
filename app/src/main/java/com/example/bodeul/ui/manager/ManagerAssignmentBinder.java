@@ -17,7 +17,7 @@ final class ManagerAssignmentBinder {
     private ManagerAssignmentBinder() {}
 
     static void bind(View root, LinearLayout actions, AppointmentRequest request, Action action,
-            ManagerMatchPlaces places, ManagerMatchOverlays overlays, View.OnClickListener chat,
+            ManagerMatchPlaces places, ManagerMatchOverlays overlays, View.OnClickListener showNotes, View.OnClickListener chat,
             View.OnClickListener open) {
         Context context = root.getContext();
         AppointmentStatus status = request.getStatus();
@@ -42,7 +42,7 @@ final class ManagerAssignmentBinder {
         if (active) {
             ManagerMatchBinder.patientRows(patient, request);
             ManagerMatchBinder.assignedMeeting(root, request, false);
-            notes.setOnClickListener(v -> overlays.notes(request));
+            notes.setOnClickListener(showNotes);
         } else {
             notes.setVisibility(View.GONE);
             root.findViewById(R.id.assignmentPatientTitle).setVisibility(View.GONE);

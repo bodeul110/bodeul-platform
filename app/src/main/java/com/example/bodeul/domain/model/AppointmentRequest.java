@@ -40,6 +40,7 @@ public class AppointmentRequest {
     private String previewPaymentUntil = "";
     private long previewPaymentVersion = -1;
     private long serverVersion = -1;
+    private BookingCareDetails careDetails;
     private AppointmentStatus status;
     private String managerUserId;
     private String managerName = "";
@@ -543,6 +544,10 @@ public class AppointmentRequest {
     public double getHospitalLongitude() {
         return hospitalLongitude;
     }
+
+    public BookingCareDetails getCareDetails() { return careDetails; }
+
+    public void setCareDetails(BookingCareDetails details) { careDetails = details; }
 
     public long getServerVersion() {
         return serverVersion;

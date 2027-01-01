@@ -34,6 +34,7 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
 import com.example.bodeul.data.AuthRepository;
 import com.example.bodeul.data.BookingRepository;
@@ -80,6 +81,8 @@ public class BookingStatusFigmaTest {
         fixture.detail = editableDetail("PREVIEW_MATCHING");
         try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
             openInstructions();
+            onView(withId(R.id.cardInstructionsQuestions)).check(matches(not(isDisplayed())));
+            onView(withId(R.id.cardInstructionsEmergency)).check(matches(not(isDisplayed())));
             onView(withId(R.id.editInstructionsMedical)).perform(click());
             onView(withId(R.id.inputInstructionsCondition)).perform(replaceText("  "), closeSoftKeyboard());
             onView(withId(R.id.applyInstructionsMedical)).perform(click());
@@ -96,6 +99,76 @@ public class BookingStatusFigmaTest {
                 assertEquals(1, fixture.instructionWrites);
             });
             onView(withId(R.id.closeInstructions)).check(doesNotExist());
+        }
+    }
+
+    private static BookingCareDetails sampleCare() {
+        return new BookingCareDetails("FEMALE", 60, 160, 55,
+                List.of("첫 질문", "둘째 질문"), "01000000000");
+    }
+
+    @Test public void instructionsOnlyShowCareToPatientInPreviewAndOnlyBeforeMatchCanEdit() {
+        fixture.user = user(UserRole.GUARDIAN);
+        fixture.detail = editableDetail("PENDING");
+        fixture.detail.getAppointmentRequest().setCareDetails(sampleCare());
+        try (var scenario = launch()) {
+            onView(withId(R.id.buttonOpenInstructions)).check(matches(not(isDisplayed())));
+            fixture.user = user(UserRole.PATIENT);
+            fixture.detail = detail(AppointmentStatus.MATCHED, "AUTHORIZED", false);
+            fixture.detail.getAppointmentRequest().setCareDetails(sampleCare());
+            scenario.recreate();
+            openInstructions();
+            if (BuildConfig.CARE_DETAILS_PREVIEW) {
+                onView(withId(R.id.readInstructionsQuestions)).check(matches(withText("1. 첫 질문\n2. 둘째 질문")));
+                onView(withId(R.id.readInstructionsEmergency)).check(matches(withText("010-0000-0000")));
+            } else {
+                onView(withId(R.id.cardInstructionsQuestions)).check(matches(not(isDisplayed())));
+                onView(withId(R.id.cardInstructionsEmergency)).check(matches(not(isDisplayed())));
+            }
+            onView(withId(R.id.editInstructionsQuestions)).check(matches(not(isDisplayed())));
+            onView(withId(R.id.editInstructionsEmergency)).check(matches(not(isDisplayed())));
+            assertNull(fixture.sent);
+        }
+    }
+
+    @Test public void instructionsEditQuestionsTrimsAndRemovesBlanksWithoutChangingPhoneOrMedicalNotes() {
+        org.junit.Assume.assumeTrue(BuildConfig.CARE_DETAILS_PREVIEW);
+        fixture.detail = editableDetail("PREVIEW_MATCHING");
+        fixture.detail.getAppointmentRequest().setCareDetails(sampleCare());
+        try (var scenario = launch()) {
+            openInstructions();
+            onView(withId(R.id.editInstructionsQuestions)).perform(scrollTo(), click());
+            onView(withId(R.id.inputInstructionsQuestion1)).perform(replaceText("가".repeat(101)), closeSoftKeyboard());
+            onView(withId(R.id.applyInstructionsQuestions)).perform(scrollTo(), click());
+            assertNull(fixture.sent);
+            onView(withId(R.id.inputInstructionsQuestion1)).perform(scrollTo(), replaceText("   "), closeSoftKeyboard());
+            onView(withId(R.id.inputInstructionsQuestion4)).perform(scrollTo(), replaceText("  새 질문  "), closeSoftKeyboard());
+            scenario.onActivity(a -> fixture.latest().onSuccess(fixture.detail));
+            onView(withId(R.id.applyInstructionsQuestions)).perform(scrollTo(), click());
+            assertEquals(new BookingInstructions(23, "합성 건강 정보", "합성 복약 정보", "합성 전달사항",
+                    sampleCare().withInstructions(List.of("둘째 질문", "새 질문"), "01000000000")), fixture.sent);
+            assertEquals(1, fixture.instructionWrites);
+        }
+    }
+
+    @Test public void instructionsEditPhoneValidatesAndKeepsCanceledQuestionsOutOfWrite() {
+        org.junit.Assume.assumeTrue(BuildConfig.CARE_DETAILS_PREVIEW);
+        fixture.detail = editableDetail("PENDING");
+        fixture.detail.getAppointmentRequest().setCareDetails(sampleCare());
+        try (var scenario = launch()) {
+            openInstructions();
+            onView(withId(R.id.editInstructionsQuestions)).perform(scrollTo(), click());
+            onView(withId(R.id.inputInstructionsQuestion1)).perform(replaceText("취소할 질문"), closeSoftKeyboard());
+            onView(withId(R.id.cancelInstructionsQuestions)).perform(scrollTo(), click());
+            onView(withId(R.id.editInstructionsEmergency)).perform(scrollTo(), click());
+            onView(withId(R.id.inputInstructionsEmergency)).perform(replaceText("123456789"), closeSoftKeyboard());
+            onView(withId(R.id.applyInstructionsEmergency)).perform(scrollTo(), click());
+            assertNull(fixture.sent);
+            onView(withId(R.id.inputInstructionsEmergency)).perform(scrollTo(), replaceText("010-0000-0001"), closeSoftKeyboard());
+            onView(withId(R.id.applyInstructionsEmergency)).perform(scrollTo(), click());
+            assertEquals(new BookingInstructions(23, "합성 건강 정보", "합성 복약 정보", "합성 전달사항",
+                    sampleCare().withInstructions(sampleCare().questions(), "01000000001")), fixture.sent);
+            assertEquals(1, fixture.instructionWrites);
         }
     }
 
@@ -185,6 +258,7 @@ public class BookingStatusFigmaTest {
     }
 
     private static void openInstructions() {
+        BookingWindow.awaitIdle();
         onView(withId(R.id.buttonOpenInstructions)).perform(scrollTo(), click());
         onView(withId(R.id.closeInstructions)).inRoot(isDialog()).check(matches(isDisplayed()));
     }

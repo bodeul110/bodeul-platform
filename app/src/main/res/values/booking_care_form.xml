@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="booking_care_preview">개발용 예약입니다. 실제 개인정보 대신 가상의 환자 정보와 연락처만 입력해 주세요.</string>
+    <string name="booking_care_payment_excluded">이 결제수단으로 신청하면 성별·나이·키·몸무게·사전 질문·비상연락처는 저장되지 않습니다. 정보를 포함하려면 카드 또는 무통장입금을 선택해 주세요.</string>
+    <string name="booking_care_patient">환자 정보를 입력해주세요.</string>
+    <string name="booking_care_sex">성별</string>
+    <string name="booking_care_female">여성</string>
+    <string name="booking_care_male">남성</string>
+    <string name="booking_care_age">나이</string>
+    <string name="booking_care_years">세</string>
+    <string name="booking_care_height">키</string>
+    <string name="booking_care_cm">cm</string>
+    <string name="booking_care_weight">몸무게</string>
+    <string name="booking_care_kg">kg</string>
+    <string name="booking_care_guardianship">성년후견개시 여부</string>
+    <string name="booking_care_guardianship_info">성년후견개시 안내 보기</string>
+    <string name="booking_care_yes">예</string>
+    <string name="booking_care_no">아니요</string>
+    <string name="booking_care_guardianship_body">성년후견이 개시된 경우에는 후견인의 대리 또는 동의 절차를 통한 서비스 제공을 준비하고 있어 지금은 동행 예약을 진행할 수 없습니다.</string>
+    <string name="booking_care_inquire"><u>문의하기</u></string>
+    <string name="booking_care_questions">매니저 전달사항 (사전 질문)</string>
+    <string name="booking_care_add">+ 추가하기</string>
+    <string name="booking_care_number">%1$d.</string>
+    <string name="booking_care_hint">사전 질문 %1$d</string>
+    <string name="booking_care_remove">사전 질문 %1$d 삭제</string>
+    <string name="booking_care_emergency">위급상황 발생 시 연락드릴 연락처를 적어주세요.</string>
+    <string name="booking_care_emergency_hint">예: 01000000000</string>
+    <string name="booking_care_missing_sex">환자 성별을 선택해 주세요.</string>
+    <string name="booking_care_invalid_age">나이를 1~120세로 입력해 주세요.</string>
+    <string name="booking_care_invalid_height">키를 30~250cm로 입력해 주세요.</string>
+    <string name="booking_care_invalid_weight">몸무게를 1~350kg으로 입력해 주세요.</string>
+    <string name="booking_care_invalid_emergency">0으로 시작하는 전화번호 9~11자리를 입력해 주세요.</string>
+    <string name="booking_care_missing_guardianship">성년후견개시 여부를 선택해 주세요.</string>
+    <string name="booking_care_unavailable">현재는 성년후견이 개시된 경우 예약할 수 없습니다.</string>
+    <string name="booking_care_invalid_question">사전 질문을 100자 이내로 입력하거나 삭제해 주세요.</string>
+
+    <style name="BookingCareGroup">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">40dp</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:importantForAutofill">noExcludeDescendants</item>
+        <item name="android:visibility">gone</item>
+    </style>
+    <style name="BookingCareLabel" parent="FinalBookingLabel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">40dp</item>
+        <item name="android:layout_marginBottom">10dp</item>
+    </style>
+    <style name="BookingCareNumber" parent="FinalBookingInput">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:minWidth">100dp</item>
+        <item name="android:maxWidth">180dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">64dp</item>
+        <item name="android:background">@drawable/bg_final_booking_choice</item>
+        <item name="android:textSize">30sp</item>
+        <item name="android:fontFamily">@font/pretendard_bold</item>
+        <item name="android:inputType">number</item>
+        <item name="android:saveEnabled">false</item>
+    </style>
+    <style name="BookingCareUnit" parent="FinalBookingBody">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">10dp</item>
+        <item name="android:fontFamily">@font/pretendard_bold</item>
+    </style>
+    <style name="BookingCareChoice" parent="FinalBookingChoice">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:saveEnabled">false</item>
+        <item name="iconGravity">end</item>
+        <item name="iconSize">14dp</item>
+        <item name="iconTint">@null</item>
+    </style>
+    <style name="BookingCareError" parent="FinalBookingCaption">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:textColor">@color/final_text_error</item>
+        <item name="android:accessibilityLiveRegion">polite</item>
+        <item name="android:visibility">gone</item>
+    </style>
+</resources>

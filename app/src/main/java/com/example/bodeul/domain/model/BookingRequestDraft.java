@@ -26,6 +26,7 @@ public final class BookingRequestDraft {
     private final BookingCouponType couponType;
     private final BookingPriceSummary priceSummary;
     private final BookingPaymentApproval paymentApproval;
+    private final BookingCareDetails careDetails;
 
     private BookingRequestDraft(Builder builder) {
         linkedParticipantName = normalize(builder.linkedParticipantName);
@@ -48,6 +49,7 @@ public final class BookingRequestDraft {
         couponType = builder.couponType;
         priceSummary = builder.priceSummary;
         paymentApproval = builder.paymentApproval;
+        careDetails = builder.careDetails;
     }
 
     public String getLinkedParticipantName() {
@@ -130,6 +132,8 @@ public final class BookingRequestDraft {
         return paymentApproval;
     }
 
+    public BookingCareDetails getCareDetails() { return careDetails; }
+
     public static Builder builder() {
         return new Builder();
     }
@@ -155,6 +159,7 @@ public final class BookingRequestDraft {
                 .paymentMethod(paymentMethod)
                 .couponType(couponType)
                 .priceSummary(priceSummary)
+                .careDetails(careDetails)
                 .paymentApproval(paymentApproval);
     }
 
@@ -189,6 +194,12 @@ public final class BookingRequestDraft {
         private BookingCouponType couponType = BookingCouponType.NONE;
         private BookingPriceSummary priceSummary = BookingPriceSummary.empty();
         private BookingPaymentApproval paymentApproval = BookingPaymentApproval.empty();
+        private BookingCareDetails careDetails;
+
+        public Builder careDetails(BookingCareDetails details) {
+            careDetails = details;
+            return this;
+        }
 
         public Builder linkedParticipantName(String linkedParticipantName) {
             this.linkedParticipantName = linkedParticipantName;

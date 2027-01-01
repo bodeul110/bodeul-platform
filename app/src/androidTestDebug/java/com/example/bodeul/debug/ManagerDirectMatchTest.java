@@ -115,7 +115,9 @@ public class ManagerDirectMatchTest {
                     .check(matches(withText(R.string.match_deposit_pending_message)));
             onView(withId(R.id.buttonMatchResultDetail)).inRoot(isDialog()).check(matches(not(isDisplayed())));
             capture("deposit-pending");
+            BookingWindow.awaitIdle();
             onView(withId(R.id.buttonMatchConfirm)).inRoot(isDialog()).perform(click());
+            BookingWindow.awaitIdle();
             onView(withId(R.id.listMatchOffers)).check(matches(isDisplayed()));
             scenario.onActivity(a -> {
                 assertEquals(1, a.matchSubmissions);

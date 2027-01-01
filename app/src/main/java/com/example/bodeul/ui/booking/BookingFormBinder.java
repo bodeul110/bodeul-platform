@@ -14,6 +14,7 @@ import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
 import com.example.bodeul.data.BookingVisitDraft;
 import com.example.bodeul.domain.model.AppointmentRequest;
+import com.example.bodeul.domain.model.BookingCareDetails;
 import com.example.bodeul.domain.model.BookingCouponType;
 import com.example.bodeul.domain.model.BookingManagerGenderPreference;
 import com.example.bodeul.domain.model.BookingHospitalSelection;
@@ -42,6 +43,7 @@ public final class BookingFormBinder {
     }
 
     private final Context context;
+    @Nullable private final BookingCareForm care;
     private final BookingPresentationFormatter formatter;
     private final BookingPriceEstimator priceEstimator;
     private final BookingAppointmentSelector appointmentSelector;
@@ -100,6 +102,7 @@ public final class BookingFormBinder {
 
     public BookingFormBinder(
             Context context,
+            @Nullable BookingCareForm care,
             BookingPresentationFormatter formatter,
             BookingPriceEstimator priceEstimator,
             BookingAppointmentSelector appointmentSelector,
@@ -156,6 +159,7 @@ public final class BookingFormBinder {
             MaterialButton buttonCouponFamily
     ) {
         this.context = context;
+        this.care = care;
         this.formatter = formatter;
         this.priceEstimator = priceEstimator;
         this.appointmentSelector = appointmentSelector;
@@ -246,6 +250,11 @@ public final class BookingFormBinder {
     }
 
     public void bindCreateMode(User currentUser) {
+        bindCreateMode(currentUser, false);
+    }
+
+    void bindCreateMode(User currentUser, boolean resume) {
+        if (care != null) care.bind(currentUser, resume);
         bankTransferTermsLocked = false;
         previewMethodLocked = false;
         lockedPaymentPriceSummary = null;
@@ -261,6 +270,7 @@ public final class BookingFormBinder {
     }
 
     public void bindEditMode(User currentUser, AppointmentRequest request) {
+        if (care != null) care.bind(null, false);
         BookingPaymentMethod paymentMethod = BookingPaymentMethod.fromValue(request.getPaymentMethodCode());
         previewMethodLocked = BookingPaymentStatus.fromValue(request.getPaymentStatusCode()).isPreview();
         bankTransferTermsLocked = BookingPaymentSelectionPolicy.arePaymentTermsLockedForEdit(paymentMethod);
@@ -344,6 +354,15 @@ public final class BookingFormBinder {
         isValid &= validateLinkedPhone(linkedPhone);
         isValid &= validateLinkedEmail(linkedEmail);
         isValid &= validatePaymentMethod();
+        BookingCareDetails details = null;
+        if (care != null && care.active()) {
+            boolean matching = paymentMethodGroupBinder.getSelection().supportsMatchPaymentPreview();
+            for (BookingStep step : BookingStep.values()) isValid &= care.validate(step, matching);
+            if (matching) {
+                details = care.details();
+                isValid &= details.valid();
+            }
+        }
 
         if (!isValid) {
             return null;
@@ -352,6 +371,7 @@ public final class BookingFormBinder {
         BookingPriceSummary priceSummary = resolvePriceSummary();
 
         return BookingRequestDraft.builder()
+                .careDetails(details)
                 .patientConditionSummary(healthSummary)
                 .medicationSummary(valueOf(inputMedicationSummary))
                 .linkedParticipantName(linkedName)
@@ -376,20 +396,22 @@ public final class BookingFormBinder {
 
     public boolean validateStep(BookingStep step) {
         clearErrors();
+        boolean careValid = care == null || care.validate(step,
+                paymentMethodGroupBinder.getSelection().supportsMatchPaymentPreview());
         switch (step) {
             case PARTICIPANT:
                 boolean name = validateRequired(layoutLinkedName, valueOf(inputLinkedName));
                 boolean phone = validateLinkedPhone(valueOf(inputLinkedPhone));
                 boolean email = validateLinkedEmail(valueOf(inputLinkedEmail));
-                return name && phone && email;
+                return name && phone && email && careValid;
             case VISIT:
                 boolean hospital = getHospitalSelection().isComplete();
                 textHospitalSelectionError.setVisibility(hospital ? View.GONE : View.VISIBLE);
                 boolean appointment = appointmentSelector.validateRequiredAndFormat();
                 boolean meeting = validateRequired(layoutMeetingPlace, valueOf(inputMeetingPlace));
-                return hospital && appointment && meeting;
+                return hospital && appointment && meeting && careValid;
             case HEALTH:
-                return validateHealthProfile(valueOf(inputHealthSummary));
+                return validateHealthProfile(valueOf(inputHealthSummary)) && careValid;
             case PAYMENT:
                 return validatePaymentMethod();
             default:
@@ -535,6 +557,7 @@ public final class BookingFormBinder {
     }
 
     public void setLoading(boolean loading) {
+        if (care != null) care.setLoading(loading);
         this.loading = loading;
         appointmentSelector.setEnabled(!loading);
         inputHealthSummary.setEnabled(!loading);
@@ -711,11 +734,15 @@ public final class BookingFormBinder {
             textPaymentHelper.setTextColor(ContextCompat.getColor(context, R.color.bodeul_text_secondary));
             return;
         }
-        textPaymentHelper.setText(context.getString(
+        String helper = context.getString(
                 R.string.booking_payment_helper_format,
                 formatter.toPaymentMethodLabel(paymentMethod.name()),
                 formatter.toManagerGenderPreferenceLabel(managerGenderGroupBinder.getSelection().name())
-        ));
+        );
+        if (care != null && care.active() && !paymentMethod.supportsMatchPaymentPreview()) {
+            helper += "\n" + context.getString(R.string.booking_care_payment_excluded);
+        }
+        textPaymentHelper.setText(helper);
         textPaymentHelper.setTextColor(ContextCompat.getColor(context, R.color.bodeul_text_secondary));
     }
 
@@ -747,6 +774,7 @@ public final class BookingFormBinder {
     }
 
     private void clearErrors() {
+        if (care != null) care.clearErrors();
         layoutHealthSummary.setError(null);
         layoutMedicationSummary.setError(null);
         layoutLinkedName.setError(null);

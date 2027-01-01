@@ -4,6 +4,7 @@ import android.content.Context;
 
 import androidx.annotation.Nullable;
 
+import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.domain.model.AppointmentNotice;
@@ -22,7 +23,11 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -101,21 +106,41 @@ final class CoreApiAppointmentClient {
     }
 
     AppointmentRequest requestAppointment(String coreId, String token, @Nullable String check) throws Exception {
-        JSONObject item = requestJson("GET", "/api/appointments/" + coreId, null, token, check);
+        return requestDetail(coreId, token, check, false);
+    }
+
+    private AppointmentRequest requestDetail(String coreId, String token, @Nullable String check,
+                                              boolean includeCare) throws Exception {
+        String path = "/api/appointments/" + UUID.fromString(coreId) + (includeCare ? "?includeCareDetails=true" : "");
+        JSONObject item = requestJson("GET", path, null, token, check);
         if (!coreId.equals(item.getString("id"))) {
             throw new JSONException("선택한 예약과 응답이 다릅니다.");
         }
-        return parseAndRemember(item).request;
+        AppointmentRequest result = parseAndRemember(item).request;
+        if (includeCare) result.setCareDetails(BookingCareJson.read(item));
+        return result;
+    }
+
+    void getAssignedInstructions(String uid, String requestId, RepositoryCallback<AppointmentRequest> callback) {
+        authenticatedClient.executeForAccount(uid, (token, check) -> {
+            String coreId = getKnownCoreId(requestId);
+            if (coreId.isEmpty()) throw new JSONException("배정 목록을 다시 불러와 주세요.");
+            AppointmentRequest result = requestDetail(coreId, token, check, BuildConfig.CARE_DETAILS_PREVIEW);
+            if (!result.getId().equals(requestId) || normalizeText(result.getManagerUserId()).isEmpty()
+                    || (result.getStatus() != AppointmentStatus.MATCHED && result.getStatus() != AppointmentStatus.IN_PROGRESS)) {
+                throw new JSONException("현재 배정 정보를 확인해 주세요.");
+            }
+            return result;
+        }, callback, "매니저 전달사항을 불러오지 못했습니다.", "배정 예약 전달사항 조회");
     }
 
     void getConfirmedMatch(String uid, ManagerMatchOffer offer, RepositoryCallback<AppointmentRequest> callback) {
         authenticatedClient.executeForAccount(uid, (idToken, check) -> {
-            JSONObject item = requestJson("GET", "/api/appointments/" + offer.getId(), null, idToken, check);
-            if (!offer.getId().toString().equals(item.getString("id"))
-                    || !AppointmentStatus.MATCHED.name().equals(item.getString("status"))) {
+            AppointmentRequest result = requestDetail(offer.getId().toString(), idToken, check, BuildConfig.CARE_DETAILS_PREVIEW);
+            if (result.getStatus() != AppointmentStatus.MATCHED) {
                 throw new JSONException("확정된 예약 정보를 다시 확인해 주세요.");
             }
-            return parseAndRemember(item).request;
+            return result;
         }, callback, "매칭 상세 정보를 불러오지 못했습니다.", "확정된 매칭 조회");
     }
 
@@ -130,9 +155,19 @@ final class CoreApiAppointmentClient {
             String requestId,
             RepositoryCallback<AppointmentRequest> callback
     ) {
+        getAppointment(null, requestId, callback);
+    }
+
+    void getAppointment(@Nullable String patientUid, String requestId, RepositoryCallback<AppointmentRequest> callback) {
         resolveReference(requestId, new RepositoryCallback<AppointmentReference>() {
             @Override
             public void onSuccess(AppointmentReference reference) {
+                if (patientUid != null) {
+                    authenticatedClient.executeForAccount(patientUid,
+                            (token, check) -> requestDetail(reference.coreId, token, check, BuildConfig.CARE_DETAILS_PREVIEW),
+                            callback, "예약 상세 정보를 불러오지 못했습니다.", "환자 예약 상세 조회");
+                    return;
+                }
                 executeAuthenticated(
                         (idToken, appCheckToken) -> requestAppointment(reference.coreId, idToken, appCheckToken),
                         callback,
@@ -152,14 +187,14 @@ final class CoreApiAppointmentClient {
             RepositoryCallback<AppointmentRequest> callback
     ) {
         String draftPayload;
+        boolean preview = previewEnabled && draft != null && draft.getPaymentMethod().supportsMatchPaymentPreview();
         try {
-            draftPayload = buildCreateDraftBody(draft).toString();
+            draftPayload = patientCreateBody(draft, preview && BuildConfig.CARE_DETAILS_PREVIEW).toString();
         } catch (JSONException exception) {
             postError(callback, "예약 입력값을 확인해 주세요.");
             return;
         }
-        boolean preview = previewEnabled && draft.getPaymentMethod().supportsMatchPaymentPreview();
-        String pendingKey = uid + ":" + preview + ":" + draftPayload;
+        String pendingKey = uid + ":" + preview + ":" + draftFingerprint(draftPayload);
         UUID clientRequestId = pendingCreateRequestIds.computeIfAbsent(pendingKey, ignored -> UUID.randomUUID());
         authenticatedClient.executeForAccount(uid,
                 (idToken, appCheckToken) -> {
@@ -170,7 +205,10 @@ final class CoreApiAppointmentClient {
                             (path, request) -> requestJson("POST", path, request, idToken, appCheckToken),
                             preview ? previewUnavailableMessage : body.has("hospitalAppointmentAt")
                                     ? scheduleServerUnavailableMessage : priceServerUnavailableMessage);
-                    return parseAndRemember(response).request;
+                    BookingCareJson.verifySaved(response, draft.getCareDetails());
+                    AppointmentRequest created = parseAndRemember(response).request;
+                    created.setCareDetails(draft.getCareDetails());
+                    return created;
                 },
                 new RepositoryCallback<AppointmentRequest>() {
                     @Override
@@ -186,6 +224,15 @@ final class CoreApiAppointmentClient {
                 },
                 "동행 요청을 저장하지 못했습니다.", "예약 신청"
         );
+    }
+
+    // 재시도 식별자를 보관할 때 실패한 예약의 질문이나 연락처 원문은 남기지 않는다.
+    private static String draftFingerprint(String payload) {
+        try {
+            return Arrays.toString(MessageDigest.getInstance("SHA-256").digest(payload.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
     }
 
     void confirmPreviewDeposit(String uid, AppointmentRequest request, RepositoryCallback<Void> callback) {
@@ -212,8 +259,12 @@ final class CoreApiAppointmentClient {
         authenticatedClient.executeForAccount(uid, (token, check) -> {
             String id = getKnownCoreId(requestId);
             if (id.isEmpty()) throw new JSONException("예약을 다시 불러와 주세요.");
-            JSONObject result = requestJson("PUT", "/api/appointments/" + UUID.fromString(id) + "/instructions",
+            boolean extended = change.careDetails() != null;
+            if (extended && !BuildConfig.CARE_DETAILS_PREVIEW) throw new JSONException("추가 정보 검수 설정을 확인해 주세요.");
+            String route = extended ? "/care-details" : "/instructions";
+            JSONObject result = requestJson("PUT", "/api/appointments/" + UUID.fromString(id) + route,
                     instructionsBody(change), token, check);
+            BookingCareJson.verifySaved(result, change.careDetails());
             if (!id.equals(result.getString("id")) || result.getLong("version") != change.version() + 1
                     || !change.condition().equals(result.getString("patientConditionSummary"))
                     || !change.medication().equals(result.getString("medicationSummary"))
@@ -226,8 +277,10 @@ final class CoreApiAppointmentClient {
 
     static JSONObject instructionsBody(BookingInstructions change) throws JSONException {
         if (change == null || !change.valid()) throw new JSONException("전달사항을 확인해 주세요.");
-        return new JSONObject().put("version", change.version()).put("patientConditionSummary", change.condition())
+        JSONObject body = new JSONObject().put("version", change.version()).put("patientConditionSummary", change.condition())
                 .put("medicationSummary", change.medication()).put("specialNotes", change.notes());
+        if (change.careDetails() != null) body.put("careDetails", BookingCareJson.encode(change.careDetails()));
+        return body;
     }
 
     void updateAppointment(
@@ -372,6 +425,17 @@ final class CoreApiAppointmentClient {
         }, "예약 목록을 불러오지 못했습니다.");
     }
 
+    static JSONObject patientCreateBody(BookingRequestDraft draft, boolean careEnabled) throws JSONException {
+        JSONObject body = buildCreateDraftBody(draft);
+        if (draft.getCareDetails() != null) {
+            if (!careEnabled || !draft.getPaymentMethod().supportsMatchPaymentPreview()) {
+                throw new JSONException("개발 모의 신청에서만 추가 정보를 입력할 수 있습니다.");
+            }
+            body.put("careDetails", BookingCareJson.encode(draft.getCareDetails()));
+        }
+        return body;
+    }
+
     static JSONObject buildCreateDraftBody(BookingRequestDraft draft) throws JSONException {
         JSONObject body = buildDraftBody(draft);
         body.put("pricePolicyVersion", BookingPricePolicy.VERSION);
@@ -394,7 +458,9 @@ final class CoreApiAppointmentClient {
     static JSONObject requestCreateWithRetry(JSONObject body, boolean preview, CreateRequestSender sender,
             String unavailableMessage) throws Exception {
         // 모의 신청도 구형 서버에서 기존 생성 경로로 우회하지 않는다.
-        String path = preview ? MATCH_PAYMENT : schedulePath("/api/appointments/price-confirmed", body);
+        if (body.has("careDetails") && !preview) throw new JSONException("모의 신청을 확인해 주세요.");
+        String path = preview ? MATCH_PAYMENT + (body.has("careDetails") ? "/with-care-details" : "")
+                : schedulePath("/api/appointments/price-confirmed", body);
         try {
             try {
                 return sender.send(path, body);

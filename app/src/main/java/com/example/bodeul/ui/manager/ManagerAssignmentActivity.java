@@ -7,6 +7,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
 
+import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
 import com.example.bodeul.data.ManagerRepository;
 import com.example.bodeul.data.RepositoryCallback;
@@ -101,12 +102,40 @@ public class ManagerAssignmentActivity extends SettingsDetailActivity {
         root.addView(bar);
         String id = row.getId();
         ManagerAssignmentBinder.bind(detail, bar, row, action, places, overlays,
+                v -> showInstructions(v, row, attempt),
                 v -> { if (isCurrent(attempt)) startActivity(CompanionChatActivity.createIntent(this, id)); },
                 v -> {
                     if (!isCurrent(attempt)) return;
                     startActivity(action == Action.NONE ? FinalReportActivity.createIntent(this, id)
                             : ManagerGuideActivity.forAppointment(this, id));
                 });
+    }
+
+    private void showInstructions(View button, AppointmentRequest row, int attempt) {
+        if (!isCurrent(attempt) || !button.isEnabled()) return;
+        if (!BuildConfig.CARE_DETAILS_PREVIEW) {
+            overlays.notes(row);
+            return;
+        }
+        // 목록에는 질문과 비상 연락처가 없다. 열 때마다 현재 배정 권한으로 상세를 다시 조회한다.
+        button.setEnabled(false);
+        provideManagerRepository().getAssignedInstructions(user.getId(), row.getId(), new RepositoryCallback<AppointmentRequest>() {
+            @Override public void onSuccess(AppointmentRequest detail) {
+                if (!isCurrent(attempt)) return;
+                if (detail == null || !row.getId().equals(detail.getId()) || row.getStatus() != detail.getStatus()) {
+                    reload();
+                    return;
+                }
+                button.setEnabled(true);
+                overlays.notes(detail);
+            }
+
+            @Override public void onError(String ignored) {
+                if (!isCurrent(attempt)) return;
+                button.setEnabled(true);
+                message(R.string.match_message, R.string.instructions_unavailable);
+            }
+        });
     }
 
     private void unavailable(int reason) {

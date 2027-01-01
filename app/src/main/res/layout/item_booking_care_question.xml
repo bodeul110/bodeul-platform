@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginBottom="10dp" android:paddingStart="15dp" android:paddingEnd="0dp"
+    android:orientation="horizontal" android:background="@drawable/bg_final_booking_choice">
+    <TextView android:id="@+id/careQuestionNumber" style="@style/FinalBookingLabel"
+        android:layout_width="28dp" android:layout_height="wrap_content"
+        android:layout_marginTop="15dp" android:textColor="@color/final_text_accent_accessible"
+        android:importantForAccessibility="no" />
+    <EditText android:id="@+id/careQuestionText" style="@style/FinalBookingInput"
+        android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+        android:minHeight="52dp" android:paddingStart="0dp" android:paddingEnd="0dp"
+        android:paddingTop="15dp" android:paddingBottom="15dp" android:textSize="15sp"
+        android:inputType="textMultiLine|textCapSentences" android:singleLine="false"
+        android:gravity="top|start" android:saveEnabled="false" />
+    <ImageButton android:id="@+id/careQuestionRemove" android:layout_width="48dp"
+        android:layout_height="48dp" android:layout_marginTop="2dp" android:padding="16dp"
+        android:src="@drawable/bodeul_final_hospital_clear" android:scaleType="fitCenter"
+        android:background="?attr/selectableItemBackgroundBorderless" />
+</LinearLayout>

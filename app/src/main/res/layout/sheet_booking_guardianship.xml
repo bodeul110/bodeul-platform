@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:background="@color/final_surface">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:paddingBottom="24dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:gravity="center_horizontal"
+            android:paddingTop="6dp" android:paddingBottom="20dp"
+            android:background="@drawable/bg_booking_guardianship">
+            <ImageButton android:id="@+id/careClose" android:layout_width="48dp" android:layout_height="48dp"
+                android:padding="9dp" android:layout_gravity="end" android:layout_marginEnd="6dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/common_close" android:scaleType="fitCenter"
+                android:src="@drawable/bodeul_care_close" />
+            <ImageView android:layout_width="60dp" android:layout_height="60dp" android:layout_marginTop="11dp"
+                android:contentDescription="@null" android:src="@drawable/bodeul_care_warning" />
+            <TextView style="@style/FinalBookingTitle" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:gravity="center" android:textSize="18sp"
+                android:layout_marginTop="10dp" android:text="@string/booking_care_guardianship" />
+        </LinearLayout>
+        <TextView style="@style/FinalBookingBody" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="20dp"
+            android:paddingStart="15dp" android:paddingEnd="15dp" android:gravity="center" android:textSize="15sp"
+            android:textColor="@color/final_text_secondary" android:text="@string/booking_care_guardianship_body" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/careConfirm"
+            style="@style/FinalBookingButton" android:layout_marginTop="50dp"
+            android:layout_marginStart="15dp" android:layout_marginEnd="15dp"
+            android:text="@string/final_booking_completion_confirm" />
+        <TextView android:id="@+id/careInquire" style="@style/FinalBookingLabel"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:minHeight="48dp" android:focusable="true" android:textSize="14sp"
+            android:gravity="center" android:background="?attr/selectableItemBackground"
+            android:text="@string/booking_care_inquire" />
+    </LinearLayout>
+</ScrollView>

@@ -476,8 +476,10 @@ public class BookingFigmaPreviewTest {
             scenario.moveToState(Lifecycle.State.RESUMED);
             onView(withId(R.id.bookingContactFields)).check(matches(withEffectiveVisibility(Visibility.GONE)));
             scenario.onActivity(activity -> assertEquals("", text(activity, R.id.inputBookingLinkedName)));
+            BookingWindow.awaitIdle();
             onView(withId(R.id.buttonBookingSelf)).perform(click());
-            onView(withText(R.string.booking_guardian_creation_blocked_title)).check(matches(isDisplayed()));
+            onView(withText(R.string.booking_guardian_creation_blocked_title))
+                    .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).check(matches(isDisplayed()));
         }
     }
 

@@ -94,6 +94,51 @@
         android:layout_marginTop="40dp"
         android:orientation="vertical"
         android:visibility="gone">
+        <LinearLayout android:id="@+id/carePatient" style="@style/BookingCareGroup"
+            android:layout_marginTop="0dp" android:layout_marginBottom="40dp">
+            <TextView style="@style/FinalBookingTitle" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:text="@string/booking_care_patient" />
+            <TextView style="@style/FinalBookingCaption" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="10dp"
+                android:text="@string/booking_care_preview" />
+            <TextView style="@style/BookingCareLabel" android:text="@string/booking_care_sex" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:baselineAligned="false" android:weightSum="2.5">
+                <com.google.android.material.button.MaterialButton android:id="@+id/careFemale"
+                    style="@style/BookingCareChoice" android:text="@string/booking_care_female" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/careMale"
+                    style="@style/BookingCareChoice" android:layout_marginStart="10dp" android:text="@string/booking_care_male" />
+            </LinearLayout>
+            <TextView android:id="@+id/careSexError" style="@style/BookingCareError"
+                android:text="@string/booking_care_missing_sex" />
+            <TextView style="@style/BookingCareLabel" android:labelFor="@id/careAge"
+                android:text="@string/booking_care_age" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="center_vertical" android:baselineAligned="false" android:orientation="horizontal">
+                <EditText android:id="@+id/careAge" style="@style/BookingCareNumber" />
+                <TextView style="@style/BookingCareUnit" android:text="@string/booking_care_years" />
+            </LinearLayout>
+            <TextView android:id="@+id/careAgeError" style="@style/BookingCareError"
+                android:text="@string/booking_care_invalid_age" />
+            <TextView style="@style/BookingCareLabel" android:labelFor="@id/careHeight"
+                android:text="@string/booking_care_height" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="center_vertical" android:baselineAligned="false" android:orientation="horizontal">
+                <EditText android:id="@+id/careHeight" style="@style/BookingCareNumber" />
+                <TextView style="@style/BookingCareUnit" android:text="@string/booking_care_cm" />
+            </LinearLayout>
+            <TextView android:id="@+id/careHeightError" style="@style/BookingCareError"
+                android:text="@string/booking_care_invalid_height" />
+            <TextView style="@style/BookingCareLabel" android:labelFor="@id/careWeight"
+                android:text="@string/booking_care_weight" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="center_vertical" android:baselineAligned="false" android:orientation="horizontal">
+                <EditText android:id="@+id/careWeight" style="@style/BookingCareNumber" />
+                <TextView style="@style/BookingCareUnit" android:text="@string/booking_care_kg" />
+            </LinearLayout>
+            <TextView android:id="@+id/careWeightError" style="@style/BookingCareError"
+                android:text="@string/booking_care_invalid_weight" />
+        </LinearLayout>
         <TextView
             android:id="@+id/textBookingLinkedSection"
             style="@style/FinalBookingTitle"

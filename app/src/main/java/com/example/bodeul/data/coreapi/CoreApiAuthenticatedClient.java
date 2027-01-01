@@ -134,7 +134,7 @@ final class CoreApiAuthenticatedClient {
         });
     }
 
-    private static boolean matchesAccount(@Nullable String expectedUid) {
+    static boolean matchesAccount(@Nullable String expectedUid) {
         if (expectedUid == null) return true;
         FirebaseUser current = FirebaseAuth.getInstance().getCurrentUser();
         return current != null && expectedUid.equals(current.getUid());
