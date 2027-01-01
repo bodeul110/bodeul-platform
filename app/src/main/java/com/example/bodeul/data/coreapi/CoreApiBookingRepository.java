@@ -380,12 +380,20 @@ public final class CoreApiBookingRepository implements BookingRepository {
     public void sendCompanionChatMessage(
             User currentUser,
             String requestId,
+            String expectedSessionId,
             String message,
             List<CompanionChatAttachment> attachments,
             RepositoryCallback<AppointmentRequestDetail> callback
     ) {
+        CoreApiCompanionSessionClient.SessionSnapshot session =
+                sessionClient.findKnown(null, appointmentClient.getKnownCoreId(requestId));
+        if (session == null || TextUtils.isEmpty(expectedSessionId)
+                || !expectedSessionId.equals(session.getExternalId())) {
+            callback.onError("동행 정보가 변경되었습니다. 채팅을 다시 열어 주세요.");
+            return;
+        }
         sessionClient.sendRealtimeMessage(
-                resolveKnownSessionId(requestId),
+                session.getCoreId(),
                 message,
                 attachments,
                 new RepositoryCallback<CoreApiCompanionSessionClient.RealtimeSnapshot>() {

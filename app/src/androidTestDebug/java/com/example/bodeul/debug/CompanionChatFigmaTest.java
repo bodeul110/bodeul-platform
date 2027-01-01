@@ -102,9 +102,13 @@ public class CompanionChatFigmaTest {
             }
             if (m.equals("markCompanionChatRead")) { marked++; return null; }
             if (m.equals("sendCompanionChatMessage")) {
-                sends++; sentRequest = (String) a[1]; sentBody = (String) a[2];
-                sentAttachments = (List<CompanionChatAttachment>) a[3];
+                sentRequest = (String) a[1]; sentSession = (String) a[2];
                 RepositoryCallback<AppointmentRequestDetail> callback = callback(a);
+                if (!session.getId().equals(sentSession)) {
+                    callback.onError("동행 정보가 변경되었습니다."); return null;
+                }
+                sends++; sentBody = (String) a[3];
+                sentAttachments = (List<CompanionChatAttachment>) a[4];
                 User sender = (User) a[0];
                 completeSend = () -> {
                     if (failSend) callback.onError("전송 실패");
@@ -192,6 +196,7 @@ public class CompanionChatFigmaTest {
             onView(withId(R.id.buttonCompanionChatSend)).perform(click());
             assertEquals(1, sends);
             assertEquals("request", sentRequest);
+            assertEquals("session", sentSession);
             assertEquals("도착했습니다.", sentBody);
             onView(withId(R.id.inputCompanionChatMessage)).check(matches(withText("")));
             assertTrue(marked >= 2);
@@ -421,6 +426,30 @@ public class CompanionChatFigmaTest {
                 assertTrue(a.findViewById(R.id.buttonCompanionChatSend).isEnabled());
                 model[0].getToastMessage().removeObserver(observer);
             });
+        }
+    }
+
+    @Test public void patientRematchDuringUploadDoesNotCarryDraftIntoNewSession() {
+        List<RepositoryCallback<CompanionChatAttachment>> completions = delayUploads();
+        try (ActivityScenario<CompanionChatPreviewActivity> scenario = launch()) {
+            scenario.onActivity(a -> {
+                addPending(a, 1);
+                ((EditText) a.findViewById(R.id.inputCompanionChatMessage)).setText("기존 매니저에게만 보낼 안내");
+                a.findViewById(R.id.buttonCompanionChatSend).performClick();
+                manager = new User("next-manager", UserRole.MANAGER, "김동행", "", "01000000000");
+                request = new AppointmentRequest("request", "patient", "guardian", "서울대학교병원", "신경과",
+                        "2026-11-15 10:30", "1층 입구", "", AppointmentStatus.IN_PROGRESS, manager.getId());
+                session = new CompanionSession("next-session", request.getId(), manager.getId(), 1,
+                        SessionStatus.MEETING, "", "", "", "", "", false);
+                completeUpload(completions.get(0));
+            });
+            assertEquals("request", sentRequest);
+            assertEquals("session", sentSession);
+            assertEquals(0, sends);
+            assertTrue(session.getChatMessages().isEmpty());
+            onView(withId(R.id.textCompanionChatTitle)).check(matches(withText("김동행 매니저")));
+            onView(withId(R.id.inputCompanionChatMessage)).check(matches(withText("")));
+            scenario.onActivity(a -> assertTrue(pending(a).isEmpty()));
         }
     }
 

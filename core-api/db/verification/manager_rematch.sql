@@ -11,13 +11,15 @@ declare
     booking uuid;
     old_session uuid;
     new_session uuid;
+    held_message uuid;
+    participant uuid;
     expected_version bigint;
     method text;
     paid_status text;
     appointment_time timestamptz := now() + interval '2 days';
     role_name text;
 begin
-    if current_database() <> 'bodeul_rematch_test' then
+    if current_database() not in ('bodeul_rematch_test', 'bodeul_guardian_booking_test') then
         raise exception '격리된 재배정 검증 DB에서만 실행합니다.';
     end if;
 
@@ -101,6 +103,24 @@ begin
             raise exception '만남이 시작된 세션을 취소했습니다.';
         exception when sqlstate 'P0002' then null;
         end;
+        if method = 'CARD' then
+            -- 각자의 발신 메시지만 세어도 통과하지 않도록 양쪽의 메시지와 보존 중인 첨부를 남긴다.
+            reset role;
+            insert into bodeul.companion_chat_messages (
+                companion_session_id, client_message_id, sender_user_id, sender_role, body, legal_hold_until
+            ) values (old_session, gen_random_uuid(), manager_a, 'MANAGER', '이전 안내', now() + interval '1 day')
+            returning id into held_message;
+            insert into bodeul.companion_chat_messages (
+                companion_session_id, client_message_id, sender_user_id, sender_role, body
+            ) values (old_session, gen_random_uuid(), patient, 'PATIENT', '확인');
+            insert into bodeul.companion_chat_attachments (
+                chat_message_id, storage_path, content_type, size_bytes, legal_hold_until
+            ) values (held_message, 'qa-rematch/example.png', 'image/png', 42, now() + interval '1 day');
+            insert into bodeul.companion_chat_read_receipts (
+                companion_session_id, user_id, last_read_message_id, last_read_at
+            ) values (old_session, patient, held_message, now());
+            set local role bodeul_core_runtime;
+        end if;
         perform bodeul.release_manager_match(booking, manager_a, expected_version, 'OTHER', '검증용 일정 변경');
         expected_version := expected_version + 1;
         assert exists (select from bodeul.appointment_requests where id = booking and status = 'REQUESTED'
@@ -165,6 +185,20 @@ begin
         assert not exists (select from bodeul.companion_sessions where appointment_request_id = booking
                            and manager_user_id = manager_a);
         assert not exists (select from bodeul.read_appointment_cancellation(booking, manager_b));
+
+        if method = 'CARD' then
+            foreach participant in array array[patient, guardian, manager_a] loop
+                assert exists (select from bodeul.account_deletion_postgres_inventory(participant)
+                               where companion_session_count = case when participant = manager_a then 1 else 2 end
+                                 and active_companion_session_count = case when participant = manager_a then 0 else 1 end
+                                 and related_chat_message_count = 2 and related_chat_attachment_count = 1
+                                 and related_chat_read_receipt_count = 1 and active_legal_hold_count = 2);
+            end loop;
+            assert exists (select from bodeul.account_deletion_postgres_inventory(manager_b)
+                           where companion_session_count = 1 and active_companion_session_count = 1
+                             and related_chat_message_count = 0 and related_chat_attachment_count = 0
+                             and related_chat_read_receipt_count = 0 and active_legal_hold_count = 0);
+        end if;
 
         -- 실제 환자 취소는 재매칭과 달리 예약과 동행이 함께 끝나며 동의 종료 시각이 확정된다.
         update bodeul.appointment_requests set status = 'CANCELED', version = version + 1, updated_at = now()

@@ -517,6 +517,7 @@ public class FirebaseBookingRepository implements BookingRepository {
     public void sendCompanionChatMessage(
             User currentUser,
             String requestId,
+            String expectedSessionId,
             String message,
             List<CompanionChatAttachment> attachments,
             RepositoryCallback<AppointmentRequestDetail> callback
@@ -546,7 +547,7 @@ public class FirebaseBookingRepository implements BookingRepository {
                             .get()
                             .addOnSuccessListener(querySnapshot -> {
                                 DocumentSnapshot activeSessionSnapshot = findActiveSessionDocument(querySnapshot);
-                                if (activeSessionSnapshot == null) {
+                                if (activeSessionSnapshot == null || !activeSessionSnapshot.getId().equals(expectedSessionId)) {
                                     callback.onError("진행 중인 동행 세션이 없습니다.");
                                     return;
                                 }

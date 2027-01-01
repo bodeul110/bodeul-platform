@@ -26,6 +26,154 @@ alter table bodeul.appointment_cancellations enable row level security;
 revoke all on bodeul.appointment_cancellations
     from public, anon, authenticated, service_role, bodeul_core_runtime, bodeul_admin_runtime, bodeul_retention_runtime;
 
+-- V22의 삭제 영향 집계 형식과 실행 권한은 유지하고 분리한 세션의 누락만 막는다.
+create or replace function bodeul.account_deletion_postgres_inventory(p_user_id uuid)
+returns table (
+    profile_count bigint,
+    appointment_count bigint,
+    active_appointment_count bigint,
+    companion_session_count bigint,
+    active_companion_session_count bigint,
+    session_report_count bigint,
+    appointment_follow_up_count bigint,
+    assignment_audit_count bigint,
+    related_chat_message_count bigint,
+    sent_chat_message_count bigint,
+    related_chat_attachment_count bigint,
+    related_chat_read_receipt_count bigint,
+    related_location_count bigint,
+    active_legal_hold_count bigint,
+    bank_transfer_payment_count bigint,
+    payment_event_count bigint
+)
+language sql
+stable
+security definer
+set search_path = bodeul, pg_temp
+as $$
+    with related_appointments as (
+        select appointment.id, appointment.status
+        from bodeul.appointment_requests appointment
+        where appointment.patient_user_id = p_user_id
+           or appointment.guardian_user_id = p_user_id
+           or appointment.manager_user_id = p_user_id
+           or appointment.requester_user_id = p_user_id
+    ),
+    related_sessions as (
+        select session.id, session.current_status
+        from bodeul.companion_sessions session
+        join bodeul.appointment_requests appointment
+          on appointment.id = session.appointment_request_id
+        where session.manager_user_id = p_user_id
+           or appointment.patient_user_id = p_user_id
+           or appointment.guardian_user_id = p_user_id
+           or appointment.manager_user_id = p_user_id
+           or appointment.requester_user_id = p_user_id
+        union all
+        -- 기존 채팅과 법적 보존은 원래 참여자에게만 귀속한다. 재배정된 담당자는 제외한다.
+        select session.id, session.current_status
+        from bodeul.companion_sessions session
+        join bodeul.appointment_cancellations cancellation
+          on cancellation.session_id = session.id and cancellation.actor_role = 'MANAGER'
+        join bodeul.appointment_requests appointment
+          on appointment.id = cancellation.appointment_id
+        where session.appointment_request_id is null
+          and p_user_id in (session.manager_user_id, appointment.patient_user_id,
+                            appointment.guardian_user_id, appointment.requester_user_id)
+    ),
+    related_messages as (
+        select message.id, message.legal_hold_until
+        from bodeul.companion_chat_messages message
+        where message.companion_session_id in (select session.id from related_sessions session)
+           or message.sender_user_id = p_user_id
+    ),
+    related_attachments as (
+        select attachment.id, attachment.legal_hold_until
+        from bodeul.companion_chat_attachments attachment
+        where attachment.chat_message_id in (select message.id from related_messages message)
+    ),
+    related_read_receipts as (
+        select receipt.companion_session_id, receipt.user_id
+        from bodeul.companion_chat_read_receipts receipt
+        where receipt.companion_session_id in (select session.id from related_sessions session)
+           or receipt.user_id = p_user_id
+           or receipt.last_read_message_id in (select message.id from related_messages message)
+    ),
+    related_locations as (
+        select location.id, location.legal_hold_until
+        from bodeul.companion_session_locations location
+        where location.companion_session_id in (select session.id from related_sessions session)
+           or location.manager_user_id = p_user_id
+    ),
+    related_follow_ups as (
+        select follow_up.appointment_request_id
+        from bodeul.appointment_follow_ups follow_up
+        where follow_up.appointment_request_id in (
+                select appointment.id from related_appointments appointment
+            )
+           or follow_up.review_saved_by_user_id = p_user_id
+           or follow_up.settlement_follow_up_saved_by_user_id = p_user_id
+           or follow_up.support_escalated_by_user_id = p_user_id
+    ),
+    related_bank_transfer_payments as (
+        select payment.appointment_request_id
+        from bodeul.appointment_bank_transfer_payments payment
+        where payment.appointment_request_id in (
+                select appointment.id from related_appointments appointment
+            )
+           or payment.confirmed_by_admin_user_id = p_user_id
+    ),
+    related_payment_events as (
+        select event.id
+        from bodeul.appointment_payment_events event
+        where event.appointment_request_id in (
+                select appointment.id from related_appointments appointment
+            )
+           or event.actor_user_id = p_user_id
+    ),
+    active_legal_holds as (
+        select message.id
+        from related_messages message
+        where message.legal_hold_until > now()
+        union all
+        select attachment.id
+        from related_attachments attachment
+        where attachment.legal_hold_until > now()
+        union all
+        select location.id
+        from related_locations location
+        where location.legal_hold_until > now()
+    )
+    select
+        (select count(*) from bodeul.app_users app_user where app_user.id = p_user_id),
+        (select count(*) from related_appointments),
+        (select count(*) from related_appointments appointment
+            where appointment.status not in ('COMPLETED', 'CANCELED')),
+        (select count(*) from related_sessions),
+        (select count(*) from related_sessions session
+            where session.current_status not in ('COMPLETED', 'CANCELED')),
+        (select count(*) from bodeul.session_reports report
+            where report.companion_session_id in (select session.id from related_sessions session)),
+        (select count(*) from related_follow_ups),
+        (select count(*) from bodeul.companion_session_assignment_audits audit
+            where audit.appointment_request_id in (
+                    select appointment.id from related_appointments appointment
+                )
+               or audit.companion_session_id in (select session.id from related_sessions session)
+               or audit.previous_manager_user_id = p_user_id
+               or audit.assigned_manager_user_id = p_user_id
+               or audit.actor_admin_user_id = p_user_id),
+        (select count(*) from related_messages),
+        (select count(*) from bodeul.companion_chat_messages message
+            where message.sender_user_id = p_user_id),
+        (select count(*) from related_attachments),
+        (select count(*) from related_read_receipts),
+        (select count(*) from related_locations),
+        (select count(*) from active_legal_holds),
+        (select count(*) from related_bank_transfer_payments),
+        (select count(*) from related_payment_events);
+$$;
+
 -- 예약 취소 트랜잭션에서 결제·동의 갱신과 함께 기록한다. 이전 앱의 취소 이력은 추정하지 않는다.
 create function bodeul.record_patient_cancellation(
     p_appointment uuid, p_patient uuid, p_version bigint, p_reason text, p_memo text

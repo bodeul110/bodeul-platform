@@ -81,7 +81,7 @@ public final class CompanionChatCoordinator {
 
         return new CompanionChatScreenModel(
                 request.getId(),
-                currentUser.getId() + ":" + request.getId(),
+                currentUser.getId() + ":" + request.getId() + ":" + session.getId(),
                 currentUser.getRole() == UserRole.MANAGER,
                 session.getStatus() != SessionStatus.CARE_ENDED
                         && session.getStatus() != SessionStatus.COMPLETED
