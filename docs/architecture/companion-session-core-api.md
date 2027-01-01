@@ -109,6 +109,8 @@ V8은 Firestore의 `chatMessages`, `sharedLocationHistory`, 좌표와 읽음 시
 | `GET /api/appointments/{id}/follow-up` | 환자·보호자·배정 매니저 | 보호자는 별도 `REPORT` 동의 필수 |
 | `PATCH /api/appointments/{id}/follow-up` | 환자·보호자 | 보호자는 `REPORT` 동의, 완료 상태와 `version` 필수 |
 
+동행 첨부 교체는 `multipart/form-data`로 보낸다. `purpose`와 `clientRequestId`(UUID 문자열)는 일반 폼 필드이며, `attachments`만 파일 파트로 보낸다. 파일이 여러 장이면 같은 필드명을 반복한다. 관리자 웹의 심사 서류 계약에는 영향이 없다.
+
 환자 본인의 예약 취소는 `REQUESTED`와 `MATCHED`에서만 허용한다. `MATCHED` 취소는 예약을 먼저 잠근 뒤 활성 세션을 `CANCELED`로 바꾸며, 세션 갱신이 실패하면 전체 트랜잭션을 rollback한다. 정보공유 동의는 대리권이 아니므로 보호자는 예약을 취소할 수 없다. 매니저는 배정된 예약 상세를 읽을 수 있지만 환자용 예약 생성·수정·취소 API는 사용할 수 없다.
 
 ## 권한 경계
