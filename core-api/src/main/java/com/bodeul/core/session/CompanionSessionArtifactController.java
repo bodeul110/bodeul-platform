@@ -38,7 +38,7 @@ class CompanionSessionArtifactController {
             @AuthenticationPrincipal AppUserRepository.AppUser appUser,
             @PathVariable UUID sessionId,
             @RequestPart("purpose") String purpose,
-            @RequestPart("clientRequestId") UUID clientRequestId,
+            @RequestParam("clientRequestId") UUID clientRequestId,
             @RequestPart("attachments") List<MultipartFile> attachments) {
         return noStore(artifactService.replace(
                 appUser,
