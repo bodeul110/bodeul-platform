@@ -6,6 +6,8 @@
     <string name="booking_patient_history_empty">불러올 수 있는 이전 환자 정보가 없어요.</string>
     <string name="booking_patient_history_failed">이전 환자 정보를 확인할 수 없어요. 다시 불러와 주세요.</string>
     <string name="booking_patient_history_retry">다시 불러오기</string>
+    <string name="booking_patient_history_switch_message">다른 환자를 불러오면 작성 중인 상태·복약 정보, 특이사항, 만남 장소와 이동 지원 선택이 초기화돼요. 환자를 변경할까요?</string>
+    <string name="booking_patient_history_switch">초기화하고 불러오기</string>
     <string name="booking_patient_history_summary">%1$dcm · %2$dkg · %3$s</string>
     <string name="booking_patient_history_age">%1$d세</string>
     <color name="booking_patient_female_bg">#FFE8F2</color>

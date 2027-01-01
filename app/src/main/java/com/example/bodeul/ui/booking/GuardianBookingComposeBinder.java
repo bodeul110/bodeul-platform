@@ -32,8 +32,15 @@ final class GuardianBookingComposeBinder {
             if (lastPhase != Phase.EDITING || history != null) return;
             var source = coordinator.patientHistory();
             if (source == null) return;
-            var dialog = new BookingPatientHistoryDialog(root.getContext(), source, entry -> {
+            var dialog = new BookingPatientHistoryDialog(root.getContext(), source, this::needsPatientReset, entry -> {
                 if (lastPhase != Phase.EDITING) return;
+                if (needsPatientReset(entry)) {
+                    text(R.id.guardianFormCondition).setText("");
+                    text(R.id.guardianFormMedication).setText("");
+                    text(R.id.guardianFormNotes).setText("");
+                    text(R.id.guardianFormMeeting).setText("");
+                    ((Spinner) root.findViewById(R.id.guardianFormMobility)).setSelection(0);
+                }
                 text(R.id.guardianFormCode).setText(entry.patientCode().toString());
                 text(R.id.guardianFormName).setText(entry.name());
                 text(R.id.guardianFormPhone).setText(entry.selectedPhone());
@@ -69,6 +76,13 @@ final class GuardianBookingComposeBinder {
         });
         root.findViewById(R.id.guardianFormEdit).setOnClickListener(v -> coordinator.edit());
         root.findViewById(R.id.guardianFormSend).setOnClickListener(v -> coordinator.sendDraft());
+    }
+
+    private boolean needsPatientReset(BookingPatientHistory.Entry entry) {
+        return !input(R.id.guardianFormCode).equalsIgnoreCase(entry.patientCode().toString())
+                && (!input(R.id.guardianFormCondition).isEmpty() || !input(R.id.guardianFormMedication).isEmpty()
+                || !input(R.id.guardianFormNotes).isEmpty() || !input(R.id.guardianFormMeeting).isEmpty()
+                || index(R.id.guardianFormMobility) > 0);
     }
 
     void render(State state) {

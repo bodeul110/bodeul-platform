@@ -42,6 +42,15 @@ final class QualificationReviewPanel {
     }
 
     void bind(String uid, boolean ready) {
+        if (!repository.isManagerProfileEnabled()) {
+            clear();
+            for (View row : rows.values()) {
+                row.findViewById(R.id.optionalReviewStatus).setVisibility(View.GONE);
+                row.findViewById(R.id.optionalReviewView).setVisibility(View.GONE);
+                row.findViewById(R.id.optionalReviewSend).setVisibility(View.GONE);
+            }
+            return;
+        }
         if (!uid.equals(owner)) {
             clear();
             owner = uid;

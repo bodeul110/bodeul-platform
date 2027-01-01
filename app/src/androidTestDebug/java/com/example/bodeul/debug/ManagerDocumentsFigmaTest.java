@@ -42,6 +42,7 @@ public class ManagerDocumentsFigmaTest {
     private User user;
     private ManagerHomeProfile profile;
     private boolean failRead, delayRead, failDraft;
+    private boolean reviewEnabled = true;
     private int uploads, drafts, submissions, previews, reads;
     private ManagerDocumentFileType uploadedType;
     private Uri uploadedUri;
@@ -66,7 +67,9 @@ public class ManagerDocumentsFigmaTest {
         ManagerDocumentsFigmaPreviewActivity.repository = (ManagerRepository) Proxy.newProxyInstance(ManagerRepository.class.getClassLoader(), new Class[]{ManagerRepository.class}, (p,m,a) -> {
             switch (m.getName()) {
                 case "isFirebaseBacked": return false;
+                case "isManagerProfileEnabled": return reviewEnabled;
                 case "getQualificationReviews":
+                    assertTrue(reviewEnabled);
                     assertEquals(user.getId(), a[0]);
                     ((RepositoryCallback<List<QualificationReview>>) a[1]).onSuccess(new ArrayList<>(reviews.values()));
                     return null;
@@ -207,6 +210,7 @@ public class ManagerDocumentsFigmaTest {
 
     @Test public void optionalSamplesCanBeRestoredAndDiscardedWithoutSubmitting() throws Exception {
         Assume.assumeTrue(com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW);
+        reviewEnabled = false;
         String uid = "test-" + UUID.randomUUID();
         user = new User(uid, UserRole.MANAGER, "검수", "test@example.test", "01000000000");
         createSample();
@@ -229,6 +233,12 @@ public class ManagerDocumentsFigmaTest {
                     awaitSheet();
                     onView(withText(R.string.optional_proof_apply)).inRoot(isDialog()).perform(click());
                     awaitOptional(scenario, slot, true);
+                    scenario.onActivity(a -> {
+                        View row = a.findViewById(slot);
+                        assertEquals(View.GONE, row.findViewById(R.id.optionalReviewStatus).getVisibility());
+                        assertEquals(View.GONE, row.findViewById(R.id.optionalReviewView).getVisibility());
+                        assertEquals(View.GONE, row.findViewById(R.id.optionalReviewSend).getVisibility());
+                    });
                 }
             }
             QualificationSamples.clear();

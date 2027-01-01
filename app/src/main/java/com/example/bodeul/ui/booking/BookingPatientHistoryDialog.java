@@ -14,18 +14,27 @@ import com.example.bodeul.ui.booking.BookingPatientHistory.Entry;
 
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /** 입력 폼과 같은 화면 수명만 사용한다. Intent나 저장 상태에는 환자 정보를 전달하지 않는다. */
 final class BookingPatientHistoryDialog extends Dialog {
     private final BookingPatientHistory.Source source;
     private final Consumer<Entry> apply;
+    private final Predicate<Entry> needsReset;
+    private Dialog confirmation;
     private final TextView status;
     private final View retry;
     private final LinearLayout list;
     private int generation;
 
     BookingPatientHistoryDialog(Context context, BookingPatientHistory.Source source, Consumer<Entry> apply) {
+        this(context, source, entry -> false, apply);
+    }
+
+    BookingPatientHistoryDialog(Context context, BookingPatientHistory.Source source,
+                                Predicate<Entry> needsReset, Consumer<Entry> apply) {
         super(context, R.style.Theme_Bodeul_FinalBooking);
+        this.needsReset = needsReset;
         this.source = source;
         this.apply = apply;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
@@ -90,13 +99,27 @@ final class BookingPatientHistoryDialog extends Dialog {
             row.findViewById(R.id.bookingPatientHistoryTags).setVisibility(View.GONE);
         }
         row.setOnClickListener(v -> {
-            if (token == generation && isShowing()) load(entry);
+            if (token != generation || !isShowing() || confirmation != null) return;
+            if (!needsReset.test(entry)) {
+                load(entry);
+                return;
+            }
+            var prompt = new com.google.android.material.dialog.MaterialAlertDialogBuilder(getContext())
+                    .setMessage(R.string.booking_patient_history_switch_message)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(R.string.booking_patient_history_switch, (d, w) -> {
+                        if (token == generation && isShowing()) load(entry);
+                    }).create();
+            confirmation = prompt;
+            prompt.setOnDismissListener(d -> confirmation = null);
+            prompt.show();
         });
         list.addView(row);
     }
 
     @Override public void dismiss() {
         generation++;
+        if (confirmation != null) confirmation.dismiss();
         list.removeAllViews();
         super.dismiss();
     }
