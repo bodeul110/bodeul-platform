@@ -25,7 +25,6 @@ import java.util.function.BiConsumer;
 /** 접수 단계 전용 위계와 기존 가이드 위계의 전환을 담당한다. */
 final class ManagerGuideReceptionBinder {
     private final View receptionContent;
-    private final View receptionToolbar;
     private final View defaultToolbar;
     private final LinearLayout scrollContent;
     private final View legacySummary;
@@ -35,7 +34,6 @@ final class ManagerGuideReceptionBinder {
     private final View fieldNoteCard;
     private final TextView mode;
     private final TextView subtitle;
-    private final TextView receptionToolbarTitle;
     private final TextView patient;
     private final TextView hospital;
     private final TextView lastShare;
@@ -51,7 +49,6 @@ final class ManagerGuideReceptionBinder {
 
     ManagerGuideReceptionBinder(View root) {
         receptionContent = root.findViewById(R.id.managerGuideReceptionContent);
-        receptionToolbar = root.findViewById(R.id.guideReceptionToolbar);
         defaultToolbar = root.findViewById(R.id.guideDefaultToolbar);
         scrollContent = root.findViewById(R.id.guideScrollContent);
         legacySummary = root.findViewById(R.id.cardGuideLegacySummary);
@@ -61,7 +58,6 @@ final class ManagerGuideReceptionBinder {
         fieldNoteCard = root.findViewById(R.id.cardGuideNotesActions);
         mode = root.findViewById(R.id.textGuideMode);
         subtitle = root.findViewById(R.id.textGuideSubtitle);
-        receptionToolbarTitle = root.findViewById(R.id.textGuideReceptionToolbarTitle);
         patient = root.findViewById(R.id.textGuideReceptionPatient);
         hospital = root.findViewById(R.id.textGuideReceptionHospital);
         lastShare = root.findViewById(R.id.textGuideReceptionLastShare);
@@ -78,7 +74,6 @@ final class ManagerGuideReceptionBinder {
         boolean receptionStep = "RECEPTION_QUEUE".equals(
                 model.getPresentationStepCode());
         receptionContent.setVisibility(receptionStep ? View.VISIBLE : View.GONE);
-        receptionToolbar.setVisibility(receptionStep ? View.VISIBLE : View.GONE);
         defaultToolbar.setVisibility(receptionStep ? View.GONE : View.VISIBLE);
         setScrollTopPadding(receptionStep ? 0 : 24);
         if (!receptionStep) {
@@ -106,7 +101,6 @@ final class ManagerGuideReceptionBinder {
 
         mode.setVisibility(View.GONE);
         subtitle.setVisibility(View.GONE);
-        receptionToolbarTitle.setText(model.getTitle());
         legacySummary.setVisibility(View.GONE);
         legacyFocus.setVisibility(View.GONE);
         actionsTitle.setVisibility(View.GONE);
@@ -153,7 +147,6 @@ final class ManagerGuideReceptionBinder {
     void hideForState() {
         setShareEnabled(false);
         receptionContent.setVisibility(View.GONE);
-        receptionToolbar.setVisibility(View.GONE);
         defaultToolbar.setVisibility(View.VISIBLE);
         setScrollTopPadding(24);
     }

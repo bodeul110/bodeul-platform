@@ -7,12 +7,6 @@
         <item name="hintTextColor">@color/memo_hint_text</item>
         <item name="helperTextTextColor">@color/figma_mvp_text_hint</item>
     </style>
-    <style name="BodeulFigmaMemoFilledInput" parent="BodeulFigmaFilledInput">
-        <item name="boxBackgroundColor">@color/memo_figma_surface</item>
-        <item name="android:textColorHint">@color/memo_hint_text</item>
-        <item name="hintTextColor">@color/memo_hint_text</item>
-        <item name="helperTextTextColor">@color/figma_mvp_text_hint</item>
-    </style>
     <style name="BodeulMemoEditText" parent="Widget.MaterialComponents.TextInputEditText.FilledBox">
         <item name="android:textColor">@color/memo_text</item>
         <item name="android:textColorHint">@color/memo_hint_text</item>

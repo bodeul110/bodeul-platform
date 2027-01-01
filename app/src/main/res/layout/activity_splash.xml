@@ -1,12 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/layoutSplashRoot"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@color/figma_mvp_background"
-    android:clipChildren="false"
-    android:clipToPadding="false">
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <View
         android:layout_width="384dp"
@@ -95,4 +89,4 @@
             android:layout_height="0dp"
             android:layout_weight="177" />
     </LinearLayout>
-</FrameLayout>
+</merge>

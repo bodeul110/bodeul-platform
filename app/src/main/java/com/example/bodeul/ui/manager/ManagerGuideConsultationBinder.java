@@ -32,7 +32,6 @@ final class ManagerGuideConsultationBinder {
             "managerGuide.consultationPreview.stopped";
 
     private final View content;
-    private final View toolbar;
     private final View defaultToolbar;
     private final LinearLayout scrollContent;
     private final View mode;
@@ -76,7 +75,6 @@ final class ManagerGuideConsultationBinder {
         this.previewMode = previewMode;
         this.draftListener = draftListener;
         content = root.findViewById(R.id.managerGuideConsultationContent);
-        toolbar = root.findViewById(R.id.guideConsultationToolbar);
         defaultToolbar = root.findViewById(R.id.guideDefaultToolbar);
         scrollContent = root.findViewById(R.id.guideScrollContent);
         mode = root.findViewById(R.id.textGuideMode);
@@ -126,7 +124,6 @@ final class ManagerGuideConsultationBinder {
         boolean consultationStep = "CONSULTATION_SUPPORT".equals(
                 model.getPresentationStepCode());
         content.setVisibility(consultationStep ? View.VISIBLE : View.GONE);
-        toolbar.setVisibility(consultationStep ? View.VISIBLE : View.GONE);
         if (!consultationStep) {
             boundSessionId = "";
             chronometer.stop();
@@ -192,7 +189,6 @@ final class ManagerGuideConsultationBinder {
 
     void hideForState() {
         content.setVisibility(View.GONE);
-        toolbar.setVisibility(View.GONE);
         defaultToolbar.setVisibility(View.VISIBLE);
         setScrollTopPadding(24);
         boundSessionId = "";

@@ -13,6 +13,7 @@ import androidx.core.widget.ImageViewCompat;
 
 import com.example.bodeul.R;
 import com.example.bodeul.domain.model.AppointmentReviewStars;
+import com.example.bodeul.ui.common.DialogContent;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
 
@@ -41,7 +42,7 @@ final class BookingReviewSheet {
         this.context = context;
         this.scores = scores.clone();
         dialog = new BottomSheetDialog(context);
-        View root = LayoutInflater.from(context).inflate(R.layout.sheet_booking_review, null);
+        View root = DialogContent.inflate(LayoutInflater.from(context), R.layout.sheet_booking_review);
         dialog.setContentView(root);
         dialog.setOnDismissListener(ignored -> listener.closed());
         close = root.findViewById(R.id.closeReviewSheet);
@@ -131,7 +132,7 @@ final class BookingReviewSheet {
     private void showManager(String name, String contact) {
         if (managerDialog != null && managerDialog.isShowing()) return;
         managerDialog = new BottomSheetDialog(context);
-        View root = LayoutInflater.from(context).inflate(R.layout.sheet_review_manager, null);
+        View root = DialogContent.inflate(LayoutInflater.from(context), R.layout.sheet_review_manager);
         ((TextView) root.findViewById(R.id.reviewManagerTitle)).setText(name);
         ((TextView) root.findViewById(R.id.reviewManagerInformation)).setText(contact);
         root.findViewById(R.id.closeReviewManager).setOnClickListener(view -> managerDialog.dismiss());

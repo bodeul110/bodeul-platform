@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/managerMatchingDetail"
     style="@style/MatchCard"
     android:focusable="true"
@@ -9,7 +10,7 @@
     android:layout_marginVertical="9dp">
     <TextView
         android:id="@+id/textManagerMatchingStatus"
-        android:drawableEnd="@drawable/final_settings_arrow_next_gray"
+        app:drawableEndCompat="@drawable/final_settings_arrow_next_gray"
         android:gravity="center_vertical"
         style="@style/MatchLabel"
         android:layout_width="match_parent"

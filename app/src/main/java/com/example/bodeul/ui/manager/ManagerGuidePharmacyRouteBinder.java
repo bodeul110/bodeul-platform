@@ -18,7 +18,6 @@ import java.util.List;
 /** Figma Step 9의 지도 위계를 기존 카카오 약국 검색 액션에 연결한다. */
 final class ManagerGuidePharmacyRouteBinder {
     private final View content;
-    private final View toolbar;
     private final View defaultToolbar;
     private final LinearLayout scrollContent;
     private final View mode;
@@ -42,7 +41,6 @@ final class ManagerGuidePharmacyRouteBinder {
 
     ManagerGuidePharmacyRouteBinder(View root) {
         content = root.findViewById(R.id.managerGuidePharmacyRouteContent);
-        toolbar = root.findViewById(R.id.guidePharmacyRouteToolbar);
         defaultToolbar = root.findViewById(R.id.guideDefaultToolbar);
         scrollContent = root.findViewById(R.id.guideScrollContent);
         mode = root.findViewById(R.id.textGuideMode);
@@ -72,7 +70,6 @@ final class ManagerGuidePharmacyRouteBinder {
         boolean pharmacyStep = "PHARMACY_ROUTE".equals(
                 model.getPresentationStepCode());
         content.setVisibility(pharmacyStep ? View.VISIBLE : View.GONE);
-        toolbar.setVisibility(pharmacyStep ? View.VISIBLE : View.GONE);
         if (!pharmacyStep) {
             pharmacyActionButton = null;
             mapHeader.setVisibility(View.VISIBLE);
@@ -90,7 +87,6 @@ final class ManagerGuidePharmacyRouteBinder {
 
     void hideForState() {
         content.setVisibility(View.GONE);
-        toolbar.setVisibility(View.GONE);
         pharmacyActionButton = null;
         mapHeader.setVisibility(View.VISIBLE);
         defaultToolbar.setVisibility(View.VISIBLE);
@@ -110,7 +106,8 @@ final class ManagerGuidePharmacyRouteBinder {
         String departmentName = valueOrUnknown(
                 request == null ? "" : request.getDepartmentName());
         department.setText(department.getContext().getString(
-                R.string.guide_pharmacy_department_label) + " · " + departmentName);
+                R.string.guide_route_destination,
+                department.getContext().getString(R.string.guide_pharmacy_department_label), departmentName));
     }
 
     private void bindPharmacyAction(

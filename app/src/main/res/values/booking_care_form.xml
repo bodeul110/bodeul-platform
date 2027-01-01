@@ -22,9 +22,11 @@
     <string name="booking_care_add">+ 추가하기</string>
     <string name="booking_care_number">%1$d.</string>
     <string name="booking_care_hint">사전 질문 %1$d</string>
+    <string name="booking_care_question_label">사전 질문</string>
+    <string name="booking_care_remove_label">사전 질문 삭제</string>
     <string name="booking_care_remove">사전 질문 %1$d 삭제</string>
     <string name="booking_care_emergency">위급상황 발생 시 연락드릴 연락처를 적어주세요.</string>
-    <string name="booking_care_emergency_hint">예: 01000000000</string>
+    <string name="booking_care_emergency_hint">비상 연락처 예: 01000000000</string>
     <string name="booking_care_missing_sex">환자 성별을 선택해 주세요.</string>
     <string name="booking_care_invalid_age">나이를 1~120세로 입력해 주세요.</string>
     <string name="booking_care_invalid_height">키를 30~250cm로 입력해 주세요.</string>

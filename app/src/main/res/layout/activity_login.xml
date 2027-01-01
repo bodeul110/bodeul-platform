@@ -3,8 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/rootLoginWindow"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@color/final_surface">
+    android:layout_height="match_parent">
 
     <ScrollView
         android:id="@+id/scrollLogin"

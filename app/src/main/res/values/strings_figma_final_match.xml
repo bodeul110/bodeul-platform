@@ -39,7 +39,6 @@
     <string name="match_region_all">전체</string>
     <string name="match_region_unknown">지역 미확인</string>
     <string name="match_region_loading">병원 지역을 확인하고 있어요.</string>
-    <string name="match_region_more">다른 병원 지역도 확인</string>
     <string name="match_region_choice">%1$s %2$s</string>
     <string name="match_patient">환자 정보</string>
     <string name="match_patient_name">환자 성함</string>

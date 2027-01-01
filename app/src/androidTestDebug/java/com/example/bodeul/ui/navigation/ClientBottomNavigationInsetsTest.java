@@ -9,10 +9,12 @@ import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Rect;
+import android.os.Build;
 import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.ScrollView;
 
@@ -168,9 +170,13 @@ public class ClientBottomNavigationInsetsTest {
                         .build();
                 ViewCompat.dispatchApplyWindowInsets(content, bars);
                 ClientBottomNavigationInsets.applyScrollableContent(content);
-                ViewCompat.dispatchApplyWindowInsets(content, new WindowInsetsCompat.Builder(bars)
-                        .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, 280))
-                        .build());
+                WindowInsetsCompat.Builder keyboard = new WindowInsetsCompat.Builder(bars)
+                        .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, 280));
+                // API 29 이하의 분리된 뷰에는 키보드가 시스템 창의 하단 여백에 합쳐져 전달된다.
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                    keyboard.setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(20, 24, 28, 280));
+                }
+                ViewCompat.dispatchApplyWindowInsets(content, keyboard.build());
                 assertEquals(24, content.getPaddingLeft());
                 assertEquals(32, content.getPaddingTop());
                 assertEquals(40, content.getPaddingRight());
@@ -201,7 +207,8 @@ public class ClientBottomNavigationInsetsTest {
         configuration.fontScale = fontScale;
         Context themed = new ContextThemeWrapper(context.createConfigurationContext(configuration),
                 R.style.Theme_Bodeul);
-        View screen = LayoutInflater.from(themed).inflate(layout, null, false);
+        // Activity의 콘텐츠 영역처럼 루트와 <merge> 화면을 모두 실제 부모에 붙인다.
+        View screen = LayoutInflater.from(themed).inflate(layout, new FrameLayout(themed), true);
         BottomNavigationView navigation = screen.findViewById(R.id.clientBottomNavigation);
         assertNotNull(navigation);
         return navigation;
@@ -212,11 +219,16 @@ public class ClientBottomNavigationInsetsTest {
     }
 
     private static void dispatch(View view, int left, int right, int bottom, int keyboard) {
-        ViewCompat.dispatchApplyWindowInsets(view, new WindowInsetsCompat.Builder()
-                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, bottom))
-                .setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.of(left, 0, right, 0))
-                .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, keyboard))
-                .build());
+        WindowInsetsCompat.Builder insets = new WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, keyboard));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            insets.setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, bottom))
+                    .setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.of(left, 0, right, 0));
+        } else {
+            // 구형 플랫폼은 화면 잘림 영역을 단독으로 주입할 수 없어 측면 시스템 바를 사용한다.
+            insets.setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(left, 0, right, bottom));
+        }
+        ViewCompat.dispatchApplyWindowInsets(view, insets.build());
     }
 
     private static void measure(View navigation, int width) {

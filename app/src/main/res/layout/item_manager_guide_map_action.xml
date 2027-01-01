@@ -1,37 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginTop="12dp"
     android:orientation="vertical"
-    android:background="@color/final_surface">
-    <LinearLayout
+    android:padding="15dp">
+    <TextView
+        android:id="@+id/textGuideMapActionTitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="15dp">
-        <TextView
-            android:id="@+id/textGuideMapActionTitle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textColor="@color/final_text_primary"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-        <TextView
-            android:id="@+id/textGuideMapActionBody"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:lineSpacingExtra="3dp"
-            android:textColor="@color/final_text_secondary"
-            android:textSize="13sp" />
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/buttonGuideMapAction"
-            style="@style/FinalGuideSecondaryButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp" />
-    </LinearLayout>
+        android:textColor="@color/final_text_primary"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+    <TextView
+        android:id="@+id/textGuideMapActionBody"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:lineSpacingExtra="3dp"
+        android:textColor="@color/final_text_secondary"
+        android:textSize="13sp" />
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/buttonGuideMapAction"
+        style="@style/FinalGuideSecondaryButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp" />
 </LinearLayout>

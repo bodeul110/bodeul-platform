@@ -12,6 +12,7 @@ import androidx.appcompat.app.AlertDialog;
 
 import com.example.bodeul.R;
 import com.example.bodeul.domain.model.VoiceDraft;
+import com.example.bodeul.ui.common.DialogContent;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,7 +26,7 @@ final class VoiceDraftReview {
 
     VoiceDraftReview(Activity activity, VoiceDraft draft, String step) {
         this.activity = activity;
-        view = activity.getLayoutInflater().inflate(R.layout.dialog_voice_review, null);
+        view = DialogContent.inflate(activity.getLayoutInflater(), R.layout.dialog_voice_review);
         view.findViewById(R.id.voiceSpeakerWarning).setVisibility(
                 draft.speakerReviewNeeded ? View.VISIBLE : View.GONE);
         LinearLayout evidence = view.findViewById(R.id.voiceEvidence);

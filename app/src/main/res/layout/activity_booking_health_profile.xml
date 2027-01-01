@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/bookingHealthProfileRoot"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@color/figma_mvp_background">
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <ScrollView
         android:id="@+id/scrollBookingHealthProfile"
@@ -186,29 +182,17 @@
                 android:orientation="vertical"
                 android:padding="32dp">
 
-                <LinearLayout
+                <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:contentDescription="@null"
-                        android:src="@drawable/ic_figma_booking_health_history" />
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="12dp"
-                        android:layout_weight="1"
-                        android:fontFamily="@font/pretendard_semibold"
-                        android:includeFontPadding="false"
-                        android:text="@string/booking_health_profile_history_title"
-                        android:textColor="@color/figma_mvp_text_primary"
-                        android:textSize="18sp" />
-                </LinearLayout>
+                    android:drawablePadding="12dp"
+                    app:drawableStartCompat="@drawable/ic_figma_booking_health_history"
+                    android:fontFamily="@font/pretendard_semibold"
+                    android:includeFontPadding="false"
+                    android:text="@string/booking_health_profile_history_title"
+                    android:textColor="@color/figma_mvp_text_primary"
+                    android:textSize="18sp" />
 
                 <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/layoutBookingHealthProfileCondition"
@@ -264,29 +248,17 @@
                 android:orientation="vertical"
                 android:padding="32dp">
 
-                <LinearLayout
+                <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <ImageView
-                        android:layout_width="22dp"
-                        android:layout_height="19dp"
-                        android:contentDescription="@null"
-                        android:src="@drawable/ic_figma_booking_health_warning" />
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="12dp"
-                        android:layout_weight="1"
-                        android:fontFamily="@font/pretendard_semibold"
-                        android:includeFontPadding="false"
-                        android:text="@string/booking_health_profile_precautions_title"
-                        android:textColor="@color/white"
-                        android:textSize="20sp" />
-                </LinearLayout>
+                    android:drawablePadding="12dp"
+                    app:drawableStartCompat="@drawable/ic_figma_booking_health_warning"
+                    android:fontFamily="@font/pretendard_semibold"
+                    android:includeFontPadding="false"
+                    android:text="@string/booking_health_profile_precautions_title"
+                    android:textColor="@color/white"
+                    android:textSize="20sp" />
 
                 <TextView
                     android:layout_width="match_parent"
@@ -384,4 +356,4 @@
             android:padding="13dp"
             android:src="@drawable/ic_figma_booking_health_close" />
     </LinearLayout>
-</FrameLayout>
+</merge>

@@ -3,8 +3,7 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@color/final_surface">
+    android:layout_height="match_parent">
     <View
         android:layout_width="0dp"
         android:layout_height="375dp"
@@ -16,92 +15,89 @@
         android:id="@+id/layoutClientHomeTopBar"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingTop="3dp"
+        android:paddingBottom="3dp"
         android:paddingStart="15dp"
         android:paddingEnd="15dp"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="60dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+        <FrameLayout
+            android:layout_width="54dp"
+            android:layout_height="54dp">
+            <ImageView
+                android:id="@+id/imageHomeLogo"
+                android:layout_width="46dp"
+                android:layout_height="45.13dp"
+                android:layout_marginStart="4dp"
+                android:layout_marginTop="6.87dp"
+                android:src="@drawable/bodeul_final_home_logo"
+                android:contentDescription="@string/app_name" />
+        </FrameLayout>
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+        <TextView
+            android:id="@+id/textHomeMode"
+            style="@style/FinalHomeCaption"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxWidth="200dp"
+            android:layout_marginHorizontal="12dp"
+            android:gravity="end" />
+        <FrameLayout
+            android:id="@+id/buttonHomeSupport"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_final_home_bell"
+            android:foreground="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="@string/final_home_notifications">
             <FrameLayout
-                android:layout_width="54dp"
-                android:layout_height="54dp">
+                android:layout_width="30dp"
+                android:layout_height="30dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="noHideDescendants">
                 <ImageView
-                    android:id="@+id/imageHomeLogo"
-                    android:layout_width="46dp"
-                    android:layout_height="45.13dp"
-                    android:layout_marginStart="4dp"
-                    android:layout_marginTop="6.87dp"
-                    android:src="@drawable/bodeul_final_home_logo"
-                    android:contentDescription="@string/app_name" />
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:layout_marginStart="-2dp"
+                    android:src="@drawable/bodeul_final_home_bell_base"
+                    android:contentDescription="@null" />
+                <ImageView
+                    android:layout_width="10.25dp"
+                    android:layout_height="6dp"
+                    android:layout_marginStart="9.8dp"
+                    android:layout_marginTop="19.4dp"
+                    android:src="@drawable/bodeul_final_home_bell_lower"
+                    android:contentDescription="@null" />
+                <ImageView
+                    android:layout_width="19dp"
+                    android:layout_height="16.75dp"
+                    android:layout_marginStart="5.5dp"
+                    android:layout_marginTop="4.4dp"
+                    android:src="@drawable/bodeul_final_home_bell_upper"
+                    android:contentDescription="@null" />
             </FrameLayout>
-            <Space
-                android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
             <TextView
-                android:id="@+id/textHomeMode"
+                android:id="@+id/textHomeSupportHeaderBadge"
                 style="@style/FinalHomeCaption"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:maxWidth="200dp"
-                android:layout_marginHorizontal="12dp"
-                android:gravity="end" />
-            <FrameLayout
-                android:id="@+id/buttonHomeSupport"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="@drawable/bg_final_home_bell"
-                android:foreground="?attr/selectableItemBackgroundBorderless"
-                android:clickable="true"
-                android:focusable="true"
-                android:contentDescription="@string/final_home_notifications">
-                <FrameLayout
-                    android:layout_width="30dp"
-                    android:layout_height="30dp"
-                    android:layout_gravity="center"
-                    android:importantForAccessibility="noHideDescendants">
-                    <ImageView
-                        android:layout_width="32dp"
-                        android:layout_height="32dp"
-                        android:layout_marginStart="-2dp"
-                        android:src="@drawable/bodeul_final_home_bell_base"
-                        android:contentDescription="@null" />
-                    <ImageView
-                        android:layout_width="10.25dp"
-                        android:layout_height="6dp"
-                        android:layout_marginStart="9.8dp"
-                        android:layout_marginTop="19.4dp"
-                        android:src="@drawable/bodeul_final_home_bell_lower"
-                        android:contentDescription="@null" />
-                    <ImageView
-                        android:layout_width="19dp"
-                        android:layout_height="16.75dp"
-                        android:layout_marginStart="5.5dp"
-                        android:layout_marginTop="4.4dp"
-                        android:src="@drawable/bodeul_final_home_bell_upper"
-                        android:contentDescription="@null" />
-                </FrameLayout>
-                <TextView
-                    android:id="@+id/textHomeSupportHeaderBadge"
-                    style="@style/FinalHomeCaption"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="top|end"
-                    android:minWidth="18dp"
-                    android:gravity="center"
-                    android:paddingHorizontal="4dp"
-                    android:background="@drawable/bg_final_auth_message"
-                    android:backgroundTint="@color/final_text_error"
-                    android:textColor="@color/final_surface"
-                    android:textSize="10sp"
-                    android:visibility="gone" />
-            </FrameLayout>
-        </LinearLayout>
+                android:layout_gravity="top|end"
+                android:minWidth="18dp"
+                android:gravity="center"
+                android:paddingHorizontal="4dp"
+                android:background="@drawable/bg_final_auth_message"
+                android:backgroundTint="@color/final_text_error"
+                android:textColor="@color/final_surface"
+                android:textSize="11sp"
+                android:visibility="gone" />
+        </FrameLayout>
     </LinearLayout>
     <ScrollView
         android:id="@+id/scrollClientHome"
@@ -135,6 +131,7 @@
                     android:paddingBottom="30dp"
                     android:paddingHorizontal="5dp"
                     android:orientation="horizontal"
+                    android:baselineAligned="false"
                     android:gravity="top">
                     <LinearLayout
                         android:layout_width="0dp"
@@ -323,22 +320,18 @@
                                     android:paddingHorizontal="40dp"
                                     android:textSize="16sp"
                                     android:text="@string/final_home_booking_start" />
-                                <FrameLayout
+                                <ImageView
                                     android:id="@+id/homeBookingArrow"
                                     android:layout_width="20dp"
                                     android:layout_height="20dp"
                                     android:layout_gravity="end|center_vertical"
                                     android:layout_marginEnd="15dp"
                                     android:background="@drawable/bg_final_home_arrow_circle"
-                                    android:importantForAccessibility="noHideDescendants">
-                                    <ImageView
-                                        android:layout_width="14dp"
-                                        android:layout_height="14dp"
-                                        android:layout_gravity="center"
-                                        android:rotation="-90"
-                                        android:src="@drawable/bodeul_final_home_button_arrow"
-                                        android:contentDescription="@null" />
-                                </FrameLayout>
+                                    android:importantForAccessibility="no"
+                                    android:padding="3dp"
+                                    android:rotation="-90"
+                                    android:src="@drawable/bodeul_final_home_button_arrow"
+                                    android:contentDescription="@null" />
                             </FrameLayout>
                         </LinearLayout>
                     </LinearLayout>

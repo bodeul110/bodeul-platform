@@ -31,7 +31,6 @@
     <string name="voice_summary">AI 요약</string>
     <string name="voice_check">약 이름과 수치, 화자를 원문과 대조해 주세요. 기존 입력은 유지하고 빈 항목만 채웠습니다.</string>
     <string name="voice_check_speaker">화자 구분이 불확실합니다. 의사가 말한 내용인지 확인해 주세요.</string>
-    <string name="voice_evidence">분석 근거</string>
     <string name="voice_transcript">대화 원문 보기</string>
     <string name="voice_hide_transcript">대화 원문 접기</string>
     <string name="voice_apply">검토한 내용 반영</string>

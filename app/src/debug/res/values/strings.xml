@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="debug_manager_guide_preview_short_label">가이드 미리보기</string>
-    <string name="debug_manager_guide_preview_long_label">매니저 가이드 단계 미리보기</string>
     <string name="debug_manager_guide_preview_title">매니저 가이드 미리보기</string>
     <string name="debug_manager_guide_preview_body">debug APK에서만 보입니다. 단계를 선택하면 서버·Firebase·실제 동행 세션을 변경하지 않고 해당 화면을 엽니다.</string>
     <string name="debug_manager_guide_legacy_preview_title">운영 7단계 흐름</string>

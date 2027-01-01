@@ -9,14 +9,13 @@
     <string name="guide_reception_confirm_action">전달하기</string>
     <string name="guide_reception_cancel">취소</string>
     <string name="guide_reception_queue_label">대기번호</string>
-    <string name="guide_reception_queue_hint">번호 입력</string>
+    <string name="guide_reception_queue_hint">대기번호 입력</string>
     <string name="guide_reception_wait_label">예상 대기 시간</string>
-    <string name="guide_reception_wait_hint">숫자만 입력</string>
+    <string name="guide_reception_wait_hint">대기시간(분)</string>
     <string name="guide_reception_minutes_unit">분</string>
     <string name="guide_reception_patient_label">환자 정보</string>
     <string name="guide_reception_patient_name_format">%1$s 환자</string>
     <string name="guide_reception_hospital_format">%1$s · %2$s</string>
-    <string name="guide_reception_bell_decoration">접수 단계 안내</string>
     <string name="guide_reception_share_format">접수 대기 정보 · 대기번호 %1$s · 예상 대기 %2$d분</string>
     <string name="guide_reception_last_share_format">최근 보호자 공유: %1$s</string>
     <string name="guide_reception_queue_required">대기번호를 입력해 주세요.</string>

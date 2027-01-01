@@ -16,7 +16,6 @@ import com.google.android.material.textfield.TextInputLayout;
 /** Figma Step 13의 완료 화면을 기존 300자 일지·리포트 제출 및 재시도 계약에 연결한다. */
 final class ManagerGuideJournalBinder {
     private final View content;
-    private final View toolbar;
     private final View defaultToolbar;
     private final LinearLayout scrollContent;
     private final View mode;
@@ -47,7 +46,6 @@ final class ManagerGuideJournalBinder {
 
     ManagerGuideJournalBinder(View root) {
         content = root.findViewById(R.id.managerGuideJournalContent);
-        toolbar = root.findViewById(R.id.guideJournalToolbar);
         defaultToolbar = root.findViewById(R.id.guideDefaultToolbar);
         scrollContent = root.findViewById(R.id.guideScrollContent);
         mode = root.findViewById(R.id.textGuideMode);
@@ -89,7 +87,6 @@ final class ManagerGuideJournalBinder {
         boolean journalStep = "MANAGER_JOURNAL".equals(
                 model.getPresentationStepCode());
         content.setVisibility(journalStep ? View.VISIBLE : View.GONE);
-        toolbar.setVisibility(journalStep ? View.VISIBLE : View.GONE);
         if (!journalStep) {
             return;
         }
@@ -105,7 +102,6 @@ final class ManagerGuideJournalBinder {
 
     void hideForState() {
         content.setVisibility(View.GONE);
-        toolbar.setVisibility(View.GONE);
         defaultToolbar.setVisibility(View.VISIBLE);
         setScrollTopPadding(24);
     }

@@ -21,6 +21,7 @@ import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.domain.model.BookingCancellation;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.ui.common.DetailViews;
+import com.example.bodeul.ui.common.DialogContent;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import java.util.function.Consumer;
 
@@ -100,7 +101,7 @@ final class BookingCancelDialog {
 
     private void reasons(Context context, Consumer<BookingCancellation> confirm) {
         BottomSheetDialog sheet = new BottomSheetDialog(context);
-        View root = LayoutInflater.from(sheet.getContext()).inflate(R.layout.sheet_booking_cancel, null);
+        View root = DialogContent.inflate(LayoutInflater.from(sheet.getContext()), R.layout.sheet_booking_cancel);
         sheet.setContentView(root);
         track(sheet);
         View close = root.findViewById(R.id.closeCancelReasons);

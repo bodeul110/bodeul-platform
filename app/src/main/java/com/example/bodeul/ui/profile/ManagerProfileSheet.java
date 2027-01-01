@@ -13,6 +13,7 @@ import com.example.bodeul.data.ManagerRepository;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.domain.model.ManagerPublicProfile;
 import com.example.bodeul.domain.model.User;
+import com.example.bodeul.ui.common.DialogContent;
 import com.example.bodeul.ui.manager.ManagerHistoryActivity;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
@@ -47,7 +48,7 @@ public final class ManagerProfileSheet {
         if (profile != null || activity.isFinishing() || activity.isDestroyed()) return;
         BottomSheetDialog sheet = new BottomSheetDialog(activity);
         profile = sheet;
-        View root = activity.getLayoutInflater().inflate(R.layout.sheet_public_manager, null);
+        View root = DialogContent.inflate(activity.getLayoutInflater(), R.layout.sheet_public_manager);
         sheet.setOnDismissListener(ignored -> {
             if (sheet == profile) dismiss();
         });
@@ -133,7 +134,7 @@ public final class ManagerProfileSheet {
             if (explanation != null && explanation.isShowing()) return;
             BottomSheetDialog dialog = new BottomSheetDialog(activity);
             explanation = dialog;
-            View body = activity.getLayoutInflater().inflate(R.layout.sheet_public_temperature, null);
+            View body = DialogContent.inflate(activity.getLayoutInflater(), R.layout.sheet_public_temperature);
             body.findViewById(R.id.publicTemperatureConfirm).setOnClickListener(button -> dialog.dismiss());
             showSheet(dialog, body);
         });

@@ -25,7 +25,7 @@
                 android:layout_gravity="center_horizontal" android:visibility="gone" />
             <include android:id="@+id/settingsDetailState" layout="@layout/include_state_panel" />
             <LinearLayout android:id="@+id/settingsDetailContent" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" />
+                android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" />
         </LinearLayout>
     </ScrollView>
     <ViewStub android:id="@+id/roomsBottomStub" android:layout="@layout/include_client_bottom_navigation"

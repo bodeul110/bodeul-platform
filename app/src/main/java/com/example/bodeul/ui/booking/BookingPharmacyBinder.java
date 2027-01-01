@@ -13,6 +13,7 @@ import com.example.bodeul.R;
 import com.example.bodeul.data.VisitPlaceSearch;
 import com.example.bodeul.domain.model.BookingHospitalSelection;
 import com.example.bodeul.domain.model.BookingPlace;
+import com.example.bodeul.ui.common.DialogContent;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 /** 선택한 약국은 사용자에게 보이는 요청사항 한 줄이다. 진료·수령 기록으로 해석하지 않는다. */
@@ -101,7 +102,7 @@ final class BookingPharmacyBinder {
         if (search == null || dialog != null || !notes.isEnabled() || !BookingPlace.hasCenter(hospital)) return;
         BottomSheetDialog sheet = new BottomSheetDialog(host);
         dialog = sheet;
-        View root = host.getLayoutInflater().inflate(R.layout.sheet_visit_pharmacy, null);
+        View root = DialogContent.inflate(host.getLayoutInflater(), R.layout.sheet_visit_pharmacy);
         sheet.setContentView(root);
         ((TextView) root.findViewById(R.id.visitPharmacyHospital)).setText(hospital.getHospitalName());
         root.findViewById(R.id.visitPharmacyBack).setOnClickListener(v -> close());

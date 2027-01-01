@@ -389,28 +389,6 @@ public class ManagerGuideActivity extends AppCompatActivity {
 
         findViewById(R.id.buttonBackGuide).setOnClickListener(
                 view -> attemptExit(this::finish));
-        findViewById(R.id.buttonBackGuideReception).setOnClickListener(
-                view -> attemptExit(this::finish));
-        findViewById(R.id.buttonBackGuidePreConsultation).setOnClickListener(
-                view -> attemptExit(this::finish));
-        findViewById(R.id.buttonBackGuideVitals).setOnClickListener(
-                view -> attemptExit(this::finish));
-        findViewById(R.id.buttonBackGuidePayment).setOnClickListener(
-                view -> attemptExit(this::finish));
-        findViewById(R.id.buttonBackGuidePrescription).setOnClickListener(
-                view -> attemptExit(this::finish));
-        findViewById(R.id.buttonBackGuideConsultation).setOnClickListener(
-                view -> attemptExit(this::finish));
-        findViewById(R.id.buttonBackGuideMedication).setOnClickListener(
-                view -> attemptExit(this::finish));
-        findViewById(R.id.buttonBackGuideConsultationSummary).setOnClickListener(
-                view -> attemptExit(this::finish));
-        findViewById(R.id.buttonBackGuidePharmacyRoute).setOnClickListener(
-                view -> attemptExit(this::finish));
-        findViewById(R.id.buttonBackGuideCareCompletion).setOnClickListener(
-                view -> attemptExit(this::finish));
-        findViewById(R.id.buttonBackGuideJournal).setOnClickListener(
-                view -> attemptExit(this::finish));
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
@@ -427,12 +405,6 @@ public class ManagerGuideActivity extends AppCompatActivity {
                 }
             });
         });
-        findViewById(R.id.navGuideHome).setOnClickListener(
-                view -> attemptExit(this::openManagerHome));
-        findViewById(R.id.navGuideHistory).setOnClickListener(view -> attemptExit(() ->
-                startActivity(new Intent(this, ManagerHistoryActivity.class))));
-        findViewById(R.id.navGuideProfile).setOnClickListener(view -> attemptExit(() ->
-                startActivity(new Intent(this, com.example.bodeul.ui.profile.ManagerMyPageActivity.class))));
         findViewById(R.id.buttonGuidePreConsultationComplete).setOnClickListener(view -> {
             if (isPresentationStep("PRE_CONSULTATION")
                     && !managerGuidePreConsultationBinder.isConfirmed()) {

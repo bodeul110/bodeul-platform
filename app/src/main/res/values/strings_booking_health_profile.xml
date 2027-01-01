@@ -21,5 +21,4 @@
     <string name="booking_health_profile_main_summary_empty">건강 정보가 아직 등록되지 않았습니다.</string>
     <string name="booking_health_profile_main_summary_format">%1$s · %2$s</string>
     <string name="booking_health_profile_main_action">건강 정보 등록/수정</string>
-    <string name="booking_health_profile_main_error">필수 건강 정보를 등록해 주세요.</string>
 </resources>

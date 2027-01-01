@@ -19,7 +19,6 @@ final class ManagerGuideVitalsBinder {
     }
 
     private final View content;
-    private final View toolbar;
     private final View defaultToolbar;
     private final LinearLayout scrollContent;
     private final View mode;
@@ -44,7 +43,6 @@ final class ManagerGuideVitalsBinder {
     ManagerGuideVitalsBinder(View root, DraftListener draftListener) {
         this.draftListener = draftListener;
         content = root.findViewById(R.id.managerGuideVitalsContent);
-        toolbar = root.findViewById(R.id.guideVitalsToolbar);
         defaultToolbar = root.findViewById(R.id.guideDefaultToolbar);
         scrollContent = root.findViewById(R.id.guideScrollContent);
         mode = root.findViewById(R.id.textGuideMode);
@@ -83,7 +81,6 @@ final class ManagerGuideVitalsBinder {
     ) {
         boolean vitalsStep = "VITALS_CHECK".equals(model.getPresentationStepCode());
         content.setVisibility(vitalsStep ? View.VISIBLE : View.GONE);
-        toolbar.setVisibility(vitalsStep ? View.VISIBLE : View.GONE);
         if (!vitalsStep) {
             boundSessionId = "";
             boundNote = "";
@@ -126,7 +123,6 @@ final class ManagerGuideVitalsBinder {
 
     void hideForState() {
         content.setVisibility(View.GONE);
-        toolbar.setVisibility(View.GONE);
     }
 
     void setInputsEnabled(boolean enabled) {

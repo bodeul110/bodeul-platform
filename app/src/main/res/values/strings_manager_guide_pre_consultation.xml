@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="guide_pre_consultation_toolbar_title">보들 (Bodeul)</string>
-    <string name="guide_pre_consultation_step_badge">STEP 05</string>
-    <string name="guide_pre_consultation_screen_title">05. 문진 준비</string>
     <string name="guide_pre_consultation_screen_subtitle">원활한 동행 서비스를 위해 예약 시 등록된 질문과 주의 사항을 검토해 주세요.</string>
     <string name="guide_pre_consultation_guardian_format">보호자: %1$s</string>
     <string name="guide_pre_consultation_patient_format">대상자: %1$s 님</string>

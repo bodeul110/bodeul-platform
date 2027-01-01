@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/companionChatRoot" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="@color/final_input_surface">
+    android:id="@+id/companionChatRoot" android:layout_width="match_parent" android:layout_height="match_parent">
     <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:background="@color/final_surface" android:orientation="vertical">
@@ -15,7 +14,7 @@
                     android:fontFamily="@font/pretendard_bold" android:textSize="22sp" android:text="@string/companion_chat_title"/>
                 <TextView android:id="@+id/textCompanionChatHeroBadge" style="@style/BodeulFinalChatText" android:layout_width="wrap_content"
                     android:layout_height="wrap_content" android:maxWidth="68dp" android:layout_marginStart="6dp" android:layout_marginEnd="3dp"
-                    android:padding="4dp" android:textSize="10sp" android:background="@drawable/bg_final_chat_status" android:visibility="gone"/>
+                    android:padding="4dp" android:textSize="11sp" android:background="@drawable/bg_final_chat_status" android:visibility="gone"/>
                 <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
                 <TextView android:id="@+id/textCompanionChatAvatar" style="@style/BodeulFinalChatText" android:layout_width="48dp"
                     android:layout_height="48dp" android:gravity="center" android:background="@drawable/bg_final_chat_avatar_target"
@@ -32,12 +31,12 @@
                     android:contentDescription="@string/final_chat_more"/>
             </LinearLayout>
         </LinearLayout>
-        <ScrollView android:id="@+id/scrollCompanionChatState" android:layout_width="match_parent" android:layout_height="0dp"
-            android:layout_weight="1" android:fillViewport="true" android:padding="15dp">
+        <ScrollView android:id="@+id/scrollCompanionChatState" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:fillViewport="true" android:padding="15dp">
             <include android:id="@+id/companionChatStatePanel" layout="@layout/include_state_panel"/>
         </ScrollView>
-        <LinearLayout android:id="@+id/companionChatContentContainer" android:layout_width="match_parent" android:layout_height="0dp"
-            android:layout_weight="1" android:orientation="vertical" android:visibility="gone">
+        <LinearLayout android:id="@+id/companionChatContentContainer" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:orientation="vertical" android:visibility="gone">
             <ScrollView android:id="@+id/scrollCompanionChat" android:layout_width="match_parent" android:layout_height="0dp"
                 android:layout_weight="1" android:fillViewport="true" android:clipToPadding="false">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"

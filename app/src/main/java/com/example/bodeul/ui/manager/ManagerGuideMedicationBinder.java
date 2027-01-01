@@ -19,7 +19,6 @@ import com.google.android.material.textfield.TextInputEditText;
 /** Figma Step 11 위계를 기존 복약 메모·약국 진행 상태 계약에 연결한다. */
 final class ManagerGuideMedicationBinder {
     private final View content;
-    private final View toolbar;
     private final View defaultToolbar;
     private final LinearLayout scrollContent;
     private final View mode;
@@ -53,7 +52,6 @@ final class ManagerGuideMedicationBinder {
 
     ManagerGuideMedicationBinder(View root) {
         content = root.findViewById(R.id.managerGuideMedicationContent);
-        toolbar = root.findViewById(R.id.guideMedicationToolbar);
         defaultToolbar = root.findViewById(R.id.guideDefaultToolbar);
         scrollContent = root.findViewById(R.id.guideScrollContent);
         mode = root.findViewById(R.id.textGuideMode);
@@ -91,7 +89,6 @@ final class ManagerGuideMedicationBinder {
         boolean medicationStep = "MEDICATION_CONFIRMATION".equals(
                 model.getPresentationStepCode());
         content.setVisibility(medicationStep ? View.VISIBLE : View.GONE);
-        toolbar.setVisibility(medicationStep ? View.VISIBLE : View.GONE);
         footerHint.setVisibility(medicationStep ? View.VISIBLE : View.GONE);
         if (!medicationStep) {
             boundSessionId = "";
@@ -129,7 +126,6 @@ final class ManagerGuideMedicationBinder {
 
     void hideForState() {
         content.setVisibility(View.GONE);
-        toolbar.setVisibility(View.GONE);
         footerHint.setVisibility(View.GONE);
         defaultToolbar.setVisibility(View.VISIBLE);
         setScrollTopPadding(24);
