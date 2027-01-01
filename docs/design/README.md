@@ -36,6 +36,8 @@
   - 등록 카드·상태별 목록·상세 시트, 기존 업로드·미리보기·재검토 유지, 재생성·계정 경계·확대 글꼴 검증과 다중 서류 미연동 경계
 - [Android 통합 개발 검수본](integrated-dev-preview.md)
   - 단일 APK 빌드, 계정별 확인 순서, 환자의 위치 공유와 중단
+- [개발 예약 추가 정보](booking-care-preview.md)
+  - 환자 본인 예약, 성년후견 안내, 사전 질문 편집과 배정 후 위급상황 연락처 확인
 - [역할별 홈 바로가기와 서류 상태](figma-role-home-entrypoints.md)
   - 예약 카드·매칭 필터 진입과 심사 상태별 노출
 - [매니저 증빙 선택과 저장](manager-qualification-preview.md)

@@ -59,6 +59,7 @@ jobs:
       BODEUL_SESSION_PRE_CONSULTATION_ENFORCEMENT: ${{ vars.BODEUL_SESSION_PRE_CONSULTATION_ENFORCEMENT || 'false' }}
       BODEUL_SESSION_COMPLETION_ENFORCEMENT: ${{ vars.BODEUL_SESSION_COMPLETION_ENFORCEMENT || 'false' }}
       BODEUL_MATCH_PAYMENT_PREVIEW_ENABLED: ${{ vars.BODEUL_MATCH_PAYMENT_PREVIEW_ENABLED || 'false' }}
+      BODEUL_CARE_DETAILS_PREVIEW_ENABLED: ${{ vars.BODEUL_CARE_DETAILS_PREVIEW_ENABLED || 'false' }}
       BODEUL_PATIENT_LOCATION_PREVIEW_ENABLED: ${{ inputs.enable_patient_location_preview || (github.event_name == 'push' && vars.BODEUL_PATIENT_LOCATION_PREVIEW_ENABLED == 'true') }}
       BODEUL_VOICE_ANALYSIS_ENABLED: ${{ vars.BODEUL_VOICE_ANALYSIS_ENABLED || 'false' }}
       VOICE_WORKER_KEY_VERSION: ${{ vars.VOICE_WORKER_KEY_VERSION }}
@@ -144,6 +145,15 @@ jobs:
 
           if [[ "${BODEUL_MATCH_PAYMENT_PREVIEW_ENABLED}" != "false" && "${BODEUL_MATCH_PAYMENT_PREVIEW_ENABLED}" != "true" ]]; then
             echo "매칭 후 모의 결제 설정은 false 또는 true여야 합니다." >&2
+            exit 1
+          fi
+
+          if [[ "${BODEUL_CARE_DETAILS_PREVIEW_ENABLED}" != "false" && "${BODEUL_CARE_DETAILS_PREVIEW_ENABLED}" != "true" ]]; then
+            echo "개발 예약 추가 정보 설정은 false 또는 true여야 합니다." >&2
+            exit 1
+          fi
+          if [[ "${BODEUL_CARE_DETAILS_PREVIEW_ENABLED}" == "true" && "${BODEUL_MATCH_PAYMENT_PREVIEW_ENABLED}" != "true" ]]; then
+            echo "개발 예약 추가 정보에는 매칭 후 모의 결제가 필요합니다." >&2
             exit 1
           fi
 
@@ -277,6 +287,7 @@ jobs:
             BODEUL_APP_CHECK_MODE=observe
             BODEUL_GUARDIAN_BOOKING_ENABLED=true
             BODEUL_MATCH_PAYMENT_PREVIEW_ENABLED=${{ env.BODEUL_MATCH_PAYMENT_PREVIEW_ENABLED }}
+            BODEUL_CARE_DETAILS_PREVIEW_ENABLED=${{ env.BODEUL_CARE_DETAILS_PREVIEW_ENABLED }}
             BODEUL_SESSION_PRE_CONSULTATION_ENFORCEMENT=${{ env.BODEUL_SESSION_PRE_CONSULTATION_ENFORCEMENT }}
             BODEUL_SESSION_COMPLETION_ENFORCEMENT=${{ env.BODEUL_SESSION_COMPLETION_ENFORCEMENT }}
             BODEUL_SESSION_LEGACY_MANAGER_LOCATION_ENABLED=${{ env.BODEUL_SESSION_LEGACY_MANAGER_LOCATION_ENABLED }}

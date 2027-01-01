@@ -44,6 +44,22 @@ export BOOKING_TEST_DB_PASSWORD="$PGPASSWORD"
 ./gradlew guardianBookingApprovalPostgresTest --console=plain
 node --test ../functions/postgres-tests/guardian-booking-retention.test.js
 
+# 예약 부가 정보가 남은 경우의 거부는 통합 테스트에서, 비어 있는 경우의 제거는 여기서 검증한다.
+psql --dbname "$database" --set ON_ERROR_STOP=1 --file db/rollback/V36__remove_appointment_care_details_preview.sql
+psql --dbname "$database" --set ON_ERROR_STOP=1 <<'SQL'
+do $$
+begin
+    if to_regclass('bodeul.appointment_care_details') is not null
+            or to_regprocedure('bodeul.read_preview_care_details(uuid,uuid,bigint)') is not null
+            or to_regprocedure('bodeul.write_preview_care_details(boolean,uuid,uuid,bigint,text,integer,integer,integer,text[],text)') is not null
+            or to_regclass('bodeul.appointment_requests') is null
+            or to_regprocedure('bodeul.claim_match_with_preview(uuid,uuid,bigint)') is null then
+        raise exception 'V36 rollback의 객체 경계가 일치하지 않습니다.';
+    end if;
+end;
+$$;
+SQL
+
 # 전용 DB에 만든 합성 데이터만 비우고 빈 schema rollback을 검사한다. 실제 이력 삭제 절차가 아니다.
 psql --dbname "$database" --set ON_ERROR_STOP=1 <<'SQL'
 truncate bodeul.guardian_booking_approval_events, bodeul.guardian_booking_approvals;

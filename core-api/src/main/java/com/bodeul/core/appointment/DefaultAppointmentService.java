@@ -26,6 +26,7 @@ import com.bodeul.core.consent.AdultPatientGuardianSharingPolicy.InformationScop
 import com.bodeul.core.consent.GuardianSharingConsentAccess;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,19 +50,22 @@ class DefaultAppointmentService implements AppointmentService {
     private final GuardianSharingConsentAccess consentAccess;
     private final Clock clock;
     private final Supplier<String> publicCodeSupplier;
+    private final PreviewCareDetailsRepository careDetails;
 
     @Autowired
     DefaultAppointmentService(
             AppointmentRepository appointmentRepository,
             AppUserProfileRepository profileRepository,
             GuardianSharingConsentAccess consentAccess,
-            AppointmentPublicCodeGenerator publicCodeGenerator) {
+            AppointmentPublicCodeGenerator publicCodeGenerator,
+            @Nullable PreviewCareDetailsRepository careDetails) {
         this(
                 appointmentRepository,
                 profileRepository,
                 consentAccess,
                 Clock.systemUTC(),
-                publicCodeGenerator::nextCode);
+                publicCodeGenerator::nextCode,
+                careDetails);
     }
 
     DefaultAppointmentService(
@@ -83,11 +87,22 @@ class DefaultAppointmentService implements AppointmentService {
             GuardianSharingConsentAccess consentAccess,
             Clock clock,
             Supplier<String> publicCodeSupplier) {
+        this(appointmentRepository, profileRepository, consentAccess, clock, publicCodeSupplier, null);
+    }
+
+    DefaultAppointmentService(
+            AppointmentRepository appointmentRepository,
+            AppUserProfileRepository profileRepository,
+            GuardianSharingConsentAccess consentAccess,
+            Clock clock,
+            Supplier<String> publicCodeSupplier,
+            PreviewCareDetailsRepository careDetails) {
         this.appointmentRepository = appointmentRepository;
         this.profileRepository = profileRepository;
         this.consentAccess = consentAccess;
         this.clock = clock;
         this.publicCodeSupplier = publicCodeSupplier;
+        this.careDetails = careDetails;
     }
 
     @Override
@@ -130,11 +145,14 @@ class DefaultAppointmentService implements AppointmentService {
                 || appUser.role() != AppUserRole.PATIENT || draft.hospitalAppointmentAt() == null)) {
             throw AppointmentException.invalidRequest("환자 본인의 카드·무통장입금 예약만 모의 결제를 이용할 수 있습니다.");
         }
+        if (command.careDetails() != null && (!command.previewPayment() || careDetails == null)) {
+            throw AppointmentException.matchingUnavailable();
+        }
         String createRequestFingerprint = AppointmentCreateFingerprint.from(
                 toCreateFingerprintRequest(
                         appUser,
                         command.clientRequestId(),
-                        draft));
+                        draft), command.careDetails());
         var existing = appointmentRepository.findByClientRequestId(
                 appUser.id(),
                 command.clientRequestId());
@@ -169,6 +187,10 @@ class DefaultAppointmentService implements AppointmentService {
                     publicCodeSupplier.get(),
                     createRequestFingerprint);
             if (inserted.isPresent()) {
+                // 재시도 경로에서 수정된 질문이나 연락처를 처음 입력값으로 되돌리지 않는다.
+                if (command.careDetails() != null) {
+                    careDetails.insert(inserted.get(), appUser.id(), command.careDetails());
+                }
                 return toViewForReader(appUser, inserted.get());
             }
 

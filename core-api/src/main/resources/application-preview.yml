@@ -4,6 +4,8 @@ bodeul:
     enabled: ${BODEUL_MANAGER_MATCHING_ENABLED:true}
   match-payment-preview:
     enabled: ${BODEUL_MATCH_PAYMENT_PREVIEW_ENABLED:false}
+  care-details-preview:
+    enabled: ${BODEUL_CARE_DETAILS_PREVIEW_ENABLED:false}
   patient-location-preview:
     enabled: ${BODEUL_PATIENT_LOCATION_PREVIEW_ENABLED:false}
   email-recovery:

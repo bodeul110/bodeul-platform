@@ -25,6 +25,11 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 class DefaultAppointmentServiceTests {
 
@@ -95,6 +100,35 @@ class DefaultAppointmentServiceTests {
         assertThat(created.paymentStatusCode()).isEqualTo("PENDING");
         assertThat(created.status()).isEqualTo("REQUESTED");
         assertThat(created.publicCode()).matches("^BD-[A-Z0-9]{6}$");
+    }
+
+    @Test
+    void previewBindsCareDetailsToTheFirstRequestWithoutOverwritingLaterChangesOnRetry() {
+        var care = mock(PreviewCareDetailsRepository.class);
+        service = new DefaultAppointmentService(appointmentRepository, profileRepository,
+                (appUser, appointmentId, patientUserId, guardianUserId, scope) -> true,
+                Clock.fixed(NOW, ZoneOffset.UTC), () -> "BD-ABC123", care);
+        UUID requestId = UUID.randomUUID();
+        var draft = scheduledDraft("2026-12-20 10:30", "2026-12-20 11:00");
+        var original = new PreviewCareDetails("MALE", 60, 170, 70, List.of("질문1", "질문2"), "01000000000");
+        var command = new AppointmentService.CreateAppointmentCommand(
+                requestId, draft, "mvp-fixed-40000-v1", 40_000, true, original);
+        service.createAppointment(patient(), command);
+        service.createAppointment(patient(), command);
+
+        for (PreviewCareDetails other : new PreviewCareDetails[]{
+                null,
+                new PreviewCareDetails("MALE", 60, 170, 70, List.of("질문2", "질문1"), "01000000000"),
+                new PreviewCareDetails("MALE", 60, 170, 70, original.questions(), "01000000001"),
+                new PreviewCareDetails("MALE", 60, 170, 71, original.questions(), "01000000000")}) {
+            assertThatThrownBy(() -> service.createAppointment(patient(), new AppointmentService.CreateAppointmentCommand(
+                    requestId, draft, "mvp-fixed-40000-v1", 40_000, true, other)))
+                    .isInstanceOfSatisfying(AppointmentException.class, failure ->
+                            assertThat(failure.error()).isEqualTo("appointment_idempotency_conflict"));
+        }
+        verify(care).insert(any(), eq(PATIENT_ID), eq(original));
+        verifyNoMoreInteractions(care);
+        assertThat(appointmentRepository.insertCount).isEqualTo(1);
     }
 
     @Test

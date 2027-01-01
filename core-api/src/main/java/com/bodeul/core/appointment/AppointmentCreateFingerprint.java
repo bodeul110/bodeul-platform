@@ -18,6 +18,10 @@ public final class AppointmentCreateFingerprint {
 
     /** 서버에서 검증·정규화한 생성 본문의 승인 및 재시도 비교값을 만든다. */
     public static String from(CreateRequest request) {
+        return from(request, null);
+    }
+
+    static String from(CreateRequest request, PreviewCareDetails care) {
         MessageDigest digest = sha256();
         add(digest, CONTRACT_VERSION);
         add(digest, request.requesterUserId());
@@ -44,6 +48,17 @@ public final class AppointmentCreateFingerprint {
         add(digest, request.managerGenderPreferenceCode());
         add(digest, request.paymentMethodCode());
         add(digest, request.couponCode());
+        // 기존 예약의 비교값은 유지하고 추가 정보가 있는 최초 접수만 순서까지 묶는다.
+        if (care != null) {
+            add(digest, "bodeul-preview-care-v1");
+            add(digest, care.sex());
+            add(digest, care.age());
+            add(digest, care.heightCm());
+            add(digest, care.weightKg());
+            add(digest, care.questions().size());
+            for (String question : care.questions()) add(digest, question);
+            add(digest, care.emergencyPhone());
+        }
         return HexFormat.of().formatHex(digest.digest());
     }
 
