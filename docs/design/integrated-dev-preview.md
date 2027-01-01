@@ -1,6 +1,6 @@
 # Android 통합 개발 검수본
 
-[Play Integrity 직접 설치 검증](../reports/2026-12-30-play-integrity-dev.md) · [이전 디버그 토큰 검수 결과](../reports/2026-12-30-integrated-dev.md)
+[S24 실기기 검증](../reports/2027-01-01-play-integrity-s24.md) · [Play Integrity 에뮬레이터 검증](../reports/2026-12-30-play-integrity-dev.md) · [이전 디버그 토큰 검수 결과](../reports/2026-12-30-integrated-dev.md)
 
 - 작업 목적: 한 APK에서 환자·보호자·매니저의 같은 동행을 확인한다.
 - 선택한 방식: 개발 Preview 전용 스위치로 검증 기능을 묶고, 환자 위치는 예약별 동의와 별도 시작을 모두 요구한다.
