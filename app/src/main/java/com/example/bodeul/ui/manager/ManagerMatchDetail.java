@@ -5,7 +5,9 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
 import com.example.bodeul.data.ManagerRepository;
 import com.example.bodeul.data.RepositoryCallback;
@@ -55,10 +57,41 @@ final class ManagerMatchDetail {
         ManagerMatchBinder.detail(root, offer, confirmed);
         bindAddress(root);
         ((ScrollView) root.findViewById(R.id.scrollMatchDetail)).scrollTo(0, 0);
-        root.findViewById(R.id.buttonMatchNotes).setOnClickListener(confirmed == null ? null : v -> overlays.notes(confirmed));
+        View notes = root.findViewById(R.id.buttonMatchNotes);
+        notes.setEnabled(true);
+        notes.setOnClickListener(confirmed == null ? null : v -> showNotes(v, confirmed));
         root.findViewById(R.id.buttonMatchSubmit).setOnClickListener(v -> {
             if (confirmed != null) finish(true);
             else submit();
+        });
+    }
+
+    private void showNotes(View button, AppointmentRequest confirmed) {
+        if (!button.isEnabled() || offer == null) return;
+        if (!BuildConfig.CARE_DETAILS_PREVIEW) {
+            overlays.notes(confirmed);
+            return;
+        }
+        // 확정 직후에도 다른 기기에서 동행을 종료하거나 배정을 취소할 수 있다.
+        int attempt = ++generation;
+        button.setEnabled(false);
+        repository.getAssignedInstructions(uid, confirmed.getId(), new RepositoryCallback<AppointmentRequest>() {
+            @Override public void onSuccess(AppointmentRequest current) {
+                if (attempt != generation) return;
+                if (current == null || !confirmed.getId().equals(current.getId())
+                        || current.getStatus() != confirmed.getStatus()) {
+                    onError("");
+                    return;
+                }
+                button.setEnabled(true);
+                overlays.notes(current);
+            }
+
+            @Override public void onError(String ignored) {
+                if (attempt != generation) return;
+                Toast.makeText(root.getContext(), R.string.instructions_unavailable, Toast.LENGTH_SHORT).show();
+                finish(true);
+            }
         });
     }
 

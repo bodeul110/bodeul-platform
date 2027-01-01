@@ -42,7 +42,7 @@ class PreviewPaymentService {
         repository.confirmPreviewDeposit(appointment, patient.id(), managerId, version, amount);
     }
 
-    private void requireAvailable(AppUser patient) {
+    void requireAvailable(AppUser patient) {
         if (patient == null || patient.role() != AppUserRole.PATIENT) throw AppointmentException.permissionDenied();
         matches.requireEnabled();
         if (!repository.previewAvailable()) throw AppointmentException.matchingUnavailable();

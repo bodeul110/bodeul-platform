@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 
 /**
  * 예약·세션·채팅·위치·리포트는 Core API에서 읽고, 병원 가이드 등 아직 남은 보조 자료만 Firebase에서 합성한다.
@@ -90,13 +91,15 @@ public final class CoreApiBookingRepository implements BookingRepository {
     public void getAppointmentRequestDetail(
             User currentUser,
             String requestId,
-            RepositoryCallback<AppointmentRequestDetail> callback
+            RepositoryCallback<AppointmentRequestDetail> target
     ) {
         if (currentUser.getRole() == UserRole.GUARDIAN) {
-            sharedBookings.getSharedDetail(currentUser, requestId, callback);
+            sharedBookings.getSharedDetail(currentUser, requestId, target);
             return;
         }
-        appointmentClient.getAppointment(requestId, new RepositoryCallback<AppointmentRequest>() {
+        String patientUid = currentUser.getRole() == UserRole.PATIENT ? currentUser.getId() : null;
+        var callback = detailCallback(() -> CoreApiAuthenticatedClient.matchesAccount(patientUid), () -> false, target);
+        appointmentClient.getAppointment(patientUid, requestId, new RepositoryCallback<AppointmentRequest>() {
             @Override
             public void onSuccess(AppointmentRequest request) {
                 enrichWithLegacyDetail(currentUser, request, callback);
@@ -113,16 +116,18 @@ public final class CoreApiBookingRepository implements BookingRepository {
     public Runnable observeAppointmentRequestDetail(
             User currentUser,
             String requestId,
-            RepositoryCallback<AppointmentRequestDetail> callback
+            RepositoryCallback<AppointmentRequestDetail> target
     ) {
         if (currentUser.getRole() == UserRole.GUARDIAN) {
-            return observeSharedBooking(currentUser, requestId, callback);
+            return observeSharedBooking(currentUser, requestId, target);
         }
         AtomicBoolean stopped = new AtomicBoolean(false);
         AtomicReference<Runnable> detachListener = new AtomicReference<>(() -> {});
         AtomicReference<Runnable> pollTask = new AtomicReference<>(() -> {});
         AtomicReference<AppointmentRequestDetail> latestLegacyDetail = new AtomicReference<>();
-        appointmentClient.getAppointment(requestId, new RepositoryCallback<AppointmentRequest>() {
+        String patientUid = currentUser.getRole() == UserRole.PATIENT ? currentUser.getId() : null;
+        var callback = detailCallback(() -> CoreApiAuthenticatedClient.matchesAccount(patientUid), stopped::get, target);
+        appointmentClient.getAppointment(patientUid, requestId, new RepositoryCallback<AppointmentRequest>() {
             @Override
             public void onSuccess(AppointmentRequest request) {
                 if (stopped.get()) {
@@ -134,6 +139,7 @@ public final class CoreApiBookingRepository implements BookingRepository {
                     latestLegacyDetail.set(coreOnlyDetail);
                     enrichWithCoreSession(request, coreOnlyDetail, callback);
                     scheduleCoreRefresh(
+                            patientUid,
                             requestId,
                             stopped,
                             latestLegacyDetail,
@@ -153,6 +159,7 @@ public final class CoreApiBookingRepository implements BookingRepository {
                                 }
                                 latestLegacyDetail.set(legacyDetail);
                                 appointmentClient.getAppointment(
+                                        patientUid,
                                         request.getId(),
                                         new RepositoryCallback<AppointmentRequest>() {
                                             @Override
@@ -199,6 +206,7 @@ public final class CoreApiBookingRepository implements BookingRepository {
                         });
                 detachListener.set(detach);
                 scheduleCoreRefresh(
+                        patientUid,
                         requestId,
                         stopped,
                         latestLegacyDetail,
@@ -557,7 +565,24 @@ public final class CoreApiBookingRepository implements BookingRepository {
         };
     }
 
+    // 예약 조회 뒤 세션·가이드를 합치는 동안 계정이 바뀔 수 있어 전달 직전에도 검사한다.
+    static RepositoryCallback<AppointmentRequestDetail> detailCallback(
+            BooleanSupplier sameAccount, BooleanSupplier stopped, RepositoryCallback<AppointmentRequestDetail> target) {
+        return new RepositoryCallback<AppointmentRequestDetail>() {
+            @Override public void onSuccess(AppointmentRequestDetail detail) {
+                if (stopped.getAsBoolean()) return;
+                if (sameAccount.getAsBoolean()) target.onSuccess(detail);
+                else target.onError("로그인 정보가 변경되었습니다.");
+            }
+
+            @Override public void onError(String message) {
+                if (!stopped.getAsBoolean()) target.onError(sameAccount.getAsBoolean() ? message : "로그인 정보가 변경되었습니다.");
+            }
+        };
+    }
+
     private void scheduleCoreRefresh(
+            String patientUid,
             String requestId,
             AtomicBoolean stopped,
             AtomicReference<AppointmentRequestDetail> latestLegacyDetail,
@@ -576,6 +601,7 @@ public final class CoreApiBookingRepository implements BookingRepository {
                     return;
                 }
                 appointmentClient.getAppointment(
+                        patientUid,
                         requestId,
                         new RepositoryCallback<AppointmentRequest>() {
                             @Override

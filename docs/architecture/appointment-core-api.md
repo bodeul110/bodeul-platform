@@ -42,6 +42,9 @@ Firestore `appointmentRequests`에 직접 쓰던 예약 기본 흐름을 Spring 
 | `POST` | `/api/appointments` | 기존 앱 호환 경로. 저장된 동일 요청 재시도는 허용하되 가격 계약 없는 신규 생성은 거부 | 201 / 403 / 409 |
 | `PUT` | `/api/appointments/{id}` | 환자 본인의 `REQUESTED` 예약 수정. 보호자 쓰기는 거부 | 200 / 403 |
 | `PUT` | `/api/appointments/{id}/instructions` | 환자 본인의 배정 전 전달사항만 수정. [표시·충돌 처리](../design/booking-manager-instructions.md) | 200 / 400 / 401 / 403 / 404 / 409 |
+| `POST` | `/api/appointments/match-payment-preview/with-care-details` | [개발 모의 예약과 추가 정보](../design/booking-care-preview.md)를 함께 생성 | 201 / 400 / 401 / 403 / 409 / 503 |
+| `GET` | `/api/appointments/{id}?includeCareDetails=true` | 개발 검수 예약의 환자 본인·활성 배정 매니저 상세. 추가 정보는 승인된 경우에만 포함 | 200 / 401 / 403 / 404 |
+| `PUT` | `/api/appointments/{id}/care-details` | 본인 모의 예약의 기존 전달사항·사전 질문·위급상황 연락처를 버전과 함께 수정 | 200 / 400 / 401 / 403 / 404 / 409 / 503 |
 | `POST` | `/api/appointments/{id}/cancel` | 환자 본인의 `REQUESTED`, `MATCHED` 예약 취소. 보호자 쓰기는 거부 | 200 / 403 |
 | `GET` | `/api/appointments/{id}/follow-up` | 후속 기록과 버전. `reviewStars` 세부 점수는 환자 본인에게만 반환 | 200 |
 | `PATCH` | `/api/appointments/{id}/follow-up` | 기존 종합 평가·정산. 세부 별점은 변경하지 않음 | 200 / 409 |

@@ -16,6 +16,7 @@
         <LinearLayout
             android:id="@+id/layoutMatchNotes"
             android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:padding="15dp" android:orientation="vertical" />
+            android:paddingHorizontal="15dp" android:paddingTop="10dp"
+            android:paddingBottom="15dp" android:orientation="vertical" />
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>

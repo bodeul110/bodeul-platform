@@ -4,6 +4,8 @@ import static org.junit.Assert.*;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.view.View;
+import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.lifecycle.Lifecycle;
@@ -11,6 +13,7 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
 import com.example.bodeul.data.BookingRepository;
 import com.example.bodeul.data.MockBodeulRepository;
@@ -44,6 +47,174 @@ public class BookingLifecycleTest {
     @After public void tearDown() {
         BookingLifecyclePreviewActivity.testAuth = null;
         BookingLifecyclePreviewActivity.testBooking = null;
+    }
+
+    @Test public void carePreviewSendsOnlyCheckedMatchingFieldsAndClearsOnSuccess() {
+        fixture.matchPreview = true;
+        try (ActivityScenario<BookingLifecyclePreviewActivity> scenario = launch()) {
+            scenario.onActivity(a -> {
+                fill(a);
+                if (!BuildConfig.CARE_DETAILS_PREVIEW) {
+                    assertEquals(View.GONE, a.findViewById(R.id.carePatient).getVisibility());
+                    assertNull(form(a).buildDraft().getCareDetails());
+                    return;
+                }
+                fillCare(a);
+                ViewGroup rows = a.findViewById(R.id.careQuestions);
+                for (int i = 0; i < 4; i++) {
+                    a.findViewById(R.id.careAddQuestion).performClick();
+                    ((TextView) rows.getChildAt(i).findViewById(R.id.careQuestionText)).setText(" 질문 " + i + " ");
+                }
+                assertFalse(a.findViewById(R.id.careAddQuestion).isEnabled());
+                rows.getChildAt(1).findViewById(R.id.careQuestionRemove).performClick();
+                assertEquals("2.", ((TextView) rows.getChildAt(1).findViewById(R.id.careQuestionNumber)).getText().toString());
+                assertTrue(a.findViewById(R.id.careAddQuestion).isEnabled());
+                for (int i = 0; i < 3; i++) a.findViewById(R.id.buttonBookingNext).performClick();
+                a.findViewById(R.id.buttonBookingPaymentEasyPay).performClick();
+                assertNull(form(a).buildDraft().getCareDetails());
+                assertTrue(text(a, R.id.textBookingPaymentHelper).contains(a.getString(R.string.booking_care_payment_excluded)));
+                a.findViewById(R.id.buttonBookingPaymentCard).performClick();
+                a.findViewById(R.id.buttonSubmitBooking).performClick();
+                a.approvePayment();
+                assertEquals(1, fixture.saveCalls);
+                assertEquals(new BookingCareDetails("FEMALE", 50, 155, 48,
+                        java.util.Arrays.asList("질문 0", "질문 2", "질문 3"), "01000000000"), fixture.sent.getCareDetails());
+                fixture.finishSave();
+                assertEquals("", text(a, R.id.careEmergency));
+                assertEquals(0, rows.getChildCount());
+            });
+        }
+    }
+
+    @Test public void carePreviewBlocksInvalidNumbersMissingQuestionsAndGuardianship() {
+        org.junit.Assume.assumeTrue(BuildConfig.CARE_DETAILS_PREVIEW);
+        fixture.matchPreview = true;
+        try (ActivityScenario<BookingLifecyclePreviewActivity> scenario = launch()) {
+            scenario.onActivity(a -> {
+                fill(a);
+                assertFalse(form(a).validateStep(BookingStep.PARTICIPANT));
+                fillCare(a);
+                set(a, R.id.careAge, "121");
+                set(a, R.id.careHeight, "29");
+                set(a, R.id.careWeight, "351");
+                assertFalse(form(a).validateStep(BookingStep.PARTICIPANT));
+                assertEquals(View.VISIBLE, a.findViewById(R.id.careWeightError).getVisibility());
+                fillCare(a);
+                a.findViewById(R.id.buttonBookingNext).performClick();
+                a.findViewById(R.id.careYes).performClick();
+                assertFalse(form(a).validateStep(BookingStep.VISIT));
+                assertNull(form(a).buildDraft());
+                a.findViewById(R.id.buttonBookingPaymentEasyPay).performClick();
+                assertNull(form(a).buildDraft());
+            });
+            BookingWindow.awaitIdle();
+            androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withId(R.id.careConfirm))
+                    .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+                    .perform(androidx.test.espresso.action.ViewActions.click());
+            BookingWindow.awaitIdle();
+            scenario.onActivity(a -> {
+                assertNull(form(a).buildDraft());
+                a.findViewById(R.id.careNo).performClick();
+                a.findViewById(R.id.buttonBookingPaymentCard).performClick();
+                a.findViewById(R.id.buttonBookingNext).performClick();
+                set(a, R.id.careEmergency, "123456789");
+                assertFalse(form(a).validateStep(BookingStep.HEALTH));
+                set(a, R.id.careEmergency, "01000000000");
+                a.findViewById(R.id.careAddQuestion).performClick();
+                set(a, R.id.careQuestionText, "  ");
+                assertNull(form(a).buildDraft());
+                set(a, R.id.careQuestionText, new String(new char[101]).replace('\0', '가'));
+                assertFalse(form(a).validateStep(BookingStep.HEALTH));
+                a.findViewById(R.id.careQuestionRemove).performClick();
+                assertTrue(form(a).buildDraft().getCareDetails().questions().isEmpty());
+            });
+        }
+    }
+
+    @Test public void carePreviewKeepsInputsInMemoryForSamePatientOnlyAndSkipsEdits() {
+        org.junit.Assume.assumeTrue(BuildConfig.CARE_DETAILS_PREVIEW);
+        fixture.matchPreview = true;
+        try (ActivityScenario<BookingLifecyclePreviewActivity> scenario = launch()) {
+            scenario.onActivity(a -> {
+                fill(a);
+                fillCare(a);
+                a.findViewById(R.id.careAddQuestion).performClick();
+                set(a, R.id.careQuestionText, "재방문 일정은?");
+            });
+            scenario.recreate();
+            scenario.onActivity(a -> {
+                assertEquals("50", text(a, R.id.careAge));
+                assertEquals("재방문 일정은?", text(a, R.id.careQuestionText));
+                assertFalse(form(a).validateStep(BookingStep.VISIT));
+                a.findViewById(R.id.careNo).performClick();
+                assertTrue(form(a).buildDraft().getCareDetails().valid());
+            });
+            fixture.signInGuardian();
+            scenario.recreate();
+            scenario.onActivity(a -> {
+                assertEquals(View.GONE, a.findViewById(R.id.carePatient).getVisibility());
+                assertEquals("", text(a, R.id.careEmergency));
+                assertNull(a.findViewById(R.id.careQuestionText));
+            });
+        }
+        fixture.signIn(UserRole.PATIENT, R.string.demo_account_patient_email);
+        fixture.data.getAppointmentRequestDetail("request-1").getAppointmentRequest().setStatus(AppointmentStatus.REQUESTED);
+        try (ActivityScenario<BookingLifecyclePreviewActivity> scenario = launchEdit()) {
+            scenario.onActivity(a -> {
+                assertEquals(View.GONE, a.findViewById(R.id.careGuardianship).getVisibility());
+                assertEquals(View.GONE, a.findViewById(R.id.careHealth).getVisibility());
+            });
+        }
+    }
+
+    @Test public void careControlsRemainReachableAndQuestionLabelsKeepTheirFullText() {
+        org.junit.Assume.assumeTrue(BuildConfig.CARE_DETAILS_PREVIEW);
+        fixture.matchPreview = true;
+        try (var scenario = launch()) {
+            scenario.onActivity(a -> {
+                fill(a);
+                fillCare(a);
+            });
+            BookingWindow.awaitIdle();
+            scenario.onActivity(a -> {
+                assertCareTextFits(a.findViewById(R.id.carePatient));
+                a.findViewById(R.id.buttonBookingNext).performClick();
+            });
+            BookingWindow.awaitIdle();
+            scenario.onActivity(a -> {
+                assertCareTextFits(a.findViewById(R.id.careGuardianship));
+                a.findViewById(R.id.buttonBookingNext).performClick();
+                a.findViewById(R.id.careAddQuestion).performClick();
+                set(a, R.id.careQuestionText, "다음 일주일 동안 특별히 주의해야 할 생활 습관이 있나요?");
+            });
+            BookingWindow.awaitIdle();
+            scenario.onActivity(a -> assertCareTextFits(a.findViewById(R.id.careHealth)));
+        }
+    }
+
+    private static void assertCareTextFits(View view) {
+        assertTrue(view.isShown());
+        assertTrue(view.getWidth() > 0 && view.getHeight() > 0);
+        if (view instanceof TextView text && text.getLayout() != null) {
+            assertTrue(text.getLayout().getHeight() <= text.getHeight()
+                    - text.getCompoundPaddingTop() - text.getCompoundPaddingBottom() + 2);
+            for (int i = 0; i < text.getLineCount(); i++) assertEquals(0, text.getLayout().getEllipsisCount(i));
+        }
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View child = group.getChildAt(i);
+                if (child.getVisibility() == View.VISIBLE) assertCareTextFits(child);
+            }
+        }
+    }
+
+    private static void fillCare(BookingLifecyclePreviewActivity a) {
+        a.findViewById(R.id.careFemale).performClick();
+        set(a, R.id.careAge, "50");
+        set(a, R.id.careHeight, "155");
+        set(a, R.id.careWeight, "48");
+        a.findViewById(R.id.careNo).performClick();
+        set(a, R.id.careEmergency, "010-0000-0000");
     }
 
     @Test public void selectorResultWinsOverRestoredFormAfterDelayedDashboard() {
@@ -341,10 +512,14 @@ public class BookingLifecycleTest {
         final List<Runnable> saves = new ArrayList<>();
         boolean delayDashboard;
         boolean failSave;
+        boolean matchPreview;
+        BookingRequestDraft sent;
         int saveCalls;
         String lastSaveMethod;
         final BookingRepository booking = (BookingRepository) Proxy.newProxyInstance(
                 BookingRepository.class.getClassLoader(), new Class<?>[]{BookingRepository.class}, (proxy, method, args) -> {
+                    if ("isMatchPaymentPreviewEnabled".equals(method.getName())) return matchPreview;
+                    if ("createAppointmentRequest".equals(method.getName())) sent = (BookingRequestDraft) args[1];
                     if ("getMyAppointmentRequests".equals(method.getName()) && delayDashboard) {
                         dashboards.add(() -> delegate.getMyAppointmentRequests((User) args[0], callback(args[1])));
                         return null;

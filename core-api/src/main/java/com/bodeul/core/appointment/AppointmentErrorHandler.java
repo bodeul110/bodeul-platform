@@ -18,6 +18,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
     AppointmentPaymentController.class,
     ManagerMatchController.class,
     PreviewPaymentController.class,
+    PreviewCareDetailsController.class,
     GuardianBookingController.class
 })
 @Profile({"database", "appointment-test", "guardian-booking-test", "manager-match-test", "notification-test"})

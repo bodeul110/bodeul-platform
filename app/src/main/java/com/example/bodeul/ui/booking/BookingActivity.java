@@ -19,6 +19,7 @@ import androidx.core.view.WindowCompat;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.example.bodeul.BuildConfig;
 import com.example.bodeul.MainActivity;
 import com.example.bodeul.R;
 import com.example.bodeul.data.AuthRepository;
@@ -69,6 +70,7 @@ public class BookingActivity extends AppCompatActivity {
     private BookingCoordinator bookingCoordinator;
     private BookingDashboardBinder dashboardBinder;
     private BookingFormBinder formBinder;
+    @Nullable private BookingCareForm careForm;
     private BookingMainScreenBinder mainScreenBinder;
     private BookingWizardBinder wizard;
     private BookingPharmacyBinder pharmacy;
@@ -174,8 +176,12 @@ public class BookingActivity extends AppCompatActivity {
                 findViewById(R.id.bookingRequestsContainer)
         );
 
+        if (BuildConfig.CARE_DETAILS_PREVIEW && bookingRepository.isMatchPaymentPreviewEnabled()) {
+            careForm = new BookingCareForm(this);
+        }
         formBinder = new BookingFormBinder(
                 this,
+                careForm,
                 formatter,
                 new BookingPriceEstimator(),
                 appointmentSelector,
@@ -295,6 +301,7 @@ public class BookingActivity extends AppCompatActivity {
 
     @Override
     protected void onStop() {
+        if (careForm != null) careForm.onStop();
         cancellation.dismiss();
         pharmacy.close();
         // 복귀 시 계정을 다시 확인하기 전에는 이전 계정의 저장 결과를 화면에 적용하지 않는다.
@@ -402,7 +409,7 @@ public class BookingActivity extends AppCompatActivity {
                 wizard.selectPatient();
             }
         }
-        if (editingRequest == null) formBinder.bindCreateMode(currentUser);
+        if (editingRequest == null) formBinder.bindCreateMode(currentUser, form != null);
         else formBinder.bindEditMode(currentUser, editingRequest);
         if (form != null) formBinder.restoreInputState(form);
         pharmacy.restoreSelection(form != null && hasPharmacy);
@@ -413,6 +420,7 @@ public class BookingActivity extends AppCompatActivity {
     }
 
     private void clearAccountState() {
+        if (careForm != null) careForm.bind(null, false);
         BookingVisitDraft.clear();
         pharmacy.restoreSelection(false);
         currentUser = null;

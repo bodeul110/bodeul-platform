@@ -618,6 +618,11 @@ public final class CoreApiManagerRepository implements ManagerRepository {
     }
 
     @Override
+    public void getAssignedInstructions(String uid, String requestId, RepositoryCallback<AppointmentRequest> callback) {
+        appointmentClient.getAssignedInstructions(uid, requestId, callback);
+    }
+
+    @Override
     public void getConfirmedMatch(String uid, ManagerMatchOffer offer, RepositoryCallback<AppointmentRequest> callback) {
         appointmentClient.getConfirmedMatch(uid, offer, callback);
     }

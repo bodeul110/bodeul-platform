@@ -181,6 +181,7 @@ final class GuardianBookingAssignmentFixture implements AutoCloseable {
 
     @Override
     public void close() {
+        owner.update("delete from bodeul.appointment_care_details where appointment_request_id = ?", appointment);
         owner.update("delete from bodeul.companion_session_assignment_audits where appointment_request_id = ?", appointment);
         owner.update("delete from bodeul.companion_sessions where appointment_request_id = ?", appointment);
         if (guide != null) owner.update("delete from bodeul.hospital_guides where id = ?", guide);

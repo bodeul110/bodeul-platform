@@ -11,6 +11,7 @@ import com.example.bodeul.data.MockSupportStore;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
+import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.domain.model.CompanionChatAttachment;
 import com.example.bodeul.domain.model.CompanionLocationAlertStage;
 import com.example.bodeul.domain.model.CompanionSession;
@@ -87,6 +88,20 @@ public class MockManagerRepository implements ManagerRepository {
             return;
         }
         callback.onSuccess(dashboard);
+    }
+
+    @Override
+    public void getAssignedInstructions(String uid, String requestId, RepositoryCallback<AppointmentRequest> callback) {
+        if (uid != null && !uid.trim().isEmpty()) {
+            for (AppointmentRequest request : repository.getAppointmentRequests()) {
+                if (uid.equals(request.getManagerUserId()) && request.getId().equals(requestId)
+                        && (request.getStatus() == AppointmentStatus.MATCHED || request.getStatus() == AppointmentStatus.IN_PROGRESS)) {
+                    callback.onSuccess(request);
+                    return;
+                }
+            }
+        }
+        callback.onError("현재 배정된 예약의 전달사항을 확인할 수 없습니다.");
     }
 
     @Override

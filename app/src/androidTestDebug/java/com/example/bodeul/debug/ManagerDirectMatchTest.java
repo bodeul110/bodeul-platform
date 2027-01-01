@@ -12,6 +12,7 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
 import com.example.bodeul.domain.model.ManagerMatchOffer;
 import com.example.bodeul.ui.manager.ManagerActivity;
@@ -69,10 +70,17 @@ public class ManagerDirectMatchTest {
             onView(withText("합성환자")).perform(scrollTo()).check(matches(isDisplayed()));
             onView(withId(R.id.buttonMatchSubmit)).check(matches(withText(R.string.match_history)));
             capture("authorized");
+            scenario.onActivity(a -> assertEquals(0, a.instructionLoads));
             onView(withId(R.id.buttonMatchNotes)).perform(scrollTo(), click());
+            scenario.onActivity(a -> assertEquals(BuildConfig.CARE_DETAILS_PREVIEW ? 1 : 0, a.instructionLoads));
+            if (BuildConfig.CARE_DETAILS_PREVIEW) {
+                onView(withText("1. 새로 조회한 질문")).inRoot(isDialog()).perform(scrollTo()).check(matches(isDisplayed()));
+            }
             onView(withText("검증용 전달사항")).inRoot(isDialog()).perform(scrollTo()).check(matches(isDisplayed()));
             capture("notes");
+            BookingWindow.awaitIdle();
             onView(withId(R.id.buttonMatchClose)).inRoot(isDialog()).perform(click());
+            BookingWindow.awaitIdle();
             onView(withId(R.id.buttonMatchSubmit)).perform(click());
             onView(withId(R.id.managerAppointmentsPanel)).check(matches(isDisplayed()));
             onView(allOf(withId(R.id.textManagerMatchingHospital), withText("서울대학교병원")))
@@ -115,7 +123,9 @@ public class ManagerDirectMatchTest {
                     .check(matches(withText(R.string.match_deposit_pending_message)));
             onView(withId(R.id.buttonMatchResultDetail)).inRoot(isDialog()).check(matches(not(isDisplayed())));
             capture("deposit-pending");
+            BookingWindow.awaitIdle();
             onView(withId(R.id.buttonMatchConfirm)).inRoot(isDialog()).perform(click());
+            BookingWindow.awaitIdle();
             onView(withId(R.id.listMatchOffers)).check(matches(isDisplayed()));
             scenario.onActivity(a -> {
                 assertEquals(1, a.matchSubmissions);
@@ -158,6 +168,28 @@ public class ManagerDirectMatchTest {
                 onView(withId(R.id.managerAppointmentsPanel)).check(matches(isDisplayed()));
                 scenario.onActivity(a -> assertEquals(1, a.matchSubmissions));
             }
+        }
+    }
+
+    @Test public void lateInstructionsCannotReopenConfirmedMatchAfterAuthLoss() {
+        org.junit.Assume.assumeTrue(BuildConfig.CARE_DETAILS_PREVIEW);
+        try (var scenario = launch("match-notes-wait")) {
+            open();
+            onView(withId(R.id.buttonMatchSubmit)).perform(click());
+            BookingWindow.awaitIdle();
+            onView(withId(R.id.buttonMatchResultDetail)).inRoot(isDialog()).perform(scrollTo(), click());
+            BookingWindow.awaitIdle();
+            onView(withId(R.id.buttonMatchNotes)).perform(scrollTo(), click()).check(matches(not(isEnabled())));
+            scenario.onActivity(a -> {
+                assertNotNull(a.deliverInstructions);
+                a.authFailure = true;
+            });
+            scenario.moveToState(Lifecycle.State.CREATED);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            scenario.onActivity(a -> a.deliverInstructions.run());
+            BookingWindow.awaitIdle();
+            onView(withId(R.id.layoutMatchNotes)).check(androidx.test.espresso.assertion.ViewAssertions.doesNotExist());
+            onView(withId(R.id.panelMatchDetail)).check(matches(not(isDisplayed())));
         }
     }
 
@@ -238,6 +270,8 @@ public class ManagerDirectMatchTest {
             onView(withId(R.id.buttonMatchHistory)).check(matches(not(isDisplayed())));
             onView(withId(R.id.buttonMatchDayHistory)).check(matches(isDisplayed()));
             capture("selected");
+            // 날짜 선택 시 목록이 자동으로 이동하므로, 행을 누르기 전에 스크롤이 끝나야 한다.
+            BookingWindow.awaitIdle();
             onView(allOf(withId(R.id.textMatchClock), withText("13:00"))).perform(scrollTo(), click());
             onView(withId(R.id.buttonMatchSubmit)).check(matches(isDisplayed()));
             pressBack();
@@ -254,6 +288,7 @@ public class ManagerDirectMatchTest {
             scenario.onActivity(a -> assertEquals(1, ((ListView) a.findViewById(R.id.listMatchOffers)).getCount()));
             onView(withId(R.id.buttonMatchCalendar)).perform(click());
             onView(withContentDescription(containsString("1건"))).perform(scrollTo(), click());
+            BookingWindow.awaitIdle();
             onView(allOf(withId(R.id.textMatchClock), withText("13:00"))).perform(scrollTo());
             onView(withId(R.id.buttonMatchFilter)).perform(click());
             onView(withId(R.id.buttonMatchReset)).inRoot(isDialog()).perform(click());

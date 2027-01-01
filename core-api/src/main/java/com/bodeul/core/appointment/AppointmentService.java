@@ -66,7 +66,13 @@ public interface AppointmentService {
             AppointmentDraft draft,
             String pricePolicyVersion,
             Integer expectedFinalPrice,
-            boolean previewPayment) {
+            boolean previewPayment,
+            PreviewCareDetails careDetails) {
+
+        public CreateAppointmentCommand(UUID clientRequestId, AppointmentDraft draft,
+                String pricePolicyVersion, Integer expectedFinalPrice, boolean previewPayment) {
+            this(clientRequestId, draft, pricePolicyVersion, expectedFinalPrice, previewPayment, null);
+        }
 
         public CreateAppointmentCommand(UUID clientRequestId, AppointmentDraft draft,
                 String pricePolicyVersion, Integer expectedFinalPrice) {

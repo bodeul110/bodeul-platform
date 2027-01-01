@@ -368,6 +368,10 @@ public interface ManagerRepository {
         callback.onError("이 환경에서는 직접 매칭을 사용할 수 없습니다.");
     }
 
+    default void getAssignedInstructions(String uid, String requestId, RepositoryCallback<AppointmentRequest> callback) {
+        callback.onError("현재 배정된 예약의 전달사항을 확인할 수 없습니다.");
+    }
+
     default void getConfirmedMatch(String uid, ManagerMatchOffer offer, RepositoryCallback<AppointmentRequest> callback) {
         callback.onError("매칭 상세 정보를 불러오지 못했습니다.");
     }

@@ -11,6 +11,7 @@ import com.example.bodeul.data.mock.MockAuthRepository;
 import com.example.bodeul.data.mock.MockManagerRepository;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentStatus;
+import com.example.bodeul.domain.model.BookingCareDetails;
 import com.example.bodeul.domain.model.ManagerSchedule;
 import com.example.bodeul.domain.model.ManagerSchedule.Action;
 import com.example.bodeul.domain.model.User;
@@ -25,6 +26,8 @@ import java.util.Map;
 public class ManagerAssignmentPreviewActivity extends ManagerAssignmentActivity {
     public Intent navigation;
     public RepositoryCallback<ManagerSchedule> pending;
+    public RepositoryCallback<AppointmentRequest> pendingInstructions;
+    public int instructionLoads;
     public boolean patient;
     public int loads;
 
@@ -46,6 +49,19 @@ public class ManagerAssignmentPreviewActivity extends ManagerAssignmentActivity 
 
     @Override protected ManagerRepository provideManagerRepository() {
         return new MockManagerRepository(new MockBodeulRepository()) {
+            @Override public void getAssignedInstructions(String uid, String id, RepositoryCallback<AppointmentRequest> callback) {
+                instructionLoads++;
+                if (!"demo-manager".equals(uid) || !"selected".equals(id) || "care-error".equals(scenario())) {
+                    callback.onError("합성 조회 오류");
+                    return;
+                }
+                if ("care-pending".equals(scenario())) {
+                    pendingInstructions = callback;
+                    return;
+                }
+                callback.onSuccess(instructions(scenario()));
+            }
+
             @Override public void getManagerSchedule(String uid, RepositoryCallback<ManagerSchedule> callback) {
                 loads++;
                 if ("pending".equals(scenario())) { pending = callback; return; }
@@ -53,6 +69,18 @@ public class ManagerAssignmentPreviewActivity extends ManagerAssignmentActivity 
                 callback.onSuccess(schedule(scenario()));
             }
         };
+    }
+
+    public static AppointmentRequest instructions(String mode) {
+        for (AppointmentRequest request : schedule(mode).appointments) {
+            if (!"selected".equals(request.getId())) continue;
+            if ("care".equals(mode)) {
+                request.setCareDetails(new BookingCareDetails("MALE", 57, 170, 65,
+                        List.of("검증용 질문", "추가 질문"), "01000000000"));
+            }
+            return request;
+        }
+        throw new AssertionError("검증용 매칭이 없습니다.");
     }
 
     public static ManagerSchedule schedule(String scenario) {

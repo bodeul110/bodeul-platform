@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
@@ -19,6 +20,7 @@ import com.bodeul.core.auth.AppUserRepository;
 import com.bodeul.core.auth.AppUserRepository.AppUser;
 import com.bodeul.core.auth.AppUserRole;
 import com.bodeul.core.auth.FirebaseAccountStatus;
+import com.bodeul.core.auth.ManagerDocumentApproval;
 import com.bodeul.core.consent.GuardianBookingApprovalService;
 import com.bodeul.core.consent.GuardianBookingApprovalService.ApprovalView;
 import com.bodeul.core.consent.GuardianBookingException;
@@ -30,6 +32,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -73,7 +76,7 @@ class GuardianBookingTransactionPostgresTests {
     private boolean checkingListAccounts;
 
     @BeforeEach
-    void setUp() {
+    void setUp(TestInfo test) {
         assertThat(System.getenv("BOOKING_TEST_DB_URL"))
                 .matches("^jdbc:postgresql://(localhost|127\\.0\\.0\\.1):[0-9]{1,5}/bodeul_guardian_booking_test$");
         owner = new JdbcTemplate(dataSource(null));
@@ -120,6 +123,17 @@ class GuardianBookingTransactionPostgresTests {
                 GuardianBookingService.class, JdbcAppointmentRepository.class, JdbcAppUserProfileRepository.class,
                 AppointmentPublicCodeGenerator.class, DefaultAppointmentService.class, AppointmentNotificationService.class,
                 GuardianBookingDraftService.class, JdbcGuardianBookingDraftRepository.class);
+        if (test.getTestClass().orElse(null) == PreviewPayment.class) {
+            context.getEnvironment().addActiveProfile("preview");
+            context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("preview", Map.of(
+                    "FIREBASE_PROJECT_ID", "bodeul-dev", "bodeul.manager-matching.enabled", "true",
+                    PreviewPaymentService.PROPERTY, "true", PreviewCareDetailsService.PROPERTY, "true")));
+            var approval = org.mockito.Mockito.mock(ManagerDocumentApproval.class);
+            org.mockito.Mockito.when(approval.approved(org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
+            context.registerBean(ManagerDocumentApproval.class, () -> approval);
+            context.register(ManagerMatchRepository.class, ManagerMatchService.class, PreviewPaymentService.class,
+                    PreviewCareDetailsRepository.class, PreviewCareDetailsService.class);
+        }
         context.refresh();
         service = context.getBean(GuardianBookingService.class);
         approvals = context.getBean(GuardianBookingApprovalService.class);
@@ -613,14 +627,9 @@ class GuardianBookingTransactionPostgresTests {
         void preparePreview() {
             core = context.getBean(JdbcTemplate.class);
             amount = command.expectedFinalPrice();
-            var preview = new MockEnvironment().withProperty(PreviewPaymentService.PROPERTY, "true")
-                    .withProperty("FIREBASE_PROJECT_ID", "bodeul-dev");
-            preview.setActiveProfiles("database", "preview");
-            repository = new ManagerMatchRepository(core, preview);
-            var approval = org.mockito.Mockito.mock(com.bodeul.core.auth.ManagerDocumentApproval.class);
-            org.mockito.Mockito.when(approval.approved(org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
-            matches = new ManagerMatchService(repository, context.getBean(FirebaseAccountStatus.class), approval, true);
-            payments = new PreviewPaymentService(appointments, repository, matches, context.getBean(AppUserRepository.class));
+            repository = context.getBean(ManagerMatchRepository.class);
+            matches = context.getBean(ManagerMatchService.class);
+            payments = context.getBean(PreviewPaymentService.class);
         }
 
         private AppointmentService.CreateAppointmentCommand request(String method) {
@@ -640,6 +649,71 @@ class GuardianBookingTransactionPostgresTests {
             assertThat(BookingInventoryPostgresConfiguration.completeCounts(context, userId, userId.toString()))
                     .containsEntry("previewManagerHolds", references)
                     .containsEntry("activePreviewManagerHolds", active);
+        }
+
+        @Test
+        void careDetailsAreVersionedPrivateAndNeverRestoredByRetry() throws Exception {
+            var care = context.getBean(PreviewCareDetailsService.class);
+            var data = context.getBean(PreviewCareDetailsRepository.class);
+            var input = request("CARD");
+            var original = new PreviewCareDetails("FEMALE", 62, 160, 55, List.of(), "01000000000");
+            var command = new AppointmentService.CreateAppointmentCommand(input.clientRequestId(), input.draft(),
+                    input.pricePolicyVersion(), amount, true, original);
+            var created = care.create(PATIENT, command);
+            var id = created.appointment().id();
+            try (var fixture = actors(id)) {
+                assertThat(created.careDetails()).isEqualTo(original);
+                assertThat(data.read(created.appointment(), GUARDIAN.id())).isEmpty();
+                assertThat(data.read(created.appointment(), fixture.first)).isEmpty();
+                for (var client : List.of(core, admin)) {
+                    GuardianBookingAssignmentFixture.assertState("42501", () ->
+                            client.queryForList("select * from bodeul.appointment_care_details"));
+                }
+                GuardianBookingAssignmentFixture.assertState("42501", () -> admin.queryForList(
+                        "select * from bodeul.read_preview_care_details(?, ?, 0)", id, PATIENT.id()));
+
+                var instructions = new AppointmentService.UpdateInstructionsCommand(0, "상태", "약", "전달");
+                var invalid = new PreviewCareDetails("FEMALE", 63, 160, 55, List.of(), "01000000001");
+                assertThatThrownBy(() -> care.update(PATIENT, id, instructions, invalid))
+                        .isInstanceOf(AppointmentException.class);
+                assertThat(care.get(PATIENT, id)).isEqualTo(created);
+                var edited = new PreviewCareDetails("FEMALE", 62, 160, 55,
+                        List.of("질문 1", "쉼표, 따옴표 \"와 역슬래시 \\", "질문 3", "질문 4"), "01000000001");
+                var changed = care.update(PATIENT, id, instructions, edited);
+                assertThat(changed.appointment().version()).isEqualTo(1);
+                assertThat(care.get(PATIENT, id)).isEqualTo(changed);
+                assertThat(care.create(PATIENT, command)).isEqualTo(changed);
+                assertThatThrownBy(() -> care.update(PATIENT, id, instructions, original))
+                        .isInstanceOf(AppointmentException.class);
+                assertThatThrownBy(() -> care.create(PATIENT, input)).isInstanceOf(AppointmentException.class);
+
+                var manager = new AppUser(fixture.first, fixture.first.toString(), AppUserRole.MANAGER);
+                var session = matches.claim(manager, id, 1);
+                var matched = care.get(manager, id);
+                assertThat(matched.careDetails()).isEqualTo(edited);
+                assertThat(data.read(matched.appointment(), fixture.second)).isEmpty();
+                inactiveAccounts.add(manager.firebaseUid());
+                assertThat(care.get(manager, id).careDetails()).isNull();
+                inactiveAccounts.clear();
+                owner.update("update bodeul.companion_sessions set care_ended_at = now() where id = ?", session);
+                assertThat(care.get(manager, id).careDetails()).isNull();
+                assertThat(care.get(PATIENT, id).careDetails()).isEqualTo(edited);
+                String rollback = java.nio.file.Files.readString(java.nio.file.Path.of(
+                        "db/rollback/V36__remove_appointment_care_details_preview.sql"));
+                assertThatThrownBy(() -> owner.execute(rollback)).hasStackTraceContaining("예약 부가 정보가 남아");
+            }
+        }
+
+        @Test
+        void careDetailsCannotBeAddedToAnExistingLegacyBookingByChangingInstructions() {
+            var legacy = payments.create(PATIENT, request("CARD"));
+            var care = context.getBean(PreviewCareDetailsService.class);
+            assertThatThrownBy(() -> care.update(PATIENT, legacy.id(),
+                    new AppointmentService.UpdateInstructionsCommand(0, "변경", "", ""),
+                    new PreviewCareDetails("MALE", 18, 180, 70, List.of(), "01000000000")))
+                    .isInstanceOf(AppointmentException.class);
+            assertThat(care.get(PATIENT, legacy.id()).appointment()).isEqualTo(legacy);
+            assertThat(care.get(PATIENT, legacy.id()).careDetails()).isNull();
         }
 
         @Test
@@ -1376,6 +1450,10 @@ class GuardianBookingTransactionPostgresTests {
     private int bookingCount() { return owner.queryForObject("select count(*) from bodeul.appointment_requests where requester_user_id = ?", Integer.class, GUARDIAN.id()); }
     private int eventCount() { return owner.queryForObject("select count(*) from bodeul.guardian_booking_approval_events where patient_user_id = ?", Integer.class, PATIENT.id()); }
     private void clearFixtures() {
+        owner.update("""
+                delete from bodeul.appointment_care_details where appointment_request_id in
+                (select id from bodeul.appointment_requests where requester_user_id in (?, ?))
+                """, GUARDIAN.id(), PATIENT.id());
         owner.update("""
                 delete from bodeul.appointment_follow_ups where appointment_request_id in
                 (select id from bodeul.appointment_requests where requester_user_id in (?, ?))

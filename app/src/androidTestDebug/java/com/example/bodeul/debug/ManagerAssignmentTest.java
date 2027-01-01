@@ -11,6 +11,7 @@ import androidx.lifecycle.Lifecycle;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
 import com.example.bodeul.ui.chat.CompanionChatActivity;
 import com.example.bodeul.ui.manager.ManagerAssignmentActivity;
@@ -22,6 +23,7 @@ import org.junit.runner.RunWith;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.*;
@@ -42,6 +44,48 @@ public class ManagerAssignmentTest {
         assertNotNull(intent);
         assertEquals(screen.getName(), intent.getComponent().getClassName());
         assertEquals("selected", intent.getStringExtra("requestId"));
+    }
+
+    @Test public void careIsReadOnlyAndOnlyLoadedWhenOpeningCurrentAssignmentNotes() {
+        try (var scenario = launch("care")) {
+            scenario.onActivity(a -> assertEquals(0, a.instructionLoads));
+            onView(withId(R.id.buttonMatchNotes)).perform(scrollTo(), click());
+            onView(withId(R.id.layoutMatchNotes)).inRoot(isDialog()).check((view, error) -> {
+                if (error != null) throw error;
+                LinearLayout cards = (LinearLayout) view;
+                assertEquals(BuildConfig.CARE_DETAILS_PREVIEW ? 4 : 2, cards.getChildCount());
+                if (BuildConfig.CARE_DETAILS_PREVIEW) {
+                    TextView questions = cards.getChildAt(1).findViewById(R.id.textMatchValue);
+                    TextView number = cards.getChildAt(3).findViewById(R.id.textMatchValue);
+                    assertEquals("1. 검증용 질문\n2. 추가 질문", questions.getText().toString());
+                    assertEquals("010-0000-0000", number.getText().toString());
+                }
+            });
+            onView(withId(R.id.editInstructionsQuestions)).inRoot(isDialog()).check(doesNotExist());
+            onView(withId(R.id.buttonMatchClose)).inRoot(isDialog()).perform(click());
+            scenario.onActivity(a -> assertEquals(BuildConfig.CARE_DETAILS_PREVIEW ? 1 : 0, a.instructionLoads));
+        }
+    }
+
+    @Test public void careLoadFailureNeverFallsBackToListAndDelayedDetailCannotReopenAfterStop() {
+        org.junit.Assume.assumeTrue(BuildConfig.CARE_DETAILS_PREVIEW);
+        try (var scenario = launch("care-error")) {
+            onView(withId(R.id.buttonMatchNotes)).perform(scrollTo(), click());
+            onView(withText(R.string.instructions_unavailable)).inRoot(isDialog()).check(matches(isDisplayed()));
+            onView(withId(R.id.layoutMatchNotes)).inRoot(isDialog()).check(doesNotExist());
+        }
+        try (var scenario = launch("care-pending")) {
+            onView(withId(R.id.buttonMatchNotes)).perform(scrollTo(), click());
+            onView(withId(R.id.buttonMatchNotes)).check(matches(not(isEnabled())));
+            scenario.moveToState(Lifecycle.State.CREATED);
+            scenario.onActivity(a -> {
+                a.patient = true;
+                a.pendingInstructions.onSuccess(ManagerAssignmentPreviewActivity.instructions("care"));
+            });
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            onView(withId(R.id.settingsDetailState)).check(matches(hasDescendant(withText(R.string.assignment_missing))));
+            onView(withId(R.id.layoutMatchNotes)).check(doesNotExist());
+        }
     }
 
     @Test public void activeAppointmentShowsItsOwnFieldsNotesAndDestinations() {
