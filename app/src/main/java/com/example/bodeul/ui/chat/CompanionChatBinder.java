@@ -48,6 +48,7 @@ public final class CompanionChatBinder {
     private final TextView textTitle;
     private final TextView textHeroBadge;
     private final TextView avatar;
+    private android.graphics.Bitmap portrait;
     private final TextView textEmptyBody;
     private final LinearLayout messageContainer;
     private final View pendingAttachmentContainer;
@@ -94,7 +95,27 @@ public final class CompanionChatBinder {
         textHeroBadge.setVisibility(View.GONE);
         avatar.setText("");
         avatar.setVisibility(View.GONE);
+        bindPortrait("");
         messageContainer.removeAllViews();
+    }
+
+    void bindPortrait(String encoded) {
+        portrait = com.example.bodeul.data.ManagerPortrait.decode(encoded);
+        draw(avatar, 7);
+        for (int i = 0; i < messageContainer.getChildCount(); i++) {
+            View sender = messageContainer.getChildAt(i).findViewById(R.id.textCompanionChatSenderAvatar);
+            if (sender != null && Boolean.TRUE.equals(sender.getTag())) draw(sender, 0);
+        }
+    }
+
+    private void draw(View target, int inset) {
+        if (portrait == null) {
+            target.setForeground(null);
+            return;
+        }
+        var circle = androidx.core.graphics.drawable.RoundedBitmapDrawableFactory.create(context.getResources(), portrait);
+        circle.setCircular(true);
+        target.setForeground(new android.graphics.drawable.InsetDrawable(circle, dp(inset)));
     }
 
     private String initial(String label) {
@@ -168,6 +189,8 @@ public final class CompanionChatBinder {
             date.setText(item.getDateLabel());
             date.setVisibility(item.getDateLabel().isEmpty() ? View.GONE : View.VISIBLE);
             TextView senderAvatar = itemView.findViewById(R.id.textCompanionChatSenderAvatar);
+            senderAvatar.setTag(item.isIncomingManager());
+            if (item.isIncomingManager()) draw(senderAvatar, 0);
             senderAvatar.setText(initial(item.getSenderLabel()));
             senderAvatar.setVisibility(item.isMine() ? View.GONE : View.VISIBLE);
             LinearLayout column = itemView.findViewById(R.id.layoutCompanionChatMessageColumn);

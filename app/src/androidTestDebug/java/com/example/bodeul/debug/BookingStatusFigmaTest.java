@@ -725,6 +725,26 @@ public class BookingStatusFigmaTest {
         }
     }
 
+    @Test public void paidPreviewRefundAppearsOnlyOnFinalCancellation() {
+        org.junit.Assume.assumeTrue(com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW);
+        fixture.detail = detail(AppointmentStatus.MATCHED, "PREVIEW_CARD_SIMULATED", false);
+        fixture.preview = true;
+        try (var scenario = launch()) {
+            onView(withId(R.id.buttonBookingStatusSecondary)).perform(scrollTo(), click());
+            choosePersonalReason();
+            onView(withId(R.id.cancelDialogBody)).check(matches(withText(
+                    org.hamcrest.Matchers.containsString("40,000원 전액이 모의 환불"))));
+            onView(withId(android.R.id.button1)).perform(scrollTo(), click());
+            assertEquals(1, fixture.cancelCalls);
+            scenario.recreate();
+            scenario.onActivity(a -> {
+                View lines = a.findViewById(R.id.bookingStatusPaymentContainer);
+                assertContains(lines, a.getString(R.string.preview_refund_title));
+                assertContains(lines, a.getString(R.string.preview_refund_value, "40,000원"));
+            });
+        }
+    }
+
     @Test public void managerReleaseShowsCategoryButNotTheirMemoUntilReassigned() {
         fixture.detail = detail(AppointmentStatus.REQUESTED, "PREVIEW_CARD_SIMULATED", false, true);
         fixture.detail.getAppointmentRequest().setCancellation(new AppointmentCancellation(
@@ -741,6 +761,8 @@ public class BookingStatusFigmaTest {
                 assertVisible(a, R.id.buttonBookingStatusPreviewDeposit, false);
                 assertFalse(allText(a.findViewById(R.id.bookingStatusPaymentContainer))
                         .contains(a.getString(R.string.match_payment_waiting_until)));
+                assertFalse(allText(a.findViewById(R.id.bookingStatusPaymentContainer))
+                        .contains(a.getString(R.string.preview_refund_title)));
                 fixture.detail = detail(AppointmentStatus.MATCHED, "PREVIEW_CARD_SIMULATED", false);
                 fixture.latest().onSuccess(fixture.detail);
                 assertVisible(a, R.id.bookingStatusReleaseSection, false);
@@ -1407,7 +1429,9 @@ public class BookingStatusFigmaTest {
                             assertEquals(UserRole.PATIENT, ((User) args[0]).getRole());
                             canceled = (BookingCancellation) args[1];
                             assertTrue(canceled.matches(user, detail.getAppointmentRequest()));
-                            detail = detail(AppointmentStatus.CANCELED, "REFUNDED", false);
+                            boolean simulated = com.example.bodeul.domain.model.BookingPaymentStatus
+                                    .fromValue(canceled.payment()).isSimulatedPaid();
+                            detail = detail(AppointmentStatus.CANCELED, simulated ? canceled.payment() : "REFUNDED", false);
                             detail.getAppointmentRequest().setCancellation(new AppointmentCancellation(UserRole.PATIENT,
                                     canceled.reasonCode(), canceled.memo(), "2028-02-28T01:31:00.123456Z"));
                             ((RepositoryCallback<AppointmentRequest>) args[2]).onSuccess(detail.getAppointmentRequest());

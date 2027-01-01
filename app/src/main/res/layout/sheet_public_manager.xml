@@ -19,7 +19,7 @@
             android:paddingStart="15dp" android:paddingEnd="15dp" android:paddingBottom="45dp" android:clipToPadding="false">
             <LinearLayout android:id="@+id/publicManagerIdentity" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-                <ImageView android:layout_width="70dp" android:layout_height="70dp"
+                <ImageView android:id="@+id/publicManagerPortrait" android:layout_width="70dp" android:layout_height="70dp"
                     android:importantForAccessibility="no" android:background="@drawable/bg_batch_profile_circle"
                     android:padding="12dp" android:src="@drawable/bodeul_final_profile_avatar"/>
                 <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"

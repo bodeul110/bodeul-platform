@@ -150,6 +150,7 @@ public final class CompanionChatCoordinator {
                     message.getBody(),
                     sentAtLabel,
                     mine,
+                    message.getSenderRole() == UserRole.MANAGER,
                     toAttachmentItems(message.getAttachments())
             ));
             previousDate = dateFormat.format(new Date(message.getSentAtMillis()));

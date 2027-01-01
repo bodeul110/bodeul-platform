@@ -1,0 +1,44 @@
+<resources>
+    <string name="preview_card_add">카드 추가등록</string>
+    <string name="preview_card_register">카드 등록</string>
+    <string name="preview_card_edit">카드 수정</string>
+    <string name="preview_card_remove">카드 삭제</string>
+    <string name="preview_card_remove_confirm">%1$s 모의 카드를 삭제할까요? 이미 신청한 예약의 결제 내역은 유지됩니다.</string>
+    <string name="preview_card_default">기본</string>
+    <string name="preview_card_default_set">기본 결제카드로 설정</string>
+    <string name="preview_card_select">카드 선택</string>
+    <string name="preview_card_number">카드번호</string>
+    <string name="preview_card_generated">카드사를 선택하면 자동으로 발급돼요.</string>
+    <string name="preview_card_unselected">카드사를 선택해 주세요</string>
+    <string name="preview_card_mask">••••  ••••  ••••  %1$s</string>
+    <string name="preview_card_suffix">뒷자리 %1$s</string>
+    <string name="preview_card_label">%1$s · %2$s</string>
+    <string name="preview_card_more">%1$s 관리</string>
+    <string name="preview_card_empty">등록된 모의 카드가 없습니다.</string>
+    <string name="preview_card_help">개발용 모의 카드입니다. 실제 카드번호 입력이나 ARS 인증, 청구 없이 이 기기에서만 사용해요.</string>
+    <string name="preview_card_info">개발용 모의 카드 · 실제 청구 없음</string>
+    <string name="preview_card_save">모의 인증 후 등록</string>
+    <string name="preview_card_save_changes">수정 완료</string>
+    <string name="preview_card_limit">모의 카드는 최대 10개까지 등록할 수 있어요.</string>
+    <string name="preview_card_stale">카드 목록이 변경됐어요. 다시 선택해 주세요.</string>
+    <string name="preview_card_checkout">모의 결제 카드</string>
+    <string name="preview_card_once">일회용 모의 카드</string>
+    <string name="preview_card_change">변경</string>
+    <string name="preview_card_choice">%1$s　%2$s</string>
+    <string name="preview_refund_confirm">취소 시 모의 결제액 %1$s 전액이 모의 환불됩니다. 실제 입출금은 없습니다.</string>
+    <string name="preview_refund_title">모의 환불 완료</string>
+    <string name="preview_refund_value">%1$s 전액 환불 · 결제 잔액 0원</string>
+    <string name="preview_refund_history">모의 환불 완료 · %1$s 전액 환불 · 결제 잔액 0원</string>
+    <string-array name="preview_card_issuers">
+        <item>신한카드</item><item>KB국민카드</item>
+        <item>삼성카드</item><item>현대카드</item>
+        <item>롯데카드</item><item>우리카드</item>
+        <item>하나카드</item><item>NH농협카드</item>
+        <item>BC카드</item><item>카카오뱅크</item>
+        <item>토스뱅크</item><item>케이뱅크</item>
+        <item>IBK기업은행</item><item>SC제일은행</item>
+        <item>우체국</item><item>부산은행</item>
+        <item>광주은행</item><item>전북은행</item>
+        <item>제주은행</item><item>수협은행</item>
+    </string-array>
+</resources>

@@ -55,12 +55,15 @@ class PreviewManagerController {
 
     @PostMapping("/manager-matches/profile")
     ResponseEntity<ManagerProfile> update(@AuthenticationPrincipal AppUser user, @RequestBody JsonNode body) {
-        if (body == null || !body.isObject() || body.size() != 2 || !body.path("introduction").isTextual()
+        boolean photo = body != null && body.has("portrait");
+        if (body == null || !body.isObject() || body.size() != (photo ? 3 : 2)
+                || (photo && !body.get("portrait").isTextual()) || !body.path("introduction").isTextual()
                 || !body.path("version").isIntegralNumber() || !body.path("version").canConvertToLong()
                 || body.path("version").longValue() < 0) {
-            throw AppointmentException.invalidRequest("소개와 현재 프로필 버전만 보내 주세요.");
+            throw AppointmentException.invalidRequest("소개와 사진, 현재 프로필 버전을 확인해 주세요.");
         }
-        return response(service.update(user, body.get("version").longValue(), body.get("introduction").textValue()));
+        return response(service.update(user, body.get("version").longValue(), body.get("introduction").textValue(),
+                photo ? body.get("portrait").textValue() : null));
     }
 
     @GetMapping("/{appointmentId}/manager-profile")

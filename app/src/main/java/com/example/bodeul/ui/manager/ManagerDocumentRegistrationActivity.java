@@ -65,6 +65,7 @@ public class ManagerDocumentRegistrationActivity extends AppCompatActivity
     private ActivityResultLauncher<PickVisualMediaRequest> gallery;
     private ActivityResultLauncher<Uri> camera;
     private QualificationDraft draft;
+    private OptionalProofPanel supplemental;
     @Nullable private android.app.Dialog sourceSheet;
     @Nullable private android.app.Dialog previewSheet;
     private boolean confirming;
@@ -148,6 +149,10 @@ public class ManagerDocumentRegistrationActivity extends AppCompatActivity
         gallery = registerForActivityResult(new ActivityResultContracts.PickVisualMedia(), this::handleDocumentPicked);
         camera = registerForActivityResult(new ActivityResultContracts.TakePicture(), this::handleCapture);
         draft = new ViewModelProvider(this).get(QualificationDraft.class);
+        if (com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW) {
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+            supplemental = new OptionalProofPanel(this, managerRepository);
+        }
         getLifecycle().addObserver((androidx.lifecycle.LifecycleEventObserver) (owner, event) -> {
             if (event == Lifecycle.Event.ON_RESUME) showDraft();
         });
@@ -570,6 +575,8 @@ public class ManagerDocumentRegistrationActivity extends AppCompatActivity
 
     private void updateInteractions() {
         binder.setInteractionsEnabled(screenReady && !screenLoading && !operationInFlight && !draftBusy());
+        if (supplemental != null) supplemental.bind(screenReady && currentUser != null ? currentUser.getId() : null,
+                !screenLoading && !operationInFlight && !draftBusy());
         findViewById(R.id.layoutManagerDocumentBottomAction).setVisibility(screenReady ? View.VISIBLE : View.GONE);
         androidx.fragment.app.Fragment sheet = getSupportFragmentManager().findFragmentByTag(ManagerDocumentDetailSheet.TAG);
         if (sheet instanceof ManagerDocumentDetailSheet) bindDocumentDetails((ManagerDocumentDetailSheet) sheet);

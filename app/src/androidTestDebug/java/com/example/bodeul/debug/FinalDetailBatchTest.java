@@ -12,6 +12,7 @@ import com.example.bodeul.R;
 import com.example.bodeul.data.AuthRepository;
 import com.example.bodeul.data.BookingRepository;
 import com.example.bodeul.data.ManagerRepository;
+import com.example.bodeul.data.PreviewCardWallet;
 import com.example.bodeul.data.MockBodeulRepository;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.domain.model.*;
@@ -284,10 +285,16 @@ public class FinalDetailBatchTest {
     }
     @Test public void paymentQueryIsPatientOnlyAndErrorsAreNotShownAsEmpty() {
         try (ActivityScenario<BatchPreviewActivities.Payment> s = ActivityScenario.launch(BatchPreviewActivities.Payment.class)) {
-            onView(withText(R.string.batch_payment_card_unavailable)).check(matches(isDisplayed()));
+            if (BuildConfig.INTEGRATED_PREVIEW) {
+                onView(withText(R.string.preview_card_add)).check(matches(isDisplayed())).perform(click());
+                assertEquals(com.example.bodeul.ui.profile.PreviewCardActivity.class.getName(),
+                        ProfilePreviewDependencies.lastNavigation.getComponent().getClassName());
+            } else {
+                onView(withText(R.string.batch_payment_card_unavailable)).check(matches(isDisplayed()));
+                onView(withText(R.string.batch_payment_card)).perform(scrollTo(), click());
+                onView(withText(R.string.permission_guide_confirm)).inRoot(isDialog()).perform(click());
+            }
             screenshot("payment");
-            onView(withText(R.string.batch_payment_card)).perform(scrollTo(), click());
-            onView(withText(R.string.permission_guide_confirm)).inRoot(isDialog()).perform(click());
             s.moveToState(Lifecycle.State.CREATED); fail = true; s.moveToState(Lifecycle.State.RESUMED);
             onView(withText(R.string.batch_data_error)).perform(scrollTo()).check(matches(isDisplayed()));
             onView(withText(R.string.batch_payment_none)).check(doesNotExist());
@@ -297,6 +304,76 @@ public class FinalDetailBatchTest {
             assertEquals(old,listing);
         }
     }
+    @Test public void previewCardsRegisterChooseDefaultDeleteAndIsolateReceipt() {
+        Assume.assumeTrue(BuildConfig.INTEGRATED_PREVIEW);
+        user = account("qa-card-" + java.util.UUID.randomUUID(), UserRole.PATIENT);
+        PreviewCardWallet wallet = PreviewCardWallet.open(context(), user);
+        assertNotNull(wallet);
+        String[] names = context().getResources().getStringArray(R.array.preview_card_issuers);
+        try {
+            for (int i = 0; i < 2; i++) {
+                try (ActivityScenario<BatchPreviewActivities.Card> editor = ActivityScenario.launch(BatchPreviewActivities.Card.class)) {
+                    onView(withText(R.string.preview_card_save)).check(matches(org.hamcrest.Matchers.not(isEnabled())));
+                    onView(withText(R.string.preview_card_unselected)).perform(click());
+                    onView(withText(names[i])).inRoot(isDialog()).perform(click());
+                    onView(withText(R.string.preview_card_save)).perform(scrollTo(), click());
+                }
+            }
+            assertEquals(2, wallet.cards().size());
+            var original = wallet.cards().get(0);
+            try (ActivityScenario<BatchPreviewActivities.Payment> screen = ActivityScenario.launch(BatchPreviewActivities.Payment.class)) {
+                onView(withContentDescription(context().getString(R.string.preview_card_more, wallet.label(original))))
+                        .perform(scrollTo(), click());
+                onView(withText(R.string.preview_card_edit)).inRoot(isDialog()).perform(click());
+            }
+            Intent edit = ProfilePreviewDependencies.lastNavigation.setClass(context(), BatchPreviewActivities.Card.class);
+            try (ActivityScenario<BatchPreviewActivities.Card> screen = ActivityScenario.launch(edit)) {
+                onView(withText(names[0])).perform(click());
+                onView(withText(names[2])).inRoot(isDialog()).perform(click());
+                onView(withText(R.string.preview_card_save_changes)).perform(scrollTo(), click());
+            }
+            assertEquals(2, wallet.cards().size());
+            assertEquals(2, wallet.cards().get(0).issuer());
+            assertNull(wallet.find(original.id()));
+            PreviewCardWallet.Card second = wallet.cards().get(1);
+            try (ActivityScenario<BatchPreviewActivities.Payment> screen = ActivityScenario.launch(BatchPreviewActivities.Payment.class)) {
+                String menu = context().getString(R.string.preview_card_more, wallet.label(second));
+                onView(withContentDescription(menu)).perform(scrollTo(), click());
+                onView(withText(R.string.preview_card_default_set)).inRoot(isDialog()).perform(click());
+                screen.recreate();
+                assertEquals(second, wallet.cards().get(0));
+                wallet.record("booking", second);
+                onView(withContentDescription(menu)).perform(scrollTo(), click());
+                onView(withText(R.string.preview_card_remove)).inRoot(isDialog()).perform(click());
+                onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+                assertEquals(1, wallet.cards().size());
+                wallet.record("booking", wallet.cards().get(0));
+                assertEquals(wallet.label(second), wallet.receipt("booking"));
+                assertNull(PreviewCardWallet.open(context(), account("other", UserRole.PATIENT)).receipt("booking"));
+                assertNull(PreviewCardWallet.open(context(), account(user.getId(), UserRole.GUARDIAN)));
+                assertNull(PreviewCardWallet.open(context(), account(user.getId(), UserRole.MANAGER)));
+            }
+        } finally {
+            context().deleteSharedPreferences("preview_cards_" + user.getId());
+        }
+    }
+
+    @Test public void simulatedRefundOnlyAfterPaidBookingWasCanceled() {
+        Assume.assumeTrue(BuildConfig.INTEGRATED_PREVIEW);
+        appointments = Arrays.asList(
+                payment("paid", "가상", AppointmentStatus.CANCELED, "PREVIEW_DEPOSIT_SIMULATED"),
+                payment("released", "반납", AppointmentStatus.REQUESTED, "PREVIEW_DEPOSIT_SIMULATED"),
+                payment("awaiting", "대기", AppointmentStatus.CANCELED, "PREVIEW_DEPOSIT_DUE"));
+        try (ActivityScenario<BatchPreviewActivities.Payment> screen = ActivityScenario.launch(BatchPreviewActivities.Payment.class)) {
+            String refund = context().getString(R.string.preview_refund_history,
+                    new com.example.bodeul.ui.booking.BookingPresentationFormatter(context()).formatPrice(68000));
+            onView(withText(refund)).perform(scrollTo()).check(matches(isDisplayed()));
+            screen.recreate();
+            onView(withText(refund)).check(matches(isEnabled()));
+            onView(withText(R.string.payment_history_canceled)).check(matches(isEnabled()));
+        }
+    }
+
     @Test public void paymentHistoryLinksKnownReservationWithoutTreatingItAsStoredCard() {
         AppointmentRequest paid = new AppointmentRequest("payment-id","p",null,"늘봄병원","내과","2026-11-19 10:00","본관","",
                 AppointmentStatus.MATCHED,"m","","","","","","","","","INDEPENDENT","ONE_WAY","ANY",

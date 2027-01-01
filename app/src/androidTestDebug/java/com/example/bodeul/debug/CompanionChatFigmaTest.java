@@ -49,6 +49,7 @@ public class CompanionChatFigmaTest {
     private CompanionSession session;
     private boolean failLoad, delayLoad, failSend, delaySend;
     private boolean profilesEnabled, delayProfile;
+    private String portrait = "";
     private int profileReads, authReads;
     private RepositoryCallback<ManagerPublicProfile> pendingProfile;
     private int reads, marked, sends, uploads, subscribed, stops;
@@ -83,6 +84,11 @@ public class CompanionChatFigmaTest {
                 return AppointmentInboxPreviewActivity.ID.equals(a[0]) && "request".equals(a[1]);
             }
             if (m.equals("isManagerProfileEnabled")) return profilesEnabled;
+            if (m.equals("getChatActivity")) {
+                CompanionChatFigmaTest.<Map<String, ChatRoomUpdate>>callback(a).onSuccess(
+                        Collections.singletonMap("request", new ChatRoomUpdate(TIME, false, 0, "", portrait)));
+                return null;
+            }
             if (m.equals("getManagerProfile")) {
                 assertSame(user, a[0]);
                 assertEquals("request", a[1]);
@@ -650,6 +656,26 @@ public class CompanionChatFigmaTest {
             onView(withId(R.id.publicTemperatureConfirm)).check(doesNotExist());
             onView(withId(R.id.publicManagerBody)).check(doesNotExist());
             assertEquals(1, profileReads);
+        }
+    }
+
+    @Test public void activeRoomShowsOnlyApprovedManagerPortrait() {
+        org.junit.Assume.assumeTrue(com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW);
+        profilesEnabled = true;
+        Bitmap sample = Bitmap.createBitmap(100, 50, Bitmap.Config.ARGB_8888);
+        sample.eraseColor(android.graphics.Color.BLUE);
+        portrait = ManagerPortrait.encode(sample);
+        try (var scenario = launch()) {
+            scenario.onActivity(a -> {
+                assertNotNull(a.findViewById(R.id.textCompanionChatAvatar).getForeground());
+                View incoming = a.findViewById(R.id.textCompanionChatSenderAvatar);
+                assertEquals(Boolean.TRUE, incoming.getTag());
+                assertNotNull(incoming.getForeground());
+                portrait = "";
+                request.assignManager("another-manager");
+            });
+            sendPush("request");
+            scenario.onActivity(a -> assertNull(a.findViewById(R.id.textCompanionChatAvatar).getForeground()));
         }
     }
 

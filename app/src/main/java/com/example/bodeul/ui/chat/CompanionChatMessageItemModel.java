@@ -10,6 +10,7 @@ public final class CompanionChatMessageItemModel {
     private final String body;
     private final String sentAtLabel;
     private final boolean mine;
+    private final boolean fromManager;
     private final List<CompanionChatAttachmentItemModel> attachments;
 
     public CompanionChatMessageItemModel(
@@ -18,6 +19,7 @@ public final class CompanionChatMessageItemModel {
             String body,
             String sentAtLabel,
             boolean mine,
+            boolean fromManager,
             List<CompanionChatAttachmentItemModel> attachments
     ) {
         this.dateLabel = dateLabel;
@@ -25,6 +27,7 @@ public final class CompanionChatMessageItemModel {
         this.body = body;
         this.sentAtLabel = sentAtLabel;
         this.mine = mine;
+        this.fromManager = fromManager;
         this.attachments = attachments == null
                 ? new ArrayList<>()
                 : new ArrayList<>(attachments);
@@ -47,6 +50,8 @@ public final class CompanionChatMessageItemModel {
     public boolean isMine() {
         return mine;
     }
+
+    public boolean isIncomingManager() { return !mine && fromManager; }
 
     public boolean hasBody() {
         return body != null && !body.trim().isEmpty();

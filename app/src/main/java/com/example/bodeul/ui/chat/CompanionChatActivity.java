@@ -294,8 +294,18 @@ public class CompanionChatActivity extends AppCompatActivity {
     }
 
     private void bindProfile(@Nullable CompanionChatViewModel.ProfileTarget target) {
-        if (target == null || !target.sameAssignment(profileTarget)) profile.dismiss();
+        boolean reloaded = target != profileTarget;
+        boolean changed = target == null || !target.sameAssignment(profileTarget);
+        if (changed) {
+            profile.dismiss();
+            binder.bindPortrait("");
+        }
         profileTarget = target;
+        if (reloaded && target != null) {
+            target.loadPortrait(pixels -> {
+                if (target == profileTarget && target == viewModel.profileTarget()) binder.bindPortrait(pixels);
+            });
+        }
         View avatar = findViewById(R.id.textCompanionChatAvatar);
         avatar.setOnClickListener(target == null ? null : view -> {
             if (currentScreen == null || target != viewModel.profileTarget()) return;

@@ -2,6 +2,7 @@ package com.bodeul.core.appointment;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -103,6 +104,33 @@ class PreviewManagerApiIntegrationTests {
         mvc.perform(as(MANAGER, get(FILTER + "?sex=MALE"))).andExpect(status().isForbidden());
         verify(profiles, times(1)).write(any(), anyLong(), any());
         verify(matches, never()).filtered(any(), any(), any(), any());
+    }
+
+    @Test
+    void portraitOnlyAcceptsCanonicalPixelsAndEmptyStringForRemoval() throws Exception {
+        byte[] pixels = new byte[56 * 56 * 2];
+        String encoded = Base64.getEncoder().encodeToString(pixels);
+        String body = """
+                {"introduction":"소개","version":0,"portrait":"%s"}
+                """;
+        for (var invalid : List.of("https://example.test/pic.jpg", "AA==", encoded.substring(0, 8363),
+                encoded.substring(0, 8362) + "B=", "A".repeat(8364))) {
+            mvc.perform(as(MANAGER, post(OWN).content(body.formatted(invalid)))).andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(profiles, accounts);
+        when(profiles.writePortrait(MANAGER.id(), 0, "소개", pixels)).thenReturn(
+                new PreviewManagerRepository.Summary("보들", "소개", 1, new BigDecimal("36.5"), 1L, pixels));
+        mvc.perform(as(MANAGER, post(OWN).content(body.formatted(encoded)))).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.portrait").value(encoded))
+                .andExpect(jsonPath("$.photoUrl").value(org.hamcrest.Matchers.nullValue()));
+        when(profiles.writePortrait(MANAGER.id(), 0, "소개", new byte[0])).thenReturn(
+                new PreviewManagerRepository.Summary("보들", "소개", 1, new BigDecimal("36.5"), 1L));
+        mvc.perform(as(MANAGER, post(OWN).content(body.formatted("")))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.portrait").doesNotHaveJsonPath());
+        when(approval.approved(MANAGER.firebaseUid())).thenReturn(false);
+        mvc.perform(as(MANAGER, post(OWN).content(body.formatted(encoded)))).andExpect(status().isForbidden());
+        verify(profiles, times(2)).writePortrait(any(), anyLong(), any(), any());
     }
 
     @Test

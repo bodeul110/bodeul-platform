@@ -21,14 +21,13 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical">
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:textColor="@color/bodeul_text_primary"
-                android:textSize="18sp"
-                android:text="@string/guardian_booking_form_patient"
-                android:textStyle="bold" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="center_vertical" android:baselineAligned="false" android:orientation="horizontal">
+                <TextView style="@style/FinalBookingTitle" android:layout_width="0dp" android:layout_weight="1"
+                    android:layout_height="wrap_content" android:text="@string/guardian_booking_form_patient" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/guardianPatientHistory"
+                    style="@style/BookingPatientHistoryLink" />
+            </LinearLayout>
             <com.google.android.material.textfield.TextInputLayout
                 style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
@@ -187,6 +186,14 @@
                 android:layout_height="48dp"
                 android:entries="@array/guardian_booking_gender_options"
                 android:prompt="@string/guardian_booking_form_gender" />
+            <TextView
+                android:id="@+id/guardianFormGenderNotice"
+                style="@style/FinalBookingCaption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:accessibilityLiveRegion="polite"
+                android:text="@string/booking_match_gender_notice"
+                android:visibility="gone" />
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

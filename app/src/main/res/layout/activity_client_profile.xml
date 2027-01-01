@@ -204,6 +204,7 @@
                                     android:textColor="@color/final_text_primary"
                                     android:textSize="13sp" />
                                 <TextView
+                                    android:id="@+id/profileSettlementSummary"
                                     style="@style/FinalHomeTitle"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"

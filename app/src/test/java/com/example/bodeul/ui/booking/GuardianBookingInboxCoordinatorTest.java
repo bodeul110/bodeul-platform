@@ -12,6 +12,8 @@ import com.example.bodeul.domain.model.GuardianBookingDraftReference;
 import com.example.bodeul.domain.model.GuardianBookingRequest;
 import com.example.bodeul.domain.model.GuardianBookingStoredDraft;
 import com.example.bodeul.domain.model.BookingHospitalSelection;
+import com.example.bodeul.domain.model.BookingManagerGenderPreference;
+import com.example.bodeul.ui.booking.BookingPatientHistory.Entry;
 import com.example.bodeul.domain.model.GuardianBookingReceipt;
 import com.example.bodeul.domain.model.GuardianBookingStoredDraft.Participant;
 import com.example.bodeul.domain.model.GuardianBookingStoredDraft.Summary;
@@ -342,6 +344,101 @@ public class GuardianBookingInboxCoordinatorTest {
         assertEquals(Phase.LIST, coordinator.state().phase);
         assertEquals(0, repository.receiptReads);
         assertTrue(repository.sent.isEmpty());
+    }
+
+    private static final class HistoryResult implements RepositoryCallback<List<Entry>> {
+        List<Entry> entries;
+        boolean failed;
+        @Override public void onSuccess(List<Entry> value) { entries = value; }
+        @Override public void onError(String ignored) { failed = true; }
+    }
+
+    @Test public void patientHistoryReadsApprovedContactOnlyAndNeverReusesApproval() {
+        compose(false);
+        var source = coordinator.patientHistory();
+        var first = new HistoryResult();
+        source.load(null, () -> true, first);
+        assertEquals(List.of(), first.entries);
+        assertEquals(0, repository.detailLoads);
+        repository.approval = active(1);
+        source.load(null, () -> true, first);
+        var masked = first.entries.get(0);
+        assertEquals("***-****-0000", masked.maskedPhone());
+        assertEquals("", masked.selectedPhone());
+        assertFalse(masked.toString().contains("합성 환자"));
+        var selected = new HistoryResult();
+        source.load(masked, () -> true, selected);
+        assertEquals(PATIENT, selected.entries.get(0).patientCode());
+        assertEquals("01000000000", selected.entries.get(0).selectedPhone());
+        for (var gender : BookingManagerGenderPreference.values()) {
+            coordinator.review(PATIENT.toString(), request().getDraft().toBuilder().managerGenderPreference(gender).build());
+            assertEquals(Phase.CONFIRMING, coordinator.state().phase);
+            assertNotEquals(REQUEST, coordinator.state().pending.getRequestId());
+            assertEquals(gender, coordinator.state().pending.getDraft().getManagerGenderPreference());
+            coordinator.edit();
+        }
+        assertEquals(0, repository.creates);
+        assertTrue(repository.sent.isEmpty());
+    }
+
+    @Test public void patientHistoryRejectsApprovalChangeExpiryAndMismatchedGuardian() {
+        compose(false);
+        var source = coordinator.patientHistory();
+        repository.approval = active(1);
+        var first = new HistoryResult();
+        source.load(null, () -> true, first);
+        repository.approval = active(2);
+        var rejected = new HistoryResult();
+        source.load(first.entries.get(0), () -> true, rejected);
+        assertTrue(rejected.failed);
+        assertNull(rejected.entries);
+
+        repository.rows = List.of(new Summary(repository.reference, NOW.minusSeconds(60), NOW));
+        var expired = new HistoryResult();
+        source.load(null, () -> true, expired);
+        assertEquals(List.of(), expired.entries);
+        var other = new GuardianBookingDraftReference(PATIENT, UUID.randomUUID(), UUID.randomUUID());
+        repository.rows = List.of(new Summary(other, NOW, NOW.plusSeconds(60)));
+        var mismatch = new HistoryResult();
+        source.load(null, () -> true, mismatch);
+        assertTrue(mismatch.failed);
+        assertNull(mismatch.entries);
+        assertEquals(1, repository.detailLoads);
+    }
+
+    @Test public void patientHistoryDiscardsContactWhenApprovalRevokedDuringSelection() {
+        compose(false);
+        repository.approval = active(1);
+        var source = coordinator.patientHistory();
+        var first = new HistoryResult();
+        source.load(null, () -> true, first);
+        repository.deferDetail = true;
+        var selection = new HistoryResult();
+        source.load(first.entries.get(0), () -> true, selection);
+        repository.approval = inactive();
+        repository.pendingDetail.onSuccess(repository.detail);
+        assertTrue(selection.failed);
+        assertNull(selection.entries);
+        assertEquals(Phase.EDITING, coordinator.state().phase);
+    }
+
+    @Test public void patientHistoryDropsClosedDialogOrChangedAccountCallbacks() {
+        compose(false);
+        repository.approval = active(1);
+        repository.deferDetail = true;
+        var source = coordinator.patientHistory();
+        var result = new HistoryResult();
+        var open = new java.util.concurrent.atomic.AtomicBoolean(true);
+        source.load(null, open::get, result);
+        open.set(false);
+        repository.pendingDetail.onSuccess(repository.detail);
+        assertNull(result.entries);
+        source.load(null, () -> true, result);
+        account.set("other-session");
+        repository.pendingDetail.onSuccess(repository.detail);
+        assertEquals(Phase.CLOSED, coordinator.state().phase);
+        assertNull(result.entries);
+        assertFalse(result.failed);
     }
 
     @Test public void invalidPatientOrScheduleNeverSendsAnApprovalRequest() {

@@ -106,6 +106,11 @@ public final class IntegratedAppCheckTest {
         // 두 API는 관찰 모드에서도 App Check를 강제한다. 이력이 없는 계정은 빈 결과도 정상이다.
         this.<List<AppointmentNotice>>read("예약 알림", cb -> repo.getAppointmentNotices(user, cb));
         this.<Map<String, ChatRoomUpdate>>read("채팅 활동", cb -> repo.getChatActivity(user, cb));
+        if ("MANAGER".equals(role) && BuildConfig.MATCH_PAYMENT_PREVIEW) {
+            List<com.example.bodeul.domain.model.AppointmentRequest> rows =
+                    read("내 예약", cb -> repo.getMyAppointmentRequests(user, cb));
+            assertNotNull(com.example.bodeul.domain.model.PreviewSettlement.from(rows));
+        }
     }
 
     private <T> T read(String label, Consumer<RepositoryCallback<T>> request) throws InterruptedException {

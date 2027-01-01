@@ -18,6 +18,10 @@ public final class ClientProfileBinder {
         root.findViewById(R.id.buttonProfileGeneral).setSelected(!manager);
         root.findViewById(R.id.buttonProfileManager).setSelected(manager);
         root.findViewById(R.id.profileManagerSection).setVisibility(manager ? View.VISIBLE : View.GONE);
+        if (manager && ManagerSettlementActivity.enabled()) {
+            ((TextView) root.findViewById(R.id.profileSettlementSummary)).setText(R.string.settlement_preview_title);
+            ((TextView) root.findViewById(R.id.buttonProfileWithdraw)).setText(R.string.settlement_preview_open);
+        }
         root.findViewById(R.id.buttonProfileEdit).setVisibility(manager ? View.GONE : View.VISIBLE);
         root.findViewById(R.id.buttonProfileView).setVisibility(manager ? View.VISIBLE : View.GONE);
         LinearLayout menus = root.findViewById(R.id.profileMenuContainer);

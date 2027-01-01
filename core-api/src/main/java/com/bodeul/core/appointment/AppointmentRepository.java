@@ -24,6 +24,8 @@ interface AppointmentRepository {
 
     boolean hasMatchGuide(String hospital, String department);
 
+    boolean hasPreviewMatchingGender(String gender);
+
     Optional<AppointmentRecord> insert(
             AppointmentMutation mutation,
             String publicCode,

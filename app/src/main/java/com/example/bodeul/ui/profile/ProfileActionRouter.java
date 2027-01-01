@@ -40,7 +40,13 @@ public final class ProfileActionRouter {
             case FAQ: activity.startActivity(FaqActivity.createIntent(activity)); break;
             case TERMS: openInfo(ProfileInfoActivity.Page.TERMS); break;
             case PAYMENT: activity.startActivity(PaymentInfoActivity.createIntent(activity)); break;
-            case SETTLEMENT: show(item.labelId, R.string.final_profile_settlement_unavailable); break;
+            case SETTLEMENT:
+                if (user.getRole() == UserRole.MANAGER && ManagerSettlementActivity.enabled()) {
+                    activity.startActivity(ManagerSettlementActivity.createIntent(activity));
+                } else {
+                    show(item.labelId, R.string.final_profile_settlement_unavailable);
+                }
+                break;
         }
     }
 

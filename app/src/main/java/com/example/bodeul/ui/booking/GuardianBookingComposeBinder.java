@@ -19,6 +19,7 @@ final class GuardianBookingComposeBinder {
     private String when = "";
     private String hospitalAt = "";
     private GuardianScheduleDialog picker;
+    private BookingPatientHistoryDialog history;
     private Phase lastPhase;
 
     GuardianBookingComposeBinder(View root) {
@@ -27,6 +28,35 @@ final class GuardianBookingComposeBinder {
     }
 
     void bind(GuardianBookingInboxCoordinator coordinator) {
+        root.findViewById(R.id.guardianPatientHistory).setOnClickListener(v -> {
+            if (lastPhase != Phase.EDITING || history != null) return;
+            var source = coordinator.patientHistory();
+            if (source == null) return;
+            var dialog = new BookingPatientHistoryDialog(root.getContext(), source, this::needsPatientReset, entry -> {
+                if (lastPhase != Phase.EDITING) return;
+                if (needsPatientReset(entry)) {
+                    text(R.id.guardianFormCondition).setText("");
+                    text(R.id.guardianFormMedication).setText("");
+                    text(R.id.guardianFormNotes).setText("");
+                    text(R.id.guardianFormMeeting).setText("");
+                    ((Spinner) root.findViewById(R.id.guardianFormMobility)).setSelection(0);
+                }
+                text(R.id.guardianFormCode).setText(entry.patientCode().toString());
+                text(R.id.guardianFormName).setText(entry.name());
+                text(R.id.guardianFormPhone).setText(entry.selectedPhone());
+            });
+            history = dialog;
+            dialog.setOnDismissListener(ignored -> history = null);
+            dialog.show();
+        });
+        Spinner gender = root.findViewById(R.id.guardianFormGender);
+        gender.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> parent, View item, int position, long id) {
+                boolean any = BookingManagerGenderPreference.values()[position] == BookingManagerGenderPreference.ANY;
+                root.findViewById(R.id.guardianFormGenderNotice).setVisibility(any ? View.GONE : View.VISIBLE);
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent) { }
+        });
         Spinner mobility = root.findViewById(R.id.guardianFormMobility);
         mobility.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> parent, View item, int position, long id) {
@@ -48,6 +78,13 @@ final class GuardianBookingComposeBinder {
         root.findViewById(R.id.guardianFormSend).setOnClickListener(v -> coordinator.sendDraft());
     }
 
+    private boolean needsPatientReset(BookingPatientHistory.Entry entry) {
+        return !input(R.id.guardianFormCode).equalsIgnoreCase(entry.patientCode().toString())
+                && (!input(R.id.guardianFormCondition).isEmpty() || !input(R.id.guardianFormMedication).isEmpty()
+                || !input(R.id.guardianFormNotes).isEmpty() || !input(R.id.guardianFormMeeting).isEmpty()
+                || index(R.id.guardianFormMobility) > 0);
+    }
+
     void render(State state) {
         boolean editing = state.phase == Phase.EDITING;
         boolean visible = editing || state.phase == Phase.CONFIRMING || state.phase == Phase.SENDING_DRAFT
@@ -55,6 +92,7 @@ final class GuardianBookingComposeBinder {
         ScrollView scroll = root.findViewById(R.id.guardianComposeRoot);
         scroll.setVisibility(visible ? View.VISIBLE : View.GONE);
         if (lastPhase == Phase.EDITING && !editing) {
+            if (history != null) history.dismiss();
             var keyboard = root.getContext().getSystemService(InputMethodManager.class);
             if (keyboard != null) keyboard.hideSoftInputFromWindow(root.getWindowToken(), 0);
             root.findViewById(R.id.guardianComposeFields).clearFocus();

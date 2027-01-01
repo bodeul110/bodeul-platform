@@ -26,6 +26,11 @@
                 android:background="@drawable/bg_final_booking_hospital_summary">
                 <TextView style="@style/FinalBookingReviewLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="@string/booking_payment_method_section" />
                 <TextView android:id="@+id/textBookingPaymentMethod" style="@style/FinalBookingBody" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
+                <TextView android:id="@+id/previewCardChoice" style="@style/FinalBookingBody"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:minHeight="48dp" android:gravity="center_vertical" android:visibility="gone"
+                    android:textColor="@color/final_text_accent_accessible"
+                    android:background="?attr/selectableItemBackground" />
                 <TextView style="@style/FinalBookingReviewLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="@string/booking_coupon_section" />
                 <TextView android:id="@+id/textBookingPaymentCoupon" style="@style/FinalBookingBody" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
                 <TextView style="@style/FinalBookingReviewLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="@string/final_booking_completion_price_label" />

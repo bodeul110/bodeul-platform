@@ -59,6 +59,11 @@ public final class BookingSubmissionViewModel extends ViewModel {
     public boolean requiresRecovery() { return recoveryRequired; }
 
     public boolean submit(User owner, @Nullable String editId, BookingRequestDraft draft) {
+        return submit(owner, editId, draft, ignored -> {});
+    }
+
+    boolean submit(User owner, @Nullable String editId, BookingRequestDraft draft,
+                   java.util.function.Consumer<AppointmentRequest> onCreated) {
         BookingMutationPolicy.Operation operation = editId == null
                 ? BookingMutationPolicy.Operation.CREATE : BookingMutationPolicy.Operation.UPDATE;
         if (isBusy() || !BookingMutationPolicy.isAllowed(owner.getRole(), operation)) return false;
@@ -76,6 +81,7 @@ public final class BookingSubmissionViewModel extends ViewModel {
                 }
                 RepositoryCallback<AppointmentRequest> callback = new RepositoryCallback<AppointmentRequest>() {
                     @Override public void onSuccess(AppointmentRequest request) {
+                        if (editId == null && request != null && running) onCreated.accept(request);
                         complete(new Result(request, editId != null, false, null));
                     }
                     @Override public void onError(String message) {

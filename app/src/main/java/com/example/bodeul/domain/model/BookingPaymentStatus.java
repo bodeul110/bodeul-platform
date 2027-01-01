@@ -24,6 +24,15 @@ public enum BookingPaymentStatus {
         return name().startsWith("PREVIEW_");
     }
 
+    public boolean isSimulatedPaid() {
+        return this == PREVIEW_CARD_SIMULATED || this == PREVIEW_DEPOSIT_SIMULATED;
+    }
+
+    // 예약 반납은 재매칭 대기 상태다. 취소 확정된 유상 모의 건만 전액을 한 번 반영한다.
+    public int simulatedRefund(boolean canceled, int amount) {
+        return canceled && isSimulatedPaid() && amount > 0 ? amount : 0;
+    }
+
     public static BookingPaymentStatus fromValue(String rawValue) {
         if (rawValue == null || rawValue.trim().isEmpty()) {
             return UNKNOWN;

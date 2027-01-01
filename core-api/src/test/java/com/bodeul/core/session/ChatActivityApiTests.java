@@ -61,5 +61,15 @@ class ChatActivityApiTests {
                         {"rooms":[{"appointmentId":"%s","lastMessageAtMillis":2000,"unread":true,
                                    "unreadCount":2,"preview":"합성 메시지"}]}
                         """.formatted(booking), JsonCompareMode.STRICT));
+        var pixels = new byte[6272];
+        when(activity.withPortraits(patient)).thenReturn(List.of(new ChatActivityService.Item(
+                booking.toString(), 2000L, true, 2, "합성 메시지", pixels)));
+        mvc.perform(get(PATH).param("includePortrait", "true").header("Authorization", "Bearer valid")
+                        .header("X-Firebase-AppCheck", "app"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.rooms[0].portrait").doesNotHaveJsonPath());
+        mvc.perform(get(PATH).param("includePreview", "true").param("includePortrait", "true")
+                        .header("Authorization", "Bearer valid").header("X-Firebase-AppCheck", "app"))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.rooms[0].portrait").value(java.util.Base64.getEncoder().encodeToString(pixels)));
     }
 }

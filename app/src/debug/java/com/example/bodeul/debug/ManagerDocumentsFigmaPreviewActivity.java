@@ -14,6 +14,7 @@ public final class ManagerDocumentsFigmaPreviewActivity extends ManagerDocumentR
     static String[] pickerMimeTypes;
     static Uri cameraOutput;
     static int pickerCount, openedPreviews;
+    int optionalPickerCode = -1;
     static Intent lastNavigation;
     @Override protected AuthRepository provideAuthRepository() { return auth; }
     @Override protected ManagerRepository provideManagerRepository() { return repository; }
@@ -25,5 +26,9 @@ public final class ManagerDocumentsFigmaPreviewActivity extends ManagerDocumentR
     public void deliverCamera(boolean success) { handleCapture(success); }
     @Override protected boolean openDocumentPreview(Uri uri, String contentType) { openedPreviews++; return true; }
     public void deliverFile(Uri uri) { handleDocumentPicked(uri); }
+    @Override public void startActivityForResult(Intent intent, int code, android.os.Bundle options) {
+        if (!Intent.ACTION_GET_CONTENT.equals(intent.getAction())) throw new IllegalStateException("외부 실행 금지");
+        optionalPickerCode = code;
+    }
     @Override public void startActivity(Intent intent) { lastNavigation = intent; }
 }

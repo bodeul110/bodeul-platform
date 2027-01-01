@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/bookingPatientHistoryItem"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginTop="10dp" android:clickable="true" android:focusable="true"
+    app:cardBackgroundColor="@color/final_surface" app:cardCornerRadius="15dp" app:cardElevation="3dp"
+    app:rippleColor="@color/final_ripple">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="15dp">
+        <TextView android:id="@+id/bookingPatientHistoryName" style="@style/FinalBookingLabel"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="16sp" />
+        <TextView android:id="@+id/bookingPatientHistorySummary" style="@style/FinalBookingCaption"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" />
+        <LinearLayout android:id="@+id/bookingPatientHistoryTags"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal"
+            android:layout_marginTop="10dp">
+            <TextView android:id="@+id/bookingPatientHistorySex" style="@style/BookingPatientHistoryTag" />
+            <TextView android:id="@+id/bookingPatientHistoryAge" style="@style/BookingPatientHistoryTag"
+                android:layout_marginStart="5dp" />
+        </LinearLayout>
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

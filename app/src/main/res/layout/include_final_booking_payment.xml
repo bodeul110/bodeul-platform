@@ -69,7 +69,7 @@
         android:layout_marginTop="8dp"
         android:accessibilityLiveRegion="polite"
         android:text="@string/booking_match_gender_notice"
-        android:textColor="@color/final_text_error"
+        android:textColor="@color/final_text_secondary"
         android:visibility="gone" />
     <TextView
         style="@style/FinalBookingLabel"

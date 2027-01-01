@@ -67,8 +67,9 @@ final class CoreApiCompanionSessionClient {
     }
 
     void getChatActivity(String uid, RepositoryCallback<Map<String, ChatRoomUpdate>> callback) {
+        String portraits = CoreApiManagerProfileClient.enabled() ? "&includePortrait=true" : "";
         authenticatedClient.executeForAccount(uid, (token, check) -> parseChatActivity(
-                authenticatedClient.requestJson("GET", "/api/companion-sessions/chat-activity?includePreview=true",
+                authenticatedClient.requestJson("GET", "/api/companion-sessions/chat-activity?includePreview=true" + portraits,
                         null, token, check)),
                 callback, "채팅 읽음 정보를 불러오지 못했습니다.", "채팅 목록 API");
     }
@@ -99,7 +100,8 @@ final class CoreApiCompanionSessionClient {
                     || (millis == 0 && !text.isEmpty()) || text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0) {
                 throw new JSONException("채팅 요약 형식 오류");
             }
-            result.put(id, new ChatRoomUpdate(millis, unread, total, text));
+            String portrait = room.optString("portrait", "");
+            result.put(id, new ChatRoomUpdate(millis, unread, total, text, portrait.length() == 8364 ? portrait : ""));
         }
         return Collections.unmodifiableMap(result);
     }

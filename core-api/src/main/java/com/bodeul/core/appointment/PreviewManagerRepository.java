@@ -1,6 +1,8 @@
 package com.bodeul.core.appointment;
 
 import java.math.BigDecimal;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.UUID;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -14,7 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 @ConditionalOnProperty(name = {PreviewPaymentService.PROPERTY, PreviewCareDetailsService.PROPERTY}, havingValue = "true")
 class PreviewManagerRepository {
     record Summary(String displayName, String introduction, Integer completedCount, BigDecimal temperature,
-                   Long version) {}
+                   Long version, byte[] portrait) {
+        Summary(String name, String intro, Integer count, BigDecimal temperature, Long version) {
+            this(name, intro, count, temperature, version, null);
+        }
+    }
 
     private final JdbcTemplate jdbc;
 
@@ -30,12 +36,51 @@ class PreviewManagerRepository {
                 """, Boolean.class));
     }
 
+    private boolean portraitsAvailable() {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                select to_regprocedure('bodeul.read_preview_manager_portrait(uuid,uuid,uuid,boolean)') is not null
+                   and to_regprocedure('bodeul.write_preview_manager_portrait(uuid,bigint,text,bytea)') is not null
+                """, Boolean.class));
+    }
+
     Summary read(UUID actor, UUID appointment, UUID manager) {
-        return jdbc.query("select * from bodeul.read_preview_manager_profile(?, ?, ?)", (rs, n) ->
+        // V41 적용 전 또는 롤백 후에는 원래 소개와 배지만 반환한다.
+        String sql = portraitsAvailable() ? """
+                select p.*, bodeul.read_preview_manager_portrait(a.u,a.r,a.m,false) portrait
+                from (values (?::uuid,?::uuid,?::uuid)) as a(u,r,m)
+                cross join lateral bodeul.read_preview_manager_profile(a.u,a.r,a.m) p
+                """ : "select p.*, null::bytea portrait from bodeul.read_preview_manager_profile(?,?,?) p";
+        return jdbc.query(sql, (rs, n) ->
                 new Summary(rs.getString("display_name"), rs.getString("introduction"),
                         rs.getObject("completed_count", Integer.class), rs.getBigDecimal("temperature"),
-                        rs.getObject("version", Long.class)), actor, appointment, manager)
+                        rs.getObject("version", Long.class), rs.getBytes("portrait")),
+                        actor, appointment, manager)
                 .stream().findFirst().orElseThrow(AppointmentException::permissionDenied);
+    }
+
+    Map<UUID, byte[]> chatPortraits(UUID actor, Map<UUID, UUID> rooms) {
+        if (rooms.isEmpty() || !portraitsAvailable()) return Map.of();
+        var ids = rooms.keySet().stream().map(UUID::toString).toList();
+        var managers = rooms.values().stream().map(UUID::toString).toList();
+        Map<UUID, byte[]> result = new HashMap<>();
+        jdbc.query("""
+                select room, bodeul.read_preview_manager_portrait(?,room,manager,true) portrait
+                from unnest(?::uuid[],?::uuid[]) as t(room,manager)
+                """, rs -> {
+                    byte[] pixels = rs.getBytes("portrait");
+                    if (pixels != null) result.put(rs.getObject("room", UUID.class), pixels);
+                }, actor, "{" + String.join(",", ids) + "}", "{" + String.join(",", managers) + "}");
+        return result;
+    }
+
+    @Transactional
+    public Summary writePortrait(UUID manager, long version, String intro, byte[] portrait) {
+        if (!portraitsAvailable()) throw AppointmentException.matchingUnavailable();
+        if (!Boolean.TRUE.equals(jdbc.queryForObject("select bodeul.write_preview_manager_portrait(?,?,?,?)",
+                Boolean.class, manager, version, intro, portrait))) {
+            throw AppointmentException.profileVersionConflict();
+        }
+        return read(manager, null, manager);
     }
 
     @Transactional

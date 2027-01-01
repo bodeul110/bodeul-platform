@@ -63,6 +63,16 @@ final class ManagerIntroductionEditor {
         TextView counter = page.content.findViewById(R.id.managerIntroCounter);
         TextView save = page.content.findViewById(R.id.managerIntroSave);
         View reload = page.content.findViewById(R.id.managerIntroReload);
+        View photo = page.content.findViewById(R.id.managerIntroPortrait);
+        View editPhoto = page.content.findViewById(R.id.managerIntroEditPortrait);
+        if (com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW) {
+            editPhoto.setVisibility(View.VISIBLE);
+            View.OnClickListener select = v -> {
+                if (page.isCurrent(attempt)) page.choosePublicPortrait(attempt);
+            };
+            editPhoto.setOnClickListener(select);
+            photo.setOnClickListener(select);
+        }
         TextView error = page.content.findViewById(R.id.managerIntroError);
         reload.setOnClickListener(view -> {
             if (!page.isCurrent(attempt) || draft.status().getValue() == ManagerIntroductionViewModel.Status.SAVING) return;
@@ -108,6 +118,14 @@ final class ManagerIntroductionEditor {
             }
             boolean saving = status == ManagerIntroductionViewModel.Status.SAVING;
             boolean stale = status == ManagerIntroductionViewModel.Status.STALE;
+            boolean busy = saving || stale || status == ManagerIntroductionViewModel.Status.READING;
+            photo.setEnabled(!busy);
+            editPhoto.setEnabled(!busy);
+            com.example.bodeul.data.ManagerPortrait.bind(page.content.findViewById(R.id.managerIntroPortrait), draft.photo(), 18);
+            if (draft.photoError) {
+                draft.photoError = false;
+                Toast.makeText(page, R.string.portrait_failure, Toast.LENGTH_SHORT).show();
+            }
             boolean failed = stale || status == ManagerIntroductionViewModel.Status.FAILED;
             input.setEnabled(!saving);
             save.setEnabled(canSubmit(input.getText(), profile));
@@ -122,6 +140,6 @@ final class ManagerIntroductionEditor {
         var state = draft.status().getValue();
         return (state == ManagerIntroductionViewModel.Status.READY || state == ManagerIntroductionViewModel.Status.FAILED)
                 && Character.codePointCount(text, 0, text.length()) <= ManagerPublicProfile.MAX_INTRODUCTION_LENGTH
-                && !text.toString().trim().equals(profile.introduction());
+                && (draft.photoChanged() || !text.toString().trim().equals(profile.introduction()));
     }
 }

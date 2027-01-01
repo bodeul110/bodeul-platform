@@ -33,6 +33,8 @@ import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.BookingCancellation;
 import com.example.bodeul.domain.model.BookingHospitalSelection;
 import com.example.bodeul.domain.model.BookingPaymentApproval;
+import com.example.bodeul.data.PreviewCardWallet;
+import com.example.bodeul.domain.model.BookingPaymentMethod;
 import com.example.bodeul.domain.model.BookingRequestDraft;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
@@ -176,7 +178,7 @@ public class BookingActivity extends AppCompatActivity {
         );
 
         if (BuildConfig.CARE_DETAILS_PREVIEW && bookingRepository.isMatchPaymentPreviewEnabled()) {
-            careForm = new BookingCareForm(this);
+            careForm = new BookingCareForm(this, authRepository, bookingRepository);
         }
         formBinder = new BookingFormBinder(
                 this,
@@ -515,11 +517,13 @@ public class BookingActivity extends AppCompatActivity {
     }
 
     protected void openPaymentApproval(BookingRequestDraft bookingRequestDraft) {
-        paymentApprovalLauncher.launch(BookingPaymentApprovalActivity.createIntent(
-                this,
-                BookingPaymentCheckoutSnapshot.fromDraft(bookingRequestDraft),
-                editingRequest == null && bookingRepository.isMatchPaymentPreviewEnabled()
-        ));
+        boolean preview = editingRequest == null && bookingRepository.isMatchPaymentPreviewEnabled();
+        Intent intent = BookingPaymentApprovalActivity.createIntent(
+                this, BookingPaymentCheckoutSnapshot.fromDraft(bookingRequestDraft), preview);
+        if (preview && bookingRequestDraft.getPaymentMethod() == BookingPaymentMethod.CARD) {
+            BookingPaymentApprovalActivity.attachCards(intent, PreviewCardWallet.open(this, currentUser));
+        }
+        paymentApprovalLauncher.launch(intent);
     }
 
     protected void handlePaymentApprovalResult(int resultCode, @Nullable Intent data) {
@@ -547,7 +551,20 @@ public class BookingActivity extends AppCompatActivity {
             return;
         }
         setLoading(false);
-        submission.submit(currentUser, editingRequest == null ? null : editingRequest.getId(), draft);
+        String cardId = data.getStringExtra(BookingPaymentApprovalActivity.CARD_ID);
+        PreviewCardWallet wallet = PreviewCardWallet.open(this, currentUser);
+        PreviewCardWallet.Card card = wallet == null ? null : wallet.find(cardId);
+        if (cardId != null && card == null) {
+            Toast.makeText(this, R.string.preview_card_stale, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        submission.submit(currentUser, editingRequest == null ? null : editingRequest.getId(), draft, request -> {
+            if (wallet != null && card != null && "CARD".equals(request.getPaymentMethodCode())
+                    && ("PREVIEW_MATCHING".equals(request.getPaymentStatusCode())
+                    || "PREVIEW_CARD_SIMULATED".equals(request.getPaymentStatusCode()))) {
+                wallet.record(request.getId(), card);
+            }
+        });
     }
 
     private void renderSubmission() {

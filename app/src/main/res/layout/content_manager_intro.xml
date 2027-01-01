@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
-    <ImageView android:layout_width="100dp" android:layout_height="100dp" android:layout_marginTop="12dp"
-        android:layout_gravity="center_horizontal" android:importantForAccessibility="no"
+    <ImageView android:id="@+id/managerIntroPortrait" android:layout_width="100dp" android:layout_height="100dp" android:layout_marginTop="12dp"
+        android:layout_gravity="center_horizontal" android:contentDescription="@string/public_portrait_edit"
         android:background="@drawable/bg_batch_profile_circle" android:padding="18dp" android:src="@drawable/bodeul_final_profile_avatar"/>
+    <TextView android:id="@+id/managerIntroEditPortrait" style="@style/BodeulFinalLink" android:layout_width="wrap_content"
+        android:layout_height="wrap_content" android:minHeight="48dp" android:gravity="center" android:layout_gravity="center_horizontal"
+        android:textColor="@color/final_text_accent_accessible" android:text="@string/public_portrait_edit" android:visibility="gone"/>
     <TextView android:id="@+id/managerIntroName" style="@style/FinalHomeTitle" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:layout_marginTop="14dp" android:gravity="center" android:textSize="22sp"/>
     <TextView style="@style/FinalProfileBody" android:layout_width="match_parent" android:layout_height="wrap_content"

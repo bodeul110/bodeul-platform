@@ -104,6 +104,9 @@ final class ChatRoomsBinder {
             avatar.setImageResource(R.drawable.bodeul_final_profile_avatar);
             int inset = DetailViews.dp(c, 8);
             avatar.setPadding(inset, inset, inset, inset);
+            if (role != UserRole.MANAGER && !room.portrait.isEmpty()) {
+                com.example.bodeul.data.ManagerPortrait.bind(avatar, room.portrait, 10);
+            }
             row.addView(avatar, DetailViews.dp(c, 50), DetailViews.dp(c, 50));
             LinearLayout body = new LinearLayout(c);
             body.setOrientation(LinearLayout.VERTICAL);

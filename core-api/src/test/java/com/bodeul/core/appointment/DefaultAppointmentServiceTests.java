@@ -170,7 +170,7 @@ class DefaultAppointmentServiceTests {
     }
 
     @Test
-    void previewRejectsUnsupportedMobilityGenderOrGuideBeforeInserting() {
+    void previewRequiresRegisteredMatchingGenderAndValidGuideBeforeInserting() {
         var source = scheduledDraft("2026-12-20 10:30", "2026-12-20 11:00");
         var walk = draftWithOptions(source, "INDEPENDENT", "ONE_WAY", "NONE");
         var preference = new AppointmentService.AppointmentDraft(
@@ -185,9 +185,14 @@ class DefaultAppointmentServiceTests {
                     UUID.randomUUID(), draft, "mvp-fixed-40000-v1", 40_000, true, null);
             assertThatThrownBy(() -> service.createAppointment(patient(), command))
                     .isInstanceOf(AppointmentException.class)
-                    .hasMessageContaining(draft == source ? "휠체어" : draft == preference ? "성별 무관" : "진료과");
+                    .hasMessageContaining(draft == source ? "휠체어" : draft == preference ? "등록된 매니저" : "진료과");
         }
         assertThat(appointmentRepository.insertCount).isZero();
+        appointmentRepository.matchGuideAvailable = true;
+        appointmentRepository.hasFemaleManager = true;
+        var booking = service.createAppointment(patient(), new AppointmentService.CreateAppointmentCommand(
+                UUID.randomUUID(), preference, "mvp-fixed-40000-v1", 40_000, true, null));
+        assertThat(booking.managerGenderPreferenceCode()).isEqualTo("FEMALE");
     }
 
     @Test
@@ -1425,6 +1430,12 @@ class DefaultAppointmentServiceTests {
         public boolean hasHospitalTime() { return true; }
 
         boolean matchGuideAvailable = true;
+        boolean hasFemaleManager;
+
+        @Override
+        public boolean hasPreviewMatchingGender(String gender) {
+            return hasFemaleManager && "FEMALE".equals(gender);
+        }
 
         @Override
         public boolean hasMatchGuide(String hospital, String department) {

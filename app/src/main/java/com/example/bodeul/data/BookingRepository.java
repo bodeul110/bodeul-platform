@@ -29,6 +29,11 @@ public interface BookingRepository {
 
     void getMyAppointmentRequests(User currentUser, RepositoryCallback<List<AppointmentRequest>> callback);
 
+    /** 본인 예약의 기본 입력만 확인하며, 동행 세션과 채팅은 조회하지 않는다. */
+    default void getOwnCareSource(User patient, String requestId, RepositoryCallback<AppointmentRequest> callback) {
+        callback.onError("이 환경에서는 이전 환자 정보를 불러올 수 없습니다.");
+    }
+
     default boolean isManagerProfileEnabled() {
         return false;
     }

@@ -53,6 +53,7 @@ public class ManagerPublicProfileFigmaTest {
     private int reads, writes;
     private String readError;
     private String saved;
+    private String savedPortrait;
     private RepositoryCallback<ManagerPublicProfile> saveResult;
 
     @Before public void setup() {
@@ -78,12 +79,14 @@ public class ManagerPublicProfileFigmaTest {
                             RepositoryCallback<ManagerPublicProfile> callback = (RepositoryCallback<ManagerPublicProfile>) args[1];
                             if (readError != null) callback.onError(readError); else callback.onSuccess(profile);
                             return null;
+                        case "savePublicPortrait":
                         case "saveIntroduction":
                             assertEquals("self", args[0]);
                             assertEquals(profile.version(), ((Number) args[2]).longValue());
                             writes++;
                             saved = (String) args[1];
-                            saveResult = (RepositoryCallback<ManagerPublicProfile>) args[3];
+                            if (args.length == 5) savedPortrait = (String) args[3];
+                            saveResult = (RepositoryCallback<ManagerPublicProfile>) args[args.length - 1];
                             return null;
                         default: throw new AssertionError(method.getName());
                     }
@@ -119,7 +122,7 @@ public class ManagerPublicProfileFigmaTest {
             onView(withId(R.id.publicTemperatureConfirm)).check(matches(withText("확인"))).perform(click());
             onView(withId(R.id.publicManagerHistory)).perform(click());
             assertEquals(ManagerHistoryActivity.class.getName(), target().getComponent().getClassName());
-            assertEquals(2, reads);
+            assertEquals(com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW ? 3 : 2, reads);
             assertEquals(0, writes);
         }
     }
@@ -156,6 +159,27 @@ public class ManagerPublicProfileFigmaTest {
                 saveResult.onSuccess(new ManagerPublicProfile("합성 담당", "", "", saved, List.of(), 37.2, 17, 7));
                 assertTrue(a.isFinishing());
             });
+        }
+    }
+
+    @Test public void resettingPortraitWaitsForExplicitSaveAndKeepsIntroduction() {
+        org.junit.Assume.assumeTrue(com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW);
+        var bitmap = android.graphics.Bitmap.createBitmap(100, 120, android.graphics.Bitmap.Config.ARGB_8888);
+        bitmap.eraseColor(android.graphics.Color.RED);
+        profile = new ManagerPublicProfile(profile.name(), profile.joinedAt(), "", profile.introduction(),
+                profile.badges(), profile.temperature(), profile.completedCount(), profile.version(),
+                com.example.bodeul.data.ManagerPortrait.encode(bitmap));
+        try (var editor = edit()) {
+            editor.onActivity(a -> assertEquals(0, a.findViewById(R.id.managerIntroPortrait).getPaddingLeft()));
+            onView(withId(R.id.managerIntroEditPortrait)).perform(scrollTo(), click());
+            onView(withText(R.string.portrait_reset)).perform(click());
+            assertEquals(0, writes);
+            editor.recreate();
+            editor.onActivity(a -> assertTrue(a.findViewById(R.id.managerIntroPortrait).getPaddingLeft() > 0));
+            onView(withId(R.id.managerIntroSave)).perform(scrollTo(), click());
+            assertEquals(1, writes);
+            assertEquals(profile.introduction(), saved);
+            assertEquals("", savedPortrait);
         }
     }
 
@@ -246,7 +270,7 @@ public class ManagerPublicProfileFigmaTest {
                 assertFalse(a.isFinishing());
             });
             onView(withId(R.id.managerIntroInput)).check(doesNotExist());
-            assertEquals(2, reads);
+            assertEquals(com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW ? 3 : 2, reads);
             user = owner;
             editor.recreate();
             onView(withId(R.id.managerIntroInput)).check(matches(withText(profile.introduction())));
