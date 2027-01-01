@@ -20,8 +20,10 @@
         <item name="android:layout_marginTop">10dp</item>
         <item name="android:button">@null</item>
         <item name="android:gravity">start|center_vertical</item>
-        <item name="android:paddingHorizontal">15dp</item>
-        <item name="android:paddingVertical">10dp</item>
+        <item name="android:paddingStart">15dp</item>
+        <item name="android:paddingEnd">15dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">10dp</item>
         <item name="android:background">@drawable/bg_cancel_reason</item>
         <item name="android:fontFamily">@font/pretendard_medium</item>
         <item name="android:textSize">15sp</item>

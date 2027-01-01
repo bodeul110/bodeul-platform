@@ -1,6 +1,6 @@
 # 완성본 기능 목표와 현재 앱
 
-기준: 2026-12-09, [보들 어플 완성본 · Page 1](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=0-1), 플랫폼 `dev@a7eb98c2`. 아래 표는 대표 화면의 실제 문구·버튼과 현재 코드를 대조한 결과다. 전체 프로토타입, 실기기 또는 운영에 대한 합격표가 아니다. 예약 일정·매니저 매칭·환자 최종 확인·후기·최종 리포트·모의 결제 항목에는 2026-12-22까지 개발 환경에서 확인한 결과를 반영했다.
+기준: [보들 어플 완성본 · Page 1](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=0-1), 플랫폼 `dev@99381d68`과 [후속 Android 변경](../reports/2027-01-02-figma-device-followups.md). 대표 화면과 실제 동작을 대조했다. 아래의 개발 검증은 운영 배포나 모든 시안의 픽셀 일치를 뜻하지 않는다.
 
 **구현할 기능과 사용자가 밟는 순서는 완성본을 따른다.** 화면에 없는 동의·인가·금전 처리 규칙은 [기획·디자인·구현 기준](source-of-truth.md)을 따른다. 시안에 보이는 개인정보, 금액, 일정은 운영 데이터나 정책의 증거가 아니다.
 
@@ -20,6 +20,15 @@
 | 환자 최종 확인 | [입력 전](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-11282)·[입력 후](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-11394)에 컨디션, 소지품, 귀가 알림, 보호자 전달사항, 서비스 종료가 있다. | [환자 최종 확인](../design/patient-final-check.md)을 복귀 단계에 연결했다. 기존 300자 일지와 500자 전달사항은 별도다. [개발 DB V29와 실기기](../reports/2026-12-21-dev-v31-device.md)에서 초안 복원·종료·리포트 전달을 확인했다. 기기 간 알림 수신은 별도다. |
 | 최종 리포트 | [환자 화면](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-19303)의 PDF 리포트 저장·가족에게 공유와 [공유창](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-16440). | [조회 화면](../../app/src/main/java/com/example/bodeul/ui/report/FinalReportActivity.java)에 [본인 PDF 저장·공유](../design/final-report-pdf.md)를 추가했다. [개발 실기기](../reports/2026-12-22-final-report-export.md)에서 저장 파일과 공유창을 확인했다. 보호자 동의는 조회 전용이며 종료 후 매니저에게 가려진 내용은 내보내지 않는다. |
 | 후기 | [별점 남기기](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-18646)는 친절도·전문성·소통 만족도를 각각 평가한다. | [항목별 별점](../design/booking-review-stars.md)을 완료 상세·이용 내역에서 입력하고 다시 읽는다. 기존 종합 평가는 변환하지 않는다. [개발 DB V31과 실기기](../reports/2026-12-21-dev-v31-device.md)에서 세 점수 저장과 앱 재실행 후 조회를 확인했다. |
+
+## 추가로 연결한 흐름
+
+| 진입 | 가능한 동작 | 구분할 점 |
+| --- | --- | --- |
+| [비밀번호 찾기](../design/figma-password-recovery.md) | 개발용 이메일 인증번호 확인 후 비밀번호 재설정 | 휴대폰 가입·실명 인증과 다르다. |
+| [사전 질문](../design/booking-care-preview.md) | 환자 본인이 등록·수정하고 담당 매니저가 조회한다. 문진 준비·진료 화면에서 입력 방식을 바꿔도 질문을 확인한다. | 추가 정보 검수 옵션을 켠 개발 빌드의 가상 예약만 사용한다. 질문은 리포트에 자동으로 복사되지 않는다. |
+| [매니저 상세·동행온도](../design/manager-profile-and-match-filters.md) | 배정 후 공개 프로필, 본인 소개, 성별·나이·지역·날짜·만남시간 필터 | [개발 검증](https://github.com/bodeul110/bodeul-platform/pull/621#issuecomment-8284399027). 승인 전 자격이나 서류 원본을 공개하지 않는다. |
+| [예약 알림](../design/figma-notification-inbox.md)·[채팅](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-15194) | 알림에서 해당 배정 열기, 채팅에서 이용 상세 왕복, 환자·보호자의 매니저 프로필 열기 | 알림함 조회와 기기 푸시 수신은 별개다. 재배정·취소·동의 변경 시 조회 권한을 다시 확인한다. |
 
 ## 여섯 기능의 개발 검증
 

@@ -4,6 +4,7 @@ import static org.junit.Assert.*;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.*;
 import static androidx.test.espresso.matcher.ViewMatchers.*;
+import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 
 import android.content.Context;
@@ -30,6 +31,7 @@ import com.example.bodeul.data.realtime.CompanionRealtimeSubscriber;
 import com.example.bodeul.domain.model.*;
 import com.example.bodeul.firebase.CompanionChatPushContract;
 import com.example.bodeul.ui.chat.*;
+import com.example.bodeul.ui.manager.ManagerAssignmentActivity;
 
 import org.junit.*;
 import org.junit.runner.RunWith;
@@ -46,6 +48,9 @@ public class CompanionChatFigmaTest {
     private AppointmentRequest request;
     private CompanionSession session;
     private boolean failLoad, delayLoad, failSend, delaySend;
+    private boolean profilesEnabled, delayProfile;
+    private int profileReads;
+    private RepositoryCallback<ManagerPublicProfile> pendingProfile;
     private int reads, marked, sends, uploads, subscribed, stops;
     private String sentBody, sentRequest, sentSession, markedRequest, markedSession;
     private List<CompanionChatAttachment> sentAttachments;
@@ -73,6 +78,18 @@ public class CompanionChatFigmaTest {
         });
         CompanionChatPreviewActivity.bookings = proxy(BookingRepository.class, (m, a) -> {
             if (m.equals("isFirebaseBacked")) return false;
+            if (m.equals("isKnownAppointmentAlias")) {
+                return AppointmentInboxPreviewActivity.ID.equals(a[0]) && "request".equals(a[1]);
+            }
+            if (m.equals("isManagerProfileEnabled")) return profilesEnabled;
+            if (m.equals("getManagerProfile")) {
+                assertSame(user, a[0]);
+                assertEquals("request", a[1]);
+                profileReads++;
+                pendingProfile = callback(a);
+                if (!delayProfile) pendingProfile.onSuccess(publicProfile());
+                return null;
+            }
             if (m.equals("getMyAppointmentRequests")) { CompanionChatFigmaTest.<List<AppointmentRequest>>callback(a).onSuccess(List.of(request)); return null; }
             if (m.equals("getAppointmentRequestDetail")) {
                 reads++;
@@ -103,7 +120,7 @@ public class CompanionChatFigmaTest {
         CompanionChatPreviewActivity.managers = proxy(ManagerRepository.class, (m, a) -> {
             if (m.equals("forAppointment")) {
                 assertEquals(UserRole.MANAGER, user.getRole());
-                assertEquals("request", a[0]);
+                assertEquals(request.getId(), a[0]);
                 return CompanionChatPreviewActivity.managers;
             }
             if (m.equals("isFirebaseBacked")) return false;
@@ -530,8 +547,10 @@ public class CompanionChatFigmaTest {
             session = null;
             scenario.moveToState(Lifecycle.State.RESUMED);
             scenario.onActivity(a -> assertEquals(View.GONE, a.findViewById(R.id.companionChatContentContainer).getVisibility()));
+            // 백그라운드 복귀 직후에는 이전 창이 터치를 소비할 수 있다.
+            BookingWindow.awaitIdle();
             onView(withId(R.id.buttonBackCompanionChat)).perform(click());
-            assertEquals(Lifecycle.State.DESTROYED, scenario.getState());
+            awaitState(scenario, Lifecycle.State.DESTROYED);
         }
     }
 
@@ -546,6 +565,136 @@ public class CompanionChatFigmaTest {
             });
             assertEquals(0, sends);
             capture(scenario, "closed");
+        }
+    }
+
+    @Test public void migratedPushKeepsChatAndOnlyKnownAliasEnablesProfile() {
+        profilesEnabled = true;
+        try (var scenario = launch(AppointmentInboxPreviewActivity.ID)) {
+            onView(withId(R.id.textCompanionChatTitle)).check(matches(withText("이아연 매니저")));
+            onView(withId(R.id.textCompanionChatAvatar)).perform(click());
+            onView(withId(R.id.publicManagerName)).check(matches(withText("검증용 매니저")));
+            onView(withId(R.id.closePublicManager)).perform(click());
+        }
+        try (var scenario = launch(AppointmentInboxPreviewActivity.OTHER_ID)) {
+            scenario.onActivity(a -> assertFalse(a.findViewById(R.id.textCompanionChatAvatar).isClickable()));
+        }
+        assertEquals(1, profileReads);
+    }
+
+    @Test public void patientAndGuardianCanOpenOnlyTheAssignedPublicProfile() {
+        profilesEnabled = true;
+        for (User viewer : List.of(patient, guardian)) {
+            user = viewer;
+            try (var scenario = launch()) {
+                int before = profileReads;
+                onView(withId(R.id.textCompanionChatAvatar)).check(matches(withContentDescription(
+                        R.string.public_manager_detail))).perform(click());
+                onView(withId(R.id.publicManagerName)).check(matches(withText("검증용 매니저")));
+                onView(withId(R.id.publicManagerEdit)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+                onView(withId(R.id.publicManagerHistory)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+                onView(withId(R.id.publicManagerTemperatureInfo)).perform(click());
+                onView(withId(R.id.publicTemperatureConfirm)).perform(click());
+                onView(withId(R.id.closePublicManager)).perform(click());
+                scenario.onActivity(a -> {
+                    View target = a.findViewById(R.id.textCompanionChatAvatar);
+                    float density = a.getResources().getDisplayMetrics().density;
+                    assertTrue(target.getWidth() / density >= 47 && target.getHeight() / density >= 47);
+                });
+                assertEquals(before + 1, profileReads);
+            }
+        }
+    }
+
+    @Test public void conversationUpdateKeepsProfileButReassignmentClosesBothSheets() {
+        profilesEnabled = true;
+        session.setRealtimeSessionId("realtime-session");
+        try (var scenario = launch()) {
+            onView(withId(R.id.textCompanionChatAvatar)).perform(click());
+            scenario.onActivity(a -> changed.run());
+            onView(withId(R.id.publicManagerTemperatureInfo)).perform(click());
+            scenario.onActivity(a -> {
+                request.assignManager("another-manager");
+                changed.run();
+            });
+            onView(withId(R.id.publicTemperatureConfirm)).check(doesNotExist());
+            onView(withId(R.id.publicManagerBody)).check(doesNotExist());
+            assertEquals(1, profileReads);
+        }
+    }
+
+    @Test public void failedGuardianReloadAndAccountChangeDiscardDelayedProfile() {
+        user = guardian;
+        profilesEnabled = true;
+        delayProfile = true;
+        try (var scenario = launch()) {
+            onView(withId(R.id.textCompanionChatAvatar)).perform(click());
+            onView(withId(R.id.publicManagerLoading)).check(matches(isDisplayed()));
+            failLoad = true;
+            sendPush("request");
+            scenario.onActivity(a -> pendingProfile.onSuccess(publicProfile()));
+            onView(withId(R.id.publicManagerBody)).check(doesNotExist());
+            scenario.moveToState(Lifecycle.State.CREATED);
+            failLoad = false;
+            user = manager;
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            scenario.onActivity(a -> assertFalse(a.findViewById(R.id.textCompanionChatAvatar).isClickable()));
+            assertEquals(1, profileReads);
+        }
+    }
+
+    @Test public void disabledOrCanceledChatCannotRequestManagerProfile() {
+        try (var scenario = launch()) {
+            scenario.onActivity(a -> assertFalse(a.findViewById(R.id.textCompanionChatAvatar).isClickable()));
+            profilesEnabled = true;
+            session.setStatus(SessionStatus.CANCELED);
+            sendPush("request");
+            scenario.onActivity(a -> assertFalse(a.findViewById(R.id.textCompanionChatAvatar).isClickable()));
+            assertEquals(0, profileReads);
+        }
+    }
+
+    @Test public void managerDetailsReturnToOriginalRoomWithTextAndAttachment() {
+        request = ManagerAssignmentPreviewActivity.instructions("ongoing");
+        manager = new User("demo-manager", UserRole.MANAGER, "검증", "", "01000000000");
+        user = manager;
+        session = new CompanionSession("session", request.getId(), manager.getId(), 1,
+                SessionStatus.MEETING, "", "", "", "", "", false);
+        try (var scenario = launch()) {
+            scenario.onActivity(a -> {
+                ((EditText) a.findViewById(R.id.inputCompanionChatMessage)).setText("전송 전 초안");
+                addPending(a, 1);
+            });
+            for (int back : new int[]{R.id.buttonSettingsDetailBack, R.id.buttonAssignmentChat}) {
+                onView(withId(R.id.buttonCompanionChatDetails)).perform(click());
+                awaitState(scenario, Lifecycle.State.CREATED);
+                onView(withId(R.id.layoutMatchMeeting)).check(matches(hasDescendant(withText("혜화역 1번 출구"))));
+                Intent target = CompanionChatPreviewActivity.lastNavigation;
+                assertEquals(ManagerAssignmentActivity.class.getName(), target.getComponent().getClassName());
+                assertEquals("selected", target.getStringExtra("assignment.requestId"));
+                onView(withId(back)).perform(click());
+                awaitState(scenario, Lifecycle.State.RESUMED);
+                awaitLayout(scenario);
+                onView(withId(R.id.inputCompanionChatMessage)).check(matches(withText("전송 전 초안")));
+                scenario.onActivity(a -> assertEquals(1, pending(a).size()));
+                assertEquals("selected", markedRequest);
+                assertEquals(0, sends);
+                assertEquals(0, uploads);
+            }
+            onView(withId(R.id.buttonCompanionChatMore)).perform(click());
+            onView(withText(R.string.final_chat_info)).perform(click());
+            onView(withText(android.R.string.ok)).perform(click());
+        }
+    }
+
+    @Test public void guardianDetailsStillOpenTheSelectedBooking() {
+        user = guardian;
+        try (var scenario = launch()) {
+            onView(withId(R.id.buttonCompanionChatDetails)).perform(click());
+            Intent target = CompanionChatPreviewActivity.lastNavigation;
+            assertEquals(com.example.bodeul.ui.booking.BookingStatusActivity.class.getName(),
+                    target.getComponent().getClassName());
+            assertEquals("request", target.getStringExtra("requestId"));
         }
     }
 
@@ -605,8 +754,14 @@ public class CompanionChatFigmaTest {
     }
 
     private ActivityScenario<CompanionChatPreviewActivity> launch() {
+        return launch(request.getId());
+    }
+    private ActivityScenario<CompanionChatPreviewActivity> launch(String requestId) {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        return ActivityScenario.launch(new Intent(context, CompanionChatPreviewActivity.class).putExtra("requestId", "request"));
+        return ActivityScenario.launch(new Intent(context, CompanionChatPreviewActivity.class).putExtra("requestId", requestId));
+    }
+    private ManagerPublicProfile publicProfile() {
+        return new ManagerPublicProfile("검증용", "2026-05-03", "", "합성 소개", List.of(), 36.5, null, 1);
     }
     private AppointmentRequestDetail detail() { return new AppointmentRequestDetail(request, patient, guardian, manager, session, null, null); }
     private ManagerDashboard dashboard() { return new ManagerDashboard(manager, patient, guardian, request, session, null, null); }
@@ -700,6 +855,14 @@ public class CompanionChatFigmaTest {
         try {
             InstrumentationRegistry.getInstrumentation().getUiAutomation().waitForIdle(500, 5000);
         } catch (java.util.concurrent.TimeoutException error) { throw new AssertionError(error); }
+    }
+    private static void awaitState(ActivityScenario<?> scenario, Lifecycle.State expected) {
+        // 실제 기기에서는 탭 처리 후에도 화면 전환 애니메이션이 진행 중일 수 있다.
+        long deadline = android.os.SystemClock.uptimeMillis() + 5000L;
+        while (scenario.getState() != expected && android.os.SystemClock.uptimeMillis() < deadline) {
+            android.os.SystemClock.sleep(32);
+        }
+        assertEquals(expected, scenario.getState());
     }
     private static void awaitLayout(ActivityScenario<CompanionChatPreviewActivity> scenario) {
         CountDownLatch latch = new CountDownLatch(1);

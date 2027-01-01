@@ -9,9 +9,11 @@ import static org.hamcrest.Matchers.allOf;
 import static org.junit.Assert.*;
 
 import android.graphics.Bitmap;
+import android.graphics.Rect;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
+import android.widget.ScrollView;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.view.ViewCompat;
 import androidx.test.core.app.ActivityScenario;
@@ -19,6 +21,7 @@ import androidx.test.espresso.ViewInteraction;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.example.bodeul.R;
+import com.example.bodeul.data.ServiceLocator;
 import com.example.bodeul.ui.support.FaqActivity;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -92,7 +95,7 @@ public class FaqFigmaTest {
         try (ActivityScenario<FaqActivity> screen = ActivityScenario.launch(FaqActivity.class)) {
             int[][] items = {{R.string.faq_service_question, R.string.faq_service_answer},
                     {R.string.faq_booking_question, R.string.faq_booking_answer}, {R.string.faq_manager_question, R.string.faq_manager_answer},
-                    {R.string.faq_payment_question, R.string.faq_payment_answer}};
+                    {R.string.faq_payment_question, paymentAnswer()}};
             for (int i = 0; i < items.length; i++) {
                 toggle(items[i][0]).perform(scrollTo(), click());
                 onView(withText(items[i][1])).perform(scrollTo()).check(matches(isDisplayed()));
@@ -101,8 +104,39 @@ public class FaqFigmaTest {
                 if (i == 1) capture("expanded");
             }
             toggle(R.string.faq_payment_question).perform(scrollTo(), click());
-            onView(withText(R.string.faq_payment_answer)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+            onView(withText(paymentAnswer())).check(matches(withEffectiveVisibility(Visibility.GONE)));
         }
+    }
+
+    @Test public void openingLastAnswerInShortViewportKeepsQuestionAndAnswerStartVisible() {
+        try (ActivityScenario<FaqActivity> screen = ActivityScenario.launch(FaqActivity.class)) {
+            screen.onActivity(a -> {
+                ScrollView scroll = a.findViewById(R.id.faqScroll);
+                var layout = (android.widget.LinearLayout.LayoutParams) scroll.getLayoutParams();
+                layout.weight = 0;
+                layout.height = dp(a, 205);
+                scroll.setLayoutParams(layout);
+            });
+            toggle(R.string.faq_payment_question).perform(scrollTo(), click());
+            onView(withText(paymentAnswer())).check(matches(withEffectiveVisibility(Visibility.VISIBLE)));
+            screen.onActivity(a -> {
+                ViewGroup rows = a.findViewById(R.id.faqRows);
+                View row = rows.getChildAt(rows.getChildCount() - 1);
+                View header = row.findViewById(R.id.faqToggle);
+                TextView answer = row.findViewById(R.id.faqAnswer);
+                Rect visible = new Rect();
+                assertTrue(header.getLocalVisibleRect(visible));
+                assertEquals(0, visible.top);
+                assertTrue(answer.getLocalVisibleRect(visible));
+                assertEquals(0, visible.top);
+                assertTrue(visible.bottom >= answer.getPaddingTop() + answer.getLineHeight());
+            });
+        }
+    }
+
+    private static int paymentAnswer() {
+        return ServiceLocator.provideBookingRepository(InstrumentationRegistry.getInstrumentation().getTargetContext())
+                .isMatchPaymentPreviewEnabled() ? R.string.faq_payment_preview_answer : R.string.faq_payment_answer;
     }
 
     @Test public void recreationRestoresOnlyTheVisibleSelectedAnswer() {

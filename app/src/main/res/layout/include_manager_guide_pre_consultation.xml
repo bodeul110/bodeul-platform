@@ -30,6 +30,9 @@
             android:id="@+id/textGuidePreConsultationRequest"
             style="@style/FinalGuideHelper"
             android:gravity="start" />
+        <include
+            android:id="@+id/guidePreparationQuestions"
+            layout="@layout/include_guide_assigned_questions" />
     </LinearLayout>
     <TextView
         style="@style/FinalGuideSection"

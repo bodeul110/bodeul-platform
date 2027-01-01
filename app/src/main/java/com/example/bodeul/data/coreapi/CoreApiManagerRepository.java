@@ -71,6 +71,11 @@ public final class CoreApiManagerRepository implements ManagerRepository {
     }
 
     @Override
+    public boolean isKnownAppointmentAlias(String first, String second) {
+        return appointmentClient.isKnownAppointmentAlias(first, second);
+    }
+
+    @Override
     public boolean supportsAppointmentSelection() {
         return true;
     }

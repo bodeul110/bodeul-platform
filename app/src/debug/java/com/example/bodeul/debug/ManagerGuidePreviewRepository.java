@@ -6,6 +6,9 @@ import com.example.bodeul.data.MockBodeulRepository;
 import com.example.bodeul.data.CompanionSessionArtifactUploadPolicy;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.mock.MockManagerRepository;
+import com.example.bodeul.domain.model.AppointmentRequest;
+import com.example.bodeul.domain.model.AppointmentStatus;
+import com.example.bodeul.domain.model.BookingCareDetails;
 import com.example.bodeul.domain.model.CompanionSession;
 import com.example.bodeul.domain.model.CompanionSessionArtifact;
 import com.example.bodeul.domain.model.GuideStep;
@@ -28,6 +31,7 @@ final class ManagerGuidePreviewRepository extends MockManagerRepository {
     private final List<GuideStep> previewSteps;
     // 화면 복원 시 대시보드와 최종 확인 조회의 응답 순서를 제어한다.
     Consumer<Runnable> dispatchDashboard = Runnable::run;
+    Consumer<RepositoryCallback<AppointmentRequest>> questionResponse;
 
     ManagerGuidePreviewRepository(String initialStepCode) {
         this(initialStepCode, false);
@@ -65,6 +69,9 @@ final class ManagerGuidePreviewRepository extends MockManagerRepository {
         CompanionSession session = requirePreviewSession();
         session.setCurrentStepOrder(beforeFirstStep ? 0 : initialStep.getOrder());
         applyPreviewProgress(session);
+        if ("PRE_CONSULTATION".equals(initialStepCode) || "CONSULTATION_SUPPORT".equals(initialStepCode)) {
+            dataRepository.getManagerDashboard(MANAGER_ID).getAppointmentRequest().setStatus(AppointmentStatus.IN_PROGRESS);
+        }
         if (seedPaymentEvidence) {
             seedPaymentEvidence(session);
         }
@@ -72,6 +79,20 @@ final class ManagerGuidePreviewRepository extends MockManagerRepository {
 
     MockBodeulRepository dataRepository() {
         return dataRepository;
+    }
+
+    @Override
+    public void getAssignedInstructions(String uid, String requestId, RepositoryCallback<AppointmentRequest> callback) {
+        AppointmentRequest detail = dataRepository.getManagerDashboard(MANAGER_ID).getAppointmentRequest();
+        if (!MANAGER_ID.equals(uid) || !detail.getId().equals(requestId)) {
+            callback.onError("현재 담당한 예약이 아닙니다.");
+        } else if (questionResponse != null) {
+            questionResponse.accept(callback);
+        } else {
+            detail.setCareDetails(new BookingCareDetails("FEMALE", 64, 161, 60,
+                    java.util.Arrays.asList("복용량이 변경되었나요?", "다음 내원 추천일은 언제인가요?"), "01000000000"));
+            callback.onSuccess(detail);
+        }
     }
 
     @Override

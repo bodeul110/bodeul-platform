@@ -13,6 +13,7 @@
     <string name="faq_manager_answer">특정 매니저를 직접 선택할 수는 없습니다. 예약할 때 희망하는 매니저 성별을 입력할 수 있으며, 배정 결과는 이용내역에서 확인할 수 있습니다.</string>
     <string name="faq_payment_question">결제는 어떻게 이루어지나요?</string>
     <string name="faq_payment_answer">예약 마지막 단계에서 결제 수단과 금액을 확인해 주세요. 예약 접수와 결제 완료는 별개이며, 결제 상태는 예약 상세에서 확인할 수 있습니다.</string>
+    <string name="faq_payment_preview_answer">개발용 모의 결제는 실제로 청구되지 않아요. 돈을 보내지 마세요.\n\n카드는 매칭되면 자동으로 모의 결제돼요. 무통장입금은 환자 본인이 예약 상세에서 ‘모의 입금 확인’을 눌러 주세요. 매칭 후 최대 3시간 안에 확인하지 않으면 매칭이 취소돼요.</string>
     <string name="faq_empty">이 분류에는 아직 등록된 질문이 없습니다.</string>
     <string name="faq_expanded">펼쳐짐</string>
     <string name="faq_collapsed">접힘</string>

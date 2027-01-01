@@ -69,8 +69,9 @@ final class ManagerVoicePanel {
 
     private void updateVisibility() {
         panel.setVisibility(available && (!captureStep || !manual) ? View.VISIBLE : View.GONE);
-        activity.findViewById(R.id.guideManualFields)
-                .setVisibility(!captureStep || manual ? View.VISIBLE : View.GONE);
+        int manualVisibility = !captureStep || manual ? View.VISIBLE : View.GONE;
+        activity.findViewById(R.id.guideManualFields).setVisibility(manualVisibility);
+        activity.findViewById(R.id.guideManualGuardianFields).setVisibility(manualVisibility);
     }
 
     void render(boolean recording, boolean pending, boolean busy, boolean enabled,

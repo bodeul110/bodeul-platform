@@ -389,6 +389,15 @@ final class CoreApiAppointmentClient {
         return reference == null ? "" : reference.coreId;
     }
 
+    // 이관 예약의 알림은 UUID, 앱 상세는 기존 ID다. 같은 응답으로 등록한 두 키만 인정한다.
+    boolean isKnownAppointmentAlias(String first, String second) {
+        if (first == null || second == null || first.isEmpty() || second.isEmpty() || first.equals(second)) return false;
+        AppointmentReference ref = references.get(first);
+        return ref != null && ref == references.get(second)
+                && ((first.equals(ref.coreId) && second.equals(ref.legacyFirestoreId))
+                || (second.equals(ref.coreId) && first.equals(ref.legacyFirestoreId)));
+    }
+
     private void resolveReference(
             String requestId,
             RepositoryCallback<AppointmentReference> callback

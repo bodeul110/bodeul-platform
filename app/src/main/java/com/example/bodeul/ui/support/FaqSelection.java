@@ -23,11 +23,14 @@ final class FaqSelection {
 
         final Category category;
         @StringRes final int title;
-        @StringRes final int answer;
+        @StringRes private final int answer;
         Question(Category category, @StringRes int title, @StringRes int answer) {
             this.category = category;
             this.title = title;
             this.answer = answer;
+        }
+        @StringRes int answer(boolean matchPaymentPreview) {
+            return this == PAYMENT && matchPaymentPreview ? R.string.faq_payment_preview_answer : answer;
         }
     }
 

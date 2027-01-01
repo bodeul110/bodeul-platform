@@ -7,68 +7,92 @@
     android:orientation="vertical">
     <TextView
         style="@style/FinalGuideHeading"
-        android:text="@string/final_guide_reception_title" />
+        android:text="@string/guide_reception_hero_title" />
     <TextView
+        android:id="@+id/textGuideReceptionHelper"
         style="@style/FinalGuideHelper"
-        android:text="@string/final_guide_reception_helper" />
+        android:text="@string/guide_reception_hero_body" />
     <LinearLayout
+        android:id="@+id/guideReceptionFields"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="40dp"
         android:orientation="horizontal"
         android:baselineAligned="false">
         <LinearLayout
+            android:id="@+id/guideReceptionQueuePanel"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:orientation="vertical"
             android:background="@drawable/bg_final_guide_input"
-            android:padding="15dp">
+            android:paddingStart="15dp" android:paddingEnd="15dp"
+            android:paddingTop="15dp" android:paddingBottom="9dp">
             <TextView
                 style="@style/FinalGuideLabel"
+                android:labelFor="@+id/inputGuideReceptionQueue"
                 android:text="@string/guide_reception_queue_label"
                 android:textSize="13sp"
+                app:lineHeight="18sp"
                 android:textColor="@color/final_text_secondary" />
-            <EditText
-                android:id="@+id/inputGuideReceptionQueue"
-                android:importantForAutofill="no"
-                style="@style/FinalGuideInput"
-                android:background="@null"
-                android:paddingStart="0dp"
-                android:paddingEnd="0dp"
-                android:textSize="20sp"
-                android:fontFamily="@font/pretendard_bold"
-                android:inputType="textCapCharacters|textNoSuggestions"
-                android:maxLength="20"
-                android:hint="@string/guide_reception_queue_hint" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
+                <EditText
+                    android:id="@+id/inputGuideReceptionQueue"
+                    style="@style/GuideReceptionInput"
+                    android:inputType="textCapCharacters|textNoSuggestions"
+                    android:imeOptions="actionNext|flagNoPersonalizedLearning"
+                    android:nextFocusForward="@+id/inputGuideReceptionWaitMinutes"
+                    android:maxLength="20"
+                    android:hint="@string/guide_reception_queue_hint" />
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/buttonGuideReceptionApplyQueue"
+                    style="@style/GuideReceptionApply" />
+            </LinearLayout>
         </LinearLayout>
         <LinearLayout
+            android:id="@+id/guideReceptionWaitPanel"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginStart="11dp"
             android:orientation="vertical"
             android:background="@drawable/bg_final_guide_input"
-            android:padding="15dp">
+            android:paddingStart="15dp" android:paddingEnd="15dp"
+            android:paddingTop="15dp" android:paddingBottom="9dp">
             <TextView
                 style="@style/FinalGuideLabel"
+                android:labelFor="@id/inputGuideReceptionWaitMinutes"
                 android:text="@string/guide_reception_wait_label"
                 android:textSize="13sp"
+                app:lineHeight="18sp"
                 android:textColor="@color/final_text_secondary" />
-            <EditText
-                android:id="@+id/inputGuideReceptionWaitMinutes"
-                android:importantForAutofill="no"
-                style="@style/FinalGuideInput"
-                android:background="@null"
-                android:paddingStart="0dp"
-                android:paddingEnd="0dp"
-                android:textSize="20sp"
-                android:fontFamily="@font/pretendard_bold"
-                android:inputType="number"
-                android:maxLength="3"
-                android:hint="@string/guide_reception_wait_hint" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
+                <EditText
+                    android:id="@+id/inputGuideReceptionWaitMinutes"
+                    style="@style/GuideReceptionInput"
+                    android:inputType="number"
+                    android:imeOptions="actionDone|flagNoPersonalizedLearning"
+                    android:maxLength="3"
+                    android:hint="@string/guide_reception_wait_hint" />
+                <TextView android:id="@+id/textGuideReceptionUnit"
+                    style="@style/FinalGuideHeading"
+                    android:layout_width="wrap_content" android:textSize="20sp"
+                    android:text="@string/guide_reception_minutes_unit" android:visibility="gone" />
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/buttonGuideReceptionApplyWait"
+                    style="@style/GuideReceptionApply" />
+                <ImageView android:id="@+id/imageGuideReceptionEditWait"
+                    android:layout_width="16dp" android:layout_height="16dp"
+                    android:src="@drawable/bodeul_guide_reception_edit" android:visibility="gone"
+                    android:importantForAccessibility="no" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
+    <TextView android:id="@+id/textGuideReceptionError"
+        style="@style/FinalGuideHelper" android:text="@string/guide_reception_wait_required"
+        android:accessibilityLiveRegion="polite" android:visibility="gone" />
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -90,6 +114,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="30dp"
+        android:enabled="false"
         android:text="@string/final_guide_reception_send" />
     <TextView
         android:id="@+id/textGuideReceptionLastShare"

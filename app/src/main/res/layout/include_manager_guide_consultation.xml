@@ -77,6 +77,15 @@
             android:id="@+id/buttonGuideConsultationSaveFieldNote"
             style="@style/FinalGuideSecondaryButton"
             android:text="@string/guide_consultation_field_save" />
+    </LinearLayout>
+    <include
+        android:id="@+id/guideConsultationQuestions"
+        layout="@layout/include_guide_assigned_questions" />
+    <LinearLayout
+        android:id="@+id/guideManualGuardianFields"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
         <TextView
             android:id="@+id/textGuideConsultationGuardianLabel"
             style="@style/FinalGuideSection"

@@ -15,6 +15,7 @@ import com.example.bodeul.data.AuthRepository;
 import com.example.bodeul.data.ManagerRepository;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.realtime.CompanionRealtimeSubscriber;
+import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.CompanionSession;
 import com.example.bodeul.domain.model.ManagerDashboard;
 import com.example.bodeul.domain.model.MedicationComparisonDecision;
@@ -1410,6 +1411,15 @@ public class ManagerGuideViewModel extends ViewModel {
                 decision,
                 valueFromState(state, "medicationComparisonNote"),
                 valueFromState(state, "nextVisit"));
+    }
+
+    void getAssignedInstructions(String uid, String requestId, RepositoryCallback<AppointmentRequest> callback) {
+        if (uid == null || uid.isEmpty() || !uid.equals(currentManagerId())) {
+            callback.onError(null);
+            return;
+        }
+        // 회전 후에도 대시보드 조회로 예약 ID를 확인한 저장소를 사용한다.
+        managerRepository.getAssignedInstructions(uid, requestId, callback);
     }
 
     String currentManagerId() {

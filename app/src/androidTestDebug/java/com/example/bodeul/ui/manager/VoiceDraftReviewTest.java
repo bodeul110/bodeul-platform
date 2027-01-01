@@ -53,6 +53,9 @@ public class VoiceDraftReviewTest {
                 panel.render(false, false, false, true, null, false, "");
                 assertTrue(activity.findViewById(R.id.voiceRecord).isShown());
                 assertFalse(activity.findViewById(R.id.guideManualFields).isShown());
+                assertFalse(activity.findViewById(R.id.guideManualGuardianFields).isShown());
+                View questions = activity.findViewById(R.id.guideConsultationQuestions);
+                assertEquals(com.example.bodeul.BuildConfig.CARE_DETAILS_PREVIEW, questions.isShown());
                 panel.render(true, false, false, true, null, false, "");
                 assertFalse(activity.findViewById(R.id.voiceManualMode).isEnabled());
                 panel.hide();
@@ -63,6 +66,8 @@ public class VoiceDraftReviewTest {
                 assertFalse(activity.findViewById(R.id.voiceRecord).isShown());
                 activity.findViewById(R.id.voiceManualMode).performClick();
                 assertTrue(activity.findViewById(R.id.guideManualFields).isShown());
+                assertTrue(activity.findViewById(R.id.guideManualGuardianFields).isShown());
+                assertEquals(com.example.bodeul.BuildConfig.CARE_DETAILS_PREVIEW, questions.isShown());
                 assertFalse(activity.findViewById(R.id.voicePanel).isShown());
             });
         }

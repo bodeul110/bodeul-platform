@@ -28,6 +28,8 @@ import java.util.List;
  * 매니저 홈, 가이드, 과거 이력 화면에서 사용하는 기능 전용 저장소 계약이다.
  */
 public interface ManagerRepository {
+    default boolean isKnownAppointmentAlias(String first, String second) { return false; }
+
     default void finalCheck(String managerId, String sessionId, PatientFinalCheck.Action action,
             PatientFinalCheck input, RepositoryCallback<PatientFinalCheck> callback) {
         callback.onError("최종 확인 서버에 연결할 수 없습니다.");

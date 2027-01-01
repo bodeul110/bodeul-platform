@@ -23,6 +23,8 @@ import java.util.Map;
  * 환자와 보호자의 동행 신청 생성 및 상태 조회를 담당하는 저장소 계약이다.
  */
 public interface BookingRepository {
+    default boolean isKnownAppointmentAlias(String first, String second) { return false; }
+
     void getHospitalOptions(RepositoryCallback<List<BookingHospitalOption>> callback);
 
     void getMyAppointmentRequests(User currentUser, RepositoryCallback<List<AppointmentRequest>> callback);

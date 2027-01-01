@@ -19,9 +19,12 @@ import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.realtime.CompanionRealtimeSubscriber;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
+import com.example.bodeul.domain.model.AppointmentStatus;
+import com.example.bodeul.domain.model.BookingPaymentStatus;
 import com.example.bodeul.domain.model.CompanionChatAttachment;
 import com.example.bodeul.domain.model.CompanionSession;
 import com.example.bodeul.domain.model.ManagerDashboard;
+import com.example.bodeul.domain.model.SessionStatus;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
 import com.example.bodeul.ui.auth.AuthFlowRouter;
@@ -70,6 +73,7 @@ public class CompanionChatViewModel extends ViewModel {
     private final Handler pollingHandler = new Handler(Looper.getMainLooper());
     private final Runnable guardianPolling = this::refresh;
     @Nullable private User currentUser;
+    @Nullable private ProfileTarget profileTarget;
     @Nullable private String requestId;
     private String currentSessionId = "";
     private String subscribedSessionId = "";
@@ -106,6 +110,7 @@ public class CompanionChatViewModel extends ViewModel {
 
     public void stop() {
         active = false;
+        profileTarget = null;
         generation++;
         stopUpdates();
     }
@@ -115,6 +120,7 @@ public class CompanionChatViewModel extends ViewModel {
         if (!active || sending) return;
         int expected = ++generation;
         currentUser = null;
+        profileTarget = null;
         currentSessionId = "";
         stopUpdates();
         uiState.setValue(UiState.loading());
@@ -160,8 +166,12 @@ public class CompanionChatViewModel extends ViewModel {
         bookingRepository.getAppointmentRequestDetail(user, requestId, new RepositoryCallback<AppointmentRequestDetail>() {
             @Override public void onSuccess(AppointmentRequestDetail result) {
                 if (!accept(expected)) return;
-                if (result == null || result.getSession() == null) { panel(StatePanelType.EMPTY, null); return; }
+                if (result == null || result.getSession() == null || result.getAppointmentRequest() == null) {
+                    panel(StatePanelType.EMPTY, null);
+                    return;
+                }
                 currentSessionId = result.getSession().getId();
+                profileTarget = profileTargetFor(user, result.getAppointmentRequest(), result.getSession());
                 publish(coordinator.createForBooking(user, result, bookingRepository.isFirebaseBacked()));
                 ensureUpdates(result.getSession());
                 bookingRepository.markCompanionChatRead(user, requestId);
@@ -172,6 +182,37 @@ public class CompanionChatViewModel extends ViewModel {
                 scheduleGuardianPolling();
             }
         });
+    }
+
+    // 일반 채팅 갱신과 배정·진행 상태 변경을 구분한다. 보호자에게는 담당자 ID가 생략될 수 있다.
+    record ProfileTarget(BookingRepository repository, User viewer, String requestId, AppointmentStatus status,
+                         String managerId, String sessionId, String sessionManagerId, SessionStatus sessionStatus) {
+        @Override public String toString() { return "ProfileTarget[비공개]"; }
+    }
+
+    @Nullable ProfileTarget profileTarget() {
+        return active && !sending ? profileTarget : null;
+    }
+
+    @Nullable private ProfileTarget profileTargetFor(User user, AppointmentRequest request, CompanionSession session) {
+        if ((user.getRole() != UserRole.PATIENT && user.getRole() != UserRole.GUARDIAN)
+                || !bookingRepository.isManagerProfileEnabled()
+                || !matchesBooking(request.getId()) || !matchesBooking(session.getAppointmentRequestId())
+                || session.getStatus() == null || session.getStatus() == SessionStatus.CANCELED) return null;
+        AppointmentStatus status = request.getStatus();
+        if (status != AppointmentStatus.MATCHED && status != AppointmentStatus.IN_PROGRESS
+                && status != AppointmentStatus.COMPLETED) return null;
+        if (request.isPreviewDepositDue() || (status == AppointmentStatus.MATCHED
+                && BookingPaymentStatus.fromValue(request.getPaymentStatusCode()) == BookingPaymentStatus.AWAITING_DEPOSIT)) {
+            return null;
+        }
+        return new ProfileTarget(bookingRepository, user, request.getId(), status, request.getManagerUserId(),
+                session.getId(), session.getManagerUserId(), session.getStatus());
+    }
+
+    private boolean matchesBooking(String id) {
+        return !TextUtils.isEmpty(requestId)
+                && (requestId.equals(id) || bookingRepository.isKnownAppointmentAlias(requestId, id));
     }
 
     private void loadManager(User user) {
@@ -314,6 +355,7 @@ public class CompanionChatViewModel extends ViewModel {
 
     private void panel(StatePanelType type, @Nullable String error) {
         currentSessionId = "";
+        profileTarget = null;
         stopUpdates();
         uiState.setValue(new UiState(false, null, type, error, false,
                 currentUser != null && currentUser.getRole() != UserRole.MANAGER));

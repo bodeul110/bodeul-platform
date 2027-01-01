@@ -185,6 +185,7 @@ public class ManagerGuideFinalFigmaTest {
             onView(withId(R.id.inputGuideReceptionWaitMinutes)).perform(scrollTo(), replaceText("15"));
             closeSoftKeyboard();
             onView(withId(R.id.buttonGuideReceptionShare)).perform(scrollTo(), click());
+            onView(withId(R.id.buttonGuideReceptionConfirm)).perform(scrollTo(), click());
             onView(withId(R.id.textGuideReceptionLastShare)).check(matches(withText(org.hamcrest.Matchers.containsString("15"))));
         }
         try (ActivityScenario<ManagerGuidePreviewActivity> scenario = launch("VITALS_CHECK", false)) {
@@ -270,7 +271,13 @@ public class ManagerGuideFinalFigmaTest {
         if (view.getVisibility() != View.VISIBLE) return;
         if (view instanceof TextView text && text.getLayout() != null && text.getWidth() > 0) {
             int width = text.getWidth() - text.getCompoundPaddingLeft() - text.getCompoundPaddingRight();
-            String name = view.getId() == View.NO_ID ? "이름 없음" : view.getResources().getResourceEntryName(view.getId());
+            // 동적으로 추가된 입력 보조 뷰는 ID가 있어도 리소스 표에는 없다.
+            String name;
+            try {
+                name = view.getResources().getResourceEntryName(view.getId());
+            } catch (android.content.res.Resources.NotFoundException ignored) {
+                name = view.getClass().getSimpleName();
+            }
             for (int line = 0; line < text.getLineCount(); line++) {
                 assertTrue("글자 가로 넘침: " + name + " " + text.getText()
                         + " " + text.getLayout().getLineMax(line) + "/" + width,

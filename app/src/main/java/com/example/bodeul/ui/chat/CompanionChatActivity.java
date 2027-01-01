@@ -44,7 +44,9 @@ import com.example.bodeul.ui.auth.ProfileCompletionActivity;
 import com.example.bodeul.ui.auth.RoleSelectionActivity;
 import com.example.bodeul.ui.booking.BookingStatusActivity;
 import com.example.bodeul.ui.booking.ClientProgressActivity;
+import com.example.bodeul.ui.manager.ManagerAssignmentActivity;
 import com.example.bodeul.ui.manager.ManagerGuideActivity;
+import com.example.bodeul.ui.profile.ManagerProfileSheet;
 import com.example.bodeul.util.DocumentPreviewLauncher;
 import com.example.bodeul.util.StatePanelHelper;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -59,6 +61,8 @@ public class CompanionChatActivity extends AppCompatActivity {
     private static final int MAX_PENDING_ATTACHMENTS = 3;
 
     private CompanionChatViewModel viewModel;
+    private final ManagerProfileSheet profile = new ManagerProfileSheet();
+    @Nullable private CompanionChatViewModel.ProfileTarget profileTarget;
     private CompanionChatBinder binder;
     private CompanionChatAttachmentPreviewResolver attachmentPreviewResolver;
     private CompanionChatAttachmentThumbnailLoader attachmentThumbnailLoader;
@@ -208,6 +212,7 @@ public class CompanionChatActivity extends AppCompatActivity {
     @Override
     protected void onStop() {
         unregisterChatRefreshReceiver();
+        bindProfile(null);
         if (currentToast != null) currentToast.cancel();
         viewModel.stop();
         super.onStop();
@@ -221,6 +226,7 @@ public class CompanionChatActivity extends AppCompatActivity {
         progressBar.setVisibility(state.isLoading ? View.VISIBLE : View.GONE);
         currentScreen = state.screenModel;
         boolean hasScreen = state.screenModel != null && state.statePanelType == CompanionChatViewModel.StatePanelType.NONE;
+        bindProfile(hasScreen && !state.isLoading && !state.screenModel.isManager() ? viewModel.profileTarget() : null);
         findViewById(R.id.scrollCompanionChatState).setVisibility(hasScreen ? View.GONE : View.VISIBLE);
         findViewById(R.id.buttonCompanionChatProgress).setEnabled(hasScreen && !state.isLoading);
         findViewById(R.id.buttonCompanionChatDetails).setEnabled(hasScreen && !state.isLoading);
@@ -283,6 +289,21 @@ public class CompanionChatActivity extends AppCompatActivity {
         }
     }
 
+    private void bindProfile(@Nullable CompanionChatViewModel.ProfileTarget target) {
+        if (target == null || !target.equals(profileTarget)) profile.dismiss();
+        profileTarget = target;
+        View avatar = findViewById(R.id.textCompanionChatAvatar);
+        avatar.setOnClickListener(target == null ? null : view -> {
+            if (target != viewModel.profileTarget()) return;
+            profile.showBooking(this, target.repository(), target.viewer(), target.requestId());
+        });
+        avatar.setClickable(target != null);
+        avatar.setFocusable(target != null);
+        avatar.setImportantForAccessibility(target == null
+                ? View.IMPORTANT_FOR_ACCESSIBILITY_NO : View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        avatar.setContentDescription(target == null ? null : getString(R.string.public_manager_detail));
+    }
+
     private void sendMessage() {
         String message = inputMessage.getText() == null ? "" : inputMessage.getText().toString();
         viewModel.sendMessage(message, new ArrayList<>(pendingAttachments));
@@ -307,8 +328,10 @@ public class CompanionChatActivity extends AppCompatActivity {
 
     private void openDetails() {
         if (currentScreen == null) return;
-        if (currentScreen.isManager()) showSessionInfo();
-        else startActivity(BookingStatusActivity.createIntent(this, currentScreen.getRequestId()));
+        String id = currentScreen.getRequestId();
+        startActivity(currentScreen.isManager()
+                ? ManagerAssignmentActivity.fromChat(this, id)
+                : BookingStatusActivity.createIntent(this, id));
     }
 
     private void openMenu(View anchor) {

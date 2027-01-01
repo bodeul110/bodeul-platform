@@ -20,7 +20,7 @@ import com.example.bodeul.domain.model.AppointmentNotice;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
 import com.example.bodeul.ui.booking.BookingStatusActivity;
-import com.example.bodeul.ui.manager.ManagerActivity;
+import com.example.bodeul.ui.manager.ManagerAssignmentActivity;
 import com.example.bodeul.ui.support.ClientSupportActivity;
 import com.example.bodeul.ui.support.SupportSource;
 import com.example.bodeul.ui.support.SupportTicket;
@@ -156,7 +156,7 @@ public class AppointmentInboxActivity extends AppCompatActivity {
                 return;
             }
             startActivity(role == UserRole.MANAGER
-                    ? ManagerActivity.createCalendarIntent(this, item.appointmentAtMillis())
+                    ? ManagerAssignmentActivity.createIntent(this, item.appointmentId())
                     : BookingStatusActivity.createIntent(this, item.appointmentId()));
         });
     }

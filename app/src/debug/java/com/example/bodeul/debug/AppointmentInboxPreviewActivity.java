@@ -15,6 +15,7 @@ import java.util.List;
 public final class AppointmentInboxPreviewActivity extends AppointmentInboxActivity {
     public static final long VISIT = 1893424200000L;
     public static final String ID = "ad9ac414-52e2-4838-b248-d7a0b23451a1";
+    public static final String OTHER_ID = "f68c7923-325d-4c7b-8baa-29d2220855b6";
     public Intent target;
     public String mode;
     public int calls;
@@ -47,7 +48,8 @@ public final class AppointmentInboxPreviewActivity extends AppointmentInboxActiv
             long occurred = 1786366800000L;
             for (Kind kind : new Kind[]{Kind.MATCHED, Kind.PREVIEW_DEPOSIT_DUE, Kind.CANCELED,
                     Kind.STARTED, Kind.COMPLETED}) {
-                result.add(new AppointmentNotice(ID, kind, VISIT, occurred, kind == Kind.PREVIEW_DEPOSIT_DUE ? until : 0));
+                String id = kind == Kind.CANCELED ? OTHER_ID : ID;
+                result.add(new AppointmentNotice(id, kind, VISIT, occurred, kind == Kind.PREVIEW_DEPOSIT_DUE ? until : 0));
                 occurred -= 86400000L;
             }
         }

@@ -38,6 +38,7 @@ final class ManagerGuideFinalBinder {
     private final TextView toolbarTitle;
     private final MaterialButton finishButton;
     private final Consumer<String> startGuide;
+    private final Consumer<Boolean> onDetailVisibility;
 
     private String routeKey;
     private boolean details;
@@ -47,10 +48,12 @@ final class ManagerGuideFinalBinder {
     private ManagerGuideScreenModel model;
 
     ManagerGuideFinalBinder(View root, ManagerGuideVideoGuidanceBinder videoGuidance,
-                            Bundle state, boolean initialDetails, Consumer<String> startGuide) {
+                            Bundle state, boolean initialDetails, Consumer<String> startGuide,
+                            Consumer<Boolean> onDetailVisibility) {
         this.root = root;
         this.videoGuidance = videoGuidance;
         this.startGuide = startGuide;
+        this.onDetailVisibility = onDetailVisibility;
         this.context = root.getContext();
         this.initialDetails = initialDetails;
         routeKey = state == null ? null : state.getString(STATE_KEY);
@@ -230,6 +233,7 @@ final class ManagerGuideFinalBinder {
     }
 
     private void applyRoute() {
+        onDetailVisibility.accept(details);
         detailsScroll.setVisibility(details ? View.VISIBLE : View.GONE);
         videoGuidance.showDetails(details);
         detailsFooter.setVisibility(details ? View.VISIBLE : View.GONE);
@@ -247,6 +251,7 @@ final class ManagerGuideFinalBinder {
     }
 
     void showState(boolean loading) {
+        onDetailVisibility.accept(false);
         videoGuidance.hide(loading);
         available = false;
         timelineScroll.setVisibility(View.GONE);
