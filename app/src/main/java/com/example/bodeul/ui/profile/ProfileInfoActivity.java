@@ -9,8 +9,11 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.annotation.Nullable;
+import androidx.lifecycle.ViewModelProvider;
 import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
+import com.example.bodeul.data.ManagerRepository;
+import com.example.bodeul.data.ServiceLocator;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
 import com.example.bodeul.ui.common.DetailViews;
@@ -27,15 +30,27 @@ public class ProfileInfoActivity extends SettingsDetailActivity {
         Page(int title) { this.title = title; }
     }
     private static final String PAGE = "profile_info_page", TAB = "filter_index";
+    private static final String MANAGER_ACCOUNT = "manager_profile_account";
     private static final int[] TERMS = {R.string.batch_policy_privacy, R.string.batch_policy_terms};
     private Page page;
     private ProfileActionRouter accountActions;
     private ProfileReadingPage<?> reading;
-    @Override protected void onPrivateStateCleared() { if (accountActions != null) accountActions.dismiss(); }
+    private ManagerIntroductionViewModel introduction;
+    @Override protected void onPrivateStateCleared() {
+        if (accountActions != null) accountActions.dismiss();
+        if (introduction != null) introduction.status().removeObservers(this);
+    }
+    @Override protected void onAccessRejected() {
+        if (introduction != null) introduction.clear();
+    }
     private int tab;
     public static Intent createIntent(Context c, Page page) {
         return new Intent(c, ProfileInfoActivity.class).putExtra(PAGE, page.name());
     }
+    static Intent createManagerEditIntent(Context context, String uid) {
+        return createIntent(context, Page.EDIT).putExtra(MANAGER_ACCOUNT, uid);
+    }
+    protected ManagerRepository provideManagerRepository() { return ServiceLocator.provideManagerRepository(this); }
     @Override protected void onCreate(@Nullable Bundle state) {
         for (Page candidate : Page.values()) if (candidate.name().equals(getIntent().getStringExtra(PAGE))) page = candidate;
         super.onCreate(state);
@@ -43,6 +58,9 @@ public class ProfileInfoActivity extends SettingsDetailActivity {
         tab = state == null ? 0 : state.getInt(TAB);
         if (page == Page.GUIDEBOOK) reading = new GuidebookPage(this, state);
         if (page == Page.NOTICE) reading = new NoticePage(this, state);
+        if (page == Page.EDIT && getIntent().hasExtra(MANAGER_ACCOUNT)) {
+            introduction = new ViewModelProvider(this).get(ManagerIntroductionViewModel.class);
+        }
     }
     @Override protected int titleResource() { return page == null ? R.string.final_profile_settings : page.title; }
     @Override protected void onSaveInstanceState(Bundle out) {
@@ -56,6 +74,16 @@ public class ProfileInfoActivity extends SettingsDetailActivity {
     }
     @Override protected void showUser(User current, int attempt) {
         if (page == null) return;
+        if (introduction != null) {
+            if (current.getRole() != UserRole.MANAGER || !current.getId().equals(getIntent().getStringExtra(MANAGER_ACCOUNT))) {
+                showError();
+                return;
+            }
+            ManagerRepository repository = provideManagerRepository();
+            if (repository == null || !repository.isManagerProfileEnabled()) { showError(); return; }
+            new ManagerIntroductionEditor(this, repository, current.getId(), attempt, introduction).load();
+            return;
+        }
         ready();
         if (reading != null) {
             reading.show(current.getRole());

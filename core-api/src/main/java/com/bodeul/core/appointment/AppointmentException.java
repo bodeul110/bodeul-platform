@@ -104,6 +104,11 @@ final class AppointmentException extends RuntimeException {
                 "다른 변경이 먼저 반영되었습니다. 최신 예약 정보를 다시 확인해 주세요.");
     }
 
+    static AppointmentException profileVersionConflict() {
+        return new AppointmentException(HttpStatus.CONFLICT, "manager_profile_version_conflict",
+                "자기소개가 먼저 변경되었습니다. 최신 프로필을 다시 불러와 주세요.");
+    }
+
     static AppointmentException idempotencyConflict() {
         return new AppointmentException(
                 HttpStatus.CONFLICT,

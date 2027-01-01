@@ -126,7 +126,7 @@ class PreviewPaymentApiIntegrationTests {
     void depositRechecksManagerApprovalAndReturnsOnlyTheAppointmentId() throws Exception {
         when(matches.previewManager(BOOKING, PATIENT.id())).thenReturn(MANAGER.id());
         when(users.findById(MANAGER.id())).thenReturn(Optional.of(MANAGER));
-        when(accounts.isActive(MANAGER.firebaseUid())).thenReturn(true);
+        when(accounts.lookup(MANAGER.firebaseUid())).thenReturn(new FirebaseAccountStatus.Account(true, null));
         when(approval.approved(MANAGER.firebaseUid())).thenReturn(false, true);
         mvc.perform(request(DEPOSIT, VALID)).andExpect(status().isForbidden());
         verify(matches, never()).confirmPreviewDeposit(any(), any(), any(), anyLong(), anyInt());

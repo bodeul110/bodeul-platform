@@ -105,7 +105,8 @@ class PreviewCareDetailsApiIntegrationTests {
                 .withInitializer(context -> context.getEnvironment().getPropertySources()
                         .remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME))
                 .withUserConfiguration(PreviewCareDetailsController.class, PreviewCareDetailsService.class,
-                        PreviewCareDetailsRepository.class);
+                        PreviewCareDetailsRepository.class, PreviewManagerController.class,
+                        PreviewManagerService.class, PreviewManagerRepository.class);
         for (String profiles : List.of("database", "production,database", "preview,database,production", "preview,database")) {
             for (boolean payments : List.of(false, true)) {
                 var runner = isolated
@@ -118,6 +119,9 @@ class PreviewCareDetailsApiIntegrationTests {
                     assertThat(context).doesNotHaveBean(PreviewCareDetailsController.class);
                     assertThat(context).doesNotHaveBean(PreviewCareDetailsService.class);
                     assertThat(context).doesNotHaveBean(PreviewCareDetailsRepository.class);
+                    assertThat(context).doesNotHaveBean(PreviewManagerController.class);
+                    assertThat(context).doesNotHaveBean(PreviewManagerService.class);
+                    assertThat(context).doesNotHaveBean(PreviewManagerRepository.class);
                 });
             }
         }
@@ -220,7 +224,7 @@ class PreviewCareDetailsApiIntegrationTests {
 
     @Test
     void onlyCurrentAssignedApprovedManagerSeesActiveSessionDetails() throws Exception {
-        when(accounts.isActive(MANAGER.firebaseUid())).thenReturn(true);
+        when(accounts.lookup(MANAGER.firebaseUid())).thenReturn(new FirebaseAccountStatus.Account(true, null));
         when(approval.approved(MANAGER.firebaseUid())).thenReturn(false, true);
         mvc.perform(as(MANAGER, get(READ))).andExpect(status().isOk()).andExpect(jsonPath("$.careDetails").doesNotExist());
         mvc.perform(as(MANAGER, get(READ))).andExpect(status().isOk()).andExpect(jsonPath("$.careDetails.sex").value("FEMALE"));

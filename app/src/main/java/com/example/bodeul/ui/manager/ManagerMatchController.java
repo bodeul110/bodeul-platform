@@ -32,6 +32,7 @@ final class ManagerMatchController {
     private final ListView list;
     private final ScrollView calendar;
     private final TextView state;
+    private final TextView regions;
     private final ImageButton toggle;
     private final OfferAdapter adapter = new OfferAdapter();
     private String uid;
@@ -54,6 +55,13 @@ final class ManagerMatchController {
         list = board.findViewById(R.id.listMatchOffers);
         calendar = board.findViewById(R.id.scrollMatchCalendar);
         state = board.findViewById(R.id.textMatchState);
+        regions = board.findViewById(R.id.buttonMatchResolveRegions);
+        regions.setOnClickListener(v -> {
+            if (schedule == null || selection.regions().isEmpty()) return;
+            var loaded = schedule;
+            int attempt = beginLoading();
+            resolveRegions(loaded, attempt);
+        });
         toggle = board.findViewById(R.id.buttonMatchCalendar);
         list.setAdapter(adapter);
         list.setOnItemClickListener((parent, view, position, id) -> detail.open(uid, adapter.getItem(position)));
@@ -118,34 +126,63 @@ final class ManagerMatchController {
     }
 
     void refresh() {
-        if (uid == null) return;
+        calendarMode = false;
+        loadOffers();
+    }
+
+    private int beginLoading() {
         int attempt = ++generation;
         schedule = null;
-        calendarMode = false;
+        ManagerMatchCalendar.clear(calendar);
+        showDay(null, null);
         render();
-        repository.getMatchOffers(uid, new RepositoryCallback<List<ManagerMatchOffer>>() {
+        return attempt;
+    }
+
+    private void resolveRegions(ManagerMatchSchedule loaded, int attempt) {
+        Runnable show = () -> {
+            if (attempt != generation) return;
+            schedule = loaded;
+            calendarDay = selection.firstDay();
+            render();
+        };
+        if (selection.regions().isEmpty()) show.run();
+        else ManagerMatchRegionPicker.refresh(loaded, places, () -> attempt == generation, show);
+    }
+
+    private void loadOffers() {
+        if (uid == null) return;
+        int attempt = beginLoading();
+        var people = selection.people();
+        repository.getMatchOffers(uid, people.sex(), people.minAge(), people.maxAge(),
+                new RepositoryCallback<List<ManagerMatchOffer>>() {
             @Override public void onSuccess(List<ManagerMatchOffer> result) {
                 if (attempt != generation) return;
                 if (result == null) { onError(""); return; }
-                schedule = new ManagerMatchSchedule(result);
-                render();
+                resolveRegions(new ManagerMatchSchedule(result), attempt);
             }
             @Override public void onError(String message) {
                 if (attempt != generation) return;
+                calendarMode = false;
+                render();
                 state.setText(ManagerRepository.MESSAGE_MATCH_APPROVAL.equals(message)
                         ? R.string.match_approved_only : R.string.match_unavailable);
                 board.findViewById(R.id.buttonMatchRefresh).setEnabled(true);
+                board.findViewById(R.id.buttonMatchFilter).setEnabled(!ManagerMatchFilter.Selection.ALL.equals(selection));
             }
         });
     }
 
     private void filter() {
-        if (schedule == null || filter != null) return;
+        if (filter != null || uid == null) return;
         filter = new ManagerMatchSheet(board.getContext(), R.layout.sheet_match_filter);
-        new ManagerMatchFilter(filter, schedule, places, selection, updated -> {
+        var source = schedule == null ? new ManagerMatchSchedule(Collections.emptyList()) : schedule;
+        new ManagerMatchFilter(filter, source, places, selection, repository.isManagerProfileEnabled(), updated -> {
+            boolean reload = schedule == null || !selection.people().equals(updated.people());
             selection = updated;
-            calendarDay = updated.day();
-            render();
+            calendarDay = updated.firstDay();
+            if (reload) loadOffers();
+            else render();
         });
         filter.dialog.setOnDismissListener(dialog -> filter = null);
         filter.dialog.show();
@@ -157,27 +194,29 @@ final class ManagerMatchController {
         toggle.setImageResource(calendarMode ? R.drawable.bodeul_final_match_list : R.drawable.bodeul_final_match_calendar);
         toggle.setContentDescription(board.getResources().getString(calendarMode ? R.string.match_list : R.string.match_calendar));
         boolean filtered = !ManagerMatchFilter.Selection.ALL.equals(selection);
-        board.findViewById(R.id.layoutMatchFilter).setVisibility(calendarMode && !filtered ? View.GONE : View.VISIBLE);
-        board.findViewById(R.id.buttonMatchFilter).setEnabled(ready);
+        board.findViewById(R.id.layoutMatchFilter).setVisibility(calendarMode && ready && !filtered ? View.GONE : View.VISIBLE);
+        TextView filterButton = board.findViewById(R.id.buttonMatchFilter);
+        filterButton.setEnabled(ready);
+        filterButton.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                filtered ? R.drawable.match_filter_on : R.drawable.bodeul_final_match_filter, 0, 0, 0);
         board.findViewById(R.id.buttonMatchRefresh).setEnabled(ready);
-        list.setVisibility(calendarMode ? View.GONE : View.VISIBLE);
-        calendar.setVisibility(calendarMode ? View.VISIBLE : View.GONE);
-        if (!calendarMode) board.findViewById(R.id.buttonMatchHistory).setVisibility(View.VISIBLE);
+        list.setVisibility(calendarMode && ready ? View.GONE : View.VISIBLE);
+        calendar.setVisibility(calendarMode && ready ? View.VISIBLE : View.GONE);
+        if (!calendarMode || !ready) board.findViewById(R.id.buttonMatchHistory).setVisibility(View.VISIBLE);
         state.setVisibility(View.GONE);
-        String label = ManagerMatchSchedule.display(selection.day(), board.getResources().getString(R.string.match_date_format));
-        if (selection.time() != null) label = (label + " " + selection.time()).trim();
-        if (selection.region() != null) {
-            String area = selection.region().isEmpty() ? board.getResources().getString(R.string.match_region_unknown)
-                    : selection.region();
-            label = (area + " " + label).trim();
-        }
+        String label = selection.summary(board.getContext());
         TextView activeFilter = board.findViewById(R.id.textMatchFilter);
         activeFilter.setText(label);
         activeFilter.setContentDescription(label.isEmpty() ? null
                 : board.getResources().getString(R.string.match_filter_label, label));
-        List<ManagerMatchOffer> visible = ready ? schedule.select(selection.day(), selection.time()) : Collections.emptyList();
-        if (ready && selection.region() != null) {
-            visible.removeIf(offer -> !places.matches(offer.getHospital(), selection.region()));
+        List<ManagerMatchOffer> visible = ready ? selection.select(schedule, places) : Collections.emptyList();
+        regions.setVisibility(View.GONE);
+        if (ready && !selection.regions().isEmpty()) {
+            var pending = ManagerMatchRegionPicker.pending(schedule, places);
+            if (!pending.isEmpty()) {
+                regions.setText(ManagerMatchRegionPicker.remaining(board.getContext(), pending, places));
+                regions.setVisibility(View.VISIBLE);
+            }
         }
         if (calendarMode && ready) {
             ManagerMatchSchedule dates = filtered ? new ManagerMatchSchedule(visible) : schedule;
@@ -187,8 +226,8 @@ final class ManagerMatchController {
         }
         adapter.bind(visible);
         list.setSelection(0);
-        if (visible.isEmpty()) {
-            state.setText(!ready ? R.string.match_loading : schedule.offers.isEmpty()
+        if (visible.isEmpty() && regions.getVisibility() == View.GONE) {
+            state.setText(!ready ? R.string.match_loading : !filtered
                     ? R.string.match_empty : R.string.match_filtered_none);
             state.setVisibility(View.VISIBLE);
         }
@@ -208,7 +247,8 @@ final class ManagerMatchController {
         title.setText(ManagerMatchSchedule.display(selection, context.getString(R.string.match_date_format)));
         rows.addView(title);
         List<ManagerMatchOffer> offers = dates.select(selection, null);
-        if (offers.isEmpty()) ManagerMatchBinder.note(rows, R.string.match_day_none);
+        if (offers.isEmpty()) ManagerMatchBinder.note(rows, regions.getVisibility() == View.VISIBLE
+                ? R.string.match_region_incomplete : R.string.match_day_none);
         for (ManagerMatchOffer offer : offers) {
             View row = LayoutInflater.from(context).inflate(R.layout.item_match_schedule, rows, false);
             ManagerMatchBinder.hospital(row, offer);

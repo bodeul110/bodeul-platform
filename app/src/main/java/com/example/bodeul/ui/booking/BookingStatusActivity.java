@@ -32,6 +32,7 @@ import com.example.bodeul.ui.auth.AuthFlowRouter;
 import com.example.bodeul.ui.auth.ProfileCompletionActivity;
 import com.example.bodeul.ui.auth.RoleSelectionActivity;
 import com.example.bodeul.ui.common.AppointmentProgressComposer;
+import com.example.bodeul.ui.profile.ManagerProfileSheet;
 import com.example.bodeul.ui.report.GuardianReportActivity;
 import com.example.bodeul.ui.report.FinalReportActivity;
 import com.example.bodeul.util.LegacyManagerLocationSharingPolicy;
@@ -51,6 +52,7 @@ public class BookingStatusActivity extends AppCompatActivity {
     private AuthRepository authRepository;
     private BookingRepository bookingRepository;
     private final BookingHospitalMapDialog hospitalMap = new BookingHospitalMapDialog();
+    private final ManagerProfileSheet managerProfile = new ManagerProfileSheet();
     private final BookingCancelDialog cancellation = new BookingCancelDialog();
     private BookingStatusCoordinator bookingStatusCoordinator;
     private BookingStatusBinder bookingStatusBinder;
@@ -117,7 +119,8 @@ public class BookingStatusActivity extends AppCompatActivity {
 
         bookingStatusBinder = new BookingStatusBinder(root, savedInstanceState);
         instructions = new BookingInstructionsController(root, bookingRepository, this::reloadDetail);
-        reviews = new BookingReviewController(root, bookingRepository, this::reloadDetail,
+        findViewById(R.id.buttonBookingManagerDetail).setOnClickListener(view -> openManagerProfile());
+        reviews = new BookingReviewController(root, bookingRepository, this::reloadDetail, this::openManagerProfile,
                 getIntent().getBooleanExtra(EXTRA_REVIEW, false), savedInstanceState);
 
         findViewById(R.id.buttonBackBookingStatus).setOnClickListener(view -> finish());
@@ -159,6 +162,7 @@ public class BookingStatusActivity extends AppCompatActivity {
 
     @Override
     protected void onStop() {
+        managerProfile.dismiss();
         hospitalMap.dismiss();
         cancellation.dismiss();
         if (previewDialog != null) previewDialog.dismiss();
@@ -184,6 +188,7 @@ public class BookingStatusActivity extends AppCompatActivity {
     }
 
     private void clearDetail() {
+        managerProfile.dismiss();
         hospitalMap.dismiss();
         cancellation.dismiss();
         instructions.stop();
@@ -195,6 +200,7 @@ public class BookingStatusActivity extends AppCompatActivity {
     }
 
     private void reloadDetail() {
+        managerProfile.dismiss();
         hospitalMap.dismiss();
         cancellation.dismiss();
         instructions.stop();
@@ -251,6 +257,11 @@ public class BookingStatusActivity extends AppCompatActivity {
                                     Toast.makeText(BookingStatusActivity.this, R.string.booking_cancel_changed, Toast.LENGTH_LONG).show();
                                 }
                                 hospitalMap.closeIfChanged(result.getAppointmentRequest());
+                                if (!hasManagerProfile(result) || currentDetail == null
+                                        || !TextUtils.equals(currentDetail.getAppointmentRequest().getManagerUserId(),
+                                        result.getAppointmentRequest().getManagerUserId())) {
+                                    managerProfile.dismiss();
+                                }
                                 currentDetail = result;
                                 setLoading(true);
                                 loadFollowUpIfNeeded(result, loadGeneration);
@@ -262,6 +273,7 @@ public class BookingStatusActivity extends AppCompatActivity {
                                     return;
                                 }
                                 setLoading(false);
+                                managerProfile.dismiss();
                                 hospitalMap.dismiss();
                                 cancellation.dismiss();
                                 instructions.stop();
@@ -360,6 +372,7 @@ public class BookingStatusActivity extends AppCompatActivity {
                 followUpRecord
         );
         bookingStatusBinder.bindScreen(currentScreenModel);
+        findViewById(R.id.buttonBookingManagerDetail).setVisibility(hasManagerProfile(detail) ? View.VISIBLE : View.GONE);
         View location = findViewById(R.id.buttonPatientLocation);
         boolean active = com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW
                 && currentUser != null && (currentUser.getRole() == UserRole.PATIENT || isGuardian())
@@ -618,6 +631,22 @@ public class BookingStatusActivity extends AppCompatActivity {
                 currentDetail.getAppointmentRequest().getId()));
     }
 
+    private boolean hasManagerProfile(AppointmentRequestDetail detail) {
+        if (detail == null || currentUser == null || !bookingRepository.isManagerProfileEnabled()
+                || (currentUser.getRole() != UserRole.PATIENT && !isGuardian())
+                || !TextUtils.equals(requestId, detail.getAppointmentRequest().getId())
+                || BookingStatusCoordinator.isAwaitingDeposit(detail.getAppointmentRequest())) return false;
+        AppointmentStatus status = detail.getAppointmentRequest().getStatus();
+        // 보호자에게는 동의 범위에 따라 매니저 ID가 내려오지 않는다. 공개 범위는 예약 기준으로 서버가 결정한다.
+        return status == AppointmentStatus.MATCHED || status == AppointmentStatus.IN_PROGRESS
+                || status == AppointmentStatus.COMPLETED;
+    }
+
+    private void openManagerProfile() {
+        if (!detailObservationActive || loading || refreshFailureNotified || !hasManagerProfile(currentDetail)) return;
+        managerProfile.showBooking(this, bookingRepository, currentUser, requestId);
+    }
+
     private void openHospitalMap() {
         if (!detailObservationActive || loading || currentDetail == null) return;
         hospitalMap.show(this, BookingCompletionSnapshot.fromRequest(currentDetail.getAppointmentRequest()));
@@ -627,6 +656,7 @@ public class BookingStatusActivity extends AppCompatActivity {
         this.loading = loading;
         progressBookingStatus.setVisibility(loading ? View.VISIBLE : View.GONE);
         findViewById(R.id.buttonOpenInstructions).setEnabled(!loading && !refreshFailureNotified);
+        findViewById(R.id.buttonBookingManagerDetail).setEnabled(!loading && !refreshFailureNotified);
         buttonPrimary.setEnabled(!loading);
         buttonSecondary.setEnabled(!loading);
         buttonBankTransferPayment.setEnabled(!loading);
@@ -689,6 +719,7 @@ public class BookingStatusActivity extends AppCompatActivity {
             @Nullable CharSequence secondaryText,
             @Nullable View.OnClickListener secondaryListener
     ) {
+        managerProfile.dismiss();
         hospitalMap.dismiss();
         hasRenderedDetail = false;
         currentDetail = null;

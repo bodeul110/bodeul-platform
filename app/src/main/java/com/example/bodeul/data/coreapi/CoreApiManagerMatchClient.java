@@ -29,9 +29,14 @@ final class CoreApiManagerMatchClient {
     }
 
     void offers(String uid, RepositoryCallback<List<ManagerMatchOffer>> callback) {
+        offers(uid, null, null, null, callback);
+    }
+
+    void offers(String uid, String sex, Integer minAge, Integer maxAge,
+                RepositoryCallback<List<ManagerMatchOffer>> callback) {
         http.executeForAccount(uid, (token, check) -> {
             try {
-                return parseOffers(http.requestJson("GET", PATH, null, token, check));
+                return parseOffers(http.requestJson("GET", offersPath(sex, minAge, maxAge), null, token, check));
             } catch (CoreApiAuthenticatedClient.ApiException error) {
                 if (approvalRequired(error)) {
                     throw new CoreApiAuthenticatedClient.ApiException(403, ManagerRepository.MESSAGE_MATCH_APPROVAL);
@@ -39,6 +44,22 @@ final class CoreApiManagerMatchClient {
                 throw error;
             }
         }, callback, "매칭 가능한 일정을 불러오지 못했습니다.", "매칭 일정");
+    }
+
+    static String offersPath(String sex, Integer minAge, Integer maxAge) throws JSONException {
+        if (sex == null && minAge == null && maxAge == null) return PATH;
+        if ((sex != null && !"FEMALE".equals(sex) && !"MALE".equals(sex))
+                || (minAge != null && (minAge < 10 || minAge > 80 || minAge % 10 != 0))
+                || (maxAge != null && (maxAge < 9 || maxAge > 79 || maxAge % 10 != 9))
+                || (minAge != null && maxAge != null && minAge > maxAge)) {
+            throw new JSONException("성별과 나이 조건을 확인해 주세요.");
+        }
+        // 구형 서버가 쿼리 조건을 무시하고 전체 목록을 반환하지 않도록 별도 경로를 쓴다.
+        StringBuilder query = new StringBuilder(PATH).append("/filtered?");
+        if (sex != null) query.append("sex=").append(sex).append('&');
+        if (minAge != null) query.append("minAge=").append(minAge).append('&');
+        if (maxAge != null) query.append("maxAge=").append(maxAge).append('&');
+        return query.substring(0, query.length() - 1);
     }
 
     void claim(String uid, ManagerMatchOffer offer, RepositoryCallback<Result> callback) {

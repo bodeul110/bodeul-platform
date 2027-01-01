@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true">
+        <layer-list>
+            <item>
+                <shape>
+                    <solid android:color="@color/match_filter_tint" />
+                    <corners android:radius="@dimen/final_corner_control" />
+                </shape>
+            </item>
+            <item android:drawable="@drawable/bodeul_final_document_check"
+                android:gravity="top|end" android:top="10dp" android:end="10dp" />
+        </layer-list>
+    </item>
+    <item android:drawable="@drawable/bg_match_muted" />
+</selector>

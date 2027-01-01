@@ -35,6 +35,7 @@ public abstract class SettingsDetailActivity extends AppCompatActivity {
     protected abstract int titleResource();
     protected abstract void showUser(User user, int attempt);
     protected void onPrivateStateCleared() {}
+    protected void onAccessRejected() {}
 
     @Override protected void onCreate(@Nullable Bundle state) {
         super.onCreate(state);
@@ -85,6 +86,7 @@ public abstract class SettingsDetailActivity extends AppCompatActivity {
     }
     protected final void showError() {
         clearPrivateState();
+        onAccessRejected();
         StatePanelHelper.show(findViewById(R.id.settingsDetailState), StatePanelHelper.Tone.WARNING,
                 getString(R.string.state_badge_auth), getString(R.string.final_settings_account_read_error),
                 getString(R.string.state_auth_body), getString(R.string.final_profile_retry), view -> reload(),

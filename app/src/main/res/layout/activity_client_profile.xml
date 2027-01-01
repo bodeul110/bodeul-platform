@@ -101,6 +101,9 @@
                             android:background="@drawable/bg_final_profile_avatar"
                             android:importantForAccessibility="no" />
                         <LinearLayout
+                            android:id="@+id/profileIdentity"
+                            android:minHeight="48dp"
+                            android:gravity="center_vertical"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"

@@ -27,6 +27,7 @@ import com.example.bodeul.domain.model.CompanionChatAttachment;
 import com.example.bodeul.domain.model.CompanionSession;
 import com.example.bodeul.domain.model.HospitalGuide;
 import com.example.bodeul.domain.model.HospitalGuideFallbackFactory;
+import com.example.bodeul.domain.model.ManagerPublicProfile;
 import com.example.bodeul.domain.model.SessionReport;
 import com.example.bodeul.domain.model.SessionStatus;
 import com.example.bodeul.domain.model.User;
@@ -75,6 +76,28 @@ public final class CoreApiBookingRepository implements BookingRepository {
             RepositoryCallback<List<AppointmentRequest>> callback
     ) {
         appointmentClient.getAppointments(currentUser == null ? null : currentUser.getId(), callback);
+    }
+
+    @Override
+    public boolean isManagerProfileEnabled() {
+        return CoreApiManagerProfileClient.enabled();
+    }
+
+    @Override
+    public void getManagerProfile(User currentUser, String requestId,
+                                  RepositoryCallback<ManagerPublicProfile> callback) {
+        if (!isManagerProfileEnabled() || currentUser == null
+                || (currentUser.getRole() != UserRole.PATIENT && currentUser.getRole() != UserRole.GUARDIAN)) {
+            BookingRepository.super.getManagerProfile(currentUser, requestId, callback);
+            return;
+        }
+        // 이미 열어 본 예약의 참조만 사용한다. 담당자 ID로 임의의 프로필을 검색하지 않는다.
+        String coreId = appointmentClient.getKnownCoreId(requestId);
+        if (coreId.isEmpty()) {
+            callback.onError("예약 상세를 다시 열어 주세요.");
+            return;
+        }
+        appointmentClient.profiles.getAssigned(currentUser.getId(), coreId, currentUser.getRole(), callback);
     }
 
     @Override

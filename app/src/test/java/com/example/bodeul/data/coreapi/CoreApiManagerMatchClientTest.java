@@ -14,6 +14,25 @@ import static org.junit.Assert.assertThrows;
 public class CoreApiManagerMatchClientTest {
     private static final String ID = "20261221-0000-4000-8000-000000000001";
 
+    @Test public void noFilterUsesOriginalEndpointAndOnlySpecifiedBoundsAreSent() throws Exception {
+        String base = "/api/appointments/manager-matches";
+        assertEquals(base, CoreApiManagerMatchClient.offersPath(null, null, null));
+        assertEquals(base + "/filtered?sex=FEMALE&minAge=40",
+                CoreApiManagerMatchClient.offersPath("FEMALE", 40, null));
+        assertEquals(base + "/filtered?sex=MALE&minAge=20&maxAge=79",
+                CoreApiManagerMatchClient.offersPath("MALE", 20, 79));
+        assertEquals(base + "/filtered?maxAge=9", CoreApiManagerMatchClient.offersPath(null, null, 9));
+        assertEquals(base + "/filtered?minAge=80", CoreApiManagerMatchClient.offersPath(null, 80, null));
+    }
+
+    @Test public void invalidGenderOrAgeNeverFallsBackToAll() {
+        assertThrows(JSONException.class, () -> CoreApiManagerMatchClient.offersPath("MALE&minAge=30", null, null));
+        assertThrows(JSONException.class, () -> CoreApiManagerMatchClient.offersPath("", null, null));
+        assertThrows(JSONException.class, () -> CoreApiManagerMatchClient.offersPath(null, 31, 39));
+        assertThrows(JSONException.class, () -> CoreApiManagerMatchClient.offersPath(null, 80, 89));
+        assertThrows(JSONException.class, () -> CoreApiManagerMatchClient.offersPath(null, 40, 39));
+    }
+
     private JSONObject offer() throws JSONException {
         return new JSONObject().put("id", ID).put("version", 3).put("hospitalName", "검증 병원")
                 .put("appointmentAt", "2032-02-29 09:23").put("hospitalAppointmentAt", "2032-02-29 10:10");

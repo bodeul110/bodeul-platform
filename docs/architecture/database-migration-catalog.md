@@ -1,6 +1,6 @@
 # PostgreSQL Migration 목록
 
-2026-12-21 개발 DB에 V32까지 적용했고, 12월 22일 Android 실기기 검증을 마쳤다. 운영 DB는 9월 27일의 기록만 인용하며 이번에 조회하거나 변경하지 않았다.
+아래의 적용 이력은 각 점검 당시의 기록이다. V37은 격리한 PostgreSQL에서 검증했으며 공용 개발 DB나 운영 DB에는 이번 작업으로 적용하지 않았다.
 
 DDL의 원본은 메인 저장소의 [Flyway migration](../../core-api/src/main/resources/db/migration/)이다. 관리자 웹은 같은 계약을 사용하지만 migration을 중복 소유하지 않는다. 아래 버전은 **저장소에 있는 코드**이며 개발·운영 DB에 전부 적용됐다는 뜻이 아니다.
 
@@ -38,6 +38,11 @@ DDL의 원본은 메인 저장소의 [Flyway migration](../../core-api/src/main/
 | V30 | 만남과 별도인 병원 예약 시각. 개발 DB 적용·실기기 검증 |
 | V31 | 환자 본인의 완료 예약 세 항목 별점. 개발 DB 적용·실기기 검증 |
 | V32 | [매니저 직접 매칭](../design/manager-direct-matching.md) 목록·수락 함수와 배정 주체 구분. [개발 DB 적용·실기기 검증](../reports/2026-12-22-dev-v32-device.md) |
+| V33 | [매칭 후 모의 결제](../design/after-match-payment-preview.md)와 입금 대기 |
+| V34 | [이메일 비밀번호 재설정](../../core-api/src/main/resources/db/migration/V34__email_password_recovery.sql) 인증 요청 |
+| V35 | [환자 위치 공유 검수](../../core-api/src/main/resources/db/migration/V35__patient_location_preview.sql) |
+| V36 | [환자 예약 추가 정보](../design/booking-care-preview.md) |
+| V37 | [매니저 자기소개·동행온도와 매칭 필터](../design/manager-profile-and-match-filters.md). [적용](../../core-api/src/main/resources/db/migration/V37__preview_manager_profiles_and_filters.sql) · [전용 롤백](../../core-api/db/rollback/V37__remove_preview_manager_profiles_and_filters.sql) |
 
 ## 적용 상태 확인
 

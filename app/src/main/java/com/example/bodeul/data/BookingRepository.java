@@ -13,6 +13,7 @@ import com.example.bodeul.domain.model.BookingCancellation;
 import com.example.bodeul.domain.model.BookingRequestDraft;
 import com.example.bodeul.domain.model.ChatRoomUpdate;
 import com.example.bodeul.domain.model.CompanionChatAttachment;
+import com.example.bodeul.domain.model.ManagerPublicProfile;
 import com.example.bodeul.domain.model.User;
 
 import java.util.List;
@@ -25,6 +26,15 @@ public interface BookingRepository {
     void getHospitalOptions(RepositoryCallback<List<BookingHospitalOption>> callback);
 
     void getMyAppointmentRequests(User currentUser, RepositoryCallback<List<AppointmentRequest>> callback);
+
+    default boolean isManagerProfileEnabled() {
+        return false;
+    }
+
+    default void getManagerProfile(User currentUser, String requestId,
+                                   RepositoryCallback<ManagerPublicProfile> callback) {
+        callback.onError("이 환경에서는 매니저 프로필을 조회할 수 없습니다.");
+    }
 
     default void getChatActivity(User user, RepositoryCallback<Map<String, ChatRoomUpdate>> callback) {
         callback.onError("채팅 읽음 정보를 조회할 수 없습니다.");

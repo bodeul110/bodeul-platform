@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="match_filter_people">성별/나이</string>
+    <string name="match_filter_gender">성별</string>
+    <string name="match_filter_female">여성</string>
+    <string name="match_filter_male">남성</string>
+    <string name="match_filter_age">나이</string>
+    <string name="match_filter_all_ages">전체 연령</string>
+    <string name="match_filter_under_ten">10세 미만</string>
+    <string name="match_filter_decade">%1$d대</string>
+    <string name="match_filter_elder">80대 이상</string>
+    <string name="match_filter_range">%1$s ~ %2$s</string>
+    <string name="match_filter_regions">지역 %1$d곳</string>
+    <string name="match_region_remaining">일부 결과만 표시 중 · 남은 병원 %1$d곳 확인</string>
+    <string name="match_region_retry">지역 검색 실패 · 남은 병원 %1$d곳 다시 확인</string>
+    <string name="match_region_incomplete">일부 병원의 지역을 아직 확인하지 못했어요.</string>
+    <string name="match_filter_dates">날짜 %1$d개</string>
+    <string name="match_filter_gyeonggi">경기도</string>
+    <string-array name="match_filter_seoul_districts">
+        <item>강남구</item><item>강동구</item><item>강북구</item><item>강서구</item><item>관악구</item>
+        <item>광진구</item><item>구로구</item><item>금천구</item><item>노원구</item><item>도봉구</item>
+        <item>동대문구</item><item>동작구</item><item>마포구</item><item>서대문구</item><item>서초구</item>
+        <item>성동구</item><item>성북구</item><item>송파구</item><item>양천구</item><item>영등포구</item>
+        <item>용산구</item><item>은평구</item><item>종로구</item><item>중구</item><item>중랑구</item>
+    </string-array>
+    <string-array name="match_filter_gyeonggi_districts">
+        <item>가평군</item><item>고양시</item><item>과천시</item><item>광명시</item><item>광주시</item>
+        <item>구리시</item><item>군포시</item><item>김포시</item><item>남양주시</item><item>동두천시</item>
+        <item>부천시</item><item>성남시</item><item>수원시</item><item>시흥시</item><item>안산시</item>
+        <item>안성시</item><item>안양시</item><item>양주시</item><item>양평군</item><item>여주시</item>
+        <item>연천군</item><item>오산시</item><item>용인시</item><item>의왕시</item><item>의정부시</item>
+        <item>이천시</item><item>파주시</item><item>평택시</item><item>포천시</item><item>하남시</item>
+        <item>화성시</item>
+    </string-array>
+    <color name="match_filter_tint">#E7F5FF</color>
+    <color name="match_filter_dot">#FF2282</color>
+    <style name="MatchFilterLabel" parent="MatchText">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:fontFamily">@font/pretendard_semibold</item>
+        <item name="lineHeight">22sp</item>
+    </style>
+    <style name="MatchFilterGender" parent="Widget.AppCompat.CompoundButton.RadioButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:minHeight">@dimen/final_button_height</item>
+        <item name="android:gravity">center</item>
+        <item name="android:button">@null</item>
+        <item name="buttonCompat">@null</item>
+        <item name="android:fontFamily">@font/pretendard_medium</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textColor">@color/match_filter_gender</item>
+        <item name="android:background">@drawable/bg_match_filter_gender</item>
+        <item name="android:foreground">?attr/selectableItemBackground</item>
+    </style>
+</resources>

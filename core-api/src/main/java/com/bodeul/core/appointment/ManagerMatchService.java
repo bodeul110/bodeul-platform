@@ -45,14 +45,16 @@ class ManagerMatchService {
         if (!enabled) throw AppointmentException.matchingUnavailable();
     }
 
-    void requireApprovedManager(AppUser user) {
+    FirebaseAccountStatus.Account requireApprovedManager(AppUser user) {
         if (user == null || user.role() != AppUserRole.MANAGER) throw AppointmentException.matchingForbidden();
         requireEnabled();
         // 조회 후 비활성화·재심사로 전환된 경우도 차단한다. 외부 조회 동안 DB 잠금을 잡지 않는다.
         try {
-            if (!accounts.isActive(user.firebaseUid()) || !approvals.approved(user.firebaseUid())) {
+            var account = accounts.lookup(user.firebaseUid());
+            if (!account.active() || !approvals.approved(user.firebaseUid())) {
                 throw AppointmentException.matchingForbidden();
             }
+            return account;
         } catch (FirebaseAccountStatus.UnavailableException unavailable) {
             throw AppointmentException.matchingUnavailable();
         }

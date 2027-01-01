@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 완성본 1:12488 Filter_on 원본 경로. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="22dp" android:height="22dp" android:viewportWidth="22" android:viewportHeight="22">
+    <path android:pathData="M12.8701 11.9787V15.0648C12.8701 15.351 12.7374 15.6164 12.507 15.7839L10.3425 17.3619C9.75604 17.7878 8.93215 17.3689 8.93215 16.6428V11.9717C8.93913 11.7762 8.87629 11.5807 8.75061 11.4271L4.43562 5.89717C3.98178 5.31765 4.39373 4.46582 5.13384 4.46582H16.8639C17.611 4.46582 18.023 5.33161 17.5551 5.91113L13.0726 11.4201C12.9469 11.5807 12.8701 11.7762 12.8701 11.9787Z"
+        android:fillColor="@android:color/transparent" android:strokeColor="@color/final_text_primary"
+        android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:fillColor="@color/match_filter_dot"
+        android:pathData="M14.85741,3.92864 a3.21429,3.21429 0,1 0,6.42858,0 a3.21429,3.21429 0,1 0,-6.42858,0" />
+</vector>

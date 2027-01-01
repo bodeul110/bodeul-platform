@@ -44,6 +44,22 @@ export BOOKING_TEST_DB_PASSWORD="$PGPASSWORD"
 ./gradlew guardianBookingApprovalPostgresTest --console=plain
 node --test ../functions/postgres-tests/guardian-booking-retention.test.js
 
+# 자기소개가 남은 경우의 거부는 통합 테스트에서 검증한다.
+psql --dbname "$database" --set ON_ERROR_STOP=1 --file db/rollback/V37__remove_preview_manager_profiles_and_filters.sql
+psql --dbname "$database" --set ON_ERROR_STOP=1 <<'SQL'
+do $$
+begin
+    if to_regclass('bodeul.preview_manager_introductions') is not null
+            or to_regprocedure('bodeul.read_preview_manager_profile(uuid,uuid,uuid)') is not null
+            or to_regprocedure('bodeul.write_preview_manager_intro(uuid,bigint,text)') is not null
+            or to_regprocedure('bodeul.filtered_preview_matches(uuid,text,integer,integer)') is not null
+            or to_regclass('bodeul.appointment_care_details') is null then
+        raise exception 'V37 rollback의 객체 경계가 일치하지 않습니다.';
+    end if;
+end;
+$$;
+SQL
+
 # 예약 부가 정보가 남은 경우의 거부는 통합 테스트에서, 비어 있는 경우의 제거는 여기서 검증한다.
 psql --dbname "$database" --set ON_ERROR_STOP=1 --file db/rollback/V36__remove_appointment_care_details_preview.sql
 psql --dbname "$database" --set ON_ERROR_STOP=1 <<'SQL'

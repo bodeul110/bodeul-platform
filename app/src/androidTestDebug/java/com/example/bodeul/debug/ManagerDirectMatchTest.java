@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.view.View;
 import android.widget.ListView;
+import android.widget.NumberPicker;
 import android.widget.TextView;
 
 import androidx.lifecycle.Lifecycle;
@@ -16,6 +17,7 @@ import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
 import com.example.bodeul.domain.model.ManagerMatchOffer;
 import com.example.bodeul.ui.manager.ManagerActivity;
+import com.google.android.material.slider.RangeSlider;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -239,11 +241,11 @@ public class ManagerDirectMatchTest {
             scenario.onActivity(a -> assertEquals(0, a.hospitalSearches));
             onView(withId(R.id.buttonMatchFilter)).perform(click());
             capture("regions");
-            onView(withText("종로구")).inRoot(isDialog()).perform(click());
+            onView(withText("종로구")).inRoot(isDialog()).perform(scrollTo(), click());
             onView(withId(R.id.buttonMatchClose)).inRoot(isDialog()).perform(click());
             scenario.onActivity(a -> assertEquals(6, ((ListView) a.findViewById(R.id.listMatchOffers)).getCount()));
             onView(withId(R.id.buttonMatchFilter)).perform(click());
-            onView(withText("종로구")).inRoot(isDialog()).perform(click());
+            onView(withText("종로구")).inRoot(isDialog()).perform(scrollTo(), click());
             onView(withId(R.id.buttonMatchApply)).inRoot(isDialog()).perform(click());
             scenario.onActivity(a -> assertEquals(2, ((ListView) a.findViewById(R.id.listMatchOffers)).getCount()));
             open();
@@ -284,6 +286,11 @@ public class ManagerDirectMatchTest {
             capture("dates");
             onView(withText(R.string.match_time)).inRoot(isDialog()).perform(click());
             capture("time");
+            onView(withId(R.id.buttonMatchApply)).inRoot(isDialog()).check(matches(not(isEnabled())));
+            onView(withId(R.id.pickMatchPeriod)).inRoot(isDialog()).check((view, missing) -> {
+                ((NumberPicker) view).setValue(1);
+                ((NumberPicker) view.getRootView().findViewById(R.id.pickMatchHour)).setValue(1);
+            }).perform(click());
             onView(withId(R.id.buttonMatchApply)).inRoot(isDialog()).perform(click());
             scenario.onActivity(a -> assertEquals(1, ((ListView) a.findViewById(R.id.listMatchOffers)).getCount()));
             onView(withId(R.id.buttonMatchCalendar)).perform(click());
@@ -292,9 +299,115 @@ public class ManagerDirectMatchTest {
             onView(allOf(withId(R.id.textMatchClock), withText("13:00"))).perform(scrollTo());
             onView(withId(R.id.buttonMatchFilter)).perform(click());
             onView(withId(R.id.buttonMatchReset)).inRoot(isDialog()).perform(click());
+            onView(withId(R.id.buttonMatchApply)).inRoot(isDialog()).perform(click());
             onView(withContentDescription(containsString("6건"))).perform(scrollTo());
             onView(withId(R.id.buttonMatchCalendar)).perform(click());
             scenario.onActivity(a -> assertEquals(6, ((ListView) a.findViewById(R.id.listMatchOffers)).getCount()));
+        }
+    }
+
+    @Test public void combinedFiltersOnlySendSexAndAgeOnApplyAndResetRestoresAllOffers() {
+        try (var scenario = launch("match-filters")) {
+            onView(withId(R.id.buttonMatchFilter)).perform(click());
+            onView(withText("종로구")).inRoot(isDialog()).perform(scrollTo(), click());
+            onView(withText("성북구")).inRoot(isDialog()).perform(scrollTo(), click());
+            onView(withText(R.string.match_day)).inRoot(isDialog()).perform(click());
+            onView(withContentDescription(containsString("6건"))).inRoot(isDialog()).perform(scrollTo(), click());
+            onView(withText(R.string.match_filter_people)).inRoot(isDialog()).perform(click());
+            onView(withId(R.id.textMatchAges)).inRoot(isDialog()).check(matches(withText(R.string.match_filter_all_ages)));
+            onView(withId(R.id.buttonMatchFemale)).inRoot(isDialog()).perform(scrollTo(), click());
+            onView(withId(R.id.sliderMatchAge)).inRoot(isDialog()).check((view, missing) ->
+                    ((RangeSlider) view).setValues(40f, 90f));
+            onView(withId(R.id.textMatchAges)).inRoot(isDialog()).check(matches(withText("40대 ~ 80대 이상")));
+            capture("people");
+            scenario.onActivity(a -> assertEquals(1, a.offerLoads));
+            onView(withId(R.id.buttonMatchApply)).inRoot(isDialog()).perform(click());
+            scenario.onActivity(a -> {
+                assertEquals(2, a.offerLoads);
+                assertEquals("FEMALE", a.filterSex);
+                assertEquals(Integer.valueOf(40), a.filterMinAge);
+                assertNull(a.filterMaxAge);
+                assertEquals(1, ((ListView) a.findViewById(R.id.listMatchOffers)).getCount());
+            });
+            onView(withId(R.id.buttonMatchFilter)).perform(click());
+            onView(withText(R.string.match_filter_people)).inRoot(isDialog()).perform(click());
+            onView(withId(R.id.buttonMatchFemale)).inRoot(isDialog()).check(matches(isChecked()));
+            onView(withId(R.id.buttonMatchReset)).inRoot(isDialog()).perform(click());
+            onView(withId(R.id.buttonMatchClose)).inRoot(isDialog()).perform(click());
+            scenario.onActivity(a -> {
+                assertEquals(2, a.offerLoads);
+                assertEquals(1, ((ListView) a.findViewById(R.id.listMatchOffers)).getCount());
+            });
+            onView(withId(R.id.buttonMatchFilter)).perform(click());
+            onView(withId(R.id.buttonMatchReset)).inRoot(isDialog()).perform(click());
+            onView(withId(R.id.buttonMatchApply)).inRoot(isDialog()).perform(click());
+            scenario.onActivity(a -> {
+                assertEquals(3, a.offerLoads);
+                assertNull(a.filterSex);
+                assertNull(a.filterMinAge);
+                assertNull(a.filterMaxAge);
+                assertEquals(6, ((ListView) a.findViewById(R.id.listMatchOffers)).getCount());
+                assertEquals(0, a.matchDetailLoads);
+            });
+        }
+    }
+
+    @Test public void failedFilterCannotShowStaleOffersAndCanReset() {
+        try (var scenario = launch("match-filter-error")) {
+            onView(withId(R.id.buttonMatchFilter)).perform(click());
+            onView(withText(R.string.match_filter_people)).inRoot(isDialog()).perform(click());
+            onView(withId(R.id.buttonMatchMale)).inRoot(isDialog()).perform(scrollTo(), click());
+            onView(withId(R.id.buttonMatchApply)).inRoot(isDialog()).perform(click());
+            onView(withId(R.id.textMatchState)).check(matches(withText(R.string.match_unavailable)));
+            scenario.onActivity(a -> assertEquals(0, ((ListView) a.findViewById(R.id.listMatchOffers)).getCount()));
+            onView(withId(R.id.buttonMatchFilter)).perform(click());
+            onView(withId(R.id.buttonMatchReset)).inRoot(isDialog()).perform(click());
+            onView(withId(R.id.buttonMatchApply)).inRoot(isDialog()).perform(click());
+            scenario.onActivity(a -> assertEquals(6, ((ListView) a.findViewById(R.id.listMatchOffers)).getCount()));
+        }
+    }
+
+    @Test public void failedCalendarFilterLeavesRetryAvailableAndBackReturnsHome() {
+        try (var scenario = launch("match-filter-error")) {
+            onView(withId(R.id.buttonMatchFilter)).perform(click());
+            onView(withText("종로구")).inRoot(isDialog()).perform(scrollTo(), click());
+            onView(withId(R.id.buttonMatchApply)).inRoot(isDialog()).perform(click());
+            onView(withId(R.id.buttonMatchCalendar)).perform(click());
+            onView(withId(R.id.scrollMatchCalendar)).check(matches(isDisplayed()));
+            onView(withId(R.id.buttonMatchFilter)).perform(click());
+            onView(withText(R.string.match_filter_people)).inRoot(isDialog()).perform(click());
+            onView(withId(R.id.buttonMatchMale)).inRoot(isDialog()).perform(scrollTo(), click());
+            onView(withId(R.id.buttonMatchApply)).inRoot(isDialog()).perform(click());
+            onView(withId(R.id.textMatchState)).check(matches(withText(R.string.match_unavailable)));
+            onView(withId(R.id.buttonMatchRefresh)).check(matches(isEnabled()));
+            onView(withId(R.id.buttonMatchFilter)).check(matches(isEnabled()));
+            pressBack();
+            onView(withId(R.id.managerContentContainer)).check(matches(isDisplayed()));
+        }
+    }
+
+    @Test public void ninthHospitalIsNotRuledOutAndSearchFailureCanRetryWithoutRefreshingOffers() {
+        try (var scenario = launch("match-filter-pages")) {
+            onView(withId(R.id.buttonMatchFilter)).perform(click());
+            onView(withText("종로구")).inRoot(isDialog()).perform(scrollTo(), click());
+            onView(withText(R.string.match_filter_people)).inRoot(isDialog()).perform(click());
+            onView(withId(R.id.buttonMatchFemale)).inRoot(isDialog()).perform(scrollTo(), click());
+            onView(withId(R.id.buttonMatchApply)).inRoot(isDialog()).perform(click());
+            onView(withId(R.id.textMatchState)).check(matches(not(isDisplayed())));
+            scenario.onActivity(a -> assertEquals(6 + 8, a.hospitalSearches));
+            onView(withId(R.id.buttonMatchResolveRegions)).check(matches(withText(containsString("1곳 확인"))))
+                    .perform(click());
+            onView(withId(R.id.textMatchState)).check(matches(not(isDisplayed())));
+            scenario.onActivity(a -> a.retrySucceeds = true);
+            onView(withId(R.id.buttonMatchResolveRegions)).check(matches(withText(containsString("검색 실패"))))
+                    .perform(click());
+            onView(withId(R.id.buttonMatchResolveRegions)).check(matches(not(isDisplayed())));
+            onView(withText("추가검증병원9")).check(matches(isDisplayed()));
+            scenario.onActivity(a -> {
+                assertEquals(2, a.offerLoads);
+                assertEquals(6 + 8 + 2, a.hospitalSearches);
+                assertEquals(1, ((ListView) a.findViewById(R.id.listMatchOffers)).getCount());
+            });
         }
     }
 

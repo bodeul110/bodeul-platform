@@ -36,7 +36,8 @@ final class BookingReviewSheet {
     private boolean saving;
     private boolean needsRefresh;
 
-    BookingReviewSheet(Context context, String name, String contact, int[] scores, Listener listener) {
+    BookingReviewSheet(Context context, String name, String contact, @Nullable Runnable managerProfile,
+                       int[] scores, Listener listener) {
         this.context = context;
         this.scores = scores.clone();
         dialog = new BottomSheetDialog(context);
@@ -50,11 +51,14 @@ final class BookingReviewSheet {
         ((TextView) root.findViewById(R.id.reviewHeading)).setText(context.getString(R.string.final_review_heading, name));
         ((TextView) root.findViewById(R.id.reviewManagerName)).setText(name);
         manager = root.findViewById(R.id.reviewManager);
-        if (contact.isEmpty() || name.equals(contact)) {
+        if (managerProfile == null && (contact.isEmpty() || name.equals(contact))) {
             root.findViewById(R.id.reviewManagerArrow).setVisibility(View.GONE);
         } else {
             manager.setContentDescription(context.getString(R.string.final_review_manager_info, name));
-            manager.setOnClickListener(view -> showManager(name, contact));
+            manager.setOnClickListener(view -> {
+                if (managerProfile != null) managerProfile.run();
+                else showManager(name, contact);
+            });
         }
         LinearLayout questions = root.findViewById(R.id.reviewQuestions);
         addQuestion(questions, 0, R.string.final_review_kindness, R.string.final_review_kindness_prompt);

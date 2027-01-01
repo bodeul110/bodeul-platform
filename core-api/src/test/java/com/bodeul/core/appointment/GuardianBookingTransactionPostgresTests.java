@@ -132,7 +132,8 @@ class GuardianBookingTransactionPostgresTests {
             org.mockito.Mockito.when(approval.approved(org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
             context.registerBean(ManagerDocumentApproval.class, () -> approval);
             context.register(ManagerMatchRepository.class, ManagerMatchService.class, PreviewPaymentService.class,
-                    PreviewCareDetailsRepository.class, PreviewCareDetailsService.class);
+                    PreviewCareDetailsRepository.class, PreviewCareDetailsService.class,
+                    PreviewManagerRepository.class, PreviewManagerService.class);
         }
         context.refresh();
         service = context.getBean(GuardianBookingService.class);
@@ -178,6 +179,10 @@ class GuardianBookingTransactionPostgresTests {
         var initial = new AppointmentService.UpdateAppointmentFollowUpCommand(0, null, null, null, null, stars);
         var saved = appointments.updateAppointmentFollowUp(PATIENT, id, initial);
         assertThat(saved.reviewRatingCode()).isEmpty();
+        assertThat(saved.reviewSavedAt()).isNotBlank();
+        assertThat(owner.queryForObject(
+                "select review_saved_by_user_id from bodeul.appointment_follow_ups where appointment_request_id = ?",
+                UUID.class, id)).isEqualTo(PATIENT.id());
         assertThat(appointments.getAppointmentFollowUp(PATIENT, id).reviewStars()).isEqualTo(stars);
         assertThatThrownBy(() -> appointments.updateAppointmentFollowUp(PATIENT, id, initial))
                 .isInstanceOfSatisfying(AppointmentException.class,
@@ -649,6 +654,95 @@ class GuardianBookingTransactionPostgresTests {
             assertThat(BookingInventoryPostgresConfiguration.completeCounts(context, userId, userId.toString()))
                     .containsEntry("previewManagerHolds", references)
                     .containsEntry("activePreviewManagerHolds", active);
+        }
+
+        @Test
+        void filteredMatchesOnlyNarrowVisibleOffersAndNeverExposeCareColumns() {
+            var profiles = context.getBean(PreviewManagerService.class);
+            var input = request("CARD");
+            var details = new PreviewCareDetails("FEMALE", 69, 160, 55, List.of(), "01000000000");
+            var create = new AppointmentService.CreateAppointmentCommand(input.clientRequestId(), input.draft(),
+                    input.pricePolicyVersion(), amount, true, details);
+            var id = context.getBean(PreviewCareDetailsService.class).create(PATIENT, create).appointment().id();
+            try (var fixture = actors(id)) {
+                var manager = new AppUser(fixture.first, fixture.first.toString(), AppUserRole.MANAGER);
+                var original = matches.list(manager);
+                assertThat(original).extracting(ManagerMatchService.Offer::id).containsExactly(id);
+                assertThat(profiles.filtered(manager, "FEMALE", 60, 69)).isEqualTo(original);
+                assertThat(profiles.filtered(manager, null, 70, null)).isEmpty();
+                assertThat(profiles.filtered(manager, "MALE", null, null)).isEmpty();
+                assertThat(profiles.filtered(manager, null, null, 69)).isEqualTo(original);
+                assertThat(profiles.filtered(manager, null, 69, 69)).isEmpty();
+                assertThat(profiles.filtered(manager, null, null, null)).isEmpty();
+                var sql = "select * from bodeul.filtered_preview_matches(?, 'FEMALE', null, null)";
+                assertThat(core.queryForMap(sql, manager.id())).containsOnlyKeys("appointment_id", "version",
+                        "hospital_name", "appointment_at", "hospital_appointment_at");
+                assertThat(core.queryForList(sql, PATIENT.id())).isEmpty();
+                GuardianBookingAssignmentFixture.assertState("42501", () -> admin.queryForList(sql, manager.id()));
+                matches.claim(manager, id, 0);
+                assertThat(profiles.filtered(manager, "FEMALE", null, null)).isEmpty();
+            }
+        }
+
+        @Test
+        void managerProfileFollowsAssignmentConsentAndTheReviewedSession() throws Exception {
+            var profiles = context.getBean(PreviewManagerService.class);
+            var storage = context.getBean(PreviewManagerRepository.class);
+            var id = payments.create(PATIENT, request("CARD")).id();
+            owner.update("update bodeul.appointment_requests set guardian_user_id = ? where id = ?", GUARDIAN.id(), id);
+            try (var fixture = actors(id)) {
+                var manager = new AppUser(fixture.first, fixture.first.toString(), AppUserRole.MANAGER);
+                var other = new AppUser(fixture.second, fixture.second.toString(), AppUserRole.MANAGER);
+                assertThat(profiles.own(manager).version()).isZero();
+                assertThat(profiles.own(manager).temperature()).isEqualByComparingTo("36.5");
+                assertThat(profiles.update(manager, 0, " 소개입니다. ").version()).isEqualTo(1);
+                assertThatThrownBy(() -> profiles.update(manager, 0, "덮어쓰기")).isInstanceOf(AppointmentException.class);
+                assertThat(profiles.own(other).introduction()).isEmpty();
+                for (var client : List.of(core, admin)) {
+                    GuardianBookingAssignmentFixture.assertState("42501", () ->
+                            client.queryForList("select * from bodeul.preview_manager_introductions"));
+                }
+                GuardianBookingAssignmentFixture.assertState("42501", () -> admin.queryForList(
+                        "select * from bodeul.read_preview_manager_profile(?, null, ?)", manager.id(), manager.id()));
+                assertThatThrownBy(() -> profiles.assigned(PATIENT, id)).isInstanceOf(AppointmentException.class);
+                assertThatThrownBy(() -> storage.read(manager.id(), null, other.id())).isInstanceOf(AppointmentException.class);
+                assertThat(profiles.filtered(manager, "FEMALE", null, null)).isEmpty();
+                var session = matches.claim(manager, id, 0);
+                var shown = profiles.assigned(PATIENT, id);
+                assertThat(shown.introduction()).isEqualTo("소개입니다.");
+                assertThat(shown.completedCount()).isNull();
+                assertThat(shown.version()).isNull();
+                assertThat(shown.displayName()).isEqualTo("첫 매니저");
+                assertThatThrownBy(() -> profiles.assigned(GUARDIAN, id)).isInstanceOf(AppointmentException.class);
+                GuardianBookingPostgresConfiguration.shareAppointment(context, PATIENT, id, true);
+                assertThat(profiles.assigned(GUARDIAN, id).displayName()).isEmpty();
+                GuardianBookingPostgresConfiguration.shareAppointment(context, PATIENT, id, false);
+                assertThatThrownBy(() -> profiles.assigned(GUARDIAN, id)).isInstanceOf(AppointmentException.class);
+                assertThatThrownBy(() -> storage.read(GUARDIAN.id(), id, manager.id())).isInstanceOf(AppointmentException.class);
+
+                owner.update("update bodeul.appointment_requests set status = 'COMPLETED' where id = ?", id);
+                owner.update("""
+                        update bodeul.companion_sessions set current_status = 'COMPLETED',
+                            care_ended_at = now(), completed_at = now() where id = ?
+                        """, session);
+                assertThat(profiles.own(manager).completedCount()).isOne();
+                assertThat(profiles.own(manager).temperature()).isEqualByComparingTo("36.6");
+                appointments.updateAppointmentFollowUp(PATIENT, id,
+                        new AppointmentService.UpdateAppointmentFollowUpCommand(0, null, null, null, null,
+                                new AppointmentService.ReviewStars(5, 4, 3)));
+                assertThat(profiles.own(manager).temperature()).isEqualByComparingTo("36.8");
+                appointments.updateAppointmentFollowUp(PATIENT, id,
+                        new AppointmentService.UpdateAppointmentFollowUpCommand(1, null, null, null, null,
+                                new AppointmentService.ReviewStars(1, 1, 1)));
+                assertThat(profiles.assigned(PATIENT, id).temperature()).isEqualByComparingTo("36.2");
+                owner.update("update bodeul.appointment_requests set manager_user_id = ? where id = ?", other.id(), id);
+                assertThatThrownBy(() -> profiles.assigned(PATIENT, id)).isInstanceOf(AppointmentException.class);
+                assertThat(profiles.own(other).temperature()).isEqualByComparingTo("36.5");
+                assertThat(profiles.update(manager, 1, "").version()).isEqualTo(2);
+                var rollback = java.nio.file.Files.readString(java.nio.file.Path.of(
+                        "db/rollback/V37__remove_preview_manager_profiles_and_filters.sql"));
+                assertThatThrownBy(() -> owner.execute(rollback)).hasStackTraceContaining("매니저 소개가 남아");
+            }
         }
 
         @Test

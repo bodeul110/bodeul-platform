@@ -656,7 +656,8 @@ class JdbcAppointmentRepository implements AppointmentRepository, AppointmentNot
                 .addValue("professionalism", mutation.reviewStars() == null ? null : mutation.reviewStars().professionalism())
                 .addValue("communication", mutation.reviewStars() == null ? null : mutation.reviewStars().communication())
                 .addValue("reviewRatingCode", mutation.reviewRatingCode())
-                .addValue("reviewProvided", mutation.reviewRatingCode() != null)
+                // 항목별 별점만 남긴 경우에도 작성 환자와 시각을 함께 보존한다.
+                .addValue("reviewProvided", mutation.reviewRatingCode() != null || mutation.reviewStars() != null)
                 .addValue("settlementStatus", mutation.settlementStatus())
                 .addValue("settlementNote", mutation.settlementNote())
                 .addValue("settlementProvided", mutation.settlementStatus() != null);

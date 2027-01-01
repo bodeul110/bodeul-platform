@@ -1,0 +1,118 @@
+package com.bodeul.core.appointment;
+
+import java.math.BigDecimal;
+import java.text.Normalizer;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+import com.bodeul.core.auth.AppUserRepository;
+import com.bodeul.core.auth.AppUserRepository.AppUser;
+import com.bodeul.core.auth.AppUserRole;
+import com.bodeul.core.auth.FirebaseAccountStatus;
+import com.bodeul.core.consent.AdultPatientGuardianSharingPolicy.InformationScope;
+import com.bodeul.core.consent.GuardianSharingConsentAccess;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Service;
+
+@Service
+@Profile(PreviewPaymentService.PROFILES)
+@ConditionalOnProperty(name = {PreviewPaymentService.PROPERTY, PreviewCareDetailsService.PROPERTY}, havingValue = "true")
+class PreviewManagerService {
+    private static final Pattern BARE_DOMAIN = Pattern.compile(
+            "[\\p{L}\\d-]+\\.(?:[a-z]{2,63}|한국|xn--[a-z0-9-]+)(?![a-z0-9-])");
+
+    record ManagerProfile(String displayName, String joinedOn, String introduction, String photoUrl,
+                          List<String> badges, Integer completedCount, BigDecimal temperature, Long version) {
+        @Override public String toString() { return "ManagerProfile[비공개]"; }
+    }
+
+    private final ManagerMatchService managers;
+    private final ManagerMatchRepository matches;
+    private final PreviewManagerRepository profiles;
+    private final AppointmentRepository appointments;
+    private final GuardianSharingConsentAccess consents;
+    private final AppUserRepository users;
+
+    PreviewManagerService(ManagerMatchService managers, ManagerMatchRepository matches,
+                          PreviewManagerRepository profiles, AppointmentRepository appointments,
+                          GuardianSharingConsentAccess consents, AppUserRepository users) {
+        this.managers = managers;
+        this.matches = matches;
+        this.profiles = profiles;
+        this.appointments = appointments;
+        this.consents = consents;
+        this.users = users;
+    }
+
+    List<ManagerMatchService.Offer> filtered(AppUser user, String sex, Integer minAge, Integer maxAge) {
+        requirePreview();
+        managers.requireApprovedManager(user);
+        return matches.filtered(user.id(), sex, minAge, maxAge);
+    }
+
+    ManagerProfile own(AppUser user) {
+        requirePreview();
+        var account = managers.requireApprovedManager(user);
+        return profile(account, profiles.read(user.id(), null, user.id()));
+    }
+
+    ManagerProfile update(AppUser user, long version, String introduction) {
+        String text = validateIntro(introduction);
+        requirePreview();
+        var account = managers.requireApprovedManager(user);
+        return profile(account, profiles.write(user.id(), version, text));
+    }
+
+    ManagerProfile assigned(AppUser actor, UUID appointmentId) {
+        if (actor == null || (actor.role() != AppUserRole.PATIENT && actor.role() != AppUserRole.GUARDIAN)) {
+            throw AppointmentException.permissionDenied();
+        }
+        requirePreview();
+        var booking = appointments.findById(appointmentId).orElseThrow(AppointmentException::notFound);
+        boolean participant = actor.role() == AppUserRole.PATIENT
+                ? actor.id().equals(booking.patientUserId())
+                : actor.id().equals(booking.guardianUserId()) && consents.isAllowed(actor, appointmentId,
+                        booking.patientUserId(), booking.guardianUserId(), InformationScope.APPOINTMENT);
+        if (!participant || booking.managerUserId() == null
+                || !Set.of("MATCHED", "IN_PROGRESS", "COMPLETED").contains(booking.status())) {
+            throw AppointmentException.permissionDenied();
+        }
+        var manager = users.findById(booking.managerUserId()).orElseThrow(AppointmentException::notFound);
+        var account = managers.requireApprovedManager(manager);
+        return profile(account, profiles.read(actor.id(), appointmentId, manager.id()));
+    }
+
+    private void requirePreview() {
+        managers.requireEnabled();
+        if (!matches.previewAvailable() || !profiles.available()) throw AppointmentException.matchingUnavailable();
+    }
+
+    private static ManagerProfile profile(FirebaseAccountStatus.Account account, PreviewManagerRepository.Summary row) {
+        String joined = account.createdAt() == null ? null
+                : account.createdAt().atZone(ZoneId.of("Asia/Seoul")).toLocalDate().toString();
+        // 심사 승인으로 확인된 직무만 표시하고 사진·자격 서류의 원본 주소는 사용하지 않는다.
+        return new ManagerProfile(row.displayName(), joined, row.introduction(), null,
+                List.of("병원 동행 매니저"), row.completedCount(), row.temperature(), row.version());
+    }
+
+    private static String validateIntro(String raw) {
+        String text = raw.replace("\r\n", "\n").strip();
+        if (text.codePointCount(0, text.length()) > 150 || text.codePoints().anyMatch(c ->
+                (Character.isISOControl(c) && c != '\n') || Character.getType(c) == Character.SURROGATE)) {
+            throw AppointmentException.invalidRequest("소개는 150자 이내의 문장으로 입력해 주세요.");
+        }
+        String normalized = Normalizer.normalize(text, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT)
+                .replace('。', '.');
+        if (normalized.contains("@") || normalized.contains("://") || normalized.contains("www.")
+                || BARE_DOMAIN.matcher(normalized).find()
+                || normalized.codePoints().filter(Character::isDigit).count() >= 7) {
+            throw AppointmentException.invalidRequest("소개에서 연락처와 외부 링크를 빼 주세요.");
+        }
+        return text;
+    }
+}
