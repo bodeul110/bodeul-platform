@@ -23,6 +23,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.env.StandardEnvironment;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -99,10 +100,15 @@ class PreviewCareDetailsApiIntegrationTests {
 
     @Test
     void noRoutesOrStorageOutsideOptedInPaymentPreview() {
+        // 설정 누락도 검증하므로 배포 러너에 설정된 환경 변수는 이 테스트 컨텍스트에서만 제외한다.
+        var isolated = new ApplicationContextRunner()
+                .withInitializer(context -> context.getEnvironment().getPropertySources()
+                        .remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME))
+                .withUserConfiguration(PreviewCareDetailsController.class, PreviewCareDetailsService.class,
+                        PreviewCareDetailsRepository.class);
         for (String profiles : List.of("database", "production,database", "preview,database,production", "preview,database")) {
             for (boolean payments : List.of(false, true)) {
-                var runner = new ApplicationContextRunner().withUserConfiguration(PreviewCareDetailsController.class,
-                        PreviewCareDetailsService.class, PreviewCareDetailsRepository.class)
+                var runner = isolated
                         .withPropertyValues("spring.profiles.active=" + profiles, PreviewPaymentService.PROPERTY + "=" + payments);
                 if (!profiles.equals("preview,database") || !payments) {
                     runner = runner.withPropertyValues(PreviewCareDetailsService.PROPERTY + "=true");
@@ -115,6 +121,21 @@ class PreviewCareDetailsApiIntegrationTests {
                 });
             }
         }
+    }
+
+    @Test
+    void explicitlyDisabledCareDetailsStayOffWithPaymentPreview() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(PreviewCareDetailsController.class, PreviewCareDetailsService.class,
+                        PreviewCareDetailsRepository.class)
+                .withPropertyValues("spring.profiles.active=preview,database", PreviewPaymentService.PROPERTY + "=true",
+                        PreviewCareDetailsService.PROPERTY + "=false")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).doesNotHaveBean(PreviewCareDetailsController.class);
+                    assertThat(context).doesNotHaveBean(PreviewCareDetailsService.class);
+                    assertThat(context).doesNotHaveBean(PreviewCareDetailsRepository.class);
+                });
     }
 
     @Test
