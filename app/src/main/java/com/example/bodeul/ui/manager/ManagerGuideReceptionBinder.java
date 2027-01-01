@@ -13,13 +13,14 @@ import androidx.activity.ComponentDialog;
 import androidx.appcompat.widget.AppCompatButton;
 
 import com.example.bodeul.R;
+import com.example.bodeul.data.ManagerRepository.ReceptionConfirmation;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.CompanionSession;
 import com.example.bodeul.domain.model.ManagerDashboard;
 import com.example.bodeul.util.EnvironmentModeBadgeHelper;
 import com.google.android.material.button.MaterialButton;
 
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 
 /** 접수 단계 전용 위계와 기존 가이드 위계의 전환을 담당한다. */
 final class ManagerGuideReceptionBinder {
@@ -183,15 +184,12 @@ final class ManagerGuideReceptionBinder {
         }
     }
 
-    void confirmShare(Activity owner, Consumer<String> send) {
+    void confirmShare(Activity owner, BiConsumer<ReceptionConfirmation, String> send) {
         if (confirmation != null || session == null || !share.isShown() || !share.isEnabled()) return;
         String message = inputs.message();
         if (message == null) return;
-        String sessionId = boundSessionId;
-        String managerId = session.getManagerUserId();
-        String step = session.getCurrentStepCode();
-        String update = session.getGuardianUpdate();
-        int order = session.getCurrentStepOrder();
+        ReceptionConfirmation expected = ReceptionConfirmation.from(session);
+        if (!expected.matches(session) || !TextUtils.equals(boundSessionId, expected.sessionId())) return;
         inputs.finishInput();
         ComponentDialog dialog = new ComponentDialog(owner);
         confirmation = dialog;
@@ -204,14 +202,9 @@ final class ManagerGuideReceptionBinder {
             if (confirmation != dialog || !dialog.isShowing()) return;
             dismissConfirmation();
             // 실시간 갱신과 중복 탭 모두 확인창을 열었던 시점의 값으로만 처리한다.
-            if (session == null || !share.isShown() || !share.isEnabled()
-                    || !TextUtils.equals(sessionId, session.getId())
-                    || !TextUtils.equals(managerId, session.getManagerUserId())
-                    || !TextUtils.equals(step, session.getCurrentStepCode())
-                    || order != session.getCurrentStepOrder()
-                    || !TextUtils.equals(update, session.getGuardianUpdate())
+            if (!expected.matches(session) || !share.isShown() || !share.isEnabled()
                     || !message.equals(inputs.message())) return;
-            send.accept(message);
+            send.accept(expected, message);
         });
         dialog.show();
         var window = dialog.getWindow();

@@ -49,7 +49,7 @@ public class CompanionChatFigmaTest {
     private CompanionSession session;
     private boolean failLoad, delayLoad, failSend, delaySend;
     private boolean profilesEnabled, delayProfile;
-    private int profileReads;
+    private int profileReads, authReads;
     private RepositoryCallback<ManagerPublicProfile> pendingProfile;
     private int reads, marked, sends, uploads, subscribed, stops;
     private String sentBody, sentRequest, sentSession, markedRequest, markedSession;
@@ -72,6 +72,7 @@ public class CompanionChatFigmaTest {
         session.markChatRead(UserRole.MANAGER, TIME + 90000);
         CompanionChatPreviewActivity.auth = proxy(AuthRepository.class, (m, a) -> {
             if (!m.equals("getCurrentUser")) throw new AssertionError(m);
+            authReads++;
             RepositoryCallback<User> callback = callback(a);
             if (user == null) callback.onError("로그인 필요"); else callback.onSuccess(user);
             return null;
@@ -547,8 +548,7 @@ public class CompanionChatFigmaTest {
             session = null;
             scenario.moveToState(Lifecycle.State.RESUMED);
             scenario.onActivity(a -> assertEquals(View.GONE, a.findViewById(R.id.companionChatContentContainer).getVisibility()));
-            // 백그라운드 복귀 직후에는 이전 창이 터치를 소비할 수 있다.
-            BookingWindow.awaitIdle();
+            awaitBackButtonReady(scenario);
             onView(withId(R.id.buttonBackCompanionChat)).perform(click());
             awaitState(scenario, Lifecycle.State.DESTROYED);
         }
@@ -620,6 +620,58 @@ public class CompanionChatFigmaTest {
             onView(withId(R.id.publicTemperatureConfirm)).check(doesNotExist());
             onView(withId(R.id.publicManagerBody)).check(doesNotExist());
             assertEquals(1, profileReads);
+        }
+    }
+
+    @Test public void roomPushRechecksAccountAndRendersLatestMessagesWithoutClosingProfile() {
+        profilesEnabled = true;
+        try (var scenario = launch()) {
+            onView(withId(R.id.textCompanionChatAvatar)).perform(click());
+            onView(withId(R.id.publicManagerTemperatureInfo)).perform(click());
+            int beforeAuth = authReads, beforeLoad = reads;
+            user = new User(patient.getId(), UserRole.PATIENT, "김현숙", "", "01000000000");
+            session.addChatMessage(new CompanionChatMessage(UserRole.MANAGER, "다음 진료실입니다.", TIME + 120000));
+            sendPush("request");
+            assertEquals(beforeAuth + 1, authReads);
+            assertEquals(beforeLoad + 1, reads);
+            assertEquals(1, profileReads);
+            onView(withId(R.id.publicTemperatureConfirm)).check(matches(isDisplayed()));
+            scenario.onActivity(a -> assertTrue(text(a.findViewById(R.id.layoutCompanionChatMessages))
+                    .contains("다음 진료실입니다.")));
+            request.assignManager("another-manager");
+            sendPush("request");
+            onView(withId(R.id.publicTemperatureConfirm)).check(doesNotExist());
+            onView(withId(R.id.publicManagerBody)).check(doesNotExist());
+        }
+    }
+
+    @Test public void migratedBookingClearsOnlyTheSuccessfullySentDraft() {
+        try (var scenario = launch(AppointmentInboxPreviewActivity.ID)) {
+            failSend = true;
+            scenario.onActivity(a -> ((EditText) a.findViewById(R.id.inputCompanionChatMessage)).setText("이관된 예약"));
+            onView(withId(R.id.buttonCompanionChatSend)).perform(click());
+            onView(withId(R.id.inputCompanionChatMessage)).check(matches(withText("이관된 예약")));
+            failSend = false;
+            onView(withId(R.id.buttonCompanionChatSend)).perform(click());
+            assertEquals(2, sends);
+            assertEquals(AppointmentInboxPreviewActivity.ID, sentRequest);
+            onView(withId(R.id.inputCompanionChatMessage)).check(matches(withText("")));
+        }
+    }
+
+    @Test public void migratedRoomPushDismissesProfileBeforeAnotherAccountsBookingArrives() {
+        profilesEnabled = true;
+        try (var scenario = launch(AppointmentInboxPreviewActivity.ID)) {
+            onView(withId(R.id.textCompanionChatAvatar)).perform(click());
+            int beforeLoad = reads;
+            sendPush(AppointmentInboxPreviewActivity.ID);
+            assertEquals(beforeLoad + 1, reads);
+            onView(withId(R.id.publicManagerName)).check(matches(withText("검증용 매니저")));
+            user = new User("another-patient", UserRole.PATIENT, "다른 환자", "", "01000000000");
+            delayLoad = true;
+            sendPush(AppointmentInboxPreviewActivity.ID);
+            assertEquals(1, pendingLoads.size());
+            onView(withId(R.id.publicManagerBody)).check(doesNotExist());
         }
     }
 
@@ -856,6 +908,26 @@ public class CompanionChatFigmaTest {
             InstrumentationRegistry.getInstrumentation().getUiAutomation().waitForIdle(500, 5000);
         } catch (java.util.concurrent.TimeoutException error) { throw new AssertionError(error); }
     }
+    private static void awaitBackButtonReady(ActivityScenario<CompanionChatPreviewActivity> scenario) {
+        // 복귀 전 마지막 접근성 이벤트가 오래됐으면 waitForIdle만으로는 첫 프레임 직후에 탭할 수 있다.
+        awaitLayout(scenario);
+        long deadline = android.os.SystemClock.uptimeMillis() + 5000L;
+        long focusedSince = 0L;
+        boolean[] ready = {false};
+        while (android.os.SystemClock.uptimeMillis() < deadline) {
+            scenario.onActivity(a -> {
+                View back = a.findViewById(R.id.buttonBackCompanionChat);
+                ready[0] = back.hasWindowFocus() && back.isShown() && back.isEnabled() && back.isLaidOut();
+            });
+            long now = android.os.SystemClock.uptimeMillis();
+            if (!ready[0]) focusedSince = 0L;
+            else if (focusedSince == 0L) focusedSince = now;
+            else if (now - focusedSince >= 450L) return;
+            android.os.SystemClock.sleep(32);
+        }
+        throw new AssertionError("채팅 복귀 후 뒤로 가기 버튼이 입력 가능한 상태로 유지되지 않았습니다.");
+    }
+
     private static void awaitState(ActivityScenario<?> scenario, Lifecycle.State expected) {
         // 실제 기기에서는 탭 처리 후에도 화면 전환 애니메이션이 진행 중일 수 있다.
         long deadline = android.os.SystemClock.uptimeMillis() + 5000L;

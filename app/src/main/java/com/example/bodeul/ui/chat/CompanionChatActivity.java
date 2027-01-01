@@ -86,7 +86,7 @@ public class CompanionChatActivity extends AppCompatActivity {
             if (!shouldHandleChatRefresh(intent)) {
                 return;
             }
-            viewModel.reload();
+            viewModel.reloadForPush(intent.getStringExtra(CompanionChatPushContract.EXTRA_APPOINTMENT_REQUEST_ID));
             showChatMessageSnackbar(intent);
         }
     };
@@ -226,7 +226,10 @@ public class CompanionChatActivity extends AppCompatActivity {
         progressBar.setVisibility(state.isLoading ? View.VISIBLE : View.GONE);
         currentScreen = state.screenModel;
         boolean hasScreen = state.screenModel != null && state.statePanelType == CompanionChatViewModel.StatePanelType.NONE;
-        bindProfile(hasScreen && !state.isLoading && !state.screenModel.isManager() ? viewModel.profileTarget() : null);
+        // 같은 방 푸시의 재조회 중에는 프로필만 보존하고 채팅 조작은 계속 차단한다.
+        if (!state.isLoading || viewModel.profileTarget() == null) {
+            bindProfile(hasScreen && !state.screenModel.isManager() ? viewModel.profileTarget() : null);
+        }
         findViewById(R.id.scrollCompanionChatState).setVisibility(hasScreen ? View.GONE : View.VISIBLE);
         findViewById(R.id.buttonCompanionChatProgress).setEnabled(hasScreen && !state.isLoading);
         findViewById(R.id.buttonCompanionChatDetails).setEnabled(hasScreen && !state.isLoading);
@@ -290,11 +293,11 @@ public class CompanionChatActivity extends AppCompatActivity {
     }
 
     private void bindProfile(@Nullable CompanionChatViewModel.ProfileTarget target) {
-        if (target == null || !target.equals(profileTarget)) profile.dismiss();
+        if (target == null || !target.sameAssignment(profileTarget)) profile.dismiss();
         profileTarget = target;
         View avatar = findViewById(R.id.textCompanionChatAvatar);
         avatar.setOnClickListener(target == null ? null : view -> {
-            if (target != viewModel.profileTarget()) return;
+            if (currentScreen == null || target != viewModel.profileTarget()) return;
             profile.showBooking(this, target.repository(), target.viewer(), target.requestId());
         });
         avatar.setClickable(target != null);
@@ -701,7 +704,8 @@ public class CompanionChatActivity extends AppCompatActivity {
         String visibleRequest = currentScreen == null ? requestId : currentScreen.getRequestId();
         return TextUtils.isEmpty(visibleRequest)
                 || TextUtils.isEmpty(updatedRequestId)
-                || TextUtils.equals(visibleRequest, updatedRequestId);
+                || TextUtils.equals(visibleRequest, updatedRequestId)
+                || viewModel.matchesProfileBooking(updatedRequestId);
     }
 
     private void showChatMessageSnackbar(@Nullable Intent intent) {

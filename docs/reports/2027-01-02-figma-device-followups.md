@@ -7,7 +7,7 @@
 | 완성본 | 앱에서 확인할 동작 | 제한 |
 | --- | --- | --- |
 | [예약 알림](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-3672)·[채팅](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-15194) | 매니저는 해당 배정으로 이동하고 채팅 복귀 시 작성 중인 본문과 첨부를 유지한다. 환자·보호자는 채팅 상대 사진에서 [공개 프로필](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-19763)을 연다. | 담당자·동의 변경 시 이전 결과를 버린다. 이관된 예약은 서버 응답으로 확인한 ID 쌍만 같은 건으로 본다. |
-| [예약 상세](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-17255) | 재조회 실패 시 이전 취소·입금 창을 닫고 변경·조회 동작을 잠근다. 정상 응답을 받으면 다시 사용할 수 있다. | 이전 화면만으로 권한을 판단하지 않는다. |
+| [예약 상세](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-17255) | 재조회 실패 시 이전 취소·입금 창을 닫고 수정·취소·입금·전달사항·매니저 프로필을 잠근다. 정상 응답을 받으면 다시 사용할 수 있다. | 이전 화면만으로 권한을 판단하지 않는다. |
 | [접수](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-11028)·[전달 확인](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-11172) | 영문·숫자 대기번호와 대기 시간 입력, 수정, 확인 후 전달. 전송 중 중복 입력과 다른 배정·단계로의 전달을 차단한다. | 직접 입력 경로다. 사진 인식·자동 접수 기능은 아니다. |
 | [문진](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-12372)·[진료](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-11481)·[직접 입력](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-11763) | 현재 배정에서 사전 질문만 다시 읽는다. 진료 탭을 바꿔도 질문은 보이고, 예약 요청 사항과는 구분한다. | [V36 개발용 가상 정보](../design/booking-care-preview.md)만 사용한다. 질문·답변을 리포트나 보호자 전달문에 자동 기입하지 않는다. |
 | [알림 설정](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-4204)·[FAQ](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-5136) | 채팅과 앱 사용 중 보호자 귀가 알림을 Android 채널 설정으로 연결한다. FAQ를 열면 펼친 답을 따라가며 개발 결제는 모의 결제로 안내한다. | 알림 채널은 이 기기에만 적용된다. 서버 수신 동의나 위치 공유를 변경하지 않는다. |
@@ -39,7 +39,14 @@
 
 실제 서버 검증과 별도로 가상 데이터를 주입한 화면 검사다. PDF는 파일 읽기와 공유 요청 구성을 검사했으며 외부로 보내지 않았다. 결제와 가이드북 검사에서는 화면 전환 직후 터치가 누락되어 전환 완료를 기다리도록 바꿨다. 이후 결제 22건 전체와 역할 전환을 다시 확인했다.
 
-최종 호환성 수정본은 S24에 덮어 설치한 뒤, 영향받은 화면 12건과 Play Integrity 검사 2건을 재확인했다. 개발 서버의 13단계 예약은 호환성 수정 전 한 건만 사용했다. 검수 APK와 S24 설치본의 SHA-256은 `7a8825d18b1aebf14bc9bc388ab599d09352e2b9a9c227ba22ac2c6bf458f6b9`으로 일치했다. 검수 영상과 APK, 계정 자료는 저장소에 넣지 않는다.
+PR을 올리기 전 호환성 수정본은 S24에 덮어 설치한 뒤, 영향받은 화면 12건과 Play Integrity 검사 2건을 재확인했다. 개발 서버의 13단계 예약은 호환성 수정 전 한 건만 사용했다. 당시 검수 APK와 S24 설치본의 SHA-256은 `7a8825d18b1aebf14bc9bc388ab599d09352e2b9a9c227ba22ac2c6bf458f6b9`으로 일치했다. 검수 영상과 APK, 계정 자료는 저장소에 넣지 않는다.
+
+## PR 검토 후 보완
+
+- 접수 안내는 확인창을 열었을 때의 동행·담당자·단계·순서·기존 공유문을 전송 직전까지 비교한다. 값이 바뀌면 전송 대신 최신 상태를 다시 읽고, 검사 이후의 변경은 기존 서버 버전 검사로 막는다.
+- 같은 채팅방의 알림이 오면 계정과 배정을 재확인하면서 열어 둔 프로필을 유지한다. 계정이나 배정이 달라지면 닫는다. 이관된 예약은 API에 보낼 ID와 작성 중인 초안을 구분하는 ID를 분리해 전송 성공 시에만 해당 초안을 지운다.
+- S24에서 합성 데이터로 접수·채팅 34건을 통과한 뒤, 이관된 예약의 재전송 성공 후에도 본문이 남는 현상을 별도로 재현하고 수정 후 같은 검사에서 통과했다. 일반·통합 개발 빌드와 단위 테스트 665건, 통합 APK의 Play Integrity 및 보호된 API 조회 2건도 통과했다. 개발 서버에서 새 예약을 추가로 만들거나 실제 동시 전송을 수행한 것은 아니다.
+- PR 검증본과 S24 설치본의 SHA-256은 `6f4b25fc04acb74db3f63185e4f832492584494ec84637c9110353329d834b48`으로 일치하며, APK 안에 내부 검수용 길안내 영상 두 편이 있다.
 
 ## 설계 판단
 

@@ -116,18 +116,38 @@ public class CompanionChatViewModel extends ViewModel {
     }
 
     public void reload() {
+        reload(false);
+    }
+
+    boolean matchesProfileBooking(@Nullable String id) {
+        ProfileTarget target = profileTarget();
+        return target != null && !TextUtils.isEmpty(id) && (target.requestId().equals(id)
+                || bookingRepository.isKnownAppointmentAlias(id, target.requestId()));
+    }
+
+    void reloadForPush(@Nullable String id) {
+        reload(matchesProfileBooking(id));
+    }
+
+    private void reload(boolean keepProfile) {
         // 업로드/저장 도중의 갱신은 완료 후 재조회로 합쳐 전송 대상을 비우지 않는다.
         if (!active || sending) return;
         int expected = ++generation;
         currentUser = null;
-        profileTarget = null;
+        if (!keepProfile) profileTarget = null;
         currentSessionId = "";
         stopUpdates();
         uiState.setValue(UiState.loading());
         authRepository.getCurrentUser(new RepositoryCallback<User>() {
             @Override public void onSuccess(User user) {
                 if (!accept(expected)) return;
+                // 푸시도 인증을 다시 확인한다. 계정이 달라지면 새 예약 응답을 기다리지 않는다.
+                if (profileTarget != null && !profileTarget.sameViewer(user)) {
+                    profileTarget = null;
+                    uiState.setValue(UiState.loading());
+                }
                 if (AuthFlowRouter.requiresProfileCompletion(user)) {
+                    profileTarget = null;
                     uiState.setValue(new UiState(false, null, StatePanelType.NONE, null, true, false));
                     return;
                 }
@@ -187,6 +207,18 @@ public class CompanionChatViewModel extends ViewModel {
     // 일반 채팅 갱신과 배정·진행 상태 변경을 구분한다. 보호자에게는 담당자 ID가 생략될 수 있다.
     record ProfileTarget(BookingRepository repository, User viewer, String requestId, AppointmentStatus status,
                          String managerId, String sessionId, String sessionManagerId, SessionStatus sessionStatus) {
+        boolean sameViewer(@Nullable User user) {
+            return user != null && !TextUtils.isEmpty(viewer.getId())
+                    && viewer.getId().equals(user.getId()) && viewer.getRole() == user.getRole();
+        }
+
+        boolean sameAssignment(@Nullable ProfileTarget other) {
+            return other != null && sameViewer(other.viewer) && requestId.equals(other.requestId)
+                    && status == other.status && TextUtils.equals(managerId, other.managerId)
+                    && TextUtils.equals(sessionId, other.sessionId)
+                    && TextUtils.equals(sessionManagerId, other.sessionManagerId) && sessionStatus == other.sessionStatus;
+        }
+
         @Override public String toString() { return "ProfileTarget[비공개]"; }
     }
 
@@ -263,7 +295,8 @@ public class CompanionChatViewModel extends ViewModel {
         generation++;
         stopUpdates();
         publish(state.screenModel);
-        SendOperation operation = new SendOperation(currentUser, requestId, currentSessionId, normalized, files);
+        SendOperation operation = new SendOperation(currentUser, requestId, currentSessionId,
+                state.screenModel.getOwnerKey(), normalized, files);
         uploadNext(operation);
     }
 
@@ -272,11 +305,18 @@ public class CompanionChatViewModel extends ViewModel {
         final User user;
         final String requestId;
         final String sessionId;
+        final String draftOwner;
         final String body;
         final List<CompanionChatPendingAttachment> pending;
         final List<CompanionChatAttachment> uploaded = new ArrayList<>();
-        SendOperation(User user, String request, String session, String body, List<CompanionChatPendingAttachment> pending) {
-            this.user = user; requestId = request; sessionId = session; this.body = body; this.pending = pending;
+        SendOperation(User user, String request, String session, String draftOwner, String body,
+                      List<CompanionChatPendingAttachment> pending) {
+            this.user = user;
+            requestId = request;
+            sessionId = session;
+            this.draftOwner = draftOwner;
+            this.body = body;
+            this.pending = pending;
         }
     }
 
@@ -337,7 +377,8 @@ public class CompanionChatViewModel extends ViewModel {
 
     private void sendSucceeded(SendOperation op) {
         sending = false;
-        messageSentEvent.setValue(op.user.getId() + ":" + op.requestId);
+        // 이관된 예약은 전송용 ID와 화면에서 초안을 구분하는 ID가 다를 수 있다.
+        messageSentEvent.setValue(op.draftOwner);
         reload();
     }
 

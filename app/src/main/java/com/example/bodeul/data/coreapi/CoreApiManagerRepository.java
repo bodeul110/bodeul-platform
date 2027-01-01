@@ -169,6 +169,18 @@ public final class CoreApiManagerRepository implements ManagerRepository {
     }
 
     @Override
+    public void saveReceptionUpdate(String managerUserId, ReceptionConfirmation expected, String message,
+                                    RepositoryCallback<ManagerDashboard> callback) {
+        withDashboard(managerUserId, callback, dashboard -> {
+            if (dashboard == null || !expected.matches(dashboard.getSession())) {
+                callback.onError(MESSAGE_STALE_GUIDE_STEP);
+                return;
+            }
+            sessionClient.updateReception(expected, message, refreshCallback(managerUserId, callback));
+        });
+    }
+
+    @Override
     public void saveConsultationGuardianUpdate(
             String managerUserId,
             String expectedSessionId,

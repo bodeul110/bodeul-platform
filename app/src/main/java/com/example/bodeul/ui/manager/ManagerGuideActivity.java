@@ -421,9 +421,9 @@ public class ManagerGuideActivity extends AppCompatActivity {
             if (!isPresentationStep("RECEPTION_QUEUE") || mutationInFlight) {
                 return;
             }
-            managerGuideReceptionBinder.confirmShare(this, message -> {
+            managerGuideReceptionBinder.confirmShare(this, (expected, message) -> {
                 if (activityVisible && !mutationInFlight && isPresentationStep("RECEPTION_QUEUE")) {
-                    viewModel.saveGuardianUpdate(message);
+                    viewModel.saveReceptionUpdate(expected, message);
                 }
             });
         });

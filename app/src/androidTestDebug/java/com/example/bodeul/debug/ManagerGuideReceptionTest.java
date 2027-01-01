@@ -31,6 +31,8 @@ import com.example.bodeul.ui.manager.ManagerGuideViewModel;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.concurrent.atomic.AtomicReference;
+
 /** 합성 세션에서 접수 직접 입력과 전송 확인을 분리해 검증한다. */
 @RunWith(AndroidJUnit4.class)
 public class ManagerGuideReceptionTest {
@@ -90,6 +92,29 @@ public class ManagerGuideReceptionTest {
             onView(withId(R.id.buttonGuideReceptionShare)).check(matches(not(isEnabled())));
             scenario.onActivity(a -> assertFalse(((TextView) a.findViewById(
                     R.id.textGuideReceptionLastShare)).getText().toString().contains("A-12")));
+        }
+    }
+
+    @Test public void refreshBetweenConfirmationAndSendPreservesNewerMessage() {
+        try (ActivityScenario<ManagerGuidePreviewActivity> scenario = launch()) {
+            fill();
+            onView(withId(R.id.buttonGuideReceptionShare)).perform(scrollTo(), click());
+            AtomicReference<Runnable> pending = new AtomicReference<>();
+            scenario.onActivity(a -> {
+                ManagerGuidePreviewRepository repository = (ManagerGuidePreviewRepository) a.provideManagerRepository();
+                repository.dispatchDashboard = pending::set;
+            });
+            onView(withId(R.id.buttonGuideReceptionConfirm)).perform(scrollTo(), click());
+            scenario.onActivity(a -> {
+                ManagerGuidePreviewRepository repository = (ManagerGuidePreviewRepository) a.provideManagerRepository();
+                repository.dispatchDashboard = Runnable::run;
+                assertTrue(pending.get() != null);
+                repository.dataRepository().getManagerDashboard(ManagerGuidePreviewRepository.MANAGER_ID)
+                        .getSession().setGuardianUpdate("다른 기기의 최신 안내");
+                pending.get().run();
+            });
+            onView(withId(R.id.buttonGuideReceptionConfirm)).check(doesNotExist());
+            scenario.onActivity(a -> assertEquals("다른 기기의 최신 안내", session(a).getGuardianUpdate()));
         }
     }
 

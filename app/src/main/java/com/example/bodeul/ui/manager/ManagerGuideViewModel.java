@@ -442,6 +442,14 @@ public class ManagerGuideViewModel extends ViewModel {
         });
     }
 
+    void saveReceptionUpdate(ManagerRepository.ReceptionConfirmation expected, String message) {
+        UiState state = _uiState.getValue();
+        if (currentUser == null || state == null || state.dashboard == null
+                || !expected.matches(state.dashboard.getSession()) || TextUtils.isEmpty(message)) return;
+        if (!beginMutation()) return;
+        managerRepository.saveReceptionUpdate(currentUser.getId(), expected, message, guardianUpdateCallback());
+    }
+
     public void saveGuardianUpdate(String message) {
         if (currentUser == null) return;
         if (TextUtils.isEmpty(message)) {
@@ -449,7 +457,11 @@ public class ManagerGuideViewModel extends ViewModel {
             return;
         }
         if (!beginMutation()) return;
-        managerRepository.saveGuardianUpdate(currentUser.getId(), message, new RepositoryCallback<ManagerDashboard>() {
+        managerRepository.saveGuardianUpdate(currentUser.getId(), message, guardianUpdateCallback());
+    }
+
+    private RepositoryCallback<ManagerDashboard> guardianUpdateCallback() {
+        return new RepositoryCallback<ManagerDashboard>() {
             @Override
             public void onSuccess(ManagerDashboard result) {
                 finishMutation();
@@ -461,8 +473,9 @@ public class ManagerGuideViewModel extends ViewModel {
             public void onError(String errorMessage) {
                 finishMutation();
                 _toastMessage.setValue(errorMessage);
+                if (ManagerRepository.MESSAGE_STALE_GUIDE_STEP.equals(errorMessage)) loadDashboard();
             }
-        });
+        };
     }
 
     public void saveConsultationGuardianUpdate(String message) {
