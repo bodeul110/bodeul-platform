@@ -405,6 +405,8 @@ android {
     }
 
     compileOptions {
+        // Android 7에서도 보호자 예약의 승인·만료 시각을 같은 java.time API로 처리한다.
+        isCoreLibraryDesugaringEnabled = true
         // 현재 빌드 JDK와 맞춰 Java 컴파일 경고를 줄인다.
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -484,6 +486,7 @@ tasks.matching { it.name == "preReleaseBuild" || isReleaseArtifactTaskName(it.na
     }
 
 dependencies {
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(platform(libs.firebase.bom))
 
     implementation(libs.androidx.appcompat)

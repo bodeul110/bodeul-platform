@@ -12,6 +12,7 @@ import static org.junit.Assert.*;
 import android.content.Context;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
@@ -35,10 +36,12 @@ import org.junit.runner.RunWith;
 public class GuardianBookingInboxPreviewTest {
     @Test public void integratedEntryIsEnabledButNeverExported() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        assertEquals(com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW,
-                context.getResources().getBoolean(R.bool.bodeul_guardian_booking_inbox_enabled));
-        assertFalse(context.getPackageManager().getActivityInfo(
-                new ComponentName(context, GuardianBookingInboxActivity.class), 0).exported);
+        boolean enabled = context.getResources().getBoolean(R.bool.bodeul_guardian_booking_inbox_enabled);
+        if (com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW) assertTrue(enabled);
+        var info = context.getPackageManager().getActivityInfo(
+                new ComponentName(context, GuardianBookingInboxActivity.class), PackageManager.MATCH_DISABLED_COMPONENTS);
+        assertEquals(enabled, info.enabled);
+        assertFalse(info.exported);
     }
 
     @Test public void composeLayoutRequestsNoPersonalizedLearningForEveryTextField() {
@@ -186,6 +189,7 @@ public class GuardianBookingInboxPreviewTest {
             onView(withId(R.id.textGuardianBookingInboxRowTitle)).check(matches(withText(containsString("TEST-419"))));
             scenario.moveToState(Lifecycle.State.CREATED);
             scenario.moveToState(Lifecycle.State.RESUMED);
+            BookingWindow.awaitInputReady(scenario, R.id.buttonGuardianBookingReceipts);
             onView(withId(R.id.buttonGuardianBookingReceipts)).perform(scrollTo(), click());
             onView(withId(R.id.textGuardianBookingInboxRowTitle)).check(matches(withText(containsString("TEST-419"))));
             onView(withId(R.id.guardianBookingReviewRoot)).check(matches(withEffectiveVisibility(Visibility.GONE)));

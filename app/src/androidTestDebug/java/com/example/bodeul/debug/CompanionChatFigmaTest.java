@@ -548,7 +548,8 @@ public class CompanionChatFigmaTest {
             session = null;
             scenario.moveToState(Lifecycle.State.RESUMED);
             scenario.onActivity(a -> assertEquals(View.GONE, a.findViewById(R.id.companionChatContentContainer).getVisibility()));
-            awaitBackButtonReady(scenario);
+            awaitLayout(scenario);
+            BookingWindow.awaitInputReady(scenario, R.id.buttonBackCompanionChat);
             onView(withId(R.id.buttonBackCompanionChat)).perform(click());
             awaitState(scenario, Lifecycle.State.DESTROYED);
         }
@@ -908,26 +909,6 @@ public class CompanionChatFigmaTest {
             InstrumentationRegistry.getInstrumentation().getUiAutomation().waitForIdle(500, 5000);
         } catch (java.util.concurrent.TimeoutException error) { throw new AssertionError(error); }
     }
-    private static void awaitBackButtonReady(ActivityScenario<CompanionChatPreviewActivity> scenario) {
-        // 복귀 전 마지막 접근성 이벤트가 오래됐으면 waitForIdle만으로는 첫 프레임 직후에 탭할 수 있다.
-        awaitLayout(scenario);
-        long deadline = android.os.SystemClock.uptimeMillis() + 5000L;
-        long focusedSince = 0L;
-        boolean[] ready = {false};
-        while (android.os.SystemClock.uptimeMillis() < deadline) {
-            scenario.onActivity(a -> {
-                View back = a.findViewById(R.id.buttonBackCompanionChat);
-                ready[0] = back.hasWindowFocus() && back.isShown() && back.isEnabled() && back.isLaidOut();
-            });
-            long now = android.os.SystemClock.uptimeMillis();
-            if (!ready[0]) focusedSince = 0L;
-            else if (focusedSince == 0L) focusedSince = now;
-            else if (now - focusedSince >= 450L) return;
-            android.os.SystemClock.sleep(32);
-        }
-        throw new AssertionError("채팅 복귀 후 뒤로 가기 버튼이 입력 가능한 상태로 유지되지 않았습니다.");
-    }
-
     private static void awaitState(ActivityScenario<?> scenario, Lifecycle.State expected) {
         // 실제 기기에서는 탭 처리 후에도 화면 전환 애니메이션이 진행 중일 수 있다.
         long deadline = android.os.SystemClock.uptimeMillis() + 5000L;

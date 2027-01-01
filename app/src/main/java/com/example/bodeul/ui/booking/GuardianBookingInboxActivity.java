@@ -1,5 +1,6 @@
 package com.example.bodeul.ui.booking;
 
+import android.os.Build;
 import android.os.Bundle;
 import android.content.Intent;
 import android.view.View;
@@ -25,7 +26,6 @@ import java.time.Clock;
 import java.util.Objects;
 
 /** Intent·Bundle에는 원문·참여자·승인 정보를 넣지 않고 재진입마다 서버에서 읽는다. */
-@androidx.annotation.RequiresApi(26)
 public class GuardianBookingInboxActivity extends AppCompatActivity {
     private GuardianBookingAccountSession session;
     private GuardianBookingInboxCoordinator coordinator;
@@ -47,7 +47,9 @@ public class GuardianBookingInboxActivity extends AppCompatActivity {
         View root = findViewById(R.id.guardianBookingInboxRoot);
         // 자식 뷰의 텍스트와 체크 상태도 Activity의 자동 상태 저장에서 제외한다.
         root.setSaveFromParentEnabled(false);
-        root.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            root.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        }
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom);

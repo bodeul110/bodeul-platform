@@ -6,12 +6,20 @@ import com.example.bodeul.R;
 import com.example.bodeul.domain.model.BookingRequestDraft;
 
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.Locale;
 
 /** 직접 본문 화면과 서버 수신함에서 같은 예약 항목을 빠짐없이 표시한다. */
 final class GuardianBookingTextFormatter {
+    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+    private static final DateTimeFormatter BOOKING_TIME = DateTimeFormatter
+            .ofPattern("yyyy-MM-dd HH:mm:ss", Locale.KOREA).withZone(SEOUL);
+    private static final DateTimeFormatter CONSENT_EXPIRY = DateTimeFormatter
+            .ofPattern("yyyy년 M월 d일 a h시 m분", Locale.KOREA).withZone(SEOUL);
+
     private final Context context;
 
     GuardianBookingTextFormatter(Context context) { this.context = context; }
@@ -51,7 +59,17 @@ final class GuardianBookingTextFormatter {
 
     String time(Instant time) {
         return time == null ? context.getString(R.string.guardian_booking_empty_value)
-                : DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.KOREA)
-                        .withZone(ZoneId.of("Asia/Seoul")).format(time);
+                : BOOKING_TIME.format(time);
+    }
+
+    String consentExpiry(String value) {
+        if (value == null || value.isEmpty()) {
+            return context.getString(R.string.guardian_sharing_consent_expiry_unknown);
+        }
+        try {
+            return CONSENT_EXPIRY.format(OffsetDateTime.parse(value).toInstant());
+        } catch (DateTimeParseException error) {
+            return value;
+        }
     }
 }

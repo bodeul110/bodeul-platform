@@ -11,7 +11,6 @@ import com.example.bodeul.domain.model.*;
 import com.example.bodeul.ui.booking.GuardianBookingInboxCoordinator.Phase;
 import com.example.bodeul.ui.booking.GuardianBookingInboxCoordinator.State;
 
-@androidx.annotation.RequiresApi(26)
 final class GuardianBookingComposeBinder {
     private final View root;
     private final GuardianBookingTextFormatter formatter;

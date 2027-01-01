@@ -25,19 +25,11 @@ import com.example.bodeul.domain.model.UserRole;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.checkbox.MaterialCheckBox;
 
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.EnumSet;
-import java.util.Locale;
 import java.util.Set;
 
 public final class GuardianSharingConsentActivity extends AppCompatActivity {
     private static final String EXTRA_APPOINTMENT_REQUEST_ID = "appointmentRequestId";
-    private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter
-            .ofPattern("yyyy년 M월 d일 a h시 m분", Locale.KOREA)
-            .withZone(ZoneId.of("Asia/Seoul"));
 
     private GuardianSharingConsentRepository consentRepository;
     private AuthRepository authRepository;
@@ -300,7 +292,7 @@ public final class GuardianSharingConsentActivity extends AppCompatActivity {
         expiryText.setText(consent.isExpiryFinalized()
                 ? getString(
                         R.string.guardian_sharing_consent_expiry_value,
-                        formatDateTime(consent.getExpiresAt()))
+                        new GuardianBookingTextFormatter(this).consentExpiry(consent.getExpiresAt()))
                 : getString(R.string.guardian_sharing_consent_expiry_provisional));
         adultPatientCheck.setChecked(false);
     }
@@ -312,16 +304,6 @@ public final class GuardianSharingConsentActivity extends AppCompatActivity {
     ) {
         if (checkBox.isChecked() && checkBox.isEnabled()) {
             scopes.add(scope);
-        }
-    }
-
-    private String formatDateTime(String value) {
-        try {
-            return DATE_TIME_FORMATTER.format(Instant.parse(value));
-        } catch (DateTimeParseException exception) {
-            return TextUtils.isEmpty(value)
-                    ? getString(R.string.guardian_sharing_consent_expiry_unknown)
-                    : value;
         }
     }
 

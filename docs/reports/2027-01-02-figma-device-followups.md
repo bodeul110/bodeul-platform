@@ -23,6 +23,8 @@
 
 ## 빌드와 화면 회귀 검사
 
+아래 lint 결과는 PR #622 당시 기록이다. 이후 [Android 7 호환성 수정과 기기 검증](../design/guardian-booking-compose-receipts.md)에서 일반·통합 개발 빌드 모두 오류 0건으로 통과했다.
+
 - 일반 개발 빌드와 `bodeulIntegratedPreview=true`, `bodeulCareDetailsPreview=true` 통합 빌드를 실행했다. 단위 테스트 663건이 통과하고 release·통합 App Check 클래스패스 검사가 성공했다.
 - 전체 `lintDebug`는 실패했다. 접수·예약·진료·설정 등의 리소스와 도움말 제목을 수정한 뒤, 변경 파일의 오류는 0건이지만 전체에는 기존 보호자 예약·동의 코드의 `java.time` API 26 요구 오류 24건과 경고 678건이 남았다. [보호자 예약 수신함](../design/guardian-booking-compose-receipts.md)은 API 26 이상으로 진입을 제한한다. Android 7의 다른 진입 경로까지 검증한 것은 아니다. 최소 SDK나 의존성을 바꾸지 않았고 진단을 숨기지 않았다.
 - S24에서 화면별로 나눠 검사한 248개 항목이 개별 재검증까지 통과했다. 같은 테스트를 여러 번 실행한 횟수와 실제 서버 시나리오·인증 검사는 합산하지 않았다. 한 빌드에서 전체 항목을 한꺼번에 실행한 결과는 아니다.

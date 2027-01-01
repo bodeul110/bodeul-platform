@@ -325,8 +325,10 @@ public class GuardianBookingInboxCoordinatorTest {
     }
 
     @Test public void optionalFeatureRequiresFlagAndSupportedRuntime() {
-        assertFalse(GuardianBookingAvailability.supports(24, true));
-        assertFalse(GuardianBookingAvailability.supports(25, true));
+        assertFalse(GuardianBookingAvailability.supports(23, true));
+        assertFalse(GuardianBookingAvailability.supports(24, false));
+        assertTrue(GuardianBookingAvailability.supports(24, true));
+        assertTrue(GuardianBookingAvailability.supports(25, true));
         assertFalse(GuardianBookingAvailability.supports(35, false));
         assertTrue(GuardianBookingAvailability.supports(26, true));
     }
