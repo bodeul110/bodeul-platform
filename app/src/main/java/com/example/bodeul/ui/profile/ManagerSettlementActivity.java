@@ -165,8 +165,14 @@ public class ManagerSettlementActivity extends SettingsDetailActivity {
         return getResources().getStringArray(R.array.settlement_preview_banks)[value.ordinal()];
     }
 
-    private String account(Bank value) {
-        return getResources().getStringArray(R.array.settlement_preview_accounts)[value.ordinal()];
+    @androidx.annotation.StringRes
+    private static int demoLabel(Bank value) {
+        return switch (value) {
+            case BLUE -> R.string.settlement_demo_blue;
+            case GREEN -> R.string.settlement_demo_green;
+            case ORANGE -> R.string.settlement_demo_orange;
+            case PURPLE -> R.string.settlement_demo_purple;
+        };
     }
 
     private String money(long value) { return getString(R.string.settlement_preview_won, value); }
@@ -192,7 +198,7 @@ public class ManagerSettlementActivity extends SettingsDetailActivity {
         LinearLayout row = DetailViews.column(panel, false);
         row.setBackgroundColor(getColor(R.color.final_guide_light_blue));
         Bank bank = wallet.bank();
-        String info = bank == null ? getString(R.string.settlement_preview_bank) : bank(bank) + " · " + account(bank);
+        String info = bank == null ? getString(R.string.settlement_preview_bank) : bank(bank) + " · " + getString(demoLabel(bank));
         TextView change = caption(row, info);
         TextView edit = caption(row, getString(bank == null ? R.string.settlement_preview_choose : R.string.settlement_preview_change));
         edit.setPaintFlags(edit.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
@@ -223,7 +229,8 @@ public class ManagerSettlementActivity extends SettingsDetailActivity {
         Button save = action(R.string.settlement_preview_save, () -> submit(chosen, 0));
         Runnable bind = () -> {
             picker.setText(chosen == null ? getString(R.string.settlement_preview_choose) : bank(chosen));
-            number.setText(chosen == null ? "" : account(chosen));
+            if (chosen == null) number.setText(null);
+            else number.setText(demoLabel(chosen));
             save.setEnabled(chosen != null && chosen != wallet.bank());
         };
         bind.run();

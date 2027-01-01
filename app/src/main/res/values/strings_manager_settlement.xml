@@ -45,11 +45,9 @@
         <item>가람 가상은행</item>
         <item>하늘 가상은행</item>
     </string-array>
-    <string-array name="settlement_preview_accounts">
-        <item>TEST-BLUE</item>
-        <item>TEST-GREEN</item>
-        <item>TEST-ORANGE</item>
-        <item>TEST-PURPLE</item>
-    </string-array>
+    <string name="settlement_demo_blue" translatable="false">TEST-BLUE</string>
+    <string name="settlement_demo_green" translatable="false">TEST-GREEN</string>
+    <string name="settlement_demo_orange" translatable="false">TEST-ORANGE</string>
+    <string name="settlement_demo_purple" translatable="false">TEST-PURPLE</string>
     <item type="id" name="previewSettlementAmount" />
 </resources>
