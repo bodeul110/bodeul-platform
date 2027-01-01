@@ -1,0 +1,17 @@
+<resources>
+    <string name="location_patient_hint">예약 상세의 보호자 정보공유에서 예약 정보와 위치를 선택한 뒤 시작해 주세요. 이 화면을 벗어나면 전송이 중단됩니다.</string>
+    <string name="location_guardian_hint">환자가 이 동행에서 공유한 최근 위치만 표시됩니다. 2분간 새 위치가 없으면 표시가 종료됩니다.</string>
+    <string name="location_map_error">지도를 표시할 수 없습니다. 지도 연결을 확인해 주세요.</string>
+    <string name="location_confirm">이 예약의 보호자에게 현재 위치를 약 1분마다 공유할까요? 가장 최근 위치 한 건만 저장됩니다. 중단하면 좌표를 삭제하며, 연결이 끊겨도 2분 뒤에는 볼 수 없습니다.</string>
+    <string name="location_start">위치 공유 시작</string>
+    <string name="location_stop">공유 중단</string>
+    <string name="location_refresh">다시 확인</string>
+    <string name="location_idle">공유 중인 위치가 없습니다.</string>
+    <string name="location_check">위치 공유 상태 확인 중</string>
+    <string name="location_wait">첫 위치를 기다리고 있습니다.</string>
+    <string name="location_interval_wait">위치는 1분에 한 번 공유할 수 있습니다. 잠시 후 새 위치를 확인합니다.</string>
+    <string name="location_at">최근 공유 시각 %1$s</string>
+    <string name="location_retry">현재 위치를 확인하지 못했습니다. 기기 위치 설정과 권한을 확인해 주세요.</string>
+    <string name="location_unavailable">동행 진행 상태와 위치 공유 동의, 개발 서버 연결을 확인해 주세요.</string>
+    <string name="location_stop_pending">기기 전송을 멈췄습니다. 서버 중단을 다시 요청해 주세요.</string>
+</resources>

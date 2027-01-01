@@ -174,6 +174,11 @@ public final class GuardianSharingConsentActivity extends AppCompatActivity {
                 GuardianSharingConsentScope.class);
         addIfChecked(scopes, appointmentCheck, GuardianSharingConsentScope.APPOINTMENT);
         addIfChecked(scopes, locationCheck, GuardianSharingConsentScope.LOCATION);
+        if (scopes.contains(GuardianSharingConsentScope.LOCATION)
+                && !scopes.contains(GuardianSharingConsentScope.APPOINTMENT)) {
+            Toast.makeText(this, R.string.patient_location_needs_appointment, Toast.LENGTH_LONG).show();
+            return;
+        }
         addIfChecked(scopes, chatCheck, GuardianSharingConsentScope.CHAT);
         addIfChecked(scopes, attachmentCheck, GuardianSharingConsentScope.ATTACHMENT);
         addIfChecked(scopes, reportCheck, GuardianSharingConsentScope.REPORT);
@@ -265,7 +270,7 @@ public final class GuardianSharingConsentActivity extends AppCompatActivity {
     private void render(@Nullable GuardianSharingConsent consent) {
         if (consent == null) {
             activeConsent = false;
-            locationSharingAvailable = false;
+            locationSharingAvailable = !retryRequired && com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW;
             appointmentCheck.setChecked(!retryRequired);
             locationCheck.setChecked(false);
             chatCheck.setChecked(false);
@@ -330,6 +335,8 @@ public final class GuardianSharingConsentActivity extends AppCompatActivity {
         reportCheck.setEnabled(editable);
         adultPatientCheck.setEnabled(editable);
         locationCheck.setEnabled(editable && locationSharingAvailable);
+        locationCheck.setText(locationSharingAvailable ? R.string.patient_location_title
+                : R.string.guardian_sharing_scope_location_unavailable);
         revokeButton.setEnabled(editable && activeConsent);
     }
 

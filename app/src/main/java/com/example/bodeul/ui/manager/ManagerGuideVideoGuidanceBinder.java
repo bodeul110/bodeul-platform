@@ -16,6 +16,8 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.PagerSnapHelper;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.example.bodeul.BodeulApplication;
+import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
 import com.example.bodeul.ui.common.HospitalThumbnail;
 import com.example.bodeul.data.guide.HospitalRouteVideoSource;
@@ -44,6 +46,8 @@ final class ManagerGuideVideoGuidanceBinder implements DefaultLifecycleObserver 
     private List<Clip> clips = Collections.emptyList();
     private ManagerGuideVideoPlayer player;
     private boolean details, resumed, securedForPosters;
+    private boolean preparingClips;
+    private Runnable refreshAfterPreparation;
 
     ManagerGuideVideoGuidanceBinder(AppCompatActivity owner, Bundle saved) {
         this.owner = owner;
@@ -57,6 +61,15 @@ final class ManagerGuideVideoGuidanceBinder implements DefaultLifecycleObserver 
         list.setLayoutManager(layout);
         new PagerSnapHelper().attachToRecyclerView(list);
         owner.getLifecycle().addObserver(this);
+        if (BuildConfig.INTEGRATED_PREVIEW && owner.getApplication() instanceof BodeulApplication app) {
+            preparingClips = !Boolean.TRUE.equals(app.routeClipsPrepared().getValue());
+            if (preparingClips) app.routeClipsPrepared().observe(owner, ready -> {
+                preparingClips = false;
+                Runnable refresh = refreshAfterPreparation;
+                refreshAfterPreparation = null;
+                if (refresh != null) refresh.run();
+            });
+        }
     }
 
     void bind(ManagerGuideScreenModel screen, ManagerDashboard dashboard) {
@@ -69,7 +82,12 @@ final class ManagerGuideVideoGuidanceBinder implements DefaultLifecycleObserver 
         var session = dashboard.getSession();
         var guide = dashboard.getHospitalGuide();
         var step = ManagerGuideFocusResolver.resolve(guide.getSteps(), session);
-        List<Clip> next = ManagerGuideVideoGuidancePolicy.canReview(dashboard, step)
+        // 설치 직후 두 영상이 준비될 때까지 글 안내를 유지하고, 마지막으로 표시한 단계만 갱신한다.
+        refreshAfterPreparation = preparingClips ? () -> {
+            bind(screen, dashboard);
+            showDetails(details);
+        } : null;
+        List<Clip> next = !preparingClips && ManagerGuideVideoGuidancePolicy.canReview(dashboard, step)
                 ? HospitalRouteVideoSource.find(owner, step) : Collections.emptyList();
         StringBuilder key = new StringBuilder().append(session.getManagerUserId())
                 .append(':').append(session.getId()).append(':').append(screen.getCurrentStepCode())
@@ -198,6 +216,7 @@ final class ManagerGuideVideoGuidanceBinder implements DefaultLifecycleObserver 
     }
 
     void hide(boolean loading) {
+        refreshAfterPreparation = null;
         details = false;
         closePlayer(loading);
         if (!loading) playback.clear();

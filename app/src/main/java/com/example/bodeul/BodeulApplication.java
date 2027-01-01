@@ -5,7 +5,11 @@ import android.content.pm.ApplicationInfo;
 import android.text.TextUtils;
 import android.util.Log;
 
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
+
 import com.example.bodeul.data.ServiceLocator;
+import com.example.bodeul.data.guide.HospitalRouteVideoSource;
 import com.example.bodeul.firebase.AppCheckInstaller;
 import com.example.bodeul.util.AppActivityTracker;
 import com.kakao.sdk.common.KakaoSdk;
@@ -16,12 +20,23 @@ import com.kakao.vectormap.KakaoMapSdk;
  */
 public class BodeulApplication extends Application {
     private static final String TAG = "BodeulApplication";
+    private final MutableLiveData<Boolean> routeClipsPrepared = new MutableLiveData<>();
+
+    public LiveData<Boolean> routeClipsPrepared() {
+        return routeClipsPrepared;
+    }
 
     @Override
     public void onCreate() {
         super.onCreate();
         if (BuildConfig.DEBUG) {
             com.example.bodeul.data.VoiceRecordingStore.cleanup(getNoBackupFilesDir());
+            if (BuildConfig.INTEGRATED_PREVIEW) {
+                new Thread(() -> {
+                    HospitalRouteVideoSource.prepareBundled(this);
+                    routeClipsPrepared.postValue(true);
+                }, "guide-clips").start();
+            }
         }
 
         // 카카오 로그인은 앱 시작 시 네이티브 앱 키로 SDK를 초기화해야 한다.

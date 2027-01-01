@@ -173,7 +173,10 @@ public class ManagerActivity extends AppCompatActivity {
             }
         });
         navigation.getMenu().findItem(selectedTab).setChecked(true);
-        click(R.id.buttonManagerMatchingHistory, this::openMatchingHistory);
+        bindHistoryShortcut(R.id.buttonManagerMatchingHistory, ManagerMatchingOverview.Filter.ONGOING);
+        bindHistoryShortcut(R.id.buttonManagerOngoingHistory, ManagerMatchingOverview.Filter.ONGOING);
+        bindHistoryShortcut(R.id.buttonManagerCompletedHistory, ManagerMatchingOverview.Filter.COMPLETED);
+        bindHistoryShortcut(R.id.buttonManagerCanceledHistory, ManagerMatchingOverview.Filter.CANCELED);
         click(R.id.buttonMatchReturn, this::showMatchBoard);
         click(R.id.buttonManagerProfile, this::openProfile);
         click(R.id.buttonManagerDocuments, () -> startActivity(ManagerDocumentRegistrationActivity.createIntent(this)));
@@ -261,7 +264,6 @@ public class ManagerActivity extends AppCompatActivity {
                 StatePanelHelper.hide(findViewById(R.id.managerStatePanel));
                 navigation.setVisibility(View.VISIBLE);
                 findViewById(R.id.buttonManagerSupport).setEnabled(true);
-                binder.bindUser(user);
                 render();
                 loadProfile(user, attempt);
                 loadAppointments(user, attempt);
@@ -321,6 +323,13 @@ public class ManagerActivity extends AppCompatActivity {
         });
     }
 
+    private void bindHistoryShortcut(int id, ManagerMatchingOverview.Filter target) {
+        click(id, () -> {
+            historyFilter = target;
+            openMatchingHistory();
+        });
+    }
+
     private void openMatchingHistory() {
         selectedTab = R.id.navManagerMatching;
         showingHistory = true;
@@ -351,6 +360,7 @@ public class ManagerActivity extends AppCompatActivity {
         findViewById(R.id.managerAppointmentsPanel).setVisibility(home || board ? View.GONE : View.VISIBLE);
         homeBack.setEnabled(!home);
         binder.bindCounts(overview, appointmentsFailed);
+        binder.bindUser(currentUser, profile, profileFailed);
         ManagerHomeScreenModel model = dashboard == null ? null : coordinator.createScreenModel(
                 currentUser, profile == null ? new ManagerHomeProfile("", "") : profile, dashboard, managerRepository.isFirebaseBacked());
         binder.bindSession(model, sessionLoaded, sessionFailed);

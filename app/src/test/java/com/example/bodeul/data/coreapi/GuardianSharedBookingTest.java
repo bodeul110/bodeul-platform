@@ -18,36 +18,37 @@ import java.util.List;
 public class GuardianSharedBookingTest {
     @Test public void reportDoesNotRequireChatOrLocation() throws Exception {
         GuardianSharingConsent grant = consent(true, false, "APPOINTMENT", "REPORT");
-        assertFalse(canReadRealtime(grant));
+        assertFalse(canReadRealtime(grant, false));
         assertTrue(canReadReport(grant, SessionStatus.COMPLETED));
         assertFalse(canReadReport(grant, SessionStatus.CARE_ENDED));
     }
 
     @Test public void appointmentAndAttachmentsAreNotRealtimeOrReportGrants() throws Exception {
         GuardianSharingConsent grant = consent(true, true, "APPOINTMENT", "ATTACHMENT");
-        assertFalse(canReadRealtime(grant));
+        assertFalse(canReadRealtime(grant, true));
         assertFalse(canReadReport(grant, SessionStatus.COMPLETED));
     }
 
     @Test public void realtimeRespectsChatAndLocationSwitchIndependently() throws Exception {
-        assertTrue(canReadRealtime(consent(true, false, "APPOINTMENT", "CHAT")));
-        assertTrue(canReadRealtime(consent(true, true, "APPOINTMENT", "LOCATION")));
-        assertFalse(canReadRealtime(consent(true, false, "APPOINTMENT", "LOCATION")));
+        assertTrue(canReadRealtime(consent(true, false, "APPOINTMENT", "CHAT"), false));
+        assertTrue(canReadRealtime(consent(true, true, "APPOINTMENT", "LOCATION"), true));
+        assertFalse(canReadRealtime(consent(true, false, "APPOINTMENT", "LOCATION"), true));
+        assertFalse(canReadRealtime(consent(true, true, "APPOINTMENT", "LOCATION"), false));
         assertFalse(canReadReport(consent(true, true, "APPOINTMENT", "CHAT"), SessionStatus.COMPLETED));
     }
 
     @Test public void losingAppointmentScopeAlsoStopsItsOptionalReads() throws Exception {
         var narrow = consent(true, true, "CHAT", "LOCATION", "REPORT");
         assertFalse(CoreApiGuardianReportRepository.canReadAppointment(narrow));
-        assertFalse(canReadRealtime(narrow));
+        assertFalse(canReadRealtime(narrow, true));
         assertFalse(canReadReport(narrow, SessionStatus.COMPLETED));
     }
 
     @Test public void revokedOrMissingConsentCannotReuseOldScopes() throws Exception {
         GuardianSharingConsent revoked = consent(false, true, "APPOINTMENT", "CHAT", "REPORT", "LOCATION");
-        assertFalse(canReadRealtime(revoked));
+        assertFalse(canReadRealtime(revoked, true));
         assertFalse(canReadReport(revoked, SessionStatus.COMPLETED));
-        assertFalse(canReadRealtime(null));
+        assertFalse(canReadRealtime(null, true));
         assertFalse(canReadReport(null, SessionStatus.COMPLETED));
     }
 

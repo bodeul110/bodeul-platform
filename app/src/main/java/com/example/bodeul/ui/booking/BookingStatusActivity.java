@@ -360,6 +360,23 @@ public class BookingStatusActivity extends AppCompatActivity {
                 followUpRecord
         );
         bookingStatusBinder.bindScreen(currentScreenModel);
+        View location = findViewById(R.id.buttonPatientLocation);
+        boolean active = com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW
+                && currentUser != null && (currentUser.getRole() == UserRole.PATIENT || isGuardian())
+                && bookingRepository.isFirebaseBacked() && detail.getSession() != null
+                && detail.getAppointmentRequest().getStatus() == AppointmentStatus.IN_PROGRESS
+                && detail.getSession().getCareEndedAtMillis() == 0
+                && (isGuardian() || detail.getGuardian() != null
+                    || !TextUtils.isEmpty(detail.getAppointmentRequest().getGuardianUserId()))
+                && !TextUtils.isEmpty(detail.getSession().getRealtimeSessionId());
+        location.setVisibility(active ? View.VISIBLE : View.GONE);
+        location.setOnClickListener(v -> {
+            if (!active || loading || detail != currentDetail) return;
+            startActivity(new Intent().setClassName(this,
+                    "com.example.bodeul.ui.booking.PatientLocationActivity")
+                    .putExtra("patient", !isGuardian()).putExtra("account", currentUser.getId())
+                    .putExtra("session", detail.getSession().getRealtimeSessionId()));
+        });
         instructions.bind(currentUser, detail.getAppointmentRequest());
         reviews.bind(currentUser, detail.getAppointmentRequest(), currentScreenModel, followUpRecord);
         findViewById(R.id.buttonBookingStatusTimeline).setVisibility(currentUser != null && currentUser.getRole() != UserRole.MANAGER

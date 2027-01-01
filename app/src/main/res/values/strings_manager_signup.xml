@@ -6,6 +6,8 @@
     <string name="qualification_notice_scope">간호사 면허증 또는 직무 관련 자격 증빙 한 장만 제출해주세요. 신분증이나 범죄경력회보서는 제출하지 마세요.</string>
     <string name="qualification_notice_demo">가입 검수용입니다. 실제 서류 대신 가상의 자격 이미지 한 장을 선택해주세요. 심사에 제출되지 않습니다.</string>
     <string name="qualification_notice_ok">확인했습니다.</string>
+    <string name="qualification_preview_save_hint">개인정보를 가렸는지 확인해주세요. 저장하면 원본이 서버에 업로드됩니다. 심사는 검토 요청 후 시작됩니다.</string>
+    <string name="qualification_preview_save">서류 저장</string>
     <string name="manager_signup_photo_title">프로필 이미지를 등록해주세요.</string>
     <string name="manager_signup_photo_body">얼굴이 정면으로 보이는 사진을 선택해주세요.\n가입 검수에는 샘플 이미지만 사용해주세요.</string>
     <string name="manager_signup_photo_add">프로필 이미지 선택</string>

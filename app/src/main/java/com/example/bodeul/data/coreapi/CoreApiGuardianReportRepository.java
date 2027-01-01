@@ -33,6 +33,7 @@ public final class CoreApiGuardianReportRepository implements GuardianReportRepo
     private final CoreApiCompanionSessionClient sessionClient;
 
     private final CoreApiAuthenticatedClient client;
+    private final boolean legacyLocation;
 
     public CoreApiGuardianReportRepository(Context context) {
         this(context, new CoreApiAppointmentClient(context), new CoreApiCompanionSessionClient(context));
@@ -43,6 +44,7 @@ public final class CoreApiGuardianReportRepository implements GuardianReportRepo
         appointmentClient = appointments;
         sessionClient = sessions;
         client = new CoreApiAuthenticatedClient(context);
+        legacyLocation = com.example.bodeul.util.LegacyManagerLocationSharingPolicy.isEnabled(context);
     }
 
     @Override
@@ -117,7 +119,7 @@ public final class CoreApiGuardianReportRepository implements GuardianReportRepo
             if (!canReadAppointment(consent)) {
                 throw new JSONException("예약 공유 상태가 변경되었습니다.");
             }
-            if (includeRealtime && canReadRealtime(consent)) {
+            if (includeRealtime && canReadRealtime(consent, legacyLocation)) {
                 sessionClient.requestRealtime(snapshot, token, check).applyTo(session);
             }
             if (canReadReport(consent, snapshot.getStatus())) {
@@ -132,10 +134,11 @@ public final class CoreApiGuardianReportRepository implements GuardianReportRepo
                 && consent.getScopes().contains(GuardianSharingConsentScope.APPOINTMENT);
     }
 
-    static boolean canReadRealtime(@Nullable GuardianSharingConsent consent) {
+    // 환자 위치는 전용 API에서만 읽는다. 위치 동의로 채팅 조회를 요청하지 않는다.
+    static boolean canReadRealtime(@Nullable GuardianSharingConsent consent, boolean legacyLocation) {
         return canReadAppointment(consent)
                 && (consent.getScopes().contains(GuardianSharingConsentScope.CHAT)
-                || (consent.isLocationSharingAvailable()
+                || (legacyLocation && consent.isLocationSharingAvailable()
                 && consent.getScopes().contains(GuardianSharingConsentScope.LOCATION)));
     }
 

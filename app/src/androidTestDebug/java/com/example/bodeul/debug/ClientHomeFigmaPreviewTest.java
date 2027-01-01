@@ -71,7 +71,7 @@ public class ClientHomeFigmaPreviewTest {
                 assertTextFits(activity.findViewById(R.id.homeContentContainer));
                 TextView button = activity.findViewById(R.id.buttonHomeHeroPrimary);
                 assertTrue(ColorUtils.calculateContrast(button.getCurrentTextColor(), Color.rgb(1,161,255)) >= 4.5);
-                assertTrue(button.getHeight() / density >= 50);
+                assertTrue(button.getHeight() >= Math.round(50 * density));
                 assertEquals(activity.getColor(R.color.final_line), ((android.graphics.drawable.GradientDrawable)
                         activity.findViewById(R.id.textHomeNoticeMore).getBackground()).getColor().getDefaultColor());
                 assertEquals(4, ((LinearLayout) activity.findViewById(R.id.layoutHomeNoticeContainer)).getChildCount());
@@ -90,6 +90,20 @@ public class ClientHomeFigmaPreviewTest {
                 content.draw(canvas);
                 save(activity, bitmap, "empty-content");
             });
+        }
+    }
+
+    @Test public void tappingBookingCardTitleUsesLocationEntryAndKeepsRoleChecksInTheForm() {
+        for (String mode : new String[]{"empty", "guardian"}) {
+            try (ActivityScenario<ClientHomeFigmaPreviewActivity> scenario = launch(mode)) {
+                onView(withText(R.string.final_home_booking_title)).perform(scrollTo(), click());
+                scenario.onActivity(activity -> {
+                    assertTarget(activity.lastNavigation, BookingActivity.class);
+                    assertEquals("LOCATION", activity.lastNavigation.getStringExtra("homeEntry"));
+                    assertEquals(1, activity.lastNavigation.getExtras().size());
+                    assertEquals(1, activity.loadCalls);
+                });
+            }
         }
     }
 

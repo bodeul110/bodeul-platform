@@ -11,12 +11,14 @@ import com.example.bodeul.BuildConfig;
 import com.example.bodeul.domain.model.GuideStep;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** 개발 기기에 별도로 설치한 검수본만 읽는다. 서버 필드를 파일 경로로 사용하지 않는다. */
+/** 별도 설치 또는 내부 통합 검수본만 읽는다. 서버 필드를 파일 경로로 사용하지 않는다. */
 public final class HospitalRouteVideoSource {
     public enum Segment { CLINIC, ENTRANCE }
 
@@ -24,12 +26,45 @@ public final class HospitalRouteVideoSource {
 
     private HospitalRouteVideoSource() {}
 
+    private static File directory(Context context) {
+        return BuildConfig.INTEGRATED_PREVIEW
+                ? new File(context.getNoBackupFilesDir(), "route-bundled/v1")
+                : new File(context.getNoBackupFilesDir(), "route-review/v1");
+    }
+
+    /** 재생기가 실제 파일을 요구하므로 검수본만 백업 제외 영역에 원자적으로 준비한다. */
+    public static void prepareBundled(Context context) {
+        if (!BuildConfig.DEBUG || !BuildConfig.INTEGRATED_PREVIEW) return;
+        File dir = directory(context);
+        if (!dir.mkdirs() && !dir.isDirectory()) return;
+        long version = new File(context.getPackageCodePath()).lastModified();
+        for (String name : new String[]{"clinic.mp4", "entrance.mp4"}) {
+            File target = new File(dir, name);
+            if (target.length() > 0 && target.lastModified() == version) continue;
+            File tmp = new File(dir, name + ".partial");
+            try {
+                try (InputStream in = context.getAssets().open("route-review/" + name);
+                     FileOutputStream out = new FileOutputStream(tmp)) {
+                    byte[] buffer = new byte[65536];
+                    for (int n; (n = in.read(buffer)) != -1;) out.write(buffer, 0, n);
+                }
+                if (!tmp.setLastModified(version) || !tmp.renameTo(target)) tmp.delete();
+            } catch (IOException unavailable) {
+                tmp.delete();
+            }
+        }
+    }
+
     public static List<Clip> find(Context context, GuideStep step) {
         if (!BuildConfig.DEBUG || !isUnbound(step)) return Collections.emptyList();
-        File directory = new File(context.getNoBackupFilesDir(), "route-review/v1");
+        File directory = directory(context);
         List<Clip> clips = new ArrayList<>(2);
         addIfPresent(clips, Segment.CLINIC, new File(directory, "clinic.mp4"));
         addIfPresent(clips, Segment.ENTRANCE, new File(directory, "entrance.mp4"));
+        if (BuildConfig.INTEGRATED_PREVIEW) {
+            long version = new File(context.getPackageCodePath()).lastModified();
+            clips.removeIf(clip -> clip.modified() != version);
+        }
         return clips;
     }
 

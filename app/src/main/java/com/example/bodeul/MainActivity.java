@@ -78,8 +78,10 @@ public class MainActivity extends AppCompatActivity {
 
         ClientHomeDashboardBinder dashboardBinder = new ClientHomeDashboardBinder(this, homeContentContainer);
         findViewById(R.id.buttonHomeHeroPrimary).setOnClickListener(view -> openBooking());
-        findViewById(R.id.buttonHomePickup).setOnClickListener(view ->
-                startActivity(BookingActivity.createHomeEntryIntent(this, BookingActivity.HomeEntry.LOCATION)));
+        View.OnClickListener chooseLocation = view ->
+                startActivity(BookingActivity.createHomeEntryIntent(this, BookingActivity.HomeEntry.LOCATION));
+        findViewById(R.id.cardActionBooking).setOnClickListener(chooseLocation);
+        findViewById(R.id.buttonHomePickup).setOnClickListener(chooseLocation);
         findViewById(R.id.buttonHomeDate).setOnClickListener(view ->
                 startActivity(BookingActivity.createHomeEntryIntent(this, BookingActivity.HomeEntry.APPOINTMENT)));
         findViewById(R.id.buttonHomeTime).setOnClickListener(view ->

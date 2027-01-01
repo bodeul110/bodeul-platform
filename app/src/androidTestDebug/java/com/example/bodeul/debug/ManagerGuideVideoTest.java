@@ -56,6 +56,7 @@ public class ManagerGuideVideoTest {
     }
 
     private void requireEmptyDirectory() {
+        Assume.assumeFalse("통합 검수본은 APK 영상을 사용합니다.", com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW);
         assertTrue(directory.isDirectory() || directory.mkdirs());
         Assume.assumeFalse("이미 설치한 검수본은 변경하지 않습니다.",
                 new File(directory, "clinic.mp4").exists() || new File(directory, "entrance.mp4").exists());
@@ -273,7 +274,8 @@ public class ManagerGuideVideoTest {
     }
 
     @Test public void bothSegments_playOnTap_allowSeekAndRestorePaused() throws IOException, TimeoutException {
-        boolean originals = "true".equals(InstrumentationRegistry.getArguments().getString("routeReview"));
+        boolean originals = com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW
+                || "true".equals(InstrumentationRegistry.getArguments().getString("routeReview"));
         if (!originals) {
             requireEmptyDirectory();
             install("clinic.mp4", true);

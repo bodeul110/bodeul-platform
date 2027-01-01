@@ -14,7 +14,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 
-/** 검수 빌드의 미리보기만 만든다. URI나 원본을 저장하거나 업로드하지 않는다. */
+/** 가입 및 매니저 증빙 화면의 축소 미리보기만 만든다. 원본을 저장하거나 업로드하지 않는다. */
 public final class SignupImageReader {
     private static final int MAX_EDGE = 768;
 

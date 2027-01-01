@@ -163,7 +163,7 @@ abstract class VerifyEnvironmentBoundary : DefaultTask() {
     }
 }
 
-abstract class VerifyReleaseAppCheckClasspath : DefaultTask() {
+abstract class VerifyPlayIntegrityClasspath : DefaultTask() {
     @get:Input
     abstract val rootComponent: Property<ResolvedComponentResult>
 
@@ -195,20 +195,20 @@ abstract class VerifyReleaseAppCheckClasspath : DefaultTask() {
 
         if (unresolved.isNotEmpty()) {
             throw GradleException(
-                "릴리스 런타임 의존성 일부를 해석하지 못했습니다: ${unresolved.distinct().joinToString(", ")}"
+                "런타임 의존성 일부를 해석하지 못했습니다: ${unresolved.distinct().joinToString(", ")}"
             )
         }
 
         val debugProvider = "com.google.firebase:firebase-appcheck-debug"
         val playIntegrityProvider = "com.google.firebase:firebase-appcheck-playintegrity"
         if (debugProvider in modules) {
-            throw GradleException("릴리스 런타임에 Firebase App Check debug provider가 포함되어 있습니다.")
+            throw GradleException("Play Integrity 전용 런타임에 App Check debug provider가 포함되어 있습니다.")
         }
         if (playIntegrityProvider !in modules) {
-            throw GradleException("릴리스 런타임에 Firebase App Check Play Integrity provider가 없습니다.")
+            throw GradleException("런타임에 Firebase App Check Play Integrity provider가 없습니다.")
         }
 
-        logger.lifecycle("릴리스 App Check provider 의존성 경계를 확인했습니다.")
+        logger.lifecycle("$name: App Check Play Integrity 전용 의존성을 확인했습니다.")
     }
 }
 
@@ -273,12 +273,46 @@ val naverClientId = localOrGradleProperty("naverClientId")
 val naverClientName = localOrGradleProperty("naverClientName")
     .ifEmpty { "보들" }
 val signupEmulator = providers.gradleProperty("bodeulPhoneSignupEmulator").orNull == "true"
-val emailRecoveryPreview = providers.gradleProperty("bodeulEmailRecoveryPreviewEnabled").orNull == "true"
+val integratedPreview = providers.gradleProperty("bodeulIntegratedPreview").orNull == "true"
+val emailRecoveryPreview = integratedPreview || providers.gradleProperty("bodeulEmailRecoveryPreviewEnabled").orNull == "true"
 check(!signupEmulator || !emailRecoveryPreview) { "로컬 가입과 개발 이메일 발송은 함께 사용할 수 없습니다." }
+if (integratedPreview) {
+    check(!releaseArtifactRequested && !bodeulLegacyManagerLocationEnabled) {
+        "통합 검수본은 개발용이며 이전 매니저 위치 전송과 함께 쓸 수 없습니다."
+    }
+    check(file("google-services.json").isFile || file("src/debug/google-services.json").isFile) {
+        "통합 검수에는 개발 Firebase 설정이 필요합니다."
+    }
+    check(effectiveBodeulCoreApiDebugBaseUrl in setOf(
+        "https://bodeul-core-api-preview-cyvvxy3kia-an.a.run.app",
+        "https://bodeul-core-api-preview-533563500316.asia-northeast1.run.app"
+    ) && bodeulSupabaseDebugKey.isNotBlank() && bodeulSupabaseDebugUrl.isNotBlank() && kakaoNativeAppKey.isNotBlank()) {
+        "개발 Preview 주소, Realtime 공개 설정, 카카오 앱 키를 확인하세요."
+    }
+}
+
+val integratedClips = rootProject.file(".tmp/integrated/assets/route-review")
+if (integratedPreview) {
+    check(listOf("clinic.mp4", "entrance.mp4").all { integratedClips.resolve(it).length() > 0 }) {
+        "내부 검수용 길안내 영상 두 편이 필요합니다."
+    }
+}
+val prepareReviewClips = tasks.register<Sync>("prepareReviewClips") {
+    from(integratedClips) { include("clinic.mp4", "entrance.mp4") }
+    into(layout.buildDirectory.dir("generated/integratedClips/route-review"))
+}
 
 android {
+    // 통합 검수본에는 디버그 인증 코드도, 디버그 인증 라이브러리도 넣지 않는다.
+    val integritySources = "src/playIntegrity/java"
+    sourceSets.getByName("release").java.directories.add(integritySources)
+    sourceSets.getByName("debug").java.directories.add(if (integratedPreview) integritySources else "src/localDebug/java")
+    if (integratedPreview) {
+        sourceSets.getByName("debug").assets.directories.add(layout.buildDirectory.dir("generated/integratedClips").get().asFile.path)
+        tasks.matching { it.name == "preDebugBuild" }.configureEach { dependsOn(prepareReviewClips) }
+    }
     if (signupEmulator) {
-        sourceSets.getByName("debug").res.srcDir("src/signupEmulator/res")
+        sourceSets.getByName("debug").res.directories.add("src/signupEmulator/res")
     }
     namespace = "com.example.bodeul"
     compileSdk = 37
@@ -293,6 +327,7 @@ android {
         buildConfigField("boolean", "VOICE_PREVIEW", "false")
         buildConfigField("boolean", "PHONE_SIGNUP_EMULATOR", "false")
         buildConfigField("boolean", "EMAIL_RECOVERY_PREVIEW", "false")
+        buildConfigField("boolean", "INTEGRATED_PREVIEW", "false")
         manifestPlaceholders["kakaoScheme"] = "kakao$kakaoNativeAppKey"
         resValue("string", "kakao_native_app_key", kakaoNativeAppKey)
         resValue("string", "naver_client_id", naverClientId)
@@ -318,12 +353,13 @@ android {
         debug {
             buildConfigField("boolean", "PHONE_SIGNUP_EMULATOR", signupEmulator.toString())
             buildConfigField("boolean", "EMAIL_RECOVERY_PREVIEW", emailRecoveryPreview.toString())
+            buildConfigField("boolean", "INTEGRATED_PREVIEW", integratedPreview.toString())
             manifestPlaceholders["signupNetwork"] = if (signupEmulator) "@xml/signup_local_network" else "@null"
             buildConfigField("boolean", "MATCH_PAYMENT_PREVIEW",
-                localOrGradleProperty("bodeulMatchPaymentPreviewEnabled").equals("true", ignoreCase = true).toString())
+                (integratedPreview || localOrGradleProperty("bodeulMatchPaymentPreviewEnabled").equals("true", ignoreCase = true)).toString())
             buildConfigField("boolean", "VOICE_PREVIEW",
-                localOrGradleProperty("bodeulVoicePreviewEnabled").equals("true", ignoreCase = true).toString())
-            resValue("bool", "bodeul_guardian_booking_inbox_enabled", bodeulGuardianBookingInboxEnabled.toString())
+                (integratedPreview || localOrGradleProperty("bodeulVoicePreviewEnabled").equals("true", ignoreCase = true)).toString())
+            resValue("bool", "bodeul_guardian_booking_inbox_enabled", (integratedPreview || bodeulGuardianBookingInboxEnabled).toString())
             resValue("string", "bodeul_supabase_url", bodeulSupabaseDebugUrl)
             resValue("string", "bodeul_supabase_publishable_key", bodeulSupabaseDebugKey)
             // 공개 Preview 주소를 기본으로 사용하되 local.properties로 다른 개발 서버를 선택할 수 있다.
@@ -461,7 +497,7 @@ dependencies {
     implementation(libs.kakao.map)
     implementation(libs.naver.oauth)
     implementation(libs.okhttp)
-    debugImplementation(libs.firebase.appcheck.debug)
+    if (!integratedPreview) debugImplementation(libs.firebase.appcheck.debug)
     testImplementation(libs.junit4)
     testImplementation(libs.json.test)
     testImplementation(libs.arch.core.testing)
@@ -469,22 +505,20 @@ dependencies {
     androidTestImplementation(libs.espresso.core)
 }
 
-val verifyReleaseAppCheckClasspath = tasks.register<VerifyReleaseAppCheckClasspath>(
-    "verifyReleaseAppCheckClasspath"
-) {
-    group = "verification"
-    description = "릴리스 런타임에 Play Integrity만 포함되고 App Check debug provider가 없는지 확인합니다."
-}
-
-configurations.configureEach {
-    if (name == "releaseRuntimeClasspath") {
-        val releaseRootComponent = incoming.resolutionResult.rootComponent
-        verifyReleaseAppCheckClasspath.configure {
-            rootComponent.set(releaseRootComponent)
+fun checkPlayIntegrityRuntime(variant: String, taskName: String) {
+    val checkProvider = tasks.register<VerifyPlayIntegrityClasspath>(taskName) {
+        group = "verification"
+        description = "Play Integrity만 포함되고 App Check debug provider가 없는지 확인합니다."
+    }
+    configurations.configureEach {
+        if (name == "${variant}RuntimeClasspath") {
+            val root = incoming.resolutionResult.rootComponent
+            checkProvider.configure { rootComponent.set(root) }
         }
     }
+    tasks.matching { it.name == "pre${variant.replaceFirstChar { it.uppercase() }}Build" }
+        .configureEach { dependsOn(checkProvider) }
 }
 
-tasks.matching { it.name == "preReleaseBuild" }.configureEach {
-    dependsOn(verifyReleaseAppCheckClasspath)
-}
+checkPlayIntegrityRuntime("release", "verifyReleaseAppCheckClasspath")
+if (integratedPreview) checkPlayIntegrityRuntime("debug", "verifyIntegratedAppCheckClasspath")

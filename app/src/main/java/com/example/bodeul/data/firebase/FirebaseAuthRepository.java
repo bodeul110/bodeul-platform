@@ -3,6 +3,8 @@ package com.example.bodeul.data.firebase;
 import android.app.Activity;
 import android.content.Context;
 import android.os.CancellationSignal;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
@@ -102,13 +104,12 @@ public class FirebaseAuthRepository implements AuthRepository {
 
     @Override
     public void getCurrentUser(RepositoryCallback<User> callback) {
-        // 이미 읽어둔 프로필이 있으면 네트워크 호출 없이 바로 반환한다.
-        if (cachedUser != null) {
+        FirebaseUser currentUser = firebaseAuth.getCurrentUser();
+        if (currentUser != null && cachedUser != null && currentUser.getUid().equals(cachedUser.getId())) {
             callback.onSuccess(cachedUser);
             return;
         }
-
-        FirebaseUser currentUser = firebaseAuth.getCurrentUser();
+        cachedUser = null;
         if (currentUser == null) {
             callback.onError("로그인이 필요합니다.");
             return;
@@ -118,7 +119,7 @@ public class FirebaseAuthRepository implements AuthRepository {
         currentUser.reload()
                 .addOnSuccessListener(unused -> {
                     FirebaseUser reloadedUser = firebaseAuth.getCurrentUser();
-                    if (reloadedUser == null) {
+                    if (reloadedUser == null || !reloadedUser.getUid().equals(currentUser.getUid())) {
                         callback.onError("로그인이 필요합니다.");
                         return;
                     }
@@ -130,7 +131,7 @@ public class FirebaseAuthRepository implements AuthRepository {
                     loadUserProfile(reloadedUser.getUid(), null, callback);
                 })
                 .addOnFailureListener(exception -> {
-                    signOut();
+                    if (isCurrentAccount(currentUser.getUid())) signOut();
                     callback.onError("로그인 상태를 확인하지 못했습니다.");
                 });
     }
@@ -800,40 +801,54 @@ public class FirebaseAuthRepository implements AuthRepository {
             @Nullable UserRole expectedRole,
             RepositoryCallback<User> callback
     ) {
-        // 로그인 직후에는 로컬 캐시가 비어 있을 수 있어 서버 기준 재확인을 한 번 허용한다.
         firestore.collection("users")
                 .document(userId)
                 .get()
                 .addOnSuccessListener(documentSnapshot ->
-                        handleLoadedUserProfile(documentSnapshot, expectedRole, callback))
+                        handleLoadedUserProfile(documentSnapshot, expectedRole, callback, 0))
                 .addOnFailureListener(exception ->
                         callback.onError("사용자 정보를 불러오지 못했습니다."));
+    }
+
+    private boolean isCurrentAccount(String uid) {
+        FirebaseUser current = firebaseAuth.getCurrentUser();
+        return current != null && uid.equals(current.getUid());
     }
 
     private void handleLoadedUserProfile(
             DocumentSnapshot documentSnapshot,
             @Nullable UserRole expectedRole,
-            RepositoryCallback<User> callback
+            RepositoryCallback<User> callback,
+            int serverReads
     ) {
+        if (!isCurrentAccount(documentSnapshot.getId())) {
+            callback.onError(appContext.getString(R.string.final_settings_account_changed));
+            return;
+        }
         User user = toUser(documentSnapshot);
         if (user != null) {
             deliverLoadedUserProfile(user, expectedRole, callback);
             return;
         }
-
-        documentSnapshot.getReference()
-                .get(Source.SERVER)
-                .addOnSuccessListener(serverSnapshot -> {
-                    User serverUser = toUser(serverSnapshot);
-                    if (serverUser == null) {
-                        signOut();
-                        callback.onError("users 컬렉션에서 계정 정보를 찾지 못했습니다.");
-                        return;
-                    }
-                    deliverLoadedUserProfile(serverUser, expectedRole, callback);
-                })
-                .addOnFailureListener(exception ->
-                        callback.onError("사용자 정보를 불러오지 못했습니다."));
+        if (serverReads >= 2) {
+            signOut();
+            callback.onError("계정 정보를 찾지 못했습니다. 다시 로그인해 주세요.");
+            return;
+        }
+        // 전환 직후 첫 서버 조회도 불완전한 경우에만 한 번 더 확인한다. 프로필이나 역할을 추정하지 않는다.
+        Runnable read = () -> {
+            if (!isCurrentAccount(documentSnapshot.getId())) {
+                callback.onError(appContext.getString(R.string.final_settings_account_changed));
+                return;
+            }
+            documentSnapshot.getReference().get(Source.SERVER)
+                    .addOnSuccessListener(snapshot ->
+                            handleLoadedUserProfile(snapshot, expectedRole, callback, serverReads + 1))
+                    .addOnFailureListener(exception ->
+                            callback.onError("사용자 정보를 불러오지 못했습니다."));
+        };
+        if (serverReads == 0) read.run();
+        else new Handler(Looper.getMainLooper()).postDelayed(read, 1000);
     }
 
     private void deliverLoadedUserProfile(
