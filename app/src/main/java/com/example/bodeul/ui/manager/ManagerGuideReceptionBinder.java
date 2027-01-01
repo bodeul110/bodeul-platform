@@ -38,6 +38,7 @@ final class ManagerGuideReceptionBinder {
     private final TextView hospital;
     private final TextView lastShare;
     private final ManagerGuideReceptionInputs inputs;
+    private final ManagerGuideTicketScanner scanner;
     private final AppCompatButton share;
     private final MaterialButton toggleFieldNote;
     private boolean fieldNoteExpanded;
@@ -47,7 +48,8 @@ final class ManagerGuideReceptionBinder {
     private String previousUpdate = "";
     private ComponentDialog confirmation;
 
-    ManagerGuideReceptionBinder(View root) {
+    ManagerGuideReceptionBinder(ManagerGuideActivity owner, ManagerGuideViewModel viewModel) {
+        View root = owner.findViewById(android.R.id.content);
         receptionContent = root.findViewById(R.id.managerGuideReceptionContent);
         defaultToolbar = root.findViewById(R.id.guideDefaultToolbar);
         scrollContent = root.findViewById(R.id.guideScrollContent);
@@ -62,6 +64,7 @@ final class ManagerGuideReceptionBinder {
         hospital = root.findViewById(R.id.textGuideReceptionHospital);
         lastShare = root.findViewById(R.id.textGuideReceptionLastShare);
         inputs = new ManagerGuideReceptionInputs(root);
+        scanner = new ManagerGuideTicketScanner(owner, viewModel::currentManagerId, inputs);
         share = root.findViewById(R.id.buttonGuideReceptionShare);
         toggleFieldNote = root.findViewById(R.id.buttonGuideReceptionFieldNote);
         toggleFieldNote.setOnClickListener(view -> {
@@ -79,6 +82,7 @@ final class ManagerGuideReceptionBinder {
         if (!receptionStep) {
             if (session != null) {
                 setShareEnabled(false);
+                scanner.clear();
                 inputs.clear();
                 session = null;
                 boundSessionId = "";
@@ -93,6 +97,7 @@ final class ManagerGuideReceptionBinder {
         if (ManagerGuideReceptionDraftPolicy.shouldClear(boundSessionId, sessionId)
                 || !TextUtils.equals(boundStep, model.getCurrentStepCode())) {
             dismissConfirmation();
+            scanner.clear();
             inputs.clear();
             fieldNoteExpanded = false;
         }
@@ -154,7 +159,10 @@ final class ManagerGuideReceptionBinder {
     void setShareEnabled(boolean enabled) {
         if (!enabled) dismissConfirmation();
         inputs.setWritable(enabled);
+        scanner.bind(session, enabled);
     }
+
+    void resumeScan() { scanner.showResult(); }
 
     private void bindFieldNoteToggle() {
         fieldNoteCard.setVisibility(fieldNoteExpanded ? View.VISIBLE : View.GONE);
@@ -171,6 +179,7 @@ final class ManagerGuideReceptionBinder {
     }
 
     void dismissConfirmation() {
+        scanner.dismissReview();
         if (confirmation != null) {
             confirmation.dismiss();
             confirmation = null;

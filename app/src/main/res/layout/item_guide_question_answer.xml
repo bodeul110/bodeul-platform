@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="10dp"
+    android:orientation="horizontal"
+    android:background="@drawable/bg_final_guide_input"
+    android:padding="15dp"
+    android:baselineAligned="false">
+    <TextView
+        android:id="@+id/guideQuestionNumber"
+        style="@style/FinalGuideLabel"
+        android:layout_width="wrap_content"
+        android:layout_marginEnd="15dp"
+        android:textColor="@color/final_text_accent_accessible"
+        android:textSize="13sp" />
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+        <TextView
+            android:id="@+id/guideQuestionText"
+            style="@style/FinalGuideLabel"
+            android:saveEnabled="false"
+            android:textSize="14sp" />
+        <EditText
+            android:id="@+id/guideQuestionAnswer"
+            style="@style/FinalGuideInput"
+            android:layout_marginTop="5dp"
+            android:background="@null"
+            android:gravity="start|center_vertical"
+            android:hint="@string/guide_answer_hint"
+            android:imeOptions="actionDone|flagNoPersonalizedLearning"
+            android:importantForAutofill="no"
+            android:inputType="textMultiLine|textNoSuggestions"
+            android:padding="0dp"
+            android:paddingStart="0dp"
+            android:paddingEnd="0dp"
+            android:saveEnabled="false"
+            android:textColor="@color/final_text_secondary"
+            android:textSize="13sp" />
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/guideQuestionApply"
+            style="@style/GuideReceptionApply" />
+    </LinearLayout>
+</LinearLayout>

@@ -3,6 +3,9 @@ package com.example.bodeul.ui.profile;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
+import android.widget.ImageView;
+import com.example.bodeul.BuildConfig;
+import com.example.bodeul.data.ProfileThumbnail;
 import androidx.activity.EdgeToEdge;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -116,6 +119,12 @@ public class ClientProfileActivity extends AppCompatActivity {
                 boolean allowed = ProfileAccessPolicy.canOpenHome(result.getRole(), isManagerPage());
                 if (!allowed) { showPermission(); return; }
                 user = result;
+                if (BuildConfig.INTEGRATED_PREVIEW) auth.loadOwnPhoto(user.getId(), new RepositoryCallback<byte[]>() {
+                    @Override public void onSuccess(byte[] data) {
+                        if (attempt == generation) displayPortrait(findViewById(R.id.ownPortrait), data, 13);
+                    }
+                    @Override public void onError(String message) { /* 기본 이미지를 유지한다. */ }
+                });
                 binder.bind(coordinator.createScreenModel(result), isManagerPage(), item -> actions.open(item, user));
                 findViewById(R.id.clientProfileContentContainer).setVisibility(View.VISIBLE);
                 navigation.setVisibility(View.VISIBLE);
@@ -128,7 +137,17 @@ public class ClientProfileActivity extends AppCompatActivity {
             }
         });
     }
+    static void displayPortrait(ImageView target, byte[] jpeg, int inset) {
+        android.graphics.Bitmap photo = ProfileThumbnail.decode(jpeg);
+        int padding = photo == null ? Math.round(inset * target.getResources().getDisplayMetrics().density) : 0;
+        target.setPadding(padding, padding, padding, padding);
+        target.setClipToOutline(target.getBackground() != null);
+        target.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        if (photo == null) target.setImageResource(R.drawable.bodeul_final_profile_avatar);
+        else target.setImageBitmap(photo);
+    }
     private void clearPrivateState() {
+        displayPortrait(findViewById(R.id.ownPortrait), null, 13);
         managerProfile.dismiss();
         user = null;
         binder.clear();

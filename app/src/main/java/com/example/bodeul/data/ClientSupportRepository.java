@@ -1,6 +1,7 @@
 package com.example.bodeul.data;
 
 import com.example.bodeul.domain.model.ClientSupportCategory;
+import com.example.bodeul.domain.model.SupportPhoto;
 import com.example.bodeul.domain.model.ClientSupportRequest;
 import com.example.bodeul.domain.model.User;
 
@@ -30,4 +31,11 @@ public interface ClientSupportRepository {
     );
 
     boolean isFirebaseBacked();
+
+    default boolean supportsClientPhoto() { return false; }
+
+    default void submitClientSupportRequest(User user, String appointmentId, ClientSupportCategory category,
+            String title, String body, SupportPhoto photo, RepositoryCallback<List<ClientSupportRequest>> callback) {
+        callback.onError("현재 문의 사진을 첨부할 수 없습니다.");
+    }
 }

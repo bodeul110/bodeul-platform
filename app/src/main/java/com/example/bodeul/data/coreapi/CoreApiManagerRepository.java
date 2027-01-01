@@ -28,6 +28,7 @@ import com.example.bodeul.domain.model.MedicationComparisonDecision;
 import com.example.bodeul.domain.model.SessionReport;
 import com.example.bodeul.domain.model.SessionStatus;
 import com.example.bodeul.domain.model.SupportInquiry;
+import com.example.bodeul.domain.model.SupportPhoto;
 import com.example.bodeul.domain.model.SupportInquiryCategory;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
@@ -852,6 +853,13 @@ public final class CoreApiManagerRepository implements ManagerRepository {
             RepositoryCallback<List<SupportInquiry>> callback
     ) {
         firebaseRepository.submitSupportInquiry(managerUserId, category, title, body, callback);
+    }
+
+    @Override public boolean supportsManagerPhoto() { return firebaseRepository.supportsManagerPhoto(); }
+
+    @Override public void submitSupportInquiry(String managerId, SupportInquiryCategory category,
+            String title, String body, SupportPhoto photo, RepositoryCallback<List<SupportInquiry>> callback) {
+        firebaseRepository.submitSupportInquiry(managerId, category, title, body, photo, callback);
     }
 
     @Override

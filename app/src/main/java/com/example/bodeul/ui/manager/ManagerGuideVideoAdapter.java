@@ -13,7 +13,6 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.bodeul.R;
 import com.example.bodeul.data.guide.HospitalRouteVideoSource;
 import com.example.bodeul.data.guide.HospitalRouteVideoSource.Clip;
-import com.example.bodeul.data.guide.HospitalRouteVideoSource.Segment;
 
 import java.util.List;
 import java.util.concurrent.Executor;
@@ -47,7 +46,12 @@ final class ManagerGuideVideoAdapter extends RecyclerView.Adapter<ManagerGuideVi
 
     @Override public void onBindViewHolder(@NonNull Holder holder, int position) {
         Clip clip = clips.get(position);
-        boolean clinic = clip.segment() == Segment.CLINIC;
+        Labels labels = switch (clip.segment()) {
+            case CLINIC -> new Labels(R.string.guide_video_segment_clinic, R.string.guide_video_path_clinic,
+                    R.string.guide_video_clinic_hint, 0);
+            case ENTRANCE -> new Labels(R.string.guide_video_segment_entrance, R.string.guide_video_path_entrance,
+                    R.string.guide_video_entrance_hint, R.drawable.ic_guide_video_walk);
+        };
         View card = holder.itemView;
         var context = card.getContext();
         var params = (RecyclerView.LayoutParams) card.getLayoutParams();
@@ -56,10 +60,10 @@ final class ManagerGuideVideoAdapter extends RecyclerView.Adapter<ManagerGuideVi
         TextView title = card.findViewById(R.id.guideVideoSegment);
         TextView path = card.findViewById(R.id.guideVideoPath);
         TextView hint = card.findViewById(R.id.guideVideoHint);
-        title.setText(clinic ? R.string.guide_video_segment_clinic : R.string.guide_video_segment_entrance);
-        path.setText(clinic ? R.string.guide_video_path_clinic : R.string.guide_video_path_entrance);
-        hint.setText(clinic ? R.string.guide_video_clinic_hint : R.string.guide_video_entrance_hint);
-        hint.setCompoundDrawablesRelativeWithIntrinsicBounds(clinic ? 0 : R.drawable.ic_guide_video_walk, 0, 0, 0);
+        title.setText(labels.title());
+        path.setText(labels.path());
+        hint.setText(labels.hint());
+        hint.setCompoundDrawablesRelativeWithIntrinsicBounds(labels.icon(), 0, 0, 0);
         card.setContentDescription(context.getString(R.string.guide_video_card_description,
                 title.getText(), path.getText(), hint.getText()));
         card.setOnClickListener(v -> onPlay.accept(clip));
@@ -78,6 +82,8 @@ final class ManagerGuideVideoAdapter extends RecyclerView.Adapter<ManagerGuideVi
         holder.poster.setImageDrawable(null);
         holder.itemView.setOnClickListener(null);
     }
+
+    private record Labels(int title, int path, int hint, int icon) {}
 
     static final class Holder extends RecyclerView.ViewHolder {
         final ImageView poster;

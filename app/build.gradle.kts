@@ -294,13 +294,15 @@ if (integratedPreview) {
 }
 
 val integratedClips = rootProject.file(".tmp/integrated/assets/route-review")
+// 검수 승인된 영상만 패키징하고 임시 폴더의 원본이나 다른 파일은 포함하지 않는다.
+val integratedClipNames = listOf("clinic.mp4", "entrance.mp4")
 if (integratedPreview) {
-    check(listOf("clinic.mp4", "entrance.mp4").all { integratedClips.resolve(it).length() > 0 }) {
-        "내부 검수용 길안내 영상 두 편이 필요합니다."
+    check(integratedClipNames.all { integratedClips.resolve(it).isFile && integratedClips.resolve(it).length() > 0 }) {
+        "내부 검수용 길안내 영상이 누락되었거나 비어 있습니다."
     }
 }
 val prepareReviewClips = tasks.register<Sync>("prepareReviewClips") {
-    from(integratedClips) { include("clinic.mp4", "entrance.mp4") }
+    from(integratedClips) { include(integratedClipNames) }
     into(layout.buildDirectory.dir("generated/integratedClips/route-review"))
 }
 
@@ -500,6 +502,7 @@ dependencies {
     implementation(libs.firebase.messaging)
     implementation(libs.firebase.storage)
     implementation(libs.googleid)
+    implementation(libs.google.code.scanner)
     implementation(libs.kakao.user)
     implementation(libs.kakao.map)
     implementation(libs.naver.oauth)

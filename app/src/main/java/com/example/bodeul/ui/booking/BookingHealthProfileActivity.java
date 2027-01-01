@@ -136,7 +136,10 @@ public class BookingHealthProfileActivity extends AppCompatActivity {
         findViewById(R.id.buttonBookingHealthProfileClose).setOnClickListener(closeListener);
         buttonIndependent.setOnClickListener(view -> selectMobility(BookingMobilitySupport.INDEPENDENT));
         buttonWalkingAid.setOnClickListener(view -> selectMobility(BookingMobilitySupport.WALKING_AID));
-        buttonWheelchair.setOnClickListener(view -> selectMobility(BookingMobilitySupport.WHEELCHAIR));
+        buttonWheelchair.setOnClickListener(view -> {
+            selectMobility(BookingMobilitySupport.WHEELCHAIR);
+            BookingMobilityNotice.show(view);
+        });
         findViewById(R.id.buttonBookingHealthProfileComplete).setOnClickListener(view -> returnSelection());
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -187,6 +190,12 @@ public class BookingHealthProfileActivity extends AppCompatActivity {
     }
 
     private void returnSelection() {
+        if (selectedMobility == BookingMobilitySupport.WHEELCHAIR
+                && BookingMobilitySupport.fromValue(getIntent().getStringExtra(EXTRA_MOBILITY))
+                != BookingMobilitySupport.WHEELCHAIR) {
+            BookingMobilityNotice.show(buttonWheelchair);
+            return;
+        }
         String condition = valueOf(inputCondition);
         if (condition.isEmpty()) {
             layoutCondition.setError(getString(R.string.error_required_field));

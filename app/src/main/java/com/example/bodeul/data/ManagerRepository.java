@@ -20,6 +20,7 @@ import com.example.bodeul.domain.model.MedicationComparisonDecision;
 import com.example.bodeul.domain.model.SessionReport;
 import com.example.bodeul.domain.model.SessionStatus;
 import com.example.bodeul.domain.model.SupportInquiry;
+import com.example.bodeul.domain.model.SupportPhoto;
 import com.example.bodeul.domain.model.SupportInquiryCategory;
 
 import java.util.List;
@@ -514,4 +515,11 @@ public interface ManagerRepository {
     );
 
     boolean isFirebaseBacked();
+
+    default boolean supportsManagerPhoto() { return false; }
+
+    default void submitSupportInquiry(String managerId, SupportInquiryCategory category,
+            String title, String body, SupportPhoto photo, RepositoryCallback<List<SupportInquiry>> callback) {
+        callback.onError("현재 문의 사진을 첨부할 수 없습니다.");
+    }
 }

@@ -2,6 +2,7 @@ package com.example.bodeul.ui.chat;
 
 import android.content.Context;
 import android.text.Editable;
+import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -93,8 +94,9 @@ final class ChatRoomsBinder {
         for (ChatRoomDirectory.Room room : filtered) {
             LinearLayout row = new LinearLayout(c);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            int pad = DetailViews.dp(c, 12);
-            row.setPadding(0,pad,0,pad);
+            boolean narrow = compact(c);
+            int pad = DetailViews.dp(c, 10);
+            row.setPadding(0, pad * 2, 0, pad * 2);
             list.addView(row,-1,-2);
             ImageView avatar = new ImageView(c);
             avatar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -102,34 +104,62 @@ final class ChatRoomsBinder {
             avatar.setImageResource(R.drawable.bodeul_final_profile_avatar);
             int inset = DetailViews.dp(c, 8);
             avatar.setPadding(inset, inset, inset, inset);
-            row.addView(avatar, DetailViews.dp(c, 48), DetailViews.dp(c, 48));
+            row.addView(avatar, DetailViews.dp(c, 50), DetailViews.dp(c, 50));
             LinearLayout body = new LinearLayout(c);
             body.setOrientation(LinearLayout.VERTICAL);
             body.setPadding(pad,0,0,0);
             row.addView(body,new LinearLayout.LayoutParams(0,-2,1));
+            LinearLayout header = new LinearLayout(c);
+            header.setOrientation(narrow ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+            header.setGravity(Gravity.CENTER_VERTICAL);
+            body.addView(header, -1, -2);
             String heading = room.counterpart.isEmpty() ? room.hospital : room.counterpart;
-            TextView name = DetailViews.text(body, heading.isEmpty() ? c.getString(R.string.batch_reservation) : heading,
+            TextView name = DetailViews.text(header, heading.isEmpty() ? c.getString(R.string.batch_reservation) : heading,
                     R.style.FinalSettingsLabel);
             name.setTextSize(16);
             name.setTypeface(name.getTypeface(), android.graphics.Typeface.BOLD);
-            if (room.unread) {
-                name.setLayoutParams(new LinearLayout.LayoutParams(-2, -2));
-                showUnread(name, true);
+            if (room.unread && room.unreadCount == 0) showUnread(name, true);
+            if (!room.hospital.isEmpty() && !room.counterpart.isEmpty()) {
+                TextView hospital = DetailViews.text(header, room.hospital, R.style.FinalSettingsValue);
+                DetailViews.muted(hospital);
+                hospital.setTextSize(12);
+                if (!narrow) {
+                    name.setMaxWidth(DetailViews.dp(c, 84));
+                    name.setLayoutParams(new LinearLayout.LayoutParams(-2, -2));
+                    oneLine(hospital);
+                    hospital.setPadding(pad / 2, 0, 0, 0);
+                    hospital.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+                }
+            } else if (!narrow) {
+                name.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
             }
-            if (!room.hospital.isEmpty() && !room.counterpart.isEmpty())
-                DetailViews.muted(DetailViews.text(body, room.hospital, R.style.FinalSettingsValue));
-            TextView status = DetailViews.text(body,c.getString(room.status == AppointmentStatus.IN_PROGRESS ? R.string.batch_progress_now :
+            if (!narrow) oneLine(name);
+            TextView status = DetailViews.text(header,c.getString(room.status == AppointmentStatus.IN_PROGRESS ? R.string.batch_progress_now :
                     room.status == AppointmentStatus.COMPLETED ? R.string.batch_progress_done : R.string.batch_chat_matched),R.style.FinalSettingsValue);
+            status.setLayoutParams(new LinearLayout.LayoutParams(-2, -2));
+            status.setTextSize(12);
+            if (!narrow) status.setPadding(pad / 2, 0, 0, 0);
             if (room.status == AppointmentStatus.IN_PROGRESS) status.setTextColor(ContextCompat.getColor(c, R.color.final_text_accent_accessible));
             else DetailViews.muted(status);
+            if (!room.preview.isEmpty()) {
+                DetailViews.space(body, 4);
+                TextView preview = DetailViews.text(body, room.preview, R.style.FinalSettingsValue);
+                preview.setTextSize(13);
+                preview.setSaveEnabled(false);
+                oneLine(preview);
+                DetailViews.muted(preview);
+            }
             if (room.lastMessageAtMillis > 0) {
-                boolean narrow = compact(c);
-                TextView time = DetailViews.text(narrow ? body : row, elapsed(c, now, room.lastMessageAtMillis), R.style.FinalSettingsValue);
+                LinearLayout meta = new LinearLayout(c);
+                meta.setOrientation(LinearLayout.VERTICAL);
+                meta.setGravity(narrow ? Gravity.START : Gravity.END);
+                if (!narrow) meta.setPadding(pad, 0, 0, 0);
+                (narrow ? body : row).addView(meta, -2, -2);
+                TextView time = DetailViews.text(meta, elapsed(c, now, room.lastMessageAtMillis), R.style.FinalSettingsValue);
                 DetailViews.muted(time);
-                if (!narrow) {
-                    time.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
-                    time.setPadding(pad, 0, 0, 0);
-                }
+                time.setTextSize(12);
+                time.setLayoutParams(new LinearLayout.LayoutParams(-2, -2));
+                if (room.unreadCount > 0) addCount(meta, room.unreadCount);
             }
             if (role == UserRole.GUARDIAN) DetailViews.muted(DetailViews.text(body,c.getString(R.string.batch_chat_guardian),R.style.FinalSettingsValue));
             android.util.TypedValue touch = new android.util.TypedValue();
@@ -140,6 +170,26 @@ final class ChatRoomsBinder {
             row.setOnClickListener(v -> listener.open(room.id));
             DetailViews.line(list);
         }
+    }
+
+    private static void oneLine(TextView text) {
+        text.setMaxLines(1);
+        text.setEllipsize(TextUtils.TruncateAt.END);
+    }
+
+    private static void addCount(LinearLayout meta, int count) {
+        Context c = meta.getContext();
+        DetailViews.space(meta, 2);
+        TextView badge = DetailViews.text(meta, count > 99 ? c.getString(R.string.chat_summary_many)
+                : Integer.toString(count), R.style.FinalSettingsValue);
+        badge.setLayoutParams(new LinearLayout.LayoutParams(-2, -2));
+        badge.setBackgroundResource(R.drawable.bg_chat_unread_count);
+        badge.setMinWidth(DetailViews.dp(c, 20));
+        badge.setGravity(Gravity.CENTER);
+        badge.setTextSize(12);
+        badge.setTextColor(ContextCompat.getColor(c, android.R.color.white));
+        badge.setContentDescription(count > 99 ? c.getString(R.string.chat_summary_unread_many)
+                : c.getString(R.string.chat_summary_unread_count, count));
     }
 
     private static boolean compact(Context c) {

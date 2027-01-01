@@ -3,10 +3,13 @@ package com.example.bodeul.ui.support;
 import android.app.Activity;
 import android.view.View;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.core.widget.NestedScrollView;
 import com.example.bodeul.R;
+import com.example.bodeul.data.SupportPhotoCodec;
+import com.example.bodeul.domain.model.SupportPhoto;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
@@ -19,7 +22,12 @@ final class SupportScreenBinder {
     private SupportViewModel.Mode lastMode;
     private String lastTicket;
     private boolean binding;
-    SupportScreenBinder(Activity activity, SupportViewModel model) { this.activity = activity; this.model = model; }
+    SupportScreenBinder(Activity activity, SupportViewModel model) {
+        this.activity = activity;
+        this.model = model;
+        activity.findViewById(R.id.supportPhoto).setClipToOutline(true);
+        activity.findViewById(R.id.supportDetailPhoto).setClipToOutline(true);
+    }
     boolean isBinding() { return binding; }
 
     void bind() {
@@ -31,7 +39,7 @@ final class SupportScreenBinder {
         visible(R.id.supportList, mode == SupportViewModel.Mode.LIST);
         visible(R.id.supportForm, mode == SupportViewModel.Mode.COMPOSE);
         visible(R.id.supportDetail, mode == SupportViewModel.Mode.DETAIL);
-        visible(R.id.supportProgress, model.isLoading() || model.isSubmitting());
+        visible(R.id.supportProgress, model.isLoading() || model.isSubmitting() || model.pickingPhoto());
         visible(R.id.supportSubmit, ready && mode != SupportViewModel.Mode.DETAIL);
         visible(R.id.supportStateScroll, model.gate() != SupportViewModel.Gate.NONE);
         visible(R.id.supportBookingContext, !model.appointmentId().isEmpty());
@@ -51,10 +59,17 @@ final class SupportScreenBinder {
         setInput(R.id.supportTitle, model.title());
         setInput(R.id.supportBody, model.body());
         activity.findViewById(R.id.supportCategory).setEnabled(ready && !model.isSubmitting());
-        activity.findViewById(R.id.supportAttachment).setEnabled(ready && !model.isSubmitting());
+        boolean canEditPhoto = ready && !model.isSubmitting() && !model.pickingPhoto();
+        activity.findViewById(R.id.supportAttachment).setEnabled(canEditPhoto);
+        activity.findViewById(R.id.supportRemovePhoto).setEnabled(canEditPhoto);
+        boolean hasPhoto = ready && mode == SupportViewModel.Mode.COMPOSE && model.hasPhotoDraft();
+        visible(R.id.supportPhotoBox, hasPhoto);
+        visible(R.id.supportPhotoMissing, hasPhoto && model.photo() == null);
+        bindPhoto(R.id.supportPhoto, hasPhoto ? model.photo() : null);
         bindButton();
         if (ready && mode == SupportViewModel.Mode.LIST) bindRows();
         SupportTicket ticket = model.selectedTicket();
+        bindPhoto(R.id.supportDetailPhoto, ready && mode == SupportViewModel.Mode.DETAIL && ticket != null ? ticket.photo : null);
         if (ready && mode == SupportViewModel.Mode.DETAIL && ticket != null) bindDetail(ticket);
         String ticketId = ticket == null ? "" : ticket.id;
         if (lastMode != mode || (mode == SupportViewModel.Mode.DETAIL && !ticketId.equals(lastTicket))) {
@@ -63,6 +78,15 @@ final class SupportScreenBinder {
             lastTicket = ticketId;
         }
         binding = false;
+    }
+
+    private void bindPhoto(int id, SupportPhoto photo) {
+        ImageView image = activity.findViewById(id);
+        if (photo != image.getTag()) {
+            image.setTag(photo);
+            image.setImageBitmap(photo == null ? null : SupportPhotoCodec.decode(photo));
+        }
+        image.setVisibility(photo != null && image.getDrawable() != null ? View.VISIBLE : View.GONE);
     }
 
     void bindButton() {
@@ -74,6 +98,8 @@ final class SupportScreenBinder {
     }
     void clearPrivateViews() {
         binding = true;
+        bindPhoto(R.id.supportPhoto, null);
+        bindPhoto(R.id.supportDetailPhoto, null);
         ((LinearLayout) activity.findViewById(R.id.supportRows)).removeAllViews();
         ((EditText) activity.findViewById(R.id.supportTitle)).setText("");
         ((EditText) activity.findViewById(R.id.supportBody)).setText("");

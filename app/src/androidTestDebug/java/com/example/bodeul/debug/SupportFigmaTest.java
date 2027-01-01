@@ -49,6 +49,7 @@ public class SupportFigmaTest {
     private boolean managerMode, failRead, failContext, empty, delayedAuth;
     private int writes, marks;
     private Object[] payload;
+    private SupportPhoto examplePhoto;
     private RepositoryCallback<Object> save;
     private final List<RepositoryCallback<User>> pendingAuth = new ArrayList<>();
     private final String question = "문의 내역을 확인하고 싶습니다.\n연결된 예약도 함께 확인 부탁드립니다.";
@@ -69,6 +70,7 @@ public class SupportFigmaTest {
         });
         Class<?> type = managerMode ? ManagerRepository.class : ClientSupportRepository.class;
         Object repo = Proxy.newProxyInstance(type.getClassLoader(), new Class[]{type}, (p, m, a) -> {
+            if (m.getName().equals("supportsClientPhoto") || m.getName().equals("supportsManagerPhoto")) return examplePhoto != null;
             if (m.getName().equals("getSupportInquiries") || m.getName().equals("getClientSupportRequests")) {
                 RepositoryCallback callback = (RepositoryCallback) a[1];
                 if (failRead) callback.onError("테스트 조회 실패"); else callback.onSuccess(rows());
@@ -163,6 +165,26 @@ public class SupportFigmaTest {
         }
     }
 
+    @Test public void photoOpensOnDetailAndComposeWarnsBeforePicker() {
+        Bitmap image = Bitmap.createBitmap(16, 12, Bitmap.Config.ARGB_8888);
+        image.eraseColor(android.graphics.Color.CYAN);
+        var bytes = new java.io.ByteArrayOutputStream();
+        assertTrue(image.compress(Bitmap.CompressFormat.JPEG, 80, bytes));
+        examplePhoto = SupportPhoto.fromJpeg(bytes.toByteArray());
+        assertNotNull(examplePhoto);
+        try (ActivityScenario<SupportFigmaPreviewActivity> scenario = launch("", "answered")) {
+            onView(withId(R.id.supportDetailPhoto)).perform(scrollTo(), click());
+            onView(withContentDescription(R.string.support_photo_view)).inRoot(isDialog()).check(matches(isDisplayed()));
+            onView(withText(R.string.final_support_confirm)).inRoot(isDialog()).perform(click());
+            onView(withId(R.id.supportBack)).perform(click());
+            onView(withId(R.id.supportSubmit)).perform(click());
+            tapAttachment(scenario);
+            onView(withText(R.string.support_photo_notice)).inRoot(isDialog()).check(matches(isDisplayed()));
+            onView(withText(R.string.final_support_cancel)).inRoot(isDialog()).perform(click());
+            assertEquals(0, writes);
+        }
+    }
+
     @Test public void noCategoryWhitespaceAndAttachmentDoNotSubmit() {
         try (ActivityScenario<SupportFigmaPreviewActivity> scenario = launch("", "")) {
             onView(withId(R.id.supportSubmit)).perform(click());
@@ -170,7 +192,7 @@ public class SupportFigmaTest {
             onView(withId(R.id.supportSubmit)).check(matches(org.hamcrest.Matchers.not(isEnabled())));
             choose("OTHER"); fill(scenario, "  ", "본문");
             onView(withId(R.id.supportSubmit)).check(matches(org.hamcrest.Matchers.not(isEnabled())));
-            onView(withId(R.id.supportAttachment)).perform(scrollTo(), click());
+            tapAttachment(scenario);
             onView(withText(R.string.final_support_attachment_unavailable)).inRoot(isDialog()).check(matches(isDisplayed()));
             onView(withText(R.string.final_support_confirm)).inRoot(isDialog()).perform(click());
             assertEquals(0, writes);
@@ -185,7 +207,12 @@ public class SupportFigmaTest {
                 onView(withId(R.id.supportSubmit)).perform(click());
                 choose(role == UserRole.MANAGER ? "DOCUMENT" : "REPORT");
                 fill(scenario, "역할별 문의", "역할별 본문");
+                int before = writes;
+                payload = null;
+                BookingWindow.awaitInputReady(scenario, R.id.supportSubmit);
                 onView(withId(R.id.supportSubmit)).perform(click());
+                assertEquals(before + 1, writes);
+                assertNotNull(payload);
                 if (role == UserRole.MANAGER) assertEquals(SupportInquiryCategory.DOCUMENT, payload[1]);
                 else {
                     assertEquals(UserRole.GUARDIAN, ((User) payload[0]).getRole());
@@ -266,7 +293,7 @@ public class SupportFigmaTest {
             try (ActivityScenario<SupportFigmaPreviewActivity> scenario = launch("", "")) {
                 assertPermissionPanel();
                 layout(scenario); geometry(scenario); capture(managerMode ? "permission-patient" : "permission-manager");
-                assertHomeNavigation(managerMode ? MainActivity.class : ManagerActivity.class);
+                assertHomeNavigation(scenario, managerMode ? MainActivity.class : ManagerActivity.class);
                 assertEquals(0, writes);
                 assertEquals(0, marks);
             }
@@ -286,7 +313,7 @@ public class SupportFigmaTest {
                 assertEquals("", ((EditText) a.findViewById(R.id.supportBody)).getText().toString());
                 assertEquals(View.GONE, a.findViewById(R.id.supportScroll).getVisibility());
             });
-            assertHomeNavigation(ManagerActivity.class);
+            assertHomeNavigation(scenario, ManagerActivity.class);
             assertEquals(0, writes);
         }
     }
@@ -375,7 +402,7 @@ public class SupportFigmaTest {
                     answered ? response : "", 1794794400000L, "운영 담당자"));
             else rows.add(new ClientSupportRequest(id, user.getId(), "테스트", user.getRole(), "", ClientSupportCategory.RESERVATION, title, body,
                     answered ? ClientSupportStatus.ANSWERED : ClientSupportStatus.RECEIVED, 1794708000000L,
-                    answered ? response : "", 1794794400000L, "운영 담당자", false, 0, 0, 0));
+                    answered ? response : "", 1794794400000L, "운영 담당자", false, 0, 0, 0, examplePhoto));
         }
         return rows;
     }
@@ -386,7 +413,9 @@ public class SupportFigmaTest {
         onView(withId(R.id.textStatePanelBody)).check(matches(withText(R.string.state_permission_body)));
         onView(withId(R.id.buttonStatePanelPrimary)).check(matches(withText(R.string.state_action_open_home)));
     }
-    private static void assertHomeNavigation(Class<?> target) {
+    private static void assertHomeNavigation(ActivityScenario<?> scenario, Class<?> target) {
+        onView(withId(R.id.buttonStatePanelPrimary)).perform(scrollTo());
+        BookingWindow.awaitInputReady(scenario, R.id.buttonStatePanelPrimary);
         List<Intent> launched = new ArrayList<>();
         // 실제 홈 저장소는 실행하지 않고 화면에서 만든 이동 대상·태스크 경계를 확인한다.
         Instrumentation.ActivityMonitor monitor = new Instrumentation.ActivityMonitor() {
@@ -397,7 +426,7 @@ public class SupportFigmaTest {
         };
         InstrumentationRegistry.getInstrumentation().addMonitor(monitor);
         try {
-            onView(withId(R.id.buttonStatePanelPrimary)).perform(scrollTo(), click());
+            onView(withId(R.id.buttonStatePanelPrimary)).perform(click());
             assertEquals(1, launched.size());
             Intent intent = launched.get(0);
             assertEquals(target.getName(), intent.getComponent().getClassName());
@@ -416,6 +445,14 @@ public class SupportFigmaTest {
         onView(withId(R.id.supportCategory)).perform(scrollTo(), click());
         onData(org.hamcrest.Matchers.equalTo(context().getString(SupportFigmaPreviewActivity.source.categoryLabel(key))))
                 .inRoot(isDialog()).perform(click());
+        // 목록 행 클릭과 다이얼로그 창의 터치 포커스 반환은 같은 프레임에 끝나지 않는다.
+        BookingWindow.awaitIdle();
+        onView(withId(R.id.supportCategoryText)).check(matches(withText(SupportFigmaPreviewActivity.source.categoryLabel(key))));
+    }
+    private static void tapAttachment(ActivityScenario<?> scenario) {
+        onView(withId(R.id.supportAttachment)).perform(scrollTo());
+        BookingWindow.awaitInputReady(scenario, R.id.supportAttachment);
+        onView(withId(R.id.supportAttachment)).check(matches(isDisplayed())).perform(click());
     }
     private void fill(ActivityScenario<SupportFigmaPreviewActivity> scenario, String title, String body) {
         scenario.onActivity(a -> { ((EditText) a.findViewById(R.id.supportTitle)).setText(title); ((EditText) a.findViewById(R.id.supportBody)).setText(body); });

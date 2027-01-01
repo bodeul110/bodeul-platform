@@ -18,7 +18,9 @@ public class NotificationSettingsActivity extends SettingsDetailActivity {
     @Override protected void showUser(User user, int attempt) {
         notifications = provideNotificationSettings();
         ready();
-        binder = new NotificationSettingsBinder(content, new NotificationSettingsBinder.Actions() {
+        binder = new NotificationSettingsBinder(content, notifications.supportsHomeAlerts(), new NotificationSettingsBinder.Actions() {
+            @Override public void reminder() { openSystem(NotificationSettingsRepository::reminderSettingsIntent); }
+            @Override public void match() { openSystem(NotificationSettingsRepository::matchSettingsIntent); }
             @Override public void arrival() { openSystem(NotificationSettingsRepository::arrivalSettingsIntent); }
             @Override public void chat() { openSystem(NotificationSettingsRepository::chatSettingsIntent); }
             @Override public void system() { openSystem(NotificationSettingsRepository::appSettingsIntent); }
@@ -30,7 +32,7 @@ public class NotificationSettingsActivity extends SettingsDetailActivity {
     @Override protected void onPrivateStateCleared() { binder = null; notifications = null; }
     private void refreshChannels() {
         if (binder != null && notifications != null && user != null) {
-            binder.bindChannels(notifications.isArrivalEnabled(), notifications.isChatEnabled());
+            binder.bindChannels(notifications);
         }
     }
     private void openSystem(Function<NotificationSettingsRepository, Intent> destination) {

@@ -39,7 +39,7 @@
     <string-array name="guardian_booking_mobility_options">
         <item>@string/guardian_booking_independent</item>
         <item>@string/guardian_booking_walking_aid</item>
-        <item>@string/guardian_booking_wheelchair</item>
+        <item>@string/booking_health_profile_mobility_wheelchair</item>
     </string-array>
     <string-array name="guardian_booking_trip_options">
         <item>@string/guardian_booking_one_way</item>

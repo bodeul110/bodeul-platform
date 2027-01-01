@@ -81,9 +81,21 @@ public final class SupportSource {
         else client.getClientSupportRequests(user, clientCallback(user, callback));
     }
 
-    public void submit(User user, String appointmentId, String category, String title, String body,
+    boolean allowsPhoto() {
+        return isManager() ? manager.supportsManagerPhoto() : client.supportsClientPhoto();
+    }
+
+    public void submit(User user, String appointmentId, String category, String title, String body, SupportPhoto photo,
                        RepositoryCallback<List<SupportTicket>> callback) {
         if (!allows(user) || !hasCategory(category)) { callback.onError("문의 권한과 유형을 확인해 주세요."); return; }
+        if (photo != null) {
+            if (!allowsPhoto()) { callback.onError("현재 문의 사진을 첨부할 수 없습니다."); return; }
+            if (isManager()) manager.submitSupportInquiry(user.getId(), SupportInquiryCategory.valueOf(category),
+                    title, body, photo, managerCallback(user, callback));
+            else client.submitClientSupportRequest(user, appointmentId, ClientSupportCategory.valueOf(category),
+                    title, body, photo, clientCallback(user, callback));
+            return;
+        }
         if (isManager()) manager.submitSupportInquiry(user.getId(), SupportInquiryCategory.valueOf(category),
                 title, body, managerCallback(user, callback));
         else client.submitClientSupportRequest(user, appointmentId, ClientSupportCategory.valueOf(category),

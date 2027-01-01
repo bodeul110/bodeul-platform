@@ -11,6 +11,7 @@ import com.example.bodeul.R;
 import com.example.bodeul.data.AuthRepository;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.domain.model.User;
+import com.example.bodeul.domain.model.SupportPhoto;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -35,6 +36,9 @@ public final class SupportViewModel extends ViewModel {
     private ContextState contextState = ContextState.CHECKING;
     private int notice;
     private String contextId = "";
+    private SupportPhoto photo;
+    private int selection;
+    private boolean picking;
 
     public SupportViewModel(AuthRepository auth, SupportSource source, SavedStateHandle saved,
                             String appointmentId, String focusId) {
@@ -61,8 +65,47 @@ public final class SupportViewModel extends ViewModel {
     public Gate gate() { return gate; }
     public ContextState contextState() { return contextState; }
     User currentUser() { return user; }
-    public boolean hasDraft() { return !title().isEmpty() || !body().isEmpty() || !category().isEmpty(); }
+    public boolean hasDraft() {
+        return !title().isEmpty() || !body().isEmpty() || !category().isEmpty() || hasPhotoDraft() || picking;
+    }
+    boolean hasPhotoDraft() { return Boolean.TRUE.equals(saved.get("hasPhoto")); }
+    SupportPhoto photo() { return photo; }
+    boolean pickingPhoto() { return picking; }
+
+    int beginPhoto() {
+        if (!isReady() || mode() != Mode.COMPOSE || !source.allowsPhoto() || submitting || picking) return 0;
+        picking = true;
+        changed();
+        return ++selection;
+    }
+
+    int currentSelection() { return picking ? selection : 0; }
+
+    void finishPhoto(int token, SupportPhoto image, boolean failed) {
+        // 사진 선택기에서 돌아왔을 때 인증 갱신 중일 수 있다. 다른 계정으로 바뀌면 clearDraft가 선택을 무효화한다.
+        if (!picking || token != selection) return;
+        picking = false;
+        if (image != null) {
+            photo = image;
+            saved.set("hasPhoto", true);
+        } else if (failed) notice = R.string.support_photo_error;
+        changed();
+    }
+
+    void removePhoto() {
+        if (submitting) return;
+        clearPhoto();
+        changed();
+    }
+
+    private void clearPhoto() {
+        selection++;
+        picking = false;
+        photo = null;
+        saved.set("hasPhoto", false);
+    }
     public boolean canSubmit() { return isReady() && contextState == ContextState.READY
+            && !picking && (!hasPhotoDraft() || (photo != null && source.allowsPhoto()))
             && !submitting && !loading && source.hasCategory(category())
             && !title().trim().isEmpty() && !body().trim().isEmpty(); }
     public int consumeNotice() { int result = notice; notice = 0; return result; }
@@ -193,8 +236,10 @@ public final class SupportViewModel extends ViewModel {
         refresh();
     }
 
-    public boolean submit() {
-        if (!canSubmit()) return false;
+    public boolean submit() { return submit(null); }
+
+    boolean submit(SupportPhoto confirmed) {
+        if (!canSubmit() || confirmed != photo) return false;
         final User owner = user;
         final String title = title().trim(), body = body().trim(), category = category(), appointment = contextId;
         final int op = ++operation;
@@ -212,7 +257,7 @@ public final class SupportViewModel extends ViewModel {
                 }
                 if (!authenticate(result)) { submitting = false; changed(); return; }
                 saved.set("pending", true);
-                source.submit(result, appointment, category, title, body, new RepositoryCallback<List<SupportTicket>>() {
+                source.submit(result, appointment, category, title, body, confirmed, new RepositoryCallback<List<SupportTicket>>() {
                     @Override public void onSuccess(List<SupportTicket> result) { complete(op, true); }
                     @Override public void onError(String message) { complete(op, false); }
                 });
@@ -242,7 +287,7 @@ public final class SupportViewModel extends ViewModel {
         if (active) refresh();
     }
 
-    private void clearDraft() { saved.set("title", ""); saved.set("body", ""); saved.set("category", ""); }
+    private void clearDraft() { clearPhoto(); saved.set("title", ""); saved.set("body", ""); saved.set("category", ""); }
     private void fail(Gate value) {
         loading = false; ready = false; gate = value; tickets = Collections.emptyList(); changed();
     }

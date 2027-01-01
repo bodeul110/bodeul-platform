@@ -9,6 +9,7 @@ import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.domain.model.ClientSupportCategory;
 import com.example.bodeul.domain.model.ClientSupportRequest;
 import com.example.bodeul.domain.model.ClientSupportStatus;
+import com.example.bodeul.domain.model.SupportPhoto;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
 import com.example.bodeul.util.SafeEnumParser;
@@ -55,12 +56,24 @@ public final class FirebaseClientSupportRepository implements ClientSupportRepos
             String body,
             RepositoryCallback<List<ClientSupportRequest>> callback
     ) {
+        submitClientSupportRequest(currentUser, appointmentRequestId, category, title, body, null, callback);
+    }
+
+    @Override public boolean supportsClientPhoto() { return FirebaseSupportPhoto.enabled(firestore); }
+
+    @Override public void submitClientSupportRequest(User currentUser, String appointmentRequestId,
+            ClientSupportCategory category, String title, String body, SupportPhoto photo,
+            RepositoryCallback<List<ClientSupportRequest>> callback) {
         if (!supportsRole(currentUser)) {
             callback.onError("환자 또는 보호자 계정만 문의를 접수할 수 있습니다.");
             return;
         }
 
         Map<String, Object> document = new HashMap<>();
+        if (!FirebaseSupportPhoto.attach(firestore, document, photo)) {
+            callback.onError("현재 문의 사진을 첨부할 수 없습니다.");
+            return;
+        }
         document.put("userId", currentUser.getId());
         document.put("userName", normalizeText(currentUser.getName()));
         document.put("userRole", currentUser.getRole().name());
@@ -157,7 +170,8 @@ public final class FirebaseClientSupportRepository implements ClientSupportRepos
                 Boolean.TRUE.equals(documentSnapshot.getBoolean("responseReadByUser")),
                 resolveTimestampMillis(documentSnapshot.get("responseReadAt")),
                 toInt(documentSnapshot.getLong("responseReminderCount")),
-                resolveTimestampMillis(documentSnapshot.get("responseReminderSentAt"))
+                resolveTimestampMillis(documentSnapshot.get("responseReminderSentAt")),
+                FirebaseSupportPhoto.read(firestore, documentSnapshot)
         );
     }
 

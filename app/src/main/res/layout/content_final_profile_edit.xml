@@ -5,7 +5,7 @@
         android:layout_gravity="center_horizontal" android:layout_marginTop="22dp"
         android:background="@drawable/bg_batch_profile_circle"
         android:clickable="true" android:focusable="true" android:contentDescription="@string/batch_edit_photo">
-        <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+        <ImageView android:id="@+id/ownPortrait" android:layout_width="match_parent" android:layout_height="match_parent"
             android:padding="18dp" android:src="@drawable/bodeul_final_profile_avatar" android:importantForAccessibility="no" />
         <TextView style="@style/FinalSettingsValue" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:minHeight="24dp" android:layout_gravity="bottom" android:gravity="center"

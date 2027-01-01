@@ -1,5 +1,7 @@
 # 완성본 기능 목표와 현재 앱
 
+[가입·매칭·접수·프로필 후속 구현과 S24 검사](../reports/2027-01-02-figma-flow-validation.md)는 아래 비교표 이후 변경분이다. 앱에 반영한 기능과 신규 DB·Preview 배포 후 확인할 항목을 구분한다.
+
 기준: [보들 어플 완성본 · Page 1](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=0-1), 플랫폼 `dev@99381d68`과 [후속 Android 변경](../reports/2027-01-02-figma-device-followups.md). 대표 화면과 실제 동작을 대조했다. 아래의 개발 검증은 운영 배포나 모든 시안의 픽셀 일치를 뜻하지 않는다.
 
 **구현할 기능과 사용자가 밟는 순서는 완성본을 따른다.** 화면에 없는 동의·인가·금전 처리 규칙은 [기획·디자인·구현 기준](source-of-truth.md)을 따른다. 시안에 보이는 개인정보, 금액, 일정은 운영 데이터나 정책의 증거가 아니다.

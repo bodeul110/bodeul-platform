@@ -32,6 +32,7 @@ import com.example.bodeul.domain.model.MedicationComparisonDecision;
 import com.example.bodeul.domain.model.SessionReport;
 import com.example.bodeul.domain.model.SessionStatus;
 import com.example.bodeul.domain.model.SupportInquiry;
+import com.example.bodeul.domain.model.SupportPhoto;
 import com.example.bodeul.domain.model.SupportInquiryCategory;
 import com.example.bodeul.domain.model.SupportInquiryStatus;
 import com.example.bodeul.domain.model.User;
@@ -867,6 +868,13 @@ public class FirebaseManagerRepository implements ManagerRepository {
             String body,
             RepositoryCallback<List<SupportInquiry>> callback
     ) {
+        submitSupportInquiry(managerUserId, category, title, body, null, callback);
+    }
+
+    @Override public boolean supportsManagerPhoto() { return FirebaseSupportPhoto.enabled(firestore); }
+
+    @Override public void submitSupportInquiry(String managerUserId, SupportInquiryCategory category,
+            String title, String body, SupportPhoto photo, RepositoryCallback<List<SupportInquiry>> callback) {
         firestore.collection("users")
                 .document(managerUserId)
                 .get()
@@ -878,6 +886,10 @@ public class FirebaseManagerRepository implements ManagerRepository {
                     }
 
                     Map<String, Object> inquiryDocument = new HashMap<>();
+                    if (!FirebaseSupportPhoto.attach(firestore, inquiryDocument, photo)) {
+                        callback.onError("현재 문의 사진을 첨부할 수 없습니다.");
+                        return;
+                    }
                     inquiryDocument.put("managerUserId", managerUserId);
                     inquiryDocument.put("managerName", normalizeText(manager.getName()));
                     inquiryDocument.put("category", category == null
@@ -1865,7 +1877,8 @@ public class FirebaseManagerRepository implements ManagerRepository {
                 resolveTimestampMillis(documentSnapshot.get("createdAt")),
                 normalizeText(documentSnapshot.getString("responseText")),
                 resolveTimestampMillis(documentSnapshot.get("respondedAt")),
-                normalizeText(documentSnapshot.getString("respondedByName"))
+                normalizeText(documentSnapshot.getString("respondedByName")),
+                FirebaseSupportPhoto.read(firestore, documentSnapshot)
         );
     }
 

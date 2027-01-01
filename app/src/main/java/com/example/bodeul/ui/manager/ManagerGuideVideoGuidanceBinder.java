@@ -22,10 +22,10 @@ import com.example.bodeul.R;
 import com.example.bodeul.ui.common.HospitalThumbnail;
 import com.example.bodeul.data.guide.HospitalRouteVideoSource;
 import com.example.bodeul.data.guide.HospitalRouteVideoSource.Clip;
-import com.example.bodeul.data.guide.HospitalRouteVideoSource.Segment;
 import com.example.bodeul.domain.model.ManagerDashboard;
 
 import java.util.Collections;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -33,7 +33,7 @@ import java.util.concurrent.Executors;
 /** 영상과 글·지도를 함께 제공하되 재생 상태는 현재 매니저와 동행 단계에만 묶는다. */
 final class ManagerGuideVideoGuidanceBinder implements DefaultLifecycleObserver {
     private static final String STATE = "guide.video";
-    private static final String KEY = "route";
+    private static final String KEY = "route.v2";
     private static final String OPEN = "open";
     private static final String INDEX = "index";
     private final AppCompatActivity owner;
@@ -87,25 +87,22 @@ final class ManagerGuideVideoGuidanceBinder implements DefaultLifecycleObserver 
             bind(screen, dashboard);
             showDetails(details);
         } : null;
-        List<Clip> next = !preparingClips && ManagerGuideVideoGuidancePolicy.canReview(dashboard, step)
+        boolean authorized = ManagerGuideVideoGuidancePolicy.canReview(dashboard, step);
+        List<Clip> next = !preparingClips && authorized
                 ? HospitalRouteVideoSource.find(owner, step) : Collections.emptyList();
-        StringBuilder key = new StringBuilder().append(session.getManagerUserId())
-                .append(':').append(session.getId()).append(':').append(screen.getCurrentStepCode())
-                .append(':').append(guide.getRevision());
-        for (Clip clip : next) {
-            key.append(':').append(clip.segment()).append(':').append(clip.size()).append(':').append(clip.modified());
-        }
-        String version = key.toString();
-        if (!version.equals(playback.getString(KEY))) {
+        // 준비 중인 빈 목록으로 저장된 영상 버전을 덮어쓰면 재생 위치를 잃는다.
+        byte[] version = next.isEmpty() ? null : ManagerGuideVideoGuidancePolicy.resumeKey(dashboard, step, next);
+        if (!authorized || (!preparingClips && (version == null || !Arrays.equals(version, playback.getByteArray(KEY))))) {
             closePlayer(false);
             playback.clear();
-            playback.putString(KEY, version);
+            if (version != null) playback.putByteArray(KEY, version);
         }
         if (!next.equals(clips)) {
             clips = next;
             list.setAdapter(clips.isEmpty() ? null : new ManagerGuideVideoAdapter(clips, worker,
                     clip -> open(clip, true)));
-            if (!clips.isEmpty()) layout.scrollToPositionWithOffset(playback.getInt(INDEX), 0);
+            if (!clips.isEmpty()) layout.scrollToPositionWithOffset(
+                    Math.max(0, Math.min(playback.getInt(INDEX), clips.size() - 1)), 0);
         }
         list.setVisibility(clips.isEmpty() ? View.GONE : View.VISIBLE);
         container.setVisibility(View.VISIBLE);
@@ -117,8 +114,11 @@ final class ManagerGuideVideoGuidanceBinder implements DefaultLifecycleObserver 
             StringBuilder text = new StringBuilder();
             for (int i = clips.size() - 1; i >= 0; i--) {
                 if (text.length() != 0) text.append('\n');
-                text.append(owner.getString(clips.get(i).segment() == Segment.CLINIC
-                        ? R.string.guide_video_directions_clinic : R.string.guide_video_directions_entrance));
+                int directions = switch (clips.get(i).segment()) {
+                    case CLINIC -> R.string.guide_video_directions_clinic;
+                    case ENTRANCE -> R.string.guide_video_directions_entrance;
+                };
+                text.append(owner.getString(directions));
             }
             body.setText(text);
         }
@@ -176,6 +176,11 @@ final class ManagerGuideVideoGuidanceBinder implements DefaultLifecycleObserver 
     private void open(Clip clip, boolean start) {
         if (!details || !resumed || player != null || !clips.contains(clip)
                 || owner.isFinishing() || owner.isDestroyed()) return;
+        if (!clip.available()) {
+            playback.clear();
+            showDirections();
+            return;
+        }
         String segment = clip.segment().name();
         playback.putString(OPEN, segment);
         playback.putInt(INDEX, clips.indexOf(clip));
@@ -232,7 +237,7 @@ final class ManagerGuideVideoGuidanceBinder implements DefaultLifecycleObserver 
     void save(Bundle outState) {
         if (player != null) playback.putInt(playback.getString(OPEN), player.position());
         int index = layout.findFirstCompletelyVisibleItemPosition();
-        if (index != RecyclerView.NO_POSITION) playback.putInt(INDEX, index);
+        if (player == null && index != RecyclerView.NO_POSITION) playback.putInt(INDEX, index);
         outState.putBundle(STATE, new Bundle(playback));
     }
 

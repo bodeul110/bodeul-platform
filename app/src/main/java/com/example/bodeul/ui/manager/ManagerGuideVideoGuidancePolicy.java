@@ -2,11 +2,17 @@ package com.example.bodeul.ui.manager;
 
 import androidx.annotation.Nullable;
 
+import com.example.bodeul.data.guide.HospitalRouteVideoSource.Clip;
 import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.domain.model.GuideStep;
 import com.example.bodeul.domain.model.ManagerDashboard;
 import com.example.bodeul.domain.model.SessionStatus;
 import com.example.bodeul.domain.model.UserRole;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.List;
 
 /**
  * 단계 안내 표시와 지점·진료과가 지정된 검수용 동선의 범위를 구분한다.
@@ -65,6 +71,7 @@ final class ManagerGuideVideoGuidancePolicy {
                 && ManagerGuideStepRegistry.isHospitalRoute(step.getCode())
                 && step.getCode().equals(session.getCurrentStepCode())
                 && step.getOrder() == session.getCurrentStepOrder()
+                && session.getCareEndedAtMillis() == 0L
                 && (session.getStatus() == SessionStatus.MEETING || session.getStatus() == SessionStatus.WAITING)
                 && !compact(session.getId()).isEmpty()
                 && !compact(session.getManagerUserId()).isEmpty()
@@ -78,6 +85,30 @@ final class ManagerGuideVideoGuidancePolicy {
                         || request.getStatus() == AppointmentStatus.IN_PROGRESS)
                 && matchesRoute(request.getHospitalName(), request.getDepartmentName())
                 && matchesRoute(guide.getHospitalName(), guide.getDepartmentName());
+    }
+
+    /** 화면 복원용 비교값이다. 권한을 대신하지 않으며 환자나 매니저의 식별자를 그대로 저장하지 않는다. */
+    static byte[] resumeKey(ManagerDashboard dashboard, GuideStep step, List<Clip> clips) {
+        var session = dashboard.getSession();
+        var guide = dashboard.getHospitalGuide();
+        StringBuilder key = new StringBuilder();
+        append(key, session.getManagerUserId(), session.getId(), session.getAppointmentRequestId(),
+                guide.getId(), guide.getRevision(), step.getCode(), step.getOrder());
+        for (Clip clip : clips) {
+            append(key, clip.segment(), clip.size(), clip.modified(), clip.checksum());
+        }
+        try {
+            return MessageDigest.getInstance("SHA-256").digest(key.toString().getBytes(StandardCharsets.UTF_8));
+        } catch (NoSuchAlgorithmException unavailable) {
+            throw new IllegalStateException("재생 위치를 확인할 수 없습니다.", unavailable);
+        }
+    }
+
+    private static void append(StringBuilder key, Object... parts) {
+        for (Object part : parts) {
+            String value = part == null ? "" : part.toString();
+            key.append(value.length()).append(':').append(value);
+        }
     }
 
     private static String compact(@Nullable String value) {

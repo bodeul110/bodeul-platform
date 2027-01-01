@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** 인증된 예약 요약만 투영한다. 목록에서는 대화 본문·첨부·읽음 처리를 요청하지 않는다. */
+/** 인증된 예약과 채팅 요약만 결합한다. 첨부 및 읽음 처리는 상세 화면에서만 요청한다. */
 public final class ChatRoomDirectory {
     public enum Filter { ALL, UNREAD, ACTIVE, COMPLETE }
     public static final class Room {
@@ -22,6 +22,8 @@ public final class ChatRoomDirectory {
         public final AppointmentStatus status;
         public final long lastMessageAtMillis;
         public final boolean unread;
+        public final int unreadCount;
+        public final String preview;
 
         private Room(Room room, ChatRoomUpdate update) {
             id = room.id;
@@ -30,6 +32,8 @@ public final class ChatRoomDirectory {
             status = room.status;
             lastMessageAtMillis = update.lastMessageAtMillis();
             unread = update.unread();
+            unreadCount = update.unreadCount();
+            preview = update.preview();
         }
 
         private Room(AppointmentRequest r, UserRole role) {
@@ -40,6 +44,8 @@ public final class ChatRoomDirectory {
             status = r.getStatus();
             lastMessageAtMillis = 0;
             unread = false;
+            unreadCount = 0;
+            preview = "";
         }
     }
     private ChatRoomDirectory() {}

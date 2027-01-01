@@ -148,6 +148,10 @@ final class ManagerGuideVideoPlayer extends ComponentDialog {
         });
         controls.postDelayed(timeout, 12_000);
         try {
+            if (!clip.available()) {
+                showError();
+                return;
+            }
             video.setVideoPath(clip.file().getAbsolutePath());
         } catch (RuntimeException unavailable) {
             showError();
@@ -224,6 +228,7 @@ final class ManagerGuideVideoPlayer extends ComponentDialog {
     }
 
     int position() {
+        if (scrubbing) return seek.getProgress();
         int current = playing ? video.getCurrentPosition() : -1;
         return current >= 0 ? current : position;
     }

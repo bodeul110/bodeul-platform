@@ -107,7 +107,7 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/buttonBookingMobilityWheelchair"
             style="@style/FinalBookingChoice"
-            android:text="@string/booking_mobility_wheelchair"
+            android:text="@string/booking_health_profile_mobility_wheelchair"
             android:layout_width="0dp"
             android:layout_weight="1"
             android:layout_marginStart="10dp" />

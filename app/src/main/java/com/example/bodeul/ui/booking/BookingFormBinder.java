@@ -43,6 +43,10 @@ public final class BookingFormBinder {
     }
 
     private final Context context;
+    private final boolean matchPreview;
+    private final View genderNotice;
+    private final View guideNotice;
+    @Nullable private AppointmentRequest editing;
     @Nullable private final BookingCareForm care;
     private final BookingPresentationFormatter formatter;
     private final BookingPriceEstimator priceEstimator;
@@ -101,7 +105,8 @@ public final class BookingFormBinder {
     private OnHospitalSelectionChangedListener hospitalSelectionChangedListener;
 
     public BookingFormBinder(
-            Context context,
+            BookingActivity context,
+            boolean matchPreview,
             @Nullable BookingCareForm care,
             BookingPresentationFormatter formatter,
             BookingPriceEstimator priceEstimator,
@@ -159,6 +164,9 @@ public final class BookingFormBinder {
             MaterialButton buttonCouponFamily
     ) {
         this.context = context;
+        this.matchPreview = matchPreview;
+        this.genderNotice = context.findViewById(R.id.bookingMatchGenderNotice);
+        this.guideNotice = context.findViewById(R.id.bookingMatchGuideNotice);
         this.care = care;
         this.formatter = formatter;
         this.priceEstimator = priceEstimator;
@@ -241,6 +249,10 @@ public final class BookingFormBinder {
 
         Runnable refreshEstimateAction = this::refreshEstimate;
         mobilityGroupBinder.setSelectionChangedListener(refreshEstimateAction);
+        buttonMobilityWheelchair.setOnClickListener(view -> {
+            mobilityGroupBinder.setSelection(BookingMobilitySupport.WHEELCHAIR);
+            if (!supportsMobility()) BookingMobilityNotice.show(view);
+        });
         tripTypeGroupBinder.setSelectionChangedListener(refreshEstimateAction);
         managerGenderGroupBinder.setSelectionChangedListener(refreshEstimateAction);
         paymentMethodGroupBinder.setSelectionChangedListener(refreshEstimateAction);
@@ -254,6 +266,7 @@ public final class BookingFormBinder {
     }
 
     void bindCreateMode(User currentUser, boolean resume) {
+        editing = null;
         if (care != null) care.bind(currentUser, resume);
         bankTransferTermsLocked = false;
         previewMethodLocked = false;
@@ -270,6 +283,7 @@ public final class BookingFormBinder {
     }
 
     public void bindEditMode(User currentUser, AppointmentRequest request) {
+        editing = request;
         if (care != null) care.bind(null, false);
         BookingPaymentMethod paymentMethod = BookingPaymentMethod.fromValue(request.getPaymentMethodCode());
         previewMethodLocked = BookingPaymentStatus.fromValue(request.getPaymentStatusCode()).isPreview();
@@ -675,6 +689,10 @@ public final class BookingFormBinder {
     }
 
     private boolean validateHealthProfile(String healthSummary) {
+        if (!supportsMobility()) {
+            BookingMobilityNotice.show(inputHealthSummary);
+            return false;
+        }
         boolean valid = validateRequired(layoutHealthSummary, healthSummary);
         if (valueOf(inputSpecialNotes).length() > 2000) {
             layoutSpecialNotes.setError(context.getString(R.string.visit_pharmacy_too_long));
@@ -713,15 +731,31 @@ public final class BookingFormBinder {
         return false;
     }
 
+    private boolean supportsMobility() {
+        return mobilityGroupBinder.getSelection() != BookingMobilitySupport.WHEELCHAIR
+                || (editing != null && BookingMobilitySupport.WHEELCHAIR.name().equals(editing.getMobilitySupportCode()));
+    }
+
+    private boolean supportsGenderPreference() {
+        return BookingMatchEligibility.supportsPreference(matchPreview, editing,
+                paymentMethodGroupBinder.getSelection(), managerGenderGroupBinder.getSelection());
+    }
+
     private boolean validatePaymentMethod() {
-        if (paymentMethodGroupBinder.getSelection().isSelectableForRequest()) {
+        if (paymentMethodGroupBinder.getSelection().isSelectableForRequest() && supportsGenderPreference()) {
             return true;
         }
         bindPaymentHelper();
+        if (!supportsGenderPreference()) {
+            genderNotice.post(() -> genderNotice.requestRectangleOnScreen(
+                    new android.graphics.Rect(0, 0, genderNotice.getWidth(), genderNotice.getHeight())));
+        }
         return false;
     }
 
     private void bindPaymentHelper() {
+        guideNotice.setVisibility((editing == null ? matchPreview : previewMethodLocked) ? View.VISIBLE : View.GONE);
+        genderNotice.setVisibility(supportsGenderPreference() ? View.GONE : View.VISIBLE);
         BookingPaymentMethod paymentMethod = paymentMethodGroupBinder.getSelection();
         if (!paymentMethod.isSelectableForRequest()) {
             textPaymentHelper.setText(R.string.booking_payment_unknown_selection_required);

@@ -6,17 +6,28 @@ import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.example.bodeul.R;
+import com.example.bodeul.data.NotificationSettingsRepository;
 
 final class NotificationSettingsBinder {
-    interface Actions { void arrival(); void chat(); void system(); void unavailable(int title); }
+    interface Actions { void reminder(); void match(); void arrival(); void chat(); void system(); void unavailable(int title); }
     private final LinearLayout parent;
+    private final View reminderRow;
+    private final View matchRow;
     private final View arrivalRow;
     private final View chatRow;
 
-    NotificationSettingsBinder(LinearLayout parent, Actions actions) {
+    NotificationSettingsBinder(LinearLayout parent, boolean homeAlerts, Actions actions) {
         this.parent = parent;
-        addPending(R.string.final_settings_notification_reminder, R.string.final_settings_notification_reminder_body, actions);
-        addPending(R.string.final_settings_notification_matching, R.string.final_settings_notification_matching_body, actions);
+        if (homeAlerts) {
+            reminderRow = addRow(R.string.final_settings_notification_reminder, R.string.home_alert_reminder_description);
+            reminderRow.findViewById(R.id.notificationSettingSwitch).setOnClickListener(v -> actions.reminder());
+            matchRow = addRow(R.string.final_settings_notification_matching, R.string.home_alert_match_description);
+            matchRow.findViewById(R.id.notificationSettingSwitch).setOnClickListener(v -> actions.match());
+        } else {
+            reminderRow = matchRow = null;
+            addPending(R.string.final_settings_notification_reminder, R.string.final_settings_notification_reminder_body, actions);
+            addPending(R.string.final_settings_notification_matching, R.string.final_settings_notification_matching_body, actions);
+        }
         arrivalRow = addRow(R.string.final_settings_notification_progress, R.string.final_settings_notification_progress_body);
         arrivalRow.findViewById(R.id.notificationSettingSwitch).setOnClickListener(v -> actions.arrival());
         chatRow = addRow(R.string.final_settings_notification_chat, R.string.final_settings_notification_chat_body);
@@ -26,9 +37,13 @@ final class NotificationSettingsBinder {
         footer.findViewById(R.id.buttonSystemNotifications).setOnClickListener(view -> actions.system());
         parent.addView(footer);
     }
-    void bindChannels(boolean arrival, boolean chat) {
-        bindChannel(arrivalRow, R.string.final_settings_arrival_channel, arrival);
-        bindChannel(chatRow, R.string.final_settings_notification_chat, chat);
+    void bindChannels(NotificationSettingsRepository settings) {
+        if (reminderRow != null) {
+            bindChannel(reminderRow, R.string.final_settings_notification_reminder, settings.isReminderEnabled());
+            bindChannel(matchRow, R.string.final_settings_notification_matching, settings.isMatchEnabled());
+        }
+        bindChannel(arrivalRow, R.string.final_settings_arrival_channel, settings.isArrivalEnabled());
+        bindChannel(chatRow, R.string.final_settings_notification_chat, settings.isChatEnabled());
     }
     private void bindChannel(View row, int label, boolean enabled) {
         int state = enabled ? R.string.final_settings_notification_on : R.string.final_settings_notification_off;

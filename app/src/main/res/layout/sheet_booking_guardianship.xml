@@ -14,11 +14,11 @@
                 android:src="@drawable/bodeul_care_close" />
             <ImageView android:layout_width="60dp" android:layout_height="60dp" android:layout_marginTop="11dp"
                 android:contentDescription="@null" android:src="@drawable/bodeul_care_warning" />
-            <TextView style="@style/FinalBookingTitle" android:layout_width="match_parent"
+            <TextView android:id="@+id/careNoticeTitle" style="@style/FinalBookingTitle" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:gravity="center" android:textSize="18sp"
                 android:layout_marginTop="10dp" android:text="@string/booking_care_guardianship" />
         </LinearLayout>
-        <TextView style="@style/FinalBookingBody" android:layout_width="match_parent"
+        <TextView android:id="@+id/careNoticeBody" style="@style/FinalBookingBody" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginTop="20dp"
             android:paddingStart="15dp" android:paddingEnd="15dp" android:gravity="center" android:textSize="15sp"
             android:textColor="@color/final_text_secondary" android:text="@string/booking_care_guardianship_body" />

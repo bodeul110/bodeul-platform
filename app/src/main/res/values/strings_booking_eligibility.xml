@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="booking_mobility_notice_title">현재 거동 상태 이용 안내</string>
+    <string name="booking_mobility_notice_body">죄송합니다. 현재 보들의 동행 서비스는 안전상의 이유로 자가 보행 또는 보조기구 이용이 가능한 분들을 대상으로 운영되고 있습니다.\n\n휠체어 전용 또는 전문 간병 서비스가 포함된 고도화된 동행 서비스는 현재 준비 중입니다.</string>
+    <string name="booking_match_gender_notice">직접 매칭은 ‘성별 무관’만 가능합니다. 매니저 성별 선택을 확인해 주세요.</string>
+    <string name="booking_match_guide_notice">직접 매칭은 동행 가이드가 등록된 병원과 진료과만 신청할 수 있습니다.</string>
+</resources>

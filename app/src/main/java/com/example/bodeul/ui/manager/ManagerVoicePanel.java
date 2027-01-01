@@ -71,6 +71,7 @@ final class ManagerVoicePanel {
         panel.setVisibility(available && (!captureStep || !manual) ? View.VISIBLE : View.GONE);
         int manualVisibility = !captureStep || manual ? View.VISIBLE : View.GONE;
         activity.findViewById(R.id.guideManualFields).setVisibility(manualVisibility);
+        ManagerGuideAnswers.showQuestionList(activity.findViewById(android.R.id.content));
         activity.findViewById(R.id.guideManualGuardianFields).setVisibility(manualVisibility);
     }
 

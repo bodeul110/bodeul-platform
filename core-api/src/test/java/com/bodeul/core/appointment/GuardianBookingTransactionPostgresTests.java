@@ -627,14 +627,35 @@ class GuardianBookingTransactionPostgresTests {
         private final Instant start = Instant.now().plus(Duration.ofDays(3))
                 .truncatedTo(java.time.temporal.ChronoUnit.DAYS);
         int amount;
+        UUID previewGuide;
 
         @BeforeEach
         void preparePreview() {
+            previewGuide = owner.queryForObject("""
+                    insert into bodeul.hospital_guides (hospital_name, department_name, step_contract_version, steps)
+                    values ('검증 병원', '내과', 1,
+                        '[{"order":1,"code":"CARE_COMPLETION","title":"최종 확인","description":"테스트"}]'::jsonb)
+                    returning id
+                    """, UUID.class);
             core = context.getBean(JdbcTemplate.class);
             amount = command.expectedFinalPrice();
             repository = context.getBean(ManagerMatchRepository.class);
             matches = context.getBean(ManagerMatchService.class);
             payments = context.getBean(PreviewPaymentService.class);
+        }
+
+        @AfterEach
+        void removePreviewGuide() {
+            owner.update("delete from bodeul.hospital_guides where id = ?", previewGuide);
+        }
+
+        @Test
+        void previewRequiresAnExactGuideBeforeSaving() {
+            var input = request("CARD");
+            owner.update("update bodeul.hospital_guides set department_name = '외과' where id = ?", previewGuide);
+            assertThatThrownBy(() -> payments.create(PATIENT, input))
+                    .isInstanceOf(AppointmentException.class).hasMessageContaining("진료과");
+            assertThat(appointments.getMyAppointments(PATIENT)).isEmpty();
         }
 
         private AppointmentService.CreateAppointmentCommand request(String method) {
@@ -646,7 +667,6 @@ class GuardianBookingTransactionPostgresTests {
         private GuardianBookingAssignmentFixture actors(UUID id) {
             var fixture = new GuardianBookingAssignmentFixture(owner, core, admin, id);
             fixture.createActors();
-            fixture.allowDirectMatching();
             return fixture;
         }
 

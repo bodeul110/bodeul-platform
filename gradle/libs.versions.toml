@@ -7,6 +7,7 @@ androidxAppcompat = "1.8.0"
 androidxCredentials = "1.6.0"
 material = "1.14.0"
 googleId = "1.2.1"
+googleCodeScanner = "16.1.0"
 kakao = "2.25.0"
 kakaomap = "2.15.1"
 naverOauth = "5.12.0"
@@ -36,6 +37,7 @@ firebase-functions = { module = "com.google.firebase:firebase-functions" }
 firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
 firebase-storage = { module = "com.google.firebase:firebase-storage" }
 googleid = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleId" }
+google-code-scanner = { module = "com.google.android.gms:play-services-code-scanner", version.ref = "googleCodeScanner" }
 kakao-user = { module = "com.kakao.sdk:v2-user", version.ref = "kakao" }
 kakao-map = { module = "com.kakao.maps.open:android", version.ref = "kakaomap" }
 naver-oauth = { module = "com.navercorp.nid:oauth", version.ref = "naverOauth" }

@@ -15,6 +15,9 @@ public final class SupportInquiry {
     private final String responseText;
     private final long respondedAtMillis;
     private final String respondedByName;
+    private final SupportPhoto photo;
+
+    public SupportPhoto getPhoto() { return photo; }
 
     public SupportInquiry(
             String id,
@@ -29,6 +32,14 @@ public final class SupportInquiry {
             long respondedAtMillis,
             String respondedByName
     ) {
+        this(id, managerUserId, managerName, category, title, body, status, createdAtMillis,
+                responseText, respondedAtMillis, respondedByName, null);
+    }
+
+    public SupportInquiry(String id, String managerUserId, String managerName, SupportInquiryCategory category,
+            String title, String body, SupportInquiryStatus status, long createdAtMillis, String responseText,
+            long respondedAtMillis, String respondedByName, SupportPhoto photo) {
+        this.photo = photo;
         this.id = id == null ? "" : id;
         this.managerUserId = managerUserId == null ? "" : managerUserId;
         this.managerName = managerName == null ? "" : managerName;

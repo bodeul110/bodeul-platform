@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_summary_unread_count">읽지 않은 메시지 %1$d개</string>
+    <string name="chat_summary_many">99+</string>
+    <string name="chat_summary_unread_many">읽지 않은 메시지 100개 이상</string>
+</resources>

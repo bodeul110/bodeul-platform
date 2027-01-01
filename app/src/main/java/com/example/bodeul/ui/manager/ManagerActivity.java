@@ -33,6 +33,7 @@ import com.example.bodeul.ui.chat.ChatRoomsActivity;
 import com.example.bodeul.ui.chat.CompanionChatActivity;
 import com.example.bodeul.ui.home.ClientHomeInsets;
 import com.example.bodeul.ui.notifications.AppointmentInboxActivity;
+import com.example.bodeul.firebase.HomeAppointmentAlerts;
 import com.example.bodeul.util.EnvironmentModeBadgeHelper;
 import com.example.bodeul.util.StatePanelHelper;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
@@ -42,6 +43,7 @@ import java.util.TimeZone;
 
 /** 완성본 홈의 인증·조회·이동을 연결하고 표시와 집계는 전용 객체에 위임한다. */
 public class ManagerActivity extends AppCompatActivity {
+    private final HomeAppointmentAlerts appointmentAlerts = new HomeAppointmentAlerts();
     private static final String EXTRA_INITIAL_TAB = "managerInitialTab";
 
     private static final String EXTRA_CALENDAR_DAY = "managerCalendarDayMillis";
@@ -211,6 +213,7 @@ public class ManagerActivity extends AppCompatActivity {
     @Override protected void onStart() { super.onStart(); reload(); }
 
     @Override protected void onStop() {
+        appointmentAlerts.stop();
         generation++;
         matching.clear();
         if (activeDialog != null) { activeDialog.dismiss(); activeDialog = null; }
@@ -346,6 +349,8 @@ public class ManagerActivity extends AppCompatActivity {
     private void render() {
         if (currentUser == null) return;
         boolean home = selectedTab == R.id.navManagerHome;
+        if (home) appointmentAlerts.start(this, currentUser);
+        else appointmentAlerts.stop();
         boolean direct = managerRepository.supportsDirectMatching();
         boolean board = direct && selectedTab == R.id.navManagerMatching && !showingHistory;
         if (board) matching.show(currentUser.getId());
@@ -373,6 +378,7 @@ public class ManagerActivity extends AppCompatActivity {
     }
 
     private void clearPrivateState() {
+        appointmentAlerts.stop();
         matching.clear();
         findViewById(R.id.managerHomeGradient).setVisibility(View.VISIBLE);
         findViewById(R.id.layoutManagerHomeBrand).setVisibility(View.VISIBLE);

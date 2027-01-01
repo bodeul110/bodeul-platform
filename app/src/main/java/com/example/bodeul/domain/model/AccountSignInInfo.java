@@ -14,12 +14,19 @@ public final class AccountSignInInfo {
     private final String authEmail;
     private final String displayEmail;
     private final Set<Provider> providers;
+    private final boolean googleChangeAvailable;
 
     public AccountSignInInfo(String userId, String authEmail, Collection<String> providerIds, String customProvider) {
         this(userId, authEmail, null, providerIds, customProvider);
     }
 
     public AccountSignInInfo(String userId, String authEmail, String profileEmail, Collection<String> providerIds, String customProvider) {
+        this(userId, authEmail, profileEmail, providerIds, customProvider, false);
+    }
+
+    public AccountSignInInfo(String userId, String authEmail, String profileEmail, Collection<String> providerIds,
+                             String customProvider, boolean googleChangeAvailable) {
+        this.googleChangeAvailable = googleChangeAvailable;
         this.userId = clean(userId);
         this.authEmail = contactEmail(authEmail);
         this.displayEmail = this.authEmail.isEmpty() ? contactEmail(profileEmail) : this.authEmail;
@@ -40,6 +47,13 @@ public final class AccountSignInInfo {
     public String getEmail() { return displayEmail; }
     public boolean has(Provider provider) { return providers.contains(provider); }
     public boolean canResetPassword() { return has(Provider.EMAIL) && !authEmail.isEmpty() && !userId.isEmpty(); }
+    public boolean canManageGoogle() {
+        return googleChangeAvailable && canResetPassword()
+                && !userId.startsWith("kakao_") && !userId.startsWith("naver_");
+    }
+    public boolean canLinkGoogle(String googleEmail) {
+        return canManageGoogle() && !has(Provider.GOOGLE) && authEmail.equalsIgnoreCase(clean(googleEmail));
+    }
     public Provider getPrimaryProvider() { return providers.iterator().next(); }
     public boolean matches(String expectedId, String expectedEmail) {
         return !userId.isEmpty() && userId.equals(expectedId) && !authEmail.isEmpty() && authEmail.equalsIgnoreCase(clean(expectedEmail));

@@ -69,11 +69,16 @@ public class FinalDetailBatchTest {
                         new GuideStep("RECEPTION_QUEUE",3,"접수",""),new GuideStep("VITALS_CHECK",4,"기초 측정",""),
                         new GuideStep("MANAGER_JOURNAL",5,"비공개 일지",""))));
         manager = store.getManagerDashboard("manager-1");
-        updates.put("one", new ChatRoomUpdate(System.currentTimeMillis() - 70000L, true));
+        updates.put("one", new ChatRoomUpdate(System.currentTimeMillis() - 70000L, true, 2, "합성 채팅 미리보기"));
         updates.put("two", new ChatRoomUpdate(0, false));
         updates.put(manager.getAppointmentRequest().getId(), new ChatRoomUpdate(0, false));
         ProfilePreviewDependencies.auth = (AuthRepository)Proxy.newProxyInstance(AuthRepository.class.getClassLoader(),
                 new Class[]{AuthRepository.class},(p,m,args) -> {
+                    if (m.getName().equals("loadOwnPhoto")) {
+                        if (!user.getId().equals(args[0])) throw new AssertionError("다른 계정의 사진 요청");
+                        ((RepositoryCallback<byte[]>) args[1]).onSuccess(null);
+                        return null;
+                    }
                     if (!m.getName().equals("getCurrentUser")) throw new AssertionError(m.getName());
                     ((RepositoryCallback<User>)args[0]).onSuccess(user); return null;
                 });
@@ -130,6 +135,8 @@ public class FinalDetailBatchTest {
     @Test public void searchAndFiltersOpenOnlySelectedRoomWithoutFetchingOrMarkingMessages() {
         try (ActivityScenario<BatchPreviewActivities.Rooms> s = ActivityScenario.launch(BatchPreviewActivities.Rooms.class)) {
             onView(withText("가람병원")).check(matches(isDisplayed()));
+            onView(withText("합성 채팅 미리보기")).check(matches(isDisplayed()));
+            onView(withText("2")).check(matches(isDisplayed()));
             screenshot("rooms");
             onView(withId(R.id.batchRoomSearch)).perform(replaceText("새봄"),closeSoftKeyboard());
             onView(withText("가람병원")).check(doesNotExist());
@@ -170,6 +177,7 @@ public class FinalDetailBatchTest {
             updates.put("one", new ChatRoomUpdate(System.currentTimeMillis(), false));
             s.moveToState(Lifecycle.State.RESUMED);
             onView(withText(R.string.batch_chat_unread_empty)).check(matches(isDisplayed()));
+            onView(withText("합성 채팅 미리보기")).check(doesNotExist());
             onView(withText(R.string.batch_chat_unread)).check((view, error) -> assertNull(
                     androidx.core.view.ViewCompat.getStateDescription(view)));
             assertEquals(3, roomLookups);
@@ -189,6 +197,7 @@ public class FinalDetailBatchTest {
                 old.onSuccess(updates);
             });
             onView(withText(R.string.batch_chat_no_rooms)).check(matches(isDisplayed()));
+            onView(withText("합성 채팅 미리보기")).check(doesNotExist());
             onView(withText("가람병원")).check(doesNotExist());
             s.moveToState(Lifecycle.State.CREATED);
             delayRooms = false;
@@ -211,6 +220,7 @@ public class FinalDetailBatchTest {
             onView(withText("새봄병원")).check(doesNotExist());
             onView(withText(R.string.batch_data_error)).check(matches(isDisplayed()));
             delayed = false;
+            BookingWindow.awaitInputReady(s, android.R.id.content);
             onView(withText(R.string.final_profile_retry)).perform(click());
             onView(withId(R.id.batchRoomSearch)).check(matches(withText("")));
             onView(withText("가람병원")).check(matches(isDisplayed()));
@@ -417,6 +427,7 @@ public class FinalDetailBatchTest {
             s.moveToState(Lifecycle.State.RESUMED);
             onView(withText(R.string.notice_schedule_body)).check(doesNotExist());
             onView(withText(R.string.batch_all)).check(matches(isSelected()));
+            BookingWindow.awaitInputReady(s, R.id.buttonSettingsDetailBack);
             onView(withText(R.string.notice_sharing_title)).perform(scrollTo(), click());
             onView(withText(R.string.notice_sharing_body)).check(matches(isEnabled()));
             androidx.test.espresso.Espresso.pressBack();
@@ -472,10 +483,14 @@ public class FinalDetailBatchTest {
         try (ActivityScenario<BatchPreviewActivities.Info> s = info(ProfileInfoActivity.Page.EDIT)) {
             screenshot("profile");
             onView(withId(R.id.batchEditPhoto)).perform(click());
-            onView(withText(R.string.final_profile_edit_unavailable)).inRoot(isDialog()).check(matches(isDisplayed()));
-            onView(withText(R.string.permission_guide_confirm)).inRoot(isDialog()).perform(click());
-            onView(withId(R.id.batchEditName)).check(matches(withText(user.getName())));
-            onView(withText(R.string.batch_edit_action)).perform(click());
+            if (BuildConfig.INTEGRATED_PREVIEW) {
+                onView(withText(R.string.portrait_scope)).inRoot(isDialog()).check(matches(isDisplayed()));
+                onView(withText(android.R.string.cancel)).inRoot(isDialog()).perform(click());
+            } else {
+                onView(withText(R.string.portrait_unavailable)).inRoot(isDialog()).check(matches(isDisplayed()));
+                onView(withText(R.string.permission_guide_confirm)).inRoot(isDialog()).perform(click());
+            }
+            onView(withId(R.id.batchEditName)).check(matches(withText(user.getName()))).perform(click());
             onView(withText(R.string.final_profile_edit_unavailable)).inRoot(isDialog()).check(matches(isDisplayed()));
             onView(withText(R.string.permission_guide_confirm)).inRoot(isDialog()).perform(click());
             onView(withText(R.string.final_profile_account)).perform(click());

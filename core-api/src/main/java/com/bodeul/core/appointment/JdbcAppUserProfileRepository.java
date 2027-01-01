@@ -13,8 +13,10 @@ import org.springframework.stereotype.Repository;
 @Profile("database")
 class JdbcAppUserProfileRepository implements AppUserProfileRepository {
 
+    // V38에서도 읽을 수 있게 선택 항목만 보완한다. 전화번호 단독 매칭은 원래 phone 열만 사용한다.
     private static final String SELECT_COLUMNS = """
-            select id, role, name, email, phone
+            select id, role, name, email,
+                   coalesce(nullif(phone, ''), to_jsonb(app_users)->>'signup_contact_phone', '') as phone
             from bodeul.app_users
             """;
 

@@ -93,6 +93,7 @@
                         android:orientation="horizontal"
                         android:background="@drawable/bg_final_profile_brand">
                         <ImageView
+                            android:id="@+id/ownPortrait"
                             android:layout_width="50dp"
                             android:layout_height="50dp"
                             android:padding="13dp"

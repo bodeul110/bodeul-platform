@@ -8,6 +8,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -20,8 +21,9 @@ class ChatActivityController {
     }
 
     @GetMapping("/api/companion-sessions/chat-activity")
-    ResponseEntity<Rooms> rooms(@AuthenticationPrincipal AppUser user) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Rooms(service.list(user)));
+    ResponseEntity<Rooms> rooms(@AuthenticationPrincipal AppUser user,
+                                @RequestParam(defaultValue = "false") boolean includePreview) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Rooms(service.list(user, includePreview)));
     }
 
     record Rooms(List<ChatActivityService.Item> rooms) {

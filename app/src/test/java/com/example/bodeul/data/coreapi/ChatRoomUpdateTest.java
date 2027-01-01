@@ -36,4 +36,18 @@ public class ChatRoomUpdateTest {
         for (int i = 0; i < 101; i++) large.put(room("x" + i, 1, false));
         assertThrows(JSONException.class, () -> parse(large));
     }
+
+    @Test public void boundedPreviewsDoNotLeakIntoLogsOrBreakOlderServers() throws Exception {
+        JSONObject row = room("a", 5000, true).put("unreadCount", 100).put("preview", "합성 예시");
+        ChatRoomUpdate item = parse(new JSONArray().put(row)).get("a");
+        assertEquals(100, item.unreadCount());
+        assertEquals("합성 예시", item.preview());
+        assertFalse(item.toString().contains(item.preview()));
+        for (var invalid : new JSONObject[]{room("a", 0, false).put("unreadCount", 0).put("preview", "x"),
+                room("a", 1, false).put("unreadCount", 1), room("a", 1, true).put("unreadCount", 101),
+                room("a", 1, true).put("unreadCount", "1"), room("a", 1, true).put("unreadCount", 0),
+                room("a", 1, true).put("unreadCount", 1).put("preview", "가".repeat(65))}) {
+            assertThrows(JSONException.class, () -> parse(new JSONArray().put(invalid)));
+        }
+    }
 }

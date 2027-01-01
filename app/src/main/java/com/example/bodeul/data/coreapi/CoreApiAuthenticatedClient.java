@@ -10,6 +10,7 @@ import android.util.Log;
 
 import androidx.annotation.Nullable;
 
+import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
 import com.example.bodeul.data.RepositoryCallback;
 import com.google.firebase.appcheck.AppCheckToken;
@@ -96,6 +97,7 @@ final class CoreApiAuthenticatedClient {
             return;
         }
 
+        final String requestUid = currentUser.getUid();
         currentUser.getIdToken(false).addOnCompleteListener(idTokenTask -> {
             String idToken = idTokenTask.isSuccessful() && idTokenTask.getResult() != null
                     ? idTokenTask.getResult().getToken()
@@ -113,13 +115,13 @@ final class CoreApiAuthenticatedClient {
                 executor.execute(() -> {
                     try {
                         // 토큰 대기나 앞선 요청 처리 중 사용자가 바뀌면 이전 계정의 요청과 화면 갱신을 중단한다.
-                        if (!matchesAccount(expectedUid)) {
+                        if (!matchesAccount(requestUid)) {
                             postError(callback, "로그인 정보가 변경되었습니다.");
                             return;
                         }
-                        T result = operation.run(idToken, appCheckToken);
+                        T result = runWithEnrollment(operation, idToken, appCheckToken, requestUid);
                         mainHandler.post(() -> {
-                            if (matchesAccount(expectedUid)) callback.onSuccess(result);
+                            if (matchesAccount(requestUid)) callback.onSuccess(result);
                             else callback.onError("로그인 정보가 변경되었습니다.");
                         });
                     } catch (ApiException exception) {
@@ -132,6 +134,20 @@ final class CoreApiAuthenticatedClient {
                 });
             });
         });
+    }
+
+    private <T> T runWithEnrollment(Operation<T> operation, String idToken, String appCheckToken,
+            String uid) throws Exception {
+        try {
+            return operation.run(idToken, appCheckToken);
+        } catch (ApiException failure) {
+            // 인증 필터에서 업무 처리 전 거절된 경우만 1회 재실행한다. 통신 오류나 일반 403은 재시도하지 않는다.
+            if (!BuildConfig.INTEGRATED_PREVIEW || !failure.needsEnrollment()
+                    || appCheckToken.isEmpty() || !matchesAccount(uid)) throw failure;
+            JSONObject enrollment = requestJson("POST", "/api/auth/enroll", new JSONObject(), idToken, appCheckToken);
+            if (!enrollment.optBoolean("linked") || !matchesAccount(uid)) throw failure;
+            return operation.run(idToken, appCheckToken);
+        }
     }
 
     static boolean matchesAccount(@Nullable String expectedUid) {
@@ -468,6 +484,10 @@ final class CoreApiAuthenticatedClient {
                 // 프록시 오류 등은 서버의 업무 오류로 판단하지 않는다.
             }
             return new ApiException(statusCode, fallbackErrorMessage(statusCode));
+        }
+
+        boolean needsEnrollment() {
+            return statusCode == 403 && "role_not_found".equals(errorCode);
         }
 
         String getErrorCode() {

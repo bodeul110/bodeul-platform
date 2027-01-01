@@ -8,11 +8,21 @@ import android.os.Build;
 import android.provider.Settings;
 import com.example.bodeul.firebase.CompanionArrivalNotifier;
 import com.example.bodeul.firebase.CompanionChatPushNotifier;
+import com.example.bodeul.firebase.HomeAppointmentAlerts;
 import com.example.bodeul.util.NotificationPermissionSupport;
 
 public final class DeviceNotificationSettingsRepository implements NotificationSettingsRepository {
     private final Context context;
     public DeviceNotificationSettingsRepository(Context context) { this.context = context.getApplicationContext(); }
+
+    @Override public boolean supportsHomeAlerts() { return HomeAppointmentAlerts.supported(context); }
+    @Override public boolean isReminderEnabled() { return isEnabled(HomeAppointmentAlerts.REMINDER); }
+    @Override public boolean isMatchEnabled() { return isEnabled(HomeAppointmentAlerts.MATCH); }
+    @Override public Intent reminderSettingsIntent() { return homeSettingsIntent(HomeAppointmentAlerts.REMINDER); }
+    @Override public Intent matchSettingsIntent() { return homeSettingsIntent(HomeAppointmentAlerts.MATCH); }
+    private Intent homeSettingsIntent(String channel) {
+        return channelSettingsIntent(channel, () -> HomeAppointmentAlerts.ensureChannel(context, channel));
+    }
 
     @Override public boolean isArrivalEnabled() {
         return isEnabled(CompanionArrivalNotifier.CHANNEL_ID);

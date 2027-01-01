@@ -69,9 +69,28 @@
                         android:gravity="top|start" android:hint="@string/final_support_body_hint" android:inputType="textCapSentences|textMultiLine"
                         android:singleLine="false" android:scrollHorizontally="false"
                         android:saveEnabled="false" android:importantForAutofill="no"/>
-                    <androidx.appcompat.widget.AppCompatImageButton android:id="@+id/supportAttachment" android:layout_width="60dp" android:layout_height="60dp"
-                        android:layout_marginTop="10dp" android:padding="17dp" android:scaleType="fitCenter" android:background="@drawable/bg_final_support_input"
-                        android:src="@drawable/bodeul_final_support_camera" android:contentDescription="@string/final_support_attachment"/>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:orientation="horizontal" android:gravity="bottom" android:layout_marginTop="10dp">
+                        <androidx.appcompat.widget.AppCompatImageButton android:id="@+id/supportAttachment" android:layout_width="60dp" android:layout_height="60dp"
+                            android:padding="17dp" android:scaleType="fitCenter" android:background="@drawable/bg_final_support_input"
+                            android:src="@drawable/bodeul_final_support_camera" android:contentDescription="@string/final_support_attachment"/>
+                        <FrameLayout android:id="@+id/supportPhotoBox" android:layout_width="86dp" android:layout_height="81dp"
+                            android:layout_marginStart="10dp" android:visibility="gone">
+                            <ImageView android:id="@+id/supportPhoto" android:layout_width="60dp" android:layout_height="60dp"
+                                android:layout_gravity="start|bottom" android:scaleType="centerCrop"
+                                android:background="@drawable/bg_final_support_input"
+                                android:contentDescription="@string/support_photo_view" android:saveEnabled="false"/>
+                            <androidx.appcompat.widget.AppCompatImageButton android:id="@+id/supportRemovePhoto"
+                                android:layout_width="48dp" android:layout_height="48dp" android:layout_marginStart="33dp"
+                                android:padding="14dp" android:scaleType="fitCenter"
+                                android:src="@drawable/bodeul_final_support_remove" android:contentDescription="@string/support_photo_remove"
+                                android:background="?attr/selectableItemBackgroundBorderless"/>
+                        </FrameLayout>
+                    </LinearLayout>
+                    <TextView android:id="@+id/supportPhotoMissing" style="@style/FinalSupportLabel"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp" android:text="@string/support_photo_missing"
+                        android:textColor="@color/final_text_error" android:visibility="gone"/>
                 </LinearLayout>
                 <LinearLayout android:id="@+id/supportDetail" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
                     <LinearLayout android:id="@+id/supportQuestion" android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -86,6 +105,10 @@
                         <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="20dp" android:background="@color/final_line"/>
                         <com.google.android.material.textview.MaterialTextView android:id="@+id/supportDetailBody" style="@style/FinalProfileBody"
                             android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="15dp" android:layout_marginEnd="15dp" android:layout_marginTop="20dp" android:textIsSelectable="true"/>
+                        <ImageView android:id="@+id/supportDetailPhoto" android:layout_width="80dp" android:layout_height="80dp"
+                            android:layout_marginStart="15dp" android:layout_marginTop="16dp" android:visibility="gone"
+                            android:scaleType="centerCrop" android:saveEnabled="false" android:contentDescription="@string/support_photo_view"
+                            android:background="@drawable/bg_final_support_input"/>
                     </LinearLayout>
                     <LinearLayout android:id="@+id/supportResponse" android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:minHeight="310dp" android:padding="20dp" android:paddingStart="15dp" android:paddingEnd="15dp" android:orientation="vertical" android:background="@color/final_support_answer_surface">

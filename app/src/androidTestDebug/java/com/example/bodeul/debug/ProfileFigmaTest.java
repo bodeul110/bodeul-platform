@@ -55,6 +55,11 @@ public class ProfileFigmaTest {
         ProfilePreviewDependencies.lastNavigation = null;
         ProfilePreviewDependencies.auth = (AuthRepository) Proxy.newProxyInstance(AuthRepository.class.getClassLoader(), new Class[]{AuthRepository.class},
                 (proxy, method, args) -> {
+                    if (method.getName().equals("loadOwnPhoto")) {
+                        if (!user.getId().equals(args[0])) throw new AssertionError("다른 계정의 사진 요청");
+                        ((RepositoryCallback<byte[]>) args[1]).onSuccess(null);
+                        return null;
+                    }
                     if (method.getName().equals("getCurrentUser")) {
                         loads++;
                         RepositoryCallback<User> callback = (RepositoryCallback<User>) args[0];
@@ -166,9 +171,10 @@ public class ProfileFigmaTest {
                 assertEquals(View.GONE, a.findViewById(R.id.clientBottomNavigation).getVisibility());
             });
             scenario.onActivity(a -> fail = false);
-            BookingWindow.awaitIdle();
+            onView(withText(R.string.final_profile_retry)).perform(scrollTo());
+            BookingWindow.awaitInputReady(scenario, R.id.buttonStatePanelPrimary);
             capture("retry-before");
-            onView(withText(R.string.final_profile_retry)).perform(scrollTo(), click());
+            onView(withText(R.string.final_profile_retry)).perform(click());
             BookingWindow.awaitIdle();
             capture("retry-after");
             assertEquals(3, loads);

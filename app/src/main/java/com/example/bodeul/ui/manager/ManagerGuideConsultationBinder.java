@@ -51,6 +51,7 @@ final class ManagerGuideConsultationBinder {
     private final TextView recordingStatus;
     private final TextInputEditText guardianUpdate;
     private final TextInputEditText fieldNote;
+    private final LinearLayout answerRows;
     private final MaterialButton saveGuardian;
     private final MaterialButton saveFieldNote;
     private final MaterialButton advance;
@@ -94,6 +95,7 @@ final class ManagerGuideConsultationBinder {
         recordingStatus = root.findViewById(R.id.textGuideConsultationRecordStatus);
         guardianUpdate = root.findViewById(R.id.inputGuideConsultationGuardian);
         fieldNote = root.findViewById(R.id.inputGuideConsultationFieldNote);
+        answerRows = root.findViewById(R.id.guideConsultationAnswerRows);
         saveGuardian = root.findViewById(R.id.buttonGuideConsultationSaveGuardian);
         saveFieldNote = root.findViewById(R.id.buttonGuideConsultationSaveFieldNote);
         advance = root.findViewById(R.id.buttonAdvanceGuide);
@@ -199,6 +201,7 @@ final class ManagerGuideConsultationBinder {
     void setInputsEnabled(boolean enabled) {
         guardianUpdate.setEnabled(enabled);
         fieldNote.setEnabled(enabled);
+        ManagerGuideAnswers.setEnabled(answerRows, enabled);
         saveGuardian.setEnabled(enabled);
         saveFieldNote.setEnabled(enabled);
     }

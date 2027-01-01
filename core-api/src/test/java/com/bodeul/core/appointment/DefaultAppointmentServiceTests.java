@@ -103,17 +103,55 @@ class DefaultAppointmentServiceTests {
     }
 
     @Test
+    void guardianEmailCannotFillInOrLinkADifferentContactOnCreateOrEdit() {
+        // 신규 가입 연락처는 이메일 조회로만 후보가 되며 숫자로 저장된다.
+        profileRepository.add(new AppUserProfile(GUARDIAN_ID, AppUserRole.GUARDIAN,
+                "보호자 사용자", "guardian@example.com", "01098765432"));
+        var created = service.createAppointment(patient(), confirmedCreate(UUID.randomUUID(),
+                draftWithLinkedGuardian("보호자 사용자", "01055550000", "guardian@example.com")));
+        assertThat(created.guardianUserId()).isNull();
+        assertThat(created.guardianPhone()).isEqualTo("010-5555-0000");
+        assertThat(appointmentRepository.current.orElseThrow().guardian().phone()).isEqualTo("010-5555-0000");
+
+        var updated = service.updateAppointment(patient(), created.id(), new AppointmentService.UpdateAppointmentCommand(
+                created.version(), draftWithLinkedGuardian("입력된 보호자", "01098765432", "guardian@example.com")));
+        assertThat(updated.guardianUserId()).isNull();
+        assertThat(updated.guardianName()).isEqualTo("입력된 보호자");
+        assertThat(appointmentRepository.current.orElseThrow().guardian().name()).isEqualTo("입력된 보호자");
+
+        var matched = service.updateAppointment(patient(), created.id(),
+                new AppointmentService.UpdateAppointmentCommand(updated.version(), draft()));
+        assertThat(matched.guardianUserId()).isEqualTo(GUARDIAN_ID);
+        assertThat(matched.guardianPhone()).isEqualTo("010-9876-5432");
+    }
+
+    @Test
+    void guardianPhoneDoesNotReplaceMissingOrMismatchedEmail() {
+        var created = service.createAppointment(patient(), confirmedCreate(UUID.randomUUID(),
+                draftWithLinkedGuardian("보호자 사용자", "01098765432", "")));
+        assertThat(created.guardianUserId()).isEqualTo(GUARDIAN_ID);
+        assertThat(created.guardianEmail()).isEmpty();
+
+        var updated = service.updateAppointment(patient(), created.id(), new AppointmentService.UpdateAppointmentCommand(
+                created.version(), draftWithLinkedGuardian("보호자 사용자", "01098765432", "other@example.com")));
+        assertThat(updated.guardianUserId()).isNull();
+        assertThat(updated.guardianEmail()).isEqualTo("other@example.com");
+    }
+
+    @Test
     void previewBindsCareDetailsToTheFirstRequestWithoutOverwritingLaterChangesOnRetry() {
         var care = mock(PreviewCareDetailsRepository.class);
         service = new DefaultAppointmentService(appointmentRepository, profileRepository,
                 (appUser, appointmentId, patientUserId, guardianUserId, scope) -> true,
                 Clock.fixed(NOW, ZoneOffset.UTC), () -> "BD-ABC123", care);
         UUID requestId = UUID.randomUUID();
-        var draft = scheduledDraft("2026-12-20 10:30", "2026-12-20 11:00");
+        var draft = draftWithOptions(scheduledDraft("2026-12-20 10:30", "2026-12-20 11:00"),
+                "WALKING_AID", "ROUND_TRIP", "NONE");
         var original = new PreviewCareDetails("MALE", 60, 170, 70, List.of("질문1", "질문2"), "01000000000");
         var command = new AppointmentService.CreateAppointmentCommand(
                 requestId, draft, "mvp-fixed-40000-v1", 40_000, true, original);
         service.createAppointment(patient(), command);
+        appointmentRepository.matchGuideAvailable = false;
         service.createAppointment(patient(), command);
 
         for (PreviewCareDetails other : new PreviewCareDetails[]{
@@ -129,6 +167,27 @@ class DefaultAppointmentServiceTests {
         verify(care).insert(any(), eq(PATIENT_ID), eq(original));
         verifyNoMoreInteractions(care);
         assertThat(appointmentRepository.insertCount).isEqualTo(1);
+    }
+
+    @Test
+    void previewRejectsUnsupportedMobilityGenderOrGuideBeforeInserting() {
+        var source = scheduledDraft("2026-12-20 10:30", "2026-12-20 11:00");
+        var walk = draftWithOptions(source, "INDEPENDENT", "ONE_WAY", "NONE");
+        var preference = new AppointmentService.AppointmentDraft(
+                walk.linkedParticipantName(), walk.linkedParticipantPhone(), walk.linkedParticipantEmail(),
+                walk.patientConditionSummary(), walk.medicationSummary(), walk.hospitalName(),
+                walk.departmentName(), walk.hospitalLatitude(), walk.hospitalLongitude(),
+                walk.appointmentAt(), walk.hospitalAppointmentAt(), walk.meetingPlace(), walk.specialNotes(),
+                walk.mobilitySupportCode(), walk.tripTypeCode(), "FEMALE", "BANK_TRANSFER", "NONE");
+        appointmentRepository.matchGuideAvailable = false;
+        for (var draft : List.of(source, preference, walk)) {
+            var command = new AppointmentService.CreateAppointmentCommand(
+                    UUID.randomUUID(), draft, "mvp-fixed-40000-v1", 40_000, true, null);
+            assertThatThrownBy(() -> service.createAppointment(patient(), command))
+                    .isInstanceOf(AppointmentException.class)
+                    .hasMessageContaining(draft == source ? "휠체어" : draft == preference ? "성별 무관" : "진료과");
+        }
+        assertThat(appointmentRepository.insertCount).isZero();
     }
 
     @Test
@@ -1177,7 +1236,7 @@ class DefaultAppointmentServiceTests {
 
     private AppointmentService.AppointmentDraft scheduledDraft(String meeting, String hospital) {
         return new AppointmentService.AppointmentDraft(
-                "입력된 보호자",
+                "보호자 사용자",
                 "01098765432",
                 "GUARDIAN@example.com",
                 "휠체어 이동 지원 필요",
@@ -1364,6 +1423,13 @@ class DefaultAppointmentServiceTests {
 
         @Override
         public boolean hasHospitalTime() { return true; }
+
+        boolean matchGuideAvailable = true;
+
+        @Override
+        public boolean hasMatchGuide(String hospital, String department) {
+            return matchGuideAvailable && "서울대학교병원".equals(hospital) && "내과".equals(department);
+        }
 
         @Override
         public boolean hasCareEnded(UUID appointmentId) {

@@ -43,6 +43,9 @@ public class FirebaseAuthenticationFilter extends OncePerRequestFilter {
         String path = request.getServletPath();
         // 분석 작업기 창구에는 사용자 토큰이 아니라 작업기 열쇠가 온다. 그쪽 필터가 맡는다.
         return "/health".equals(path) || path.startsWith("/health/")
+                // 가입 직후에는 역할이 없다. 이 경로만 전용 검증기가 토큰 폐기 여부까지 확인한다.
+                || ("POST".equals(request.getMethod())
+                    && request.getRequestURI().equals(request.getContextPath() + MemberEnrollmentController.PATH))
                 || VoiceWorkerAuthenticationFilter.isWorkerPath(request);
     }
 

@@ -3,6 +3,7 @@ package com.bodeul.core.config;
 import com.bodeul.core.auth.ApiErrorWriter;
 import com.bodeul.core.auth.FirebaseAppCheckFilter;
 import com.bodeul.core.auth.FirebaseAuthenticationFilter;
+import com.bodeul.core.auth.MemberEnrollmentController;
 import com.bodeul.core.auth.VoiceWorkerAuthenticationFilter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
@@ -46,9 +47,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers("/health", "/health/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/password-recovery/request",
-                                "/api/auth/password-recovery/verify")
+                                "/api/auth/password-recovery/verify", MemberEnrollmentController.PATH)
                             .access((authentication, context) -> new AuthorizationDecision(
-                                    firebaseAppCheckFilter.allowsRecovery(context.getRequest())))
+                                    firebaseAppCheckFilter.allowsPreviewAndroid(context.getRequest())))
                         // 작업기 열쇠로만 들어온다. 로그인한 사용자도 이 경로에는 들어오지 못한다.
                         .requestMatchers(VoiceWorkerAuthenticationFilter.PATH_PREFIX + "**")
                                 .hasRole(VoiceWorkerAuthenticationFilter.ROLE)
