@@ -3,7 +3,7 @@ package com.example.bodeul.ui.profile;
 import android.widget.Toast;
 import com.example.bodeul.R;
 import com.example.bodeul.data.RepositoryCallback;
-import com.example.bodeul.data.coreapi.CoreApiMemberChoices;
+import com.example.bodeul.data.MemberChoicesRepository;
 import com.example.bodeul.domain.model.MemberChoices;
 import com.example.bodeul.domain.model.MemberChoices.Field;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -15,16 +15,16 @@ final class MemberChoicesFlow {
     private final int generation;
     private final String uid;
     private final View view;
-    private final CoreApiMemberChoices api;
+    private final MemberChoicesRepository api;
     private MemberChoices state;
     private boolean busy;
 
-    MemberChoicesFlow(SettingsDetailActivity host, int generation, String uid, View view) {
+    MemberChoicesFlow(SettingsDetailActivity host, int generation, String uid, MemberChoicesRepository api, View view) {
         this.host = host;
         this.generation = generation;
         this.uid = uid;
         this.view = view;
-        api = new CoreApiMemberChoices(host);
+        this.api = api;
     }
 
     private boolean current() {
@@ -82,7 +82,7 @@ final class MemberChoicesFlow {
         busy = true;
         view.render(state, R.string.preview_choice_loading);
         api.inspect(uid, new RepositoryCallback<>() {
-            @Override public void onSuccess(CoreApiMemberChoices.Impact result) {
+            @Override public void onSuccess(MemberChoicesRepository.Impact result) {
                 if (!current()) return;
                 busy = false;
                 view.render(state, 0);

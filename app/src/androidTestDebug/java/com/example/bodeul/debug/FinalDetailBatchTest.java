@@ -524,8 +524,10 @@ public class FinalDetailBatchTest {
         try (ActivityScenario<BatchPreviewActivities.Info> s = info(ProfileInfoActivity.Page.TERMS)) {
             onView(withText(R.string.batch_policy_terms)).perform(click());
             s.recreate();
-            onView(withText(context().getString(R.string.batch_policy_missing,context().getString(R.string.batch_policy_terms))))
-                    .check(matches(isDisplayed()));
+            String expected = BuildConfig.INTEGRATED_PREVIEW || BuildConfig.PHONE_SIGNUP_EMULATOR
+                    ? context().getString(R.string.preview_term_detail, context().getString(R.string.preview_service_body))
+                    : context().getString(R.string.batch_policy_missing, context().getString(R.string.batch_policy_terms));
+            onView(withText(expected)).check(matches(isDisplayed()));
             screenshot("terms");
         }
         try (ActivityScenario<BatchPreviewActivities.Info> s = info(ProfileInfoActivity.Page.NOTICE)) {

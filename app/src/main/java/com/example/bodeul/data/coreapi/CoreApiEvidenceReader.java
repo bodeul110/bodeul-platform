@@ -27,9 +27,12 @@ public final class CoreApiEvidenceReader {
     }
 
     public void load(String sessionId, CompanionSessionArtifact item, int index, RepositoryCallback<Image> callback) {
+        if (sessionId == null || item == null || !validId(sessionId) || !validId(item.getId()) || index < 0) {
+            callback.onError("첨부 자료를 찾을 수 없습니다. 목록을 다시 확인해 주세요.");
+            return;
+        }
         client.execute((token, check) -> {
-            String path = "/api/companion-sessions/" + UUID.fromString(sessionId)
-                    + "/artifacts/" + UUID.fromString(item.getId());
+            String path = "/api/companion-sessions/" + sessionId + "/artifacts/" + item.getId();
             byte[] bytes = client.requestAttachment(path, token, check);
             if (bytes.length != item.getSizeBytes()) throw new IOException("첨부 크기 불일치");
             if ("application/pdf".equals(item.getContentType())) return page(bytes, index);
@@ -46,6 +49,15 @@ public final class CoreApiEvidenceReader {
             if (bitmap == null) throw new IOException("이미지 읽기 오류");
             return new Image(bitmap, 1);
         }, callback, "첨부 자료를 열지 못했습니다. 권한을 확인하고 다시 시도해 주세요.", "동행 증빙 확인");
+    }
+
+    private static boolean validId(String id) {
+        if (id == null || id.length() != 36) return false;
+        try {
+            return UUID.fromString(id).toString().equalsIgnoreCase(id);
+        } catch (IllegalArgumentException invalid) {
+            return false;
+        }
     }
 
     private Image page(byte[] bytes, int index) throws IOException {

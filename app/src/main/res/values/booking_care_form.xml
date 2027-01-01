@@ -60,6 +60,7 @@
         <item name="android:textSize">30sp</item>
         <item name="android:fontFamily">@font/pretendard_bold</item>
         <item name="android:inputType">number</item>
+        <item name="android:imeOptions">flagNoPersonalizedLearning</item>
         <item name="android:saveEnabled">false</item>
     </style>
     <style name="BookingCareUnit" parent="FinalBookingBody">

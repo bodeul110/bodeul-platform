@@ -2,6 +2,8 @@ package com.example.bodeul.debug;
 
 import static org.junit.Assert.*;
 import static androidx.test.espresso.Espresso.onView;
+import com.example.bodeul.data.MemberChoicesRepository;
+import com.example.bodeul.domain.model.MemberChoices;
 import static androidx.test.espresso.action.ViewActions.*;
 import static androidx.test.espresso.matcher.ViewMatchers.*;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
@@ -135,6 +137,7 @@ public class SettingsDetailFigmaTest {
         };
     }
     @After public void cleanup() {
+        ProfilePreviewDependencies.choices = null;
         ProfilePreviewDependencies.auth = null;
         ProfilePreviewDependencies.notifications = null;
         ProfilePreviewDependencies.lastNavigation = null;
@@ -442,6 +445,62 @@ public class SettingsDetailFigmaTest {
             onView(withText(R.string.final_settings_link_unavailable)).inRoot(isDialog()).check(matches(isDisplayed()));
             assertEquals(0, resets);
             assertNull(ProfilePreviewDependencies.lastNavigation);
+        }
+    }
+
+    private static void waitForChoiceDialog() throws java.util.concurrent.TimeoutException {
+        InstrumentationRegistry.getInstrumentation().getUiAutomation().waitForIdle(400, 5000);
+    }
+
+    @Test public void changesReflectAcrossSettingsAndCancelDoesNotRestoreConsent() throws Exception {
+        class Choices implements MemberChoicesRepository {
+            MemberChoices snapshot = new MemberChoices(1, true, false, false);
+            @Override public void load(String uid, RepositoryCallback<MemberChoices> callback) {
+                assertEquals("patient", uid);
+                callback.onSuccess(snapshot);
+            }
+            @Override public void change(String uid, MemberChoices old, MemberChoices.Field field,
+                                         RepositoryCallback<MemberChoices> callback) {
+                assertEquals("patient", uid);
+                assertEquals(snapshot, old);
+                assertTrue(old.canChange(field));
+                snapshot = field == MemberChoices.Field.WITHDRAWAL
+                        ? new MemberChoices(old.revision()+1, false, false, !old.withdrawalRequested())
+                        : new MemberChoices(old.revision()+1, old.collection(), !old.promotions(), false);
+                callback.onSuccess(snapshot);
+            }
+            @Override public void inspect(String uid, RepositoryCallback<Impact> callback) {
+                assertEquals("patient", uid);
+                callback.onSuccess(new Impact(true, true));
+            }
+        }
+        Choices choices = new Choices();
+        ProfilePreviewDependencies.choices = choices;
+        try (var scenario = notificationScreen()) {
+            scenario.onActivity(a -> ((LinearLayout) a.findViewById(R.id.settingsDetailContent))
+                    .getChildAt(4).findViewById(R.id.notificationSettingSwitch).performClick());
+            waitForChoiceDialog();
+            onView(withId(android.R.id.button1)).inRoot(isDialog()).check(matches(isEnabled())).perform(click());
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            assertTrue(choices.snapshot.promotions());
+        }
+        try (var scenario = accountScreen()) {
+            scenario.onActivity(a -> assertTrue(a.findViewById(R.id.buttonAccountMarketingConsent)
+                    .getContentDescription().toString().endsWith(a.getString(R.string.preview_choice_yes))));
+            waitForChoiceDialog();
+            onView(withId(R.id.buttonAccountWithdraw)).perform(scrollTo(), click());
+            waitForChoiceDialog();
+            onView(withId(android.R.id.button1)).inRoot(isDialog()).check(matches(isEnabled())).perform(click());
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            assertTrue(choices.snapshot.withdrawalRequested());
+            waitForChoiceDialog();
+            scenario.recreate();
+            scenario.onActivity(a -> assertFalse(a.findViewById(R.id.buttonAccountPrivacyConsent).isEnabled()));
+            onView(withId(R.id.buttonAccountWithdraw)).perform(scrollTo(), click());
+            waitForChoiceDialog();
+            onView(withId(android.R.id.button1)).inRoot(isDialog()).check(matches(isEnabled())).perform(click());
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            assertEquals(new MemberChoices(4, false, false, false), choices.snapshot);
         }
     }
     @Test public void withdrawalRoutesToRoleSupportWithoutDeletingAccount() {

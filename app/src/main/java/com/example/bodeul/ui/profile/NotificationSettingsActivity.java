@@ -32,8 +32,9 @@ public class NotificationSettingsActivity extends SettingsDetailActivity {
                 } else message(title, R.string.final_settings_notification_pending);
             }
         });
-        if (com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW && auth.isFirebaseBacked()) {
-            choices = new MemberChoicesFlow(this, attempt, user.getId(), binder::choices);
+        var repository = provideChoices();
+        if (repository != null) {
+            choices = new MemberChoicesFlow(this, attempt, user.getId(), repository, binder::choices);
             choices.load();
         }
         refreshChannels();

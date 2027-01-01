@@ -16,6 +16,7 @@ public class LoginFigmaPreviewActivity extends LoginActivity {
 
     @Override protected AuthRepository provideAuthRepository() { return repository; }
     @Override protected boolean usePhoneSignup() { return false; }
+    @Override protected boolean useDetailedSignup() { return false; }
     @Override protected Intent recoveryIntent() { return new Intent(this, RecoveryPreviewActivity.class); }
     @Override protected void onAuthenticated(User user) { authenticatedUser = user; }
 

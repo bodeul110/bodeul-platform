@@ -76,9 +76,59 @@ class GuardianBookingTransactionPostgresTests {
     private boolean checkingListAccounts;
 
     @Test
+    void replacementRequiresFreshQualificationInspectionAndCannotBeReviewedTwice() {
+        new TransactionTemplate(new DataSourceTransactionManager(owner.getDataSource())).executeWithoutResult(tx -> {
+            tx.setRollbackOnly();
+            UUID manager = UUID.randomUUID();
+            UUID reviewer = UUID.randomUUID();
+            owner.execute("set local role bodeul_migration");
+            owner.update("insert into bodeul.app_users(id,firebase_uid,role) values (?,?,'ADMIN'),(?,?,'MANAGER')",
+                    reviewer, reviewer.toString(), manager, manager.toString());
+            owner.update("insert into bodeul.admin_role_assignments(admin_user_id,admin_role,grant_reason)"
+                    + " values (?,'OPERATIONS','V46_TEST')", reviewer);
+            var write = "select bodeul.write_preview_qualification(?,'CARE',?,?)";
+            var inspect = "select bodeul.inspect_pending_qualification(?,?,'CARE',?)";
+            var review = """
+                    select bodeul.review_preview_qualification(?,id,'CARE',?,'APPROVED','CHECKED')
+                    from bodeul.app_users where role='MANAGER'
+                    and encode(sha256(convert_to('bodeul-member:' || firebase_uid,'UTF8')),'hex') = ?
+                    """;
+            byte[] pixels = new byte[32768];
+            owner.execute("set local role bodeul_core_runtime");
+            assertThat(owner.queryForObject(write, Boolean.class, manager, 0L, pixels)).isTrue();
+            assertThat(owner.queryForObject("select has_function_privilege(current_user,"
+                    + "'bodeul.inspect_pending_qualification(uuid,text,text,bigint)', 'execute')", Boolean.class)).isFalse();
+            owner.execute("set local role bodeul_admin_runtime");
+            String key = owner.queryForObject("""
+                    select member_key from bodeul.list_preview_member_requests(?,'QUALIFICATION',1)
+                    where member_key = encode(sha256(convert_to('bodeul-member:' || ?,'UTF8')),'hex')
+                    and version=1 and kind='CARE' and member_role='MANAGER'
+                    """, String.class, reviewer, manager.toString());
+            assertThat(owner.queryForObject(inspect, byte[].class, reviewer, key, 1L)).containsExactly(pixels);
+            owner.execute("set local role bodeul_core_runtime");
+            pixels[0] = 7;
+            assertThat(owner.queryForObject(write, Boolean.class, manager, 1L, pixels)).isTrue();
+            owner.execute("set local role bodeul_admin_runtime");
+            assertThat(owner.queryForObject(inspect, byte[].class, reviewer, key, 1L)).isNull();
+            assertThat(owner.queryForObject(review, Boolean.class, reviewer, 1L, key)).isFalse();
+            assertThat(owner.queryForObject(review, Boolean.class, reviewer, 2L, key)).isFalse();
+            assertThat(owner.queryForObject(inspect, byte[].class, reviewer, key, 2L)).containsExactly(pixels);
+            assertThat(owner.queryForObject(review, Boolean.class, reviewer, 2L, key)).isTrue();
+            assertThat(owner.queryForObject(review, Boolean.class, reviewer, 2L, key)).isFalse();
+            assertThat(owner.queryForObject(inspect, byte[].class, reviewer, key, 3L)).isNull();
+        });
+    }
+
+    @Test
     void memberChoicesProtectNewerDecisionsAndSeparateTheReviewQueue() {
         new TransactionTemplate(new DataSourceTransactionManager(owner.getDataSource())).executeWithoutResult(tx -> {
             tx.setRollbackOnly();
+            UUID reviewer = UUID.randomUUID();
+            owner.execute("set local role bodeul_migration");
+            owner.update("insert into bodeul.app_users(id,firebase_uid,role) values (?,?,'ADMIN')",
+                    reviewer, reviewer.toString());
+            owner.update("insert into bodeul.admin_role_assignments(admin_user_id,admin_role,grant_reason)"
+                    + " values (?,'OPERATIONS','V46_TEST')", reviewer);
             owner.execute("set local role bodeul_core_runtime");
             var enroll = "select bodeul.enroll_preview_member_with_choices('test_choices','PATIENT',"
                     + "'테스트','choices@example.org','01000000000',true,true)";
@@ -89,12 +139,15 @@ class GuardianBookingTransactionPostgresTests {
             assertThat(owner.queryForObject(save, Boolean.class, account, 1L, "withdrawal", true)).isTrue();
             assertThat(owner.queryForObject(save, Boolean.class, account, 2L, "promotions", true)).isFalse();
             assertThat(owner.queryForObject("select has_function_privilege(current_user,"
-                    + "'bodeul.pending_preview_withdrawals()', 'execute')", Boolean.class)).isFalse();
+                    + "'bodeul.list_preview_member_requests(uuid,text,int)', 'execute')", Boolean.class)).isFalse();
             assertThat(owner.queryForObject("select has_table_privilege(current_user,"
                     + "'bodeul.preview_member_choices', 'update')", Boolean.class)).isFalse();
             owner.execute("set local role bodeul_admin_runtime");
-            assertThat(owner.queryForObject("select user_id from bodeul.pending_preview_withdrawals() where user_id=?",
-                    UUID.class, account)).isEqualTo(account);
+            assertThat(owner.queryForObject("""
+                    select count(*) from bodeul.list_preview_member_requests(?,'WITHDRAWAL',1)
+                    where member_key=encode(sha256(convert_to('bodeul-member:test_choices','UTF8')), 'hex')
+                      and member_role='PATIENT' and kind='WITHDRAWAL' and version=2
+                    """, Integer.class, reviewer)).isEqualTo(1);
             assertThat(owner.queryForObject("select has_table_privilege(current_user,"
                     + "'bodeul.preview_member_choices', 'select')", Boolean.class)).isFalse();
             owner.execute("set local role bodeul_core_runtime");

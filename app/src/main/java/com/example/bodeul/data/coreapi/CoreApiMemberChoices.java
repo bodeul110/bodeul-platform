@@ -2,6 +2,7 @@ package com.example.bodeul.data.coreapi;
 
 import android.content.Context;
 import com.example.bodeul.R;
+import com.example.bodeul.data.MemberChoicesRepository;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.domain.model.MemberChoices;
 import org.json.JSONArray;
@@ -9,7 +10,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import java.util.Locale;
 
-public final class CoreApiMemberChoices {
+public final class CoreApiMemberChoices implements MemberChoicesRepository {
     private static final String PATH = "/api/account/preview-choices";
     private final CoreApiAuthenticatedClient client;
     private final Context context;
@@ -36,8 +37,6 @@ public final class CoreApiMemberChoices {
             return saved;
         }, callback, context.getString(R.string.preview_choice_failed), "계정 선택 변경");
     }
-
-    public record Impact(boolean ongoing, boolean incomplete) {}
 
     public void inspect(String uid, RepositoryCallback<Impact> callback) {
         client.executeForAccount(uid, (token, proof) -> impact(client.requestJson(

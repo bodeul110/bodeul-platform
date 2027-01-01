@@ -91,7 +91,10 @@ public class ManagerGuidePaymentPreviewTest {
             onView(withId(R.id.textGuidePaymentStatus)).check(matches(
                     withText(R.string.guide_payment_status_registered)));
             onView(withId(R.id.textGuidePaymentFile)).check(matches(
-                    withText("receipt.pdf · 2.0 MiB")));
+                    withText("receipt.pdf · 2.0 MiB  ·  " + context.getString(R.string.step_records_view_file))))
+                    .perform(scrollTo(), click());
+            onView(withId(R.id.stepRecordTitle)).check(matches(withText(R.string.step_records_payment)));
+            onView(withId(R.id.stepRecordBack)).perform(click());
             onView(withId(R.id.buttonGuidePaymentSelect)).check(matches(
                     withContentDescription(R.string.guide_payment_replace_description)));
             onView(withId(R.id.buttonGuidePaymentClear))

@@ -17,6 +17,7 @@
     <TextView style="@style/BookingCareLabel"
         android:text="@string/booking_care_emergency" />
     <EditText android:id="@+id/careEmergency" style="@style/FinalBookingInput"
+        android:imeOptions="flagNoPersonalizedLearning"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:background="@drawable/bg_final_booking_choice" android:inputType="phone"
         android:importantForAutofill="no"

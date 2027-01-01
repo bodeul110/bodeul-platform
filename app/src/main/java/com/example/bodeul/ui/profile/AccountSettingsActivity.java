@@ -69,8 +69,9 @@ public class AccountSettingsActivity extends SettingsDetailActivity {
                         explainSupport(R.string.final_settings_withdraw, R.string.final_settings_withdraw_unavailable);
                     }
                 });
-                if (com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW && auth.isFirebaseBacked()) {
-                    choices = new MemberChoicesFlow(AccountSettingsActivity.this, attempt, user.getId(), binder::choices);
+                var repository = provideChoices();
+                if (repository != null) {
+                    choices = new MemberChoicesFlow(AccountSettingsActivity.this, attempt, user.getId(), repository, binder::choices);
                     choices.load();
                 }
                 renderResetStatus();

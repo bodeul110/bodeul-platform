@@ -63,19 +63,66 @@ begin
     return found;
 end $$;
 
-create function bodeul.pending_preview_withdrawals()
-returns table (user_id uuid, requested_at timestamptz)
-language sql stable security definer set search_path = pg_catalog, pg_temp as $$
-    select c.user_id, c.withdrawal_requested_at from bodeul.preview_member_choices c
-     where c.withdrawal_requested_at is not null order by c.withdrawal_requested_at, c.user_id
-$$;
+-- 목록은 익명 키·유형·시각만 전달한다. 검토용 이미지는 V42의 단건 열람과 감사 경로에만 둔다.
+create function bodeul.list_preview_member_requests(p_admin uuid, p_queue text, p_page int)
+returns table (member_key text, member_role text, kind text, version bigint, submitted_at timestamptz, total bigint)
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+begin
+    if p_queue is null or p_queue not in ('QUALIFICATION','WITHDRAWAL') or p_page is null
+            or p_page not between 1 and 100000 then
+        raise exception '검수 목록 조건을 확인해 주세요.' using errcode = '22023';
+    end if;
+    perform 1 from bodeul.admin_role_assignments a join bodeul.app_users u on u.id=a.admin_user_id
+     where u.id=p_admin and u.role='ADMIN' and a.revoked_at is null
+       and a.admin_role in ('SUPER_ADMIN','OPERATIONS') for share of a,u;
+    if not found then raise exception '검수 목록 조회 권한이 없습니다.' using errcode = '42501'; end if;
+    perform bodeul.record_admin_access_audit(p_admin, 'VIEW', 'PREVIEW_MEMBER_REQUESTS', p_queue,
+        'PREVIEW_CHECK', 'ALLOWED', jsonb_build_object('page', p_page));
+    return query
+    with pending as (
+        select q.manager_user_id as user_id, q.kind, q.version, q.updated_at
+          from bodeul.preview_qualification_reviews q
+         where p_queue='QUALIFICATION' and q.status='PENDING'
+        union all
+        select c.user_id, 'WITHDRAWAL', c.revision, c.withdrawal_requested_at
+          from bodeul.preview_member_choices c
+         where p_queue='WITHDRAWAL' and c.withdrawal_requested_at is not null
+    )
+    select encode(sha256(convert_to('bodeul-member:' || u.firebase_uid, 'UTF8')), 'hex'),
+           u.role::text, r.kind, r.version, r.updated_at, count(*) over()
+      from pending r join bodeul.app_users u on u.id=r.user_id
+     where u.role in ('PATIENT','GUARDIAN','MANAGER')
+       and (r.kind='WITHDRAWAL' or u.role='MANAGER')
+     order by r.updated_at, u.id, r.kind limit 25 offset ((p_page-1)*25);
+end $$;
 
+-- 목록을 연 후 교체된 자료가 새 버전 열람으로 기록되지 않도록 먼저 같은 행을 잠근다.
+create function bodeul.inspect_pending_qualification(p_admin uuid, p_member_key text, p_kind text, p_version bigint)
+returns bytea language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare
+    manager_id uuid;
+    image bytea;
+begin
+    select u.id into manager_id from bodeul.app_users u where u.role = 'MANAGER'
+        and encode(sha256(convert_to('bodeul-member:' || u.firebase_uid, 'UTF8')), 'hex') = p_member_key;
+    if not found then return null; end if;
+    perform bodeul.require_preview_qualification_reviewer(p_admin, manager_id);
+    perform 1 from bodeul.preview_qualification_reviews q where q.manager_user_id = manager_id
+        and q.kind = p_kind and q.version = p_version and q.status = 'PENDING' for share;
+    if not found then return null; end if;
+    select q.pixels into image from bodeul.inspect_preview_qualification(p_admin, manager_id, p_kind) q;
+    return image;
+end $$;
+
+alter function bodeul.inspect_pending_qualification(uuid,text,text,bigint) owner to bodeul_migration;
 alter function bodeul.enroll_preview_member_with_choices(text,text,text,text,text,boolean,boolean) owner to bodeul_migration;
 alter function bodeul.save_preview_member_choice(uuid,bigint,text,boolean) owner to bodeul_migration;
-alter function bodeul.pending_preview_withdrawals() owner to bodeul_migration;
-revoke all on function bodeul.enroll_preview_member_with_choices(text,text,text,text,text,boolean,boolean),
-    bodeul.save_preview_member_choice(uuid,bigint,text,boolean), bodeul.pending_preview_withdrawals()
+alter function bodeul.list_preview_member_requests(uuid,text,int) owner to bodeul_migration;
+revoke all on function bodeul.inspect_pending_qualification(uuid,text,text,bigint),
+    bodeul.enroll_preview_member_with_choices(text,text,text,text,text,boolean,boolean),
+    bodeul.save_preview_member_choice(uuid,bigint,text,boolean), bodeul.list_preview_member_requests(uuid,text,int)
     from public, anon, authenticated, service_role, bodeul_core_runtime, bodeul_admin_runtime, bodeul_retention_runtime;
 grant execute on function bodeul.enroll_preview_member_with_choices(text,text,text,text,text,boolean,boolean),
     bodeul.save_preview_member_choice(uuid,bigint,text,boolean) to bodeul_core_runtime;
-grant execute on function bodeul.pending_preview_withdrawals() to bodeul_admin_runtime;
+grant execute on function bodeul.list_preview_member_requests(uuid,text,int),
+    bodeul.inspect_pending_qualification(uuid,text,text,bigint) to bodeul_admin_runtime;

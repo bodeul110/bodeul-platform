@@ -32,6 +32,10 @@ public abstract class SettingsDetailActivity extends AppCompatActivity {
     private int generation;
 
     protected AuthRepository provideAuthRepository() { return ServiceLocator.provideAuthRepository(this); }
+    protected com.example.bodeul.data.MemberChoicesRepository provideChoices() {
+        return com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW && auth.isFirebaseBacked()
+                ? new com.example.bodeul.data.coreapi.CoreApiMemberChoices(this) : null;
+    }
     protected abstract int titleResource();
     protected abstract void showUser(User user, int attempt);
     protected void onPrivateStateCleared() {}

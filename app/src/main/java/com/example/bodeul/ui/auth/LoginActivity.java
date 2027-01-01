@@ -193,7 +193,7 @@ public class LoginActivity extends AppCompatActivity {
         getSupportFragmentManager().setFragmentResultListener(RegistrationTypeSheet.RESULT, this,
                 (key, result) -> {
                     if (!memberEntry || loading || registerMode) return;
-                    if (usePhoneSignup() || (BuildConfig.INTEGRATED_PREVIEW && authRepository.isFirebaseBacked())) {
+                    if (useDetailedSignup()) {
                         MemberRolePicker.Selection start = role ->
                                 phoneSignup.launch(PhoneSignupActivity.intent(this, role));
                         if (result.getBoolean(RegistrationTypeSheet.MANAGER)) start.onSelected(UserRole.MANAGER);
@@ -240,6 +240,9 @@ public class LoginActivity extends AppCompatActivity {
     }
 
     protected boolean usePhoneSignup() { return BuildConfig.PHONE_SIGNUP_EMULATOR; }
+    protected boolean useDetailedSignup() {
+        return usePhoneSignup() || (BuildConfig.INTEGRATED_PREVIEW && authRepository.isFirebaseBacked());
+    }
 
     private void showAuthMessage(int messageRes) {
         showAuthMessage(getString(messageRes));

@@ -46,8 +46,11 @@ public class GuardianBookingInboxPreviewTest {
 
     @Test public void composeLayoutRequestsNoPersonalizedLearningForEveryTextField() {
         try (var scenario = launch("guardian")) {
-            scenario.onActivity(activity -> assertEquals(7,
-                    assertPrivateKeyboardOptions(activity.findViewById(R.id.guardianComposeRoot))));
+            scenario.onActivity(activity -> {
+                assertTrue(assertPrivateKeyboardOptions(activity.findViewById(R.id.guardianComposeRoot)) >= 11);
+                assertEquals(1, assertPrivateKeyboardOptions(activity.getLayoutInflater()
+                        .inflate(R.layout.item_booking_care_question, null)));
+            });
         }
     }
 
