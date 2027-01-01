@@ -64,9 +64,14 @@ public final class AppointmentCreateFingerprint {
 
     /** 기존 환자 예약 fingerprint는 바꾸지 않고 신규 보호자 승인에만 견적을 묶는다. */
     static String forGuardianApproval(CreateRequest request, String pricePolicyVersion, Integer confirmedPrice) {
+        return forGuardianApproval(request, pricePolicyVersion, confirmedPrice, false, null);
+    }
+
+    static String forGuardianApproval(CreateRequest request, String pricePolicyVersion, Integer confirmedPrice,
+                                      boolean preview, PreviewCareDetails care) {
         MessageDigest digest = sha256();
-        add(digest, "bodeul-guardian-booking-create-v1");
-        add(digest, from(request));
+        add(digest, preview ? "bodeul-guardian-booking-preview-v1" : "bodeul-guardian-booking-create-v1");
+        add(digest, from(request, care));
         add(digest, pricePolicyVersion);
         add(digest, confirmedPrice);
         return HexFormat.of().formatHex(digest.digest());

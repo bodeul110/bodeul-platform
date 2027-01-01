@@ -17,6 +17,7 @@ import com.bodeul.core.consent.GuardianBookingApprovalService.ApprovalView;
 import com.bodeul.core.consent.GuardianBookingException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,20 +29,31 @@ class GuardianBookingService {
     private final AppUserProfileRepository profiles;
     private final Clock clock;
     private final Supplier<String> publicCodes;
+    private final PreviewCareDetailsRepository care;
+    private final ManagerMatchService matching;
 
     @Autowired
     GuardianBookingService(GuardianBookingApprovalService approvals, AppointmentRepository appointments,
-            AppUserProfileRepository profiles, AppointmentPublicCodeGenerator publicCodes) {
-        this(approvals, appointments, profiles, Clock.systemUTC(), publicCodes::nextCode);
+            AppUserProfileRepository profiles, AppointmentPublicCodeGenerator publicCodes,
+            @Nullable PreviewCareDetailsRepository care, @Nullable ManagerMatchService matching) {
+        this(approvals, appointments, profiles, Clock.systemUTC(), publicCodes::nextCode, care, matching);
     }
 
     GuardianBookingService(GuardianBookingApprovalService approvals, AppointmentRepository appointments,
             AppUserProfileRepository profiles, Clock clock, Supplier<String> publicCodes) {
+        this(approvals, appointments, profiles, clock, publicCodes, null, null);
+    }
+
+    GuardianBookingService(GuardianBookingApprovalService approvals, AppointmentRepository appointments,
+            AppUserProfileRepository profiles, Clock clock, Supplier<String> publicCodes,
+            PreviewCareDetailsRepository care, ManagerMatchService matching) {
         this.approvals = approvals;
         this.appointments = appointments;
         this.profiles = profiles;
         this.clock = clock;
         this.publicCodes = publicCodes;
+        this.care = care;
+        this.matching = matching;
     }
 
     @Transactional(readOnly = true)
@@ -64,7 +76,8 @@ class GuardianBookingService {
         ParticipantSnapshot patient = requirePatientProfile(patientId, draft);
         ParticipantSnapshot guardian = requireProfile(guardianId, AppUserRole.GUARDIAN);
         return new DraftReview(new CreateAppointmentCommand(command.clientRequestId(), draft.toDraft(),
-                AppointmentPricePolicy.VERSION, AppointmentPricePolicy.BASE_PRICE), display(patient), display(guardian));
+                AppointmentPricePolicy.VERSION, AppointmentPricePolicy.BASE_PRICE, command.previewPayment(),
+                command.careDetails()), display(patient), display(guardian));
     }
 
     @Transactional(readOnly = true)
@@ -87,6 +100,7 @@ class GuardianBookingService {
         NormalizedDraft draft = normalize(command);
         requireNewRequest(command, draft);
         requireSupportedMobility(draft.mobilitySupportCode());
+        requireMatchable(command);
         requirePatientProfile(patient.id(), draft);
         requireProfile(guardianId, AppUserRole.GUARDIAN);
         if (appointments.findByClientRequestId(guardianId, command.clientRequestId()).isPresent()) {
@@ -113,6 +127,7 @@ class GuardianBookingService {
 
         requireNewRequest(command, draft);
         requireSupportedMobility(draft.mobilitySupportCode());
+        requireMatchable(command);
         ParticipantSnapshot patient = requirePatientProfile(patientId, draft);
         ParticipantSnapshot guardianProfile = requireProfile(guardian.id(), AppUserRole.GUARDIAN);
         // 이 호출이 얻은 승인 행 잠금은 아래 INSERT와 트랜잭션 종료까지 유지된다.
@@ -120,7 +135,10 @@ class GuardianBookingService {
         var mutation = mutation(patientId, guardian.id(), command, draft, patient, guardianProfile);
         for (int attempt = 0; attempt < 5; attempt++) {
             var inserted = appointments.insert(mutation, publicCodes.get(), fingerprint);
-            if (inserted.isPresent()) return receipt(inserted.get());
+            if (inserted.isPresent()) {
+                if (command.careDetails() != null) care.insert(inserted.get(), patientId, command.careDetails());
+                return receipt(inserted.get());
+            }
             var retried = appointments.findByClientRequestId(guardian.id(), command.clientRequestId());
             if (retried.isPresent()) return retryReceipt(retried.get(), patientId, guardian.id(), fingerprint);
         }
@@ -141,8 +159,31 @@ class GuardianBookingService {
         }
     }
 
+    void requireMatchable(CreateAppointmentCommand command) {
+        var draft = AppointmentDraftNormalizer.normalize(command.draft());
+        String preference = draft.managerGenderPreferenceCode();
+        if ((!"ANY".equals(preference) && (!command.previewPayment()
+                || !appointments.hasPreviewMatchingGender(preference)))
+                || (command.previewPayment() && !appointments.hasMatchGuide(draft.hospitalName(), draft.departmentName()))) {
+            throw GuardianBookingException.matchUnavailable();
+        }
+    }
+
     private void requireNewRequest(CreateAppointmentCommand command, NormalizedDraft draft) {
         AppointmentPricePolicy.requireConfirmation(command);
+        if (command.previewPayment()) {
+            if (care == null || matching == null || !care.guardianPreviewAvailable()) {
+                throw GuardianBookingException.unavailable();
+            }
+            matching.requireEnabled();
+            if (draft.hospitalAppointmentAt() == null || command.careDetails() == null
+                    || command.careDetails().age() < 19
+                    || !java.util.Set.of("CARD", "BANK_TRANSFER").contains(draft.paymentMethodCode())) {
+                throw GuardianBookingException.invalid("성인 환자의 두 시각과 모의 카드 또는 무통장입금을 확인해 주세요.");
+            }
+        } else if (command.careDetails() != null) {
+            throw GuardianBookingException.invalid("추가 정보는 개발용 모의 예약에서만 사용할 수 있습니다.");
+        }
         if (draft.hospitalAppointmentAt() != null && !appointments.hasHospitalTime()) {
             throw AppointmentException.scheduleUnavailable();
         }
@@ -182,7 +223,7 @@ class GuardianBookingService {
     static String fingerprint(UUID guardianId, CreateAppointmentCommand command, NormalizedDraft draft) {
         return AppointmentCreateFingerprint.forGuardianApproval(AppointmentDraftNormalizer.toFingerprintRequest(
                 new AppUser(guardianId, "", AppUserRole.GUARDIAN), command.clientRequestId(), draft),
-                command.pricePolicyVersion(), command.expectedFinalPrice());
+                command.pricePolicyVersion(), command.expectedFinalPrice(), command.previewPayment(), command.careDetails());
     }
 
     private ParticipantDisplay display(ParticipantSnapshot profile) {
@@ -216,7 +257,7 @@ class GuardianBookingService {
                 draft.meetingPlace(), draft.specialNotes(), draft.patientConditionSummary(), draft.medicationSummary(),
                 draft.mobilitySupportCode(), draft.tripTypeCode(), draft.managerGenderPreferenceCode(),
                 AppointmentPricePolicy.BASE_PRICE, 0, 0, AppointmentPricePolicy.BASE_PRICE,
-                draft.paymentMethodCode(), draft.couponCode(), switch (draft.paymentMethodCode()) {
+                draft.paymentMethodCode(), draft.couponCode(), command.previewPayment() ? "PREVIEW_MATCHING" : switch (draft.paymentMethodCode()) {
                     case "ON_SITE" -> "DEFERRED";
                     case "BANK_TRANSFER" -> "AWAITING_DEPOSIT";
                     default -> "PENDING";

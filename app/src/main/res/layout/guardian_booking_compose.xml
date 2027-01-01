@@ -70,6 +70,7 @@
                     android:imeOptions="flagNoPersonalizedLearning"
                     android:inputType="phone" />
             </com.google.android.material.textfield.TextInputLayout>
+            <include layout="@layout/include_booking_shared_patient" />
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -91,6 +92,11 @@
                 android:layout_height="wrap_content"
                 android:minHeight="48dp"
                 android:text="@string/guardian_booking_form_when" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/guardianChooseMeeting"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:minHeight="48dp" android:text="@string/booking_location_selector_button" />
             <com.google.android.material.textfield.TextInputLayout
                 style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
@@ -147,6 +153,9 @@
                     android:imeOptions="flagNoPersonalizedLearning"
                     android:inputType="textMultiLine|textNoSuggestions" />
             </com.google.android.material.textfield.TextInputLayout>
+            <include layout="@layout/include_booking_shared_pharmacy" />
+            <include layout="@layout/include_booking_shared_guardianship" />
+            <include layout="@layout/include_booking_shared_questions" />
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -207,6 +216,10 @@
                 android:layout_height="48dp"
                 android:entries="@array/guardian_booking_payment_options"
                 android:prompt="@string/guardian_booking_form_payment" />
+            <TextView android:id="@+id/guardianPreviewInfo"
+                style="@style/FinalBookingCaption"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:visibility="gone" android:text="@string/guardian_preview_notice" />
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/guardianFormReview"
                 android:layout_width="match_parent"

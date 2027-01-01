@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/careGuardianship" style="@style/BookingCareGroup">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:orientation="horizontal">
+        <TextView style="@style/FinalBookingLabel" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:text="@string/booking_care_guardianship" />
+        <ImageButton android:id="@+id/careGuardianshipInfo" android:layout_width="48dp"
+            android:layout_height="48dp" android:padding="16dp" android:layout_marginStart="-10dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/bodeul_care_info" android:scaleType="fitCenter"
+            android:contentDescription="@string/booking_care_guardianship_info" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:baselineAligned="false" android:weightSum="2.5">
+        <com.google.android.material.button.MaterialButton android:id="@+id/careYes"
+            style="@style/BookingCareChoice" android:text="@string/booking_care_yes" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/careNo"
+            style="@style/BookingCareChoice" android:layout_marginStart="10dp" android:text="@string/booking_care_no" />
+    </LinearLayout>
+    <TextView android:id="@+id/careGuardianshipError" style="@style/BookingCareError" />
+</LinearLayout>

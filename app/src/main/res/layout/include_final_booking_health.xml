@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <merge
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto">
+    xmlns:android="http://schemas.android.com/apk/res/android">
     <TextView
         style="@style/FinalBookingLabel"
         android:layout_width="match_parent"
@@ -54,31 +53,7 @@
             android:inputType="textMultiLine|textCapSentences"
             android:singleLine="false" />
     </com.google.android.material.textfield.TextInputLayout>
-    <LinearLayout android:id="@+id/careHealth" style="@style/BookingCareGroup">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:gravity="center_vertical" android:orientation="horizontal">
-            <TextView style="@style/FinalBookingLabel" android:layout_width="0dp"
-                android:layout_weight="1" android:layout_height="wrap_content"
-                android:text="@string/booking_care_questions" />
-            <Button android:id="@+id/careAddQuestion" style="@style/Widget.MaterialComponents.Button.TextButton"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:minHeight="48dp" android:textSize="13sp" android:fontFamily="@font/pretendard_medium"
-                android:textColor="@color/final_text_accent_accessible" android:text="@string/booking_care_add" />
-        </LinearLayout>
-        <LinearLayout android:id="@+id/careQuestions" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:orientation="vertical" />
-        <TextView android:id="@+id/careQuestionError" style="@style/BookingCareError"
-            android:text="@string/booking_care_invalid_question" />
-        <TextView style="@style/BookingCareLabel"
-            android:text="@string/booking_care_emergency" />
-        <EditText android:id="@+id/careEmergency" style="@style/FinalBookingInput"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:background="@drawable/bg_final_booking_choice" android:inputType="phone"
-            android:importantForAutofill="no"
-            android:hint="@string/booking_care_emergency_hint" android:saveEnabled="false" />
-        <TextView android:id="@+id/careEmergencyError" style="@style/BookingCareError"
-            android:text="@string/booking_care_invalid_emergency" />
-    </LinearLayout>
+    <include layout="@layout/include_booking_shared_questions" />
     <TextView
         style="@style/FinalBookingLabel"
         android:layout_width="match_parent"
@@ -133,29 +108,7 @@
             android:inputType="textMultiLine|textCapSentences"
             android:singleLine="false" />
     </com.google.android.material.textfield.TextInputLayout>
-    <LinearLayout
-        android:id="@+id/visitPharmacyRow"
-        android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="32dp" android:orientation="vertical" android:visibility="gone">
-        <TextView style="@style/FinalBookingLabel"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="@string/visit_pharmacy" />
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:gravity="center_vertical" android:layout_marginTop="10dp"
-            android:background="@drawable/bg_final_hospital_thumbnail">
-            <TextView android:id="@+id/visitPharmacyChoose" style="@style/FinalBookingLabel"
-                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                android:minHeight="56dp" android:padding="15dp" android:gravity="center_vertical"
-                android:focusable="true" app:drawableEndCompat="@drawable/ic_figma_hospital_search_chevron"
-                android:drawablePadding="8dp" android:background="?attr/selectableItemBackground"
-                android:saveEnabled="false" android:text="@string/visit_pharmacy_action" />
-            <ImageButton android:id="@+id/visitPharmacyClear" android:visibility="gone"
-                android:layout_width="48dp" android:layout_height="48dp" android:padding="13dp"
-                android:src="@drawable/bodeul_final_hospital_clear" android:scaleType="centerInside"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/visit_pharmacy_clear" />
-        </LinearLayout>
-    </LinearLayout>
+    <include layout="@layout/include_booking_shared_pharmacy" />
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

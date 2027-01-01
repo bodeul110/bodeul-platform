@@ -143,7 +143,8 @@ class DefaultAppointmentService implements AppointmentService {
             throw AppointmentException.invalidRequest("중복 생성 방지용 clientRequestId가 필요합니다.");
         }
 
-        NormalizedDraft draft = AppointmentDraftNormalizer.normalize(command.draft());
+        NormalizedDraft draft = AppointmentDraftNormalizer.normalize(command.draft(),
+                command.previewPayment() && appUser.role() == AppUserRole.PATIENT);
         if (command.previewPayment() && (!Set.of("CARD", "BANK_TRANSFER").contains(draft.paymentMethodCode())
                 || appUser.role() != AppUserRole.PATIENT || draft.hospitalAppointmentAt() == null)) {
             throw AppointmentException.invalidRequest("환자 본인의 카드·무통장입금 예약만 모의 결제를 이용할 수 있습니다.");
@@ -233,7 +234,8 @@ class DefaultAppointmentService implements AppointmentService {
             throw AppointmentException.versionConflict();
         }
 
-        NormalizedDraft draft = AppointmentDraftNormalizer.normalize(command.draft());
+        NormalizedDraft draft = AppointmentDraftNormalizer.normalize(command.draft(),
+                existing.previewPayment() && appUser.role() == AppUserRole.PATIENT);
         requireFutureAppointment(draft);
         if (existing.previewPayment() && (!"PREVIEW_MATCHING".equals(existing.paymentStatusCode())
                 || !existing.paymentMethodCode().equals(draft.paymentMethodCode())

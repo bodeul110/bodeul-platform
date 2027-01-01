@@ -658,6 +658,104 @@ class GuardianBookingTransactionPostgresTests {
             assertThat(appointments.getMyAppointments(PATIENT)).isEmpty();
         }
 
+        @ParameterizedTest
+        @ValueSource(strings = {"BANK_TRANSFER", "CARD"})
+        void guardianPreviewBindsApprovedCareAndDoesNotGrantReadOrPaymentRights(String method) throws Exception {
+            var care = context.getBean(PreviewCareDetailsService.class);
+            var input = request(method);
+            var requestId = input.clientRequestId();
+            var details = new PreviewCareDetails("FEMALE", 62, 160, 55, List.of("검수 질문"), "01000000000");
+            var reviewed = new AppointmentService.CreateAppointmentCommand(requestId, input.draft(),
+                    input.pricePolicyVersion(), amount, true, details);
+            drafts.submit(GUARDIAN, PATIENT.id(), reviewed);
+            assertThat(drafts.get(PATIENT, GUARDIAN.id(), requestId).appointment().careDetails()).isEqualTo(details);
+            assertThatThrownBy(() -> drafts.grant(PATIENT, GUARDIAN.id(), requestId, 0, true))
+                    .isInstanceOf(GuardianBookingException.class);
+            var granted = drafts.grant(PATIENT, GUARDIAN.id(), requestId, 0, true, true);
+            var changed = new AppointmentService.CreateAppointmentCommand(requestId, input.draft(),
+                    input.pricePolicyVersion(), amount, true,
+                    new PreviewCareDetails("FEMALE", 62, 160, 55, List.of("다른 질문"), "01000000000"));
+            assertThatThrownBy(() -> service.create(GUARDIAN, PATIENT.id(), granted.grantId(), granted.version(), changed))
+                    .isInstanceOf(GuardianBookingException.class);
+            var receipt = drafts.create(GUARDIAN, GUARDIAN.id(), requestId, granted.grantId(), granted.version());
+            var id = receipt.appointmentId();
+            assertThat(drafts.create(GUARDIAN, GUARDIAN.id(), requestId, null, -1)).isEqualTo(receipt);
+            assertThat(care.get(PATIENT, id).careDetails()).isEqualTo(details);
+            assertThatThrownBy(() -> care.get(GUARDIAN, id)).isInstanceOf(AppointmentException.class);
+            try (var fixture = actors(id)) {
+                var manager = new AppUser(fixture.first, fixture.first.toString(), AppUserRole.MANAGER);
+                matches.claim(manager, id, 0);
+                if ("BANK_TRANSFER".equals(method)) {
+                    assertThatThrownBy(() -> payments.confirm(GUARDIAN, id, 1, amount))
+                            .isInstanceOf(AppointmentException.class);
+                    payments.confirm(PATIENT, id, 1, amount);
+                }
+                assertThat(care.get(manager, id).careDetails()).isEqualTo(details);
+                assertThat(appointments.getAppointment(PATIENT, id).status()).isEqualTo("MATCHED");
+                assertThatThrownBy(() -> care.get(GUARDIAN, id)).isInstanceOf(AppointmentException.class);
+            }
+        }
+
+        @Test
+        void previewWithoutGuardianDoesNotLinkAnEmergencyContact() {
+            var input = request("CARD");
+            var d = input.draft();
+            var solo = new AppointmentService.AppointmentDraft("", "", "", d.patientConditionSummary(),
+                    d.medicationSummary(), d.hospitalName(), d.departmentName(), d.hospitalLatitude(),
+                    d.hospitalLongitude(), d.appointmentAt(), d.hospitalAppointmentAt(), d.meetingPlace(),
+                    d.specialNotes(), d.mobilitySupportCode(), d.tripTypeCode(), "ANY", "CARD", "NONE");
+            var details = new PreviewCareDetails("FEMALE", 62, 160, 55, List.of(), "01000006666");
+            var saved = context.getBean(PreviewCareDetailsService.class).create(PATIENT,
+                    new AppointmentService.CreateAppointmentCommand(input.clientRequestId(), solo,
+                            input.pricePolicyVersion(), amount, true, details));
+            assertThat(saved.appointment().guardianUserId()).isNull();
+            assertThat(saved.appointment().guardianPhone()).isEmpty();
+            assertThatThrownBy(() -> AppointmentDraftNormalizer.normalize(solo))
+                    .isInstanceOf(AppointmentException.class);
+        }
+
+        @Test
+        void guardianGenderFilterChecksAvailabilityAndOnlyOffersToTheApprovedGender() throws Exception {
+            var input = request("CARD");
+            var d = input.draft();
+            var filtered = new AppointmentService.AppointmentDraft(d.linkedParticipantName(), d.linkedParticipantPhone(),
+                    d.linkedParticipantEmail(), d.patientConditionSummary(), d.medicationSummary(), d.hospitalName(),
+                    d.departmentName(), d.hospitalLatitude(), d.hospitalLongitude(), d.appointmentAt(),
+                    d.hospitalAppointmentAt(), d.meetingPlace(), d.specialNotes(), d.mobilitySupportCode(),
+                    d.tripTypeCode(), "FEMALE", "CARD", "NONE");
+            var requestId = input.clientRequestId();
+            var approved = new AppointmentService.CreateAppointmentCommand(requestId, filtered, input.pricePolicyVersion(),
+                    amount, true, new PreviewCareDetails("MALE", 62, 160, 55, List.of(), "01000000000"));
+            assertThatThrownBy(() -> drafts.submit(GUARDIAN, PATIENT.id(), approved))
+                    .isInstanceOf(GuardianBookingException.class);
+            UUID sample = UUID.randomUUID();
+            owner.update("insert into bodeul.app_users (id, firebase_uid, role, name, phone, email) "
+                    + "values (?, ?, 'MANAGER', '조건 확인용', '', '')", sample, sample.toString());
+            try {
+                owner.update("insert into bodeul.preview_manager_matching_gender values (?, 'FEMALE')", sample);
+                drafts.submit(GUARDIAN, PATIENT.id(), approved);
+                var grant = drafts.grant(PATIENT, GUARDIAN.id(), requestId, 0, true, true);
+                var id = drafts.create(GUARDIAN, GUARDIAN.id(), requestId, grant.grantId(), grant.version()).appointmentId();
+                try (var fixture = actors(id)) {
+                    owner.update("insert into bodeul.preview_manager_matching_gender values (?, 'FEMALE'), (?, 'MALE')",
+                            fixture.first, fixture.second);
+                    try {
+                        assertThat(repository.list(fixture.second)).isEmpty();
+                        assertThat(repository.list(fixture.first)).extracting(ManagerMatchService.Offer::id).contains(id);
+                        assertThatThrownBy(() -> repository.claim(id, fixture.second, 0))
+                                .isInstanceOf(AppointmentException.class);
+                        assertThat(repository.claim(id, fixture.first, 0)).isNotNull();
+                    } finally {
+                        owner.update("delete from bodeul.preview_manager_matching_gender where manager_user_id in (?,?)",
+                                fixture.first, fixture.second);
+                    }
+                }
+            } finally {
+                owner.update("delete from bodeul.preview_manager_matching_gender where manager_user_id = ?", sample);
+                owner.update("delete from bodeul.app_users where id = ?", sample);
+            }
+        }
+
         private AppointmentService.CreateAppointmentCommand request(String method) {
             var draft = GuardianBookingTestFixtures.draft(start, start.plus(Duration.ofHours(1)), "검증 병원", method);
             return new AppointmentService.CreateAppointmentCommand(UUID.randomUUID(), draft,

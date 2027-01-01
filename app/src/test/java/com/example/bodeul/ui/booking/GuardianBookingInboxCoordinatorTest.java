@@ -461,6 +461,23 @@ public class GuardianBookingInboxCoordinatorTest {
         assertTrue(repository.sent.isEmpty());
     }
 
+    @Test public void rejectedMatchReturnsToEditButUncertainSubmissionKeepsItsRequestId() {
+        compose(false);
+        coordinator.review(PATIENT.toString(), request().getDraft());
+        coordinator.sendDraft();
+        repository.pendingSubmit.onError(GuardianBookingDraftRepository.MATCH_UNAVAILABLE);
+        assertEquals(Phase.EDITING, coordinator.state().phase);
+        assertNull(coordinator.state().pending);
+        coordinator.review(PATIENT.toString(), request().getDraft());
+        var pending = coordinator.state().pending;
+        coordinator.sendDraft();
+        repository.pendingSubmit.onError("응답 유실");
+        coordinator.sendDraft();
+        repository.pendingSubmit.onError(GuardianBookingDraftRepository.MATCH_UNAVAILABLE);
+        assertEquals(Phase.UNCERTAIN_DRAFT, coordinator.state().phase);
+        assertSame(pending, coordinator.state().pending);
+    }
+
     @Test public void reviewedDraftIsImmutableAcrossLossAndRetryAndIsNotAnAppointment() {
         compose(false);
         coordinator.review(PATIENT.toString(), request().getDraft());
@@ -576,6 +593,7 @@ public class GuardianBookingInboxCoordinatorTest {
             if (detailFailure) callback.onError("원문 조회 실패"); else callback.onSuccess(detail);
         }
         @Override public void grantDraft(GuardianBookingDraftReference ref, long version, boolean confirmed,
+                boolean reviewedPreview,
                 RepositoryCallback<GuardianBookingApproval> callback) {
             assertEquals(reference, ref);
             assertTrue(confirmed);

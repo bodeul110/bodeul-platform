@@ -26,11 +26,11 @@ public final class GuardianBookingInboxBinder {
     private GuardianBookingInboxCoordinator coordinator;
     private State state;
 
-    public GuardianBookingInboxBinder(View root) {
+    GuardianBookingInboxBinder(View root, GuardianBookingInboxActivity host) {
         this.root = root;
         context = root.getContext();
         formatter = new GuardianBookingTextFormatter(context);
-        compose = new GuardianBookingComposeBinder(root);
+        compose = new GuardianBookingComposeBinder(root, host);
         rows = root.findViewById(R.id.layoutGuardianBookingInboxRows);
         reviewed = root.findViewById(R.id.checkGuardianBookingReviewed);
         adult = root.findViewById(R.id.checkGuardianBookingAdult);

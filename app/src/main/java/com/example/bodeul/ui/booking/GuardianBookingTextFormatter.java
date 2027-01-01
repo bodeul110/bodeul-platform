@@ -25,7 +25,7 @@ final class GuardianBookingTextFormatter {
     GuardianBookingTextFormatter(Context context) { this.context = context; }
 
     String summary(BookingRequestDraft draft) {
-        return context.getString(R.string.guardian_booking_request_summary,
+        String summary = context.getString(R.string.guardian_booking_request_summary,
                 value(draft.getLinkedParticipantName()), value(draft.getLinkedParticipantPhone()),
                 value(draft.getLinkedParticipantEmail()), value(draft.getHospitalName()),
                 value(draft.getDepartmentName()),
@@ -51,6 +51,12 @@ final class GuardianBookingTextFormatter {
                     case ON_SITE -> R.string.guardian_booking_on_site;
                     case UNKNOWN -> R.string.guardian_booking_empty_value;
                 }), String.format(Locale.KOREA, "%,d", draft.getPriceSummary().getFinalPrice()));
+        var care = draft.getCareDetails();
+        if (care == null) return summary;
+        return summary + context.getString(R.string.guardian_preview_summary,
+                context.getString("FEMALE".equals(care.sex()) ? R.string.booking_care_female : R.string.booking_care_male),
+                care.age(), care.heightCm(), care.weightKg(),
+                value(String.join("\n", care.questions())), care.emergencyPhone());
     }
 
     private String value(String value) {

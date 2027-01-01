@@ -38,16 +38,21 @@ final class AppointmentDraftNormalizer {
     }
 
     static NormalizedDraft normalize(AppointmentDraft draft) {
+        return normalize(draft, false);
+    }
+
+    static NormalizedDraft normalize(AppointmentDraft draft, boolean optionalGuardian) {
         if (draft == null) {
             throw AppointmentException.invalidRequest("예약 입력값이 필요합니다.");
         }
 
-        String linkedParticipantName = requireText(
-                normalizeName(draft.linkedParticipantName()),
-                "연결 사용자 이름",
-                100);
+        boolean withoutGuardian = optionalGuardian && normalizeText(draft.linkedParticipantName()).isEmpty()
+                && normalizeText(draft.linkedParticipantPhone()).isEmpty()
+                && normalizeText(draft.linkedParticipantEmail()).isEmpty();
+        String linkedParticipantName = withoutGuardian ? ""
+                : requireText(normalizeName(draft.linkedParticipantName()), "연결 사용자 이름", 100);
         String linkedParticipantPhone = normalizePhone(draft.linkedParticipantPhone());
-        if (!isValidPhone(linkedParticipantPhone)) {
+        if (!withoutGuardian && !isValidPhone(linkedParticipantPhone)) {
             throw AppointmentException.invalidRequest("연결 사용자 전화번호를 확인해 주세요.");
         }
         String linkedParticipantEmail = limitText(

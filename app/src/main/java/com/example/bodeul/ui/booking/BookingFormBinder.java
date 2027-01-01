@@ -356,8 +356,12 @@ public final class BookingFormBinder {
 
         boolean isValid = true;
         isValid &= validateHealthProfile(healthSummary);
-        isValid &= validateRequired(layoutLinkedName, linkedName);
-        isValid &= validateRequired(layoutLinkedPhone, linkedPhone);
+        if (!withoutGuardian()) {
+            isValid &= validateRequired(layoutLinkedName, linkedName);
+            isValid &= validateRequired(layoutLinkedPhone, linkedPhone);
+            isValid &= validateLinkedPhone(linkedPhone);
+            isValid &= validateLinkedEmail(linkedEmail);
+        }
         boolean hospitalNameValid = validateRequired(layoutHospitalName, hospitalName);
         boolean departmentNameValid = validateRequired(layoutDepartmentName, departmentName);
         boolean hospitalValid = hospitalNameValid && departmentNameValid;
@@ -365,8 +369,6 @@ public final class BookingFormBinder {
         isValid &= hospitalValid;
         isValid &= appointmentSelector.validateRequiredAndFormat();
         isValid &= validateRequired(layoutMeetingPlace, meetingPlace);
-        isValid &= validateLinkedPhone(linkedPhone);
-        isValid &= validateLinkedEmail(linkedEmail);
         isValid &= validatePaymentMethod();
         BookingCareDetails details = null;
         if (care != null && care.active()) {
@@ -414,6 +416,7 @@ public final class BookingFormBinder {
                 paymentMethodGroupBinder.getSelection().supportsMatchPaymentPreview());
         switch (step) {
             case PARTICIPANT:
+                if (withoutGuardian()) return careValid;
                 boolean name = validateRequired(layoutLinkedName, valueOf(inputLinkedName));
                 boolean phone = validateLinkedPhone(valueOf(inputLinkedPhone));
                 boolean email = validateLinkedEmail(valueOf(inputLinkedEmail));
@@ -590,10 +593,21 @@ public final class BookingFormBinder {
         buttonCancelBookingEdit.setEnabled(!loading);
     }
 
+    private boolean withoutGuardian() {
+        return (previewMethodLocked || (care != null && care.active()
+                && paymentMethodGroupBinder.getSelection().supportsMatchPaymentPreview()))
+                && valueOf(inputLinkedName).isEmpty() && valueOf(inputLinkedPhone).isEmpty()
+                && valueOf(inputLinkedEmail).isEmpty();
+    }
+
     private void bindLinkedParticipantSection(User user) {
         String counterpartRole = formatter.toCounterpartRoleLabel(user.getRole());
         textLinkedSection.setText(context.getString(R.string.booking_linked_section_format, counterpartRole));
         textLinkedHelper.setText(context.getString(R.string.booking_linked_helper_format, counterpartRole));
+        if (previewMethodLocked || (care != null && care.active())) {
+            textLinkedSection.setText(R.string.booking_guardian_optional);
+            textLinkedHelper.setText(R.string.booking_guardian_optional_detail);
+        }
         layoutLinkedName.setHint(context.getString(R.string.booking_linked_name_hint_format, counterpartRole));
         layoutLinkedPhone.setHint(context.getString(R.string.booking_linked_phone_hint_format, counterpartRole));
         layoutLinkedEmail.setHint(context.getString(R.string.booking_linked_email_hint_format, counterpartRole));

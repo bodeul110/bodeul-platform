@@ -28,6 +28,11 @@ class PreviewCareDetailsRepository {
                 """, Boolean.class));
     }
 
+    boolean guardianPreviewAvailable() {
+        return available() && Boolean.TRUE.equals(jdbc.queryForObject(
+                "select to_regprocedure('bodeul.guard_approved_preview_booking()') is not null", Boolean.class));
+    }
+
     Optional<PreviewCareDetails> read(AppointmentView appointment, UUID userId) {
         return jdbc.query("select * from bodeul.read_preview_care_details(?, ?, ?)", (rs, n) ->
                 new PreviewCareDetails(rs.getString("sex"), rs.getInt("age"), rs.getInt("height_cm"),
