@@ -72,7 +72,9 @@ public class ManagerDirectMatchTest {
             onView(withId(R.id.buttonMatchNotes)).perform(scrollTo(), click());
             onView(withText("검증용 전달사항")).inRoot(isDialog()).perform(scrollTo()).check(matches(isDisplayed()));
             capture("notes");
+            BookingWindow.awaitIdle();
             onView(withId(R.id.buttonMatchClose)).inRoot(isDialog()).perform(click());
+            BookingWindow.awaitIdle();
             onView(withId(R.id.buttonMatchSubmit)).perform(click());
             onView(withId(R.id.managerAppointmentsPanel)).check(matches(isDisplayed()));
             onView(allOf(withId(R.id.textManagerMatchingHospital), withText("서울대학교병원")))
@@ -240,6 +242,8 @@ public class ManagerDirectMatchTest {
             onView(withId(R.id.buttonMatchHistory)).check(matches(not(isDisplayed())));
             onView(withId(R.id.buttonMatchDayHistory)).check(matches(isDisplayed()));
             capture("selected");
+            // 날짜 선택 시 목록이 자동으로 이동하므로, 행을 누르기 전에 스크롤이 끝나야 한다.
+            BookingWindow.awaitIdle();
             onView(allOf(withId(R.id.textMatchClock), withText("13:00"))).perform(scrollTo(), click());
             onView(withId(R.id.buttonMatchSubmit)).check(matches(isDisplayed()));
             pressBack();
@@ -256,6 +260,7 @@ public class ManagerDirectMatchTest {
             scenario.onActivity(a -> assertEquals(1, ((ListView) a.findViewById(R.id.listMatchOffers)).getCount()));
             onView(withId(R.id.buttonMatchCalendar)).perform(click());
             onView(withContentDescription(containsString("1건"))).perform(scrollTo(), click());
+            BookingWindow.awaitIdle();
             onView(allOf(withId(R.id.textMatchClock), withText("13:00"))).perform(scrollTo());
             onView(withId(R.id.buttonMatchFilter)).perform(click());
             onView(withId(R.id.buttonMatchReset)).inRoot(isDialog()).perform(click());
