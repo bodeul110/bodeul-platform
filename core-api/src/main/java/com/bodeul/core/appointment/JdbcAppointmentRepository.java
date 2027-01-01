@@ -104,6 +104,12 @@ class JdbcAppointmentRepository implements AppointmentRepository, AppointmentNot
                 """, Boolean.class, hospital, department));
     }
 
+    @Override
+    public boolean hasPreviewMatchingGender(String gender) {
+        return Boolean.TRUE.equals(jdbcTemplate.getJdbcTemplate().queryForObject(
+                "select bodeul.has_preview_matching_gender(?)", Boolean.class, gender));
+    }
+
     private String selectColumns() {
         return columns().project(SELECT_COLUMNS);
     }

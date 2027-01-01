@@ -19,6 +19,7 @@ final class GuardianBookingComposeBinder {
     private String when = "";
     private String hospitalAt = "";
     private GuardianScheduleDialog picker;
+    private BookingPatientHistoryDialog history;
     private Phase lastPhase;
 
     GuardianBookingComposeBinder(View root) {
@@ -27,6 +28,28 @@ final class GuardianBookingComposeBinder {
     }
 
     void bind(GuardianBookingInboxCoordinator coordinator) {
+        root.findViewById(R.id.guardianPatientHistory).setOnClickListener(v -> {
+            if (lastPhase != Phase.EDITING || history != null) return;
+            var source = coordinator.patientHistory();
+            if (source == null) return;
+            var dialog = new BookingPatientHistoryDialog(root.getContext(), source, entry -> {
+                if (lastPhase != Phase.EDITING) return;
+                text(R.id.guardianFormCode).setText(entry.patientCode().toString());
+                text(R.id.guardianFormName).setText(entry.name());
+                text(R.id.guardianFormPhone).setText(entry.selectedPhone());
+            });
+            history = dialog;
+            dialog.setOnDismissListener(ignored -> history = null);
+            dialog.show();
+        });
+        Spinner gender = root.findViewById(R.id.guardianFormGender);
+        gender.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> parent, View item, int position, long id) {
+                boolean any = BookingManagerGenderPreference.values()[position] == BookingManagerGenderPreference.ANY;
+                root.findViewById(R.id.guardianFormGenderNotice).setVisibility(any ? View.GONE : View.VISIBLE);
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent) { }
+        });
         Spinner mobility = root.findViewById(R.id.guardianFormMobility);
         mobility.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> parent, View item, int position, long id) {
@@ -55,6 +78,7 @@ final class GuardianBookingComposeBinder {
         ScrollView scroll = root.findViewById(R.id.guardianComposeRoot);
         scroll.setVisibility(visible ? View.VISIBLE : View.GONE);
         if (lastPhase == Phase.EDITING && !editing) {
+            if (history != null) history.dismiss();
             var keyboard = root.getContext().getSystemService(InputMethodManager.class);
             if (keyboard != null) keyboard.hideSoftInputFromWindow(root.getWindowToken(), 0);
             root.findViewById(R.id.guardianComposeFields).clearFocus();

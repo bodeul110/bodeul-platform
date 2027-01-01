@@ -112,6 +112,8 @@
         <activity android:name=".debug.AccountPasswordPreviewActivity" android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Bodeul.FinalHome" android:exported="false" />
         <activity android:name=".debug.BatchPreviewActivities$Info" android:theme="@style/Theme.Bodeul.FinalHome" android:exported="false" />
+        <activity android:name=".debug.BatchPreviewActivities$Settlement" android:theme="@style/Theme.Bodeul.FinalHome" android:exported="false" />
+        <activity android:name=".debug.BatchPreviewActivities$Card" android:theme="@style/Theme.Bodeul.FinalHome" android:exported="false" />
         <activity android:name=".debug.BatchPreviewActivities$Payment" android:theme="@style/Theme.Bodeul.FinalHome" android:exported="false" />
         <activity android:name=".debug.BatchPreviewActivities$Progress" android:theme="@style/Theme.Bodeul.FinalHome" android:exported="false" />
         <activity android:name=".debug.BatchPreviewActivities$Rooms" android:theme="@style/Theme.Bodeul.FinalHome" android:exported="false"

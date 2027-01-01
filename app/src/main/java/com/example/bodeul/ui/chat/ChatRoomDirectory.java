@@ -24,6 +24,7 @@ public final class ChatRoomDirectory {
         public final boolean unread;
         public final int unreadCount;
         public final String preview;
+        public final String portrait;
 
         private Room(Room room, ChatRoomUpdate update) {
             id = room.id;
@@ -34,6 +35,7 @@ public final class ChatRoomDirectory {
             unread = update.unread();
             unreadCount = update.unreadCount();
             preview = update.preview();
+            portrait = status == AppointmentStatus.COMPLETED || update.portrait() == null ? "" : update.portrait();
         }
 
         private Room(AppointmentRequest r, UserRole role) {
@@ -46,6 +48,7 @@ public final class ChatRoomDirectory {
             unread = false;
             unreadCount = 0;
             preview = "";
+            portrait = "";
         }
     }
     private ChatRoomDirectory() {}

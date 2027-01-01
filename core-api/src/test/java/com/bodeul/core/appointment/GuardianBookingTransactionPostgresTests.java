@@ -727,6 +727,8 @@ class GuardianBookingTransactionPostgresTests {
                 var canceled = appointments.cancelWithReason(PATIENT, id,
                         new CancellationRequest(reassigned.version(), "OTHER", "환자 메모"));
                 assertThat(canceled.status()).isEqualTo("CANCELED");
+                assertThat(canceled.paymentStatusCode()).isEqualTo(payment);
+                assertThat(canceled.finalPrice()).isEqualTo(amount);
                 assertThat(canceled.version()).isEqualTo(version + 3);
                 assertThat(canceled.cancellation().actorRole()).isEqualTo("PATIENT");
                 assertThat(canceled.cancellation().memo()).isEqualTo("환자 메모");
@@ -791,7 +793,13 @@ class GuardianBookingTransactionPostgresTests {
                 var other = new AppUser(fixture.second, fixture.second.toString(), AppUserRole.MANAGER);
                 assertThat(profiles.own(manager).version()).isZero();
                 assertThat(profiles.own(manager).temperature()).isEqualByComparingTo("36.5");
-                assertThat(profiles.update(manager, 0, " 소개입니다. ").version()).isEqualTo(1);
+                byte[] pixels = new byte[6272];
+                pixels[0] = 123;
+                var assignment = Map.of(id, manager.id());
+                var edited = profiles.update(manager, 0, " 소개입니다. ", java.util.Base64.getEncoder().encodeToString(pixels));
+                assertThat(edited.version()).isEqualTo(1);
+                assertThat(edited.portrait()).isEqualTo(pixels);
+                assertThat(profiles.allowedPortraits(PATIENT, assignment)).isEmpty();
                 assertThatThrownBy(() -> profiles.update(manager, 0, "덮어쓰기")).isInstanceOf(AppointmentException.class);
                 assertThat(profiles.own(other).introduction()).isEmpty();
                 for (var client : List.of(core, admin)) {
@@ -806,13 +814,22 @@ class GuardianBookingTransactionPostgresTests {
                 var session = matches.claim(manager, id, 0);
                 var shown = profiles.assigned(PATIENT, id);
                 assertThat(shown.introduction()).isEqualTo("소개입니다.");
+                assertThat(shown.portrait()).isEqualTo(pixels);
+                assertThat(profiles.allowedPortraits(PATIENT, assignment).get(id)).isEqualTo(pixels);
+                assertThat(profiles.allowedPortraits(PATIENT, Map.of(id, other.id()))).isEmpty();
+                assertThat(profiles.allowedPortraits(GUARDIAN, assignment)).isEmpty();
                 assertThat(shown.completedCount()).isNull();
                 assertThat(shown.version()).isNull();
                 assertThat(shown.displayName()).isEqualTo("첫 매니저");
                 assertThatThrownBy(() -> profiles.assigned(GUARDIAN, id)).isInstanceOf(AppointmentException.class);
                 GuardianBookingPostgresConfiguration.shareAppointment(context, PATIENT, id, true);
                 assertThat(profiles.assigned(GUARDIAN, id).displayName()).isEmpty();
+                assertThat(profiles.assigned(GUARDIAN, id).portrait()).isEqualTo(pixels);
+                assertThat(profiles.allowedPortraits(GUARDIAN, assignment)).isEmpty();
+                GuardianBookingPostgresConfiguration.shareChat(context, PATIENT, id);
+                assertThat(profiles.allowedPortraits(GUARDIAN, assignment).get(id)).isEqualTo(pixels);
                 GuardianBookingPostgresConfiguration.shareAppointment(context, PATIENT, id, false);
+                assertThat(profiles.allowedPortraits(GUARDIAN, assignment)).isEmpty();
                 assertThatThrownBy(() -> profiles.assigned(GUARDIAN, id)).isInstanceOf(AppointmentException.class);
                 assertThatThrownBy(() -> storage.read(GUARDIAN.id(), id, manager.id())).isInstanceOf(AppointmentException.class);
 
@@ -822,6 +839,8 @@ class GuardianBookingTransactionPostgresTests {
                             care_ended_at = now(), completed_at = now() where id = ?
                         """, session);
                 assertThat(profiles.own(manager).completedCount()).isOne();
+                assertThat(profiles.assigned(PATIENT, id).portrait()).isNull();
+                assertThat(profiles.allowedPortraits(PATIENT, assignment)).isEmpty();
                 assertThat(profiles.own(manager).temperature()).isEqualByComparingTo("36.6");
                 appointments.updateAppointmentFollowUp(PATIENT, id,
                         new AppointmentService.UpdateAppointmentFollowUpCommand(0, null, null, null, null,
@@ -834,7 +853,10 @@ class GuardianBookingTransactionPostgresTests {
                 owner.update("update bodeul.appointment_requests set manager_user_id = ? where id = ?", other.id(), id);
                 assertThatThrownBy(() -> profiles.assigned(PATIENT, id)).isInstanceOf(AppointmentException.class);
                 assertThat(profiles.own(other).temperature()).isEqualByComparingTo("36.5");
-                assertThat(profiles.update(manager, 1, "").version()).isEqualTo(2);
+                var noIntroduction = profiles.update(manager, 1, "");
+                assertThat(noIntroduction.version()).isEqualTo(2);
+                assertThat(noIntroduction.portrait()).isEqualTo(pixels);
+                assertThat(profiles.update(manager, 2, "", "").portrait()).isNull();
                 var rollback = java.nio.file.Files.readString(java.nio.file.Path.of(
                         "db/rollback/V37__remove_preview_manager_profiles_and_filters.sql"));
                 assertThatThrownBy(() -> owner.execute(rollback)).hasStackTraceContaining("매니저 소개가 남아");
@@ -1331,7 +1353,9 @@ class GuardianBookingTransactionPostgresTests {
                 new JdbcTemplate(dataSource("bodeul_admin_runtime")), create(grant()).appointmentId())) {
             UUID session;
             String payment;
-            // V38도 V33의 매칭 후보와 수락 함수를 교체하므로, 테스트가 끝나면 최신 정의까지 복원한다.
+            // 매칭 후보를 교체한 버전을 역순으로 철회하고 최신 정의까지 복원한다.
+            owner.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
+                    "db/rollback/V40__remove_preview_manager_matching_gender.sql")));
             owner.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
                     "db/rollback/V38__remove_appointment_cancellation_and_rematch.sql")));
             owner.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
@@ -1358,6 +1382,8 @@ class GuardianBookingTransactionPostgresTests {
                 var migrator = new JdbcTemplate(dataSource("bodeul_migration"));
                 migrator.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
                         "src/main/resources/db/migration/V38__appointment_cancellation_and_rematch.sql")));
+                migrator.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
+                        "src/main/resources/db/migration/V40__preview_manager_matching_gender.sql")));
             }
             fixture.assertOnlyAssignment(fixture.first, session, command.expectedFinalPrice());
             assertThat(fixture.paymentHistory()).isEqualTo(payment);

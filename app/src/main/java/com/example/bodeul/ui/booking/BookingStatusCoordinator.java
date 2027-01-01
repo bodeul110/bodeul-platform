@@ -278,6 +278,19 @@ public final class BookingStatusCoordinator {
         }
         BookingPaymentStatus payment = BookingPaymentStatus.fromValue(request.getPaymentStatusCode());
         if (payment.isPreview()) {
+            com.example.bodeul.data.PreviewCardWallet wallet =
+                    com.example.bodeul.data.PreviewCardWallet.open(context, currentUser);
+            if (wallet != null) {
+                if ("CARD".equals(request.getPaymentMethodCode())) {
+                    addOptionalLine(items, R.string.preview_card_checkout, wallet.receipt(request.getId()), false);
+                }
+                int refund = payment.simulatedRefund(request.getStatus() == AppointmentStatus.CANCELED,
+                        request.getFinalPrice());
+                if (refund > 0) {
+                    items.add(new BookingStatusLineItem(context.getString(R.string.preview_refund_title),
+                            context.getString(R.string.preview_refund_value, formatter.formatPrice(refund)), true));
+                }
+            }
             if (request.getStatus() == AppointmentStatus.REQUESTED && payment == BookingPaymentStatus.PREVIEW_MATCHING) {
                 items.add(new BookingStatusLineItem(context.getString(R.string.match_payment_waiting_until),
                         previewDeadline(request), false));

@@ -72,6 +72,31 @@ public class BookingHospitalFigmaTest {
         BookingHospitalFigmaPreviewActivity.testSearch = null;
     }
 
+    @Test public void guardianHistoryUsesOnlyApprovedContact() {
+        Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        try (var scenario = ActivityScenario.<GuardianBookingInboxPreviewActivity>launch(
+                new Intent(ctx, GuardianBookingInboxPreviewActivity.class).putExtra("scenario", "guardian-approved"))) {
+            onView(withId(R.id.buttonGuardianBookingCompose)).perform(scrollTo(), click());
+            onView(withText("검증 병원")).perform(click());
+            choose("내과");
+            onView(withId(R.id.buttonConfirmBookingDepartment)).perform(click());
+            onView(withId(R.id.guardianPatientHistory)).perform(scrollTo(), click());
+            onView(withId(R.id.bookingPatientHistorySummary)).inRoot(isDialog())
+                    .check(matches(withText("***-****-0000")));
+            onView(withId(R.id.bookingPatientHistoryTags)).inRoot(isDialog())
+                    .check(matches(withEffectiveVisibility(Visibility.GONE)));
+            onView(withId(R.id.bookingPatientHistoryItem)).inRoot(isDialog()).perform(click());
+            onView(withId(R.id.guardianFormName)).check(matches(withText("합성 환자")));
+            onView(withId(R.id.guardianFormCode)).check(matches(withText("10000000-0000-0000-0000-000000000001")));
+            onView(withId(R.id.guardianFormPhone)).check(matches(withText("01000000000")));
+            onView(withId(R.id.guardianFormCondition)).check(matches(withText("")));
+            onView(withId(R.id.guardianFormMedication)).check(matches(withText("")));
+            onView(withId(R.id.guardianFormNotes)).check(matches(withText("")));
+            scenario.onActivity(a -> ((android.widget.Spinner) a.findViewById(R.id.guardianFormGender)).setSelection(2));
+            onView(withId(R.id.guardianFormGenderNotice)).perform(scrollTo()).check(matches(isDisplayed()));
+        }
+    }
+
     @Test public void guardianWritesReviewsAndSendsApprovalRequestNotBooking() {
         Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
         try (var scenario = ActivityScenario.<GuardianBookingInboxPreviewActivity>launch(

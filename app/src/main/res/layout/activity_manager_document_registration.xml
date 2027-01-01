@@ -102,6 +102,18 @@
                     <com.google.android.material.textview.MaterialTextView android:id="@+id/textManagerDocumentReviewBody"
                         style="@style/FinalDocumentCaption" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp"/>
                 </LinearLayout>
+                <com.google.android.material.card.MaterialCardView android:id="@+id/optionalProofCard"
+                    android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp"
+                    app:cardBackgroundColor="@color/final_surface" app:cardCornerRadius="15dp" app:cardElevation="3dp"
+                    app:strokeColor="@color/final_line" app:strokeWidth="1dp" android:visibility="gone">
+                    <LinearLayout android:id="@+id/optionalProofItems" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:orientation="vertical" android:padding="15dp">
+                        <TextView style="@style/FinalHomeTitle" android:textSize="18sp" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:text="@string/optional_proof_title"/>
+                        <TextView style="@style/FinalDocumentCaption" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="@string/optional_proof_notice"/>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
                 <com.google.android.material.textview.MaterialTextView android:id="@+id/buttonManagerDocumentHistory"
                     style="@style/BodeulFinalLink" android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:layout_marginTop="20dp" android:text="@string/final_documents_history"/>

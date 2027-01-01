@@ -22,8 +22,10 @@ class ChatActivityController {
 
     @GetMapping("/api/companion-sessions/chat-activity")
     ResponseEntity<Rooms> rooms(@AuthenticationPrincipal AppUser user,
-                                @RequestParam(defaultValue = "false") boolean includePreview) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Rooms(service.list(user, includePreview)));
+                                @RequestParam(defaultValue = "false") boolean includePreview,
+                                @RequestParam(defaultValue = "false") boolean includePortrait) {
+        var rooms = includePreview && includePortrait ? service.withPortraits(user) : service.list(user, includePreview);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Rooms(rooms));
     }
 
     record Rooms(List<ChatActivityService.Item> rooms) {

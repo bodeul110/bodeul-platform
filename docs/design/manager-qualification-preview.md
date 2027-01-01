@@ -1,5 +1,7 @@
 # 매니저 자격 증빙 선택과 저장
 
+아래의 1종 제한은 정식 심사 기준이다. [개발용 추가 자격 검수](manager-portrait-and-samples.md)는 실제 심사에 합산하지 않는다.
+
 - 작업 목적: [자격 서류 등록](figma-final-manager-documents-2026-11-17.md)에서 잘못 고른 원본이 즉시 업로드되지 않게 하고, [가입 화면](figma-manager-signup.md)의 첨부 수단을 로그인한 매니저에게도 제공한다.
 - 선택한 방식: [파일·앨범·촬영 선택](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-14927) → [선택 결과 확인·다시 첨부](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-14675) → 서류 저장 → 검토 요청을 구분한다.
 - 대안: 가입 검수에서 쓰는 촬영 썸네일을 원본으로 제출하거나, 서류를 업로드한 다음에만 확인하게 하는 방법은 피한다.

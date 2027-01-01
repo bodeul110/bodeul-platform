@@ -43,7 +43,8 @@ public class ProfileInfoActivity extends SettingsDetailActivity {
     private PortraitDraft portrait;
     private final ActivityResultLauncher<String> album =
             registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
-                if (portrait != null) portrait.picked(uri);
+                if (introduction != null) introduction.picked(getApplicationContext().getContentResolver(), uri);
+                else if (portrait != null) portrait.picked(uri);
             });
     @Override protected void onPrivateStateCleared() {
         if (accountActions != null) accountActions.dismiss();
@@ -165,6 +166,25 @@ public class ProfileInfoActivity extends SettingsDetailActivity {
         else bindLink(health, R.string.final_profile_health, R.drawable.bodeul_final_profile_report,
                 () -> startActivity(HealthInfoActivity.createIntent(this)));
     }
+    void choosePublicPortrait(int attempt) {
+        dismissDialog();
+        dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.public_portrait_edit).setMessage(R.string.public_portrait_scope)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setNeutralButton(R.string.portrait_reset, (d, w) -> {
+                    if (isCurrent(attempt)) introduction.replace("");
+                })
+                .setPositiveButton(R.string.public_portrait_choose, (d, w) -> {
+                    if (!isCurrent(attempt)) return;
+                    introduction.choose();
+                    try { album.launch("image/*"); }
+                    catch (android.content.ActivityNotFoundException unavailable) {
+                        introduction.picked(getContentResolver(), null);
+                        message(R.string.batch_edit_photo, R.string.portrait_failure);
+                    }
+                }).show();
+    }
+
     private void choosePortrait(int attempt) {
         dismissDialog();
         dialog = new MaterialAlertDialogBuilder(this)

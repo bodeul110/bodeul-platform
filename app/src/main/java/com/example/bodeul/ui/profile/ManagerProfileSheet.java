@@ -79,6 +79,7 @@ public final class ManagerProfileSheet {
     }
 
     private void bind(Activity activity, View root, ManagerPublicProfile result, String owner) {
+        com.example.bodeul.data.ManagerPortrait.bind(root.findViewById(R.id.publicManagerPortrait), result.portrait(), 12);
         TextView name = root.findViewById(R.id.publicManagerName);
         name.setText(TextUtils.isEmpty(result.name()) ? activity.getString(R.string.booking_status_line_manager)
                 : activity.getString(R.string.final_booking_status_manager_name, result.name()));

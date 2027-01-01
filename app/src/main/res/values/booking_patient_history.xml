@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="booking_patient_history">불러오기</string>
+    <string name="booking_patient_history_link"><u>불러오기</u></string>
+    <string name="booking_patient_history_loading">이전 환자 정보를 확인하고 있어요.</string>
+    <string name="booking_patient_history_empty">불러올 수 있는 이전 환자 정보가 없어요.</string>
+    <string name="booking_patient_history_failed">이전 환자 정보를 확인할 수 없어요. 다시 불러와 주세요.</string>
+    <string name="booking_patient_history_retry">다시 불러오기</string>
+    <string name="booking_patient_history_summary">%1$dcm · %2$dkg · %3$s</string>
+    <string name="booking_patient_history_age">%1$d세</string>
+    <color name="booking_patient_female_bg">#FFE8F2</color>
+    <color name="booking_patient_female_text">#AC1459</color>
+    <color name="booking_patient_male_bg">#E4F4FF</color>
+    <style name="BookingPatientHistoryLink" parent="Widget.MaterialComponents.Button.TextButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minWidth">@dimen/final_touch_target</item>
+        <item name="android:minHeight">@dimen/final_touch_target</item>
+        <item name="android:paddingStart">6dp</item>
+        <item name="android:paddingEnd">0dp</item>
+        <item name="android:textSize">@dimen/final_caption_size</item>
+        <item name="android:textColor">@color/final_text_secondary</item>
+        <item name="android:text">@string/booking_patient_history_link</item>
+    </style>
+    <style name="BookingPatientHistoryTag" parent="FinalBookingCaption">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingStart">5dp</item>
+        <item name="android:paddingEnd">5dp</item>
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:paddingBottom">4dp</item>
+        <item name="android:background">@drawable/bg_booking_patient_tag</item>
+        <item name="android:textSize">10sp</item>
+        <item name="android:minHeight">22dp</item>
+        <item name="lineHeight">14sp</item>
+    </style>
+</resources>

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/bookingPatientHistoryRoot"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical">
+    <LinearLayout
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:minHeight="60dp" android:paddingStart="6dp" android:paddingEnd="@dimen/final_screen_gutter"
+        android:gravity="center_vertical" android:orientation="horizontal">
+        <ImageButton
+            android:id="@+id/bookingPatientHistoryBack"
+            android:layout_width="@dimen/final_touch_target" android:layout_height="@dimen/final_touch_target"
+            android:padding="9dp" android:scaleType="fitCenter"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/match_back" android:src="@drawable/bodeul_final_back" />
+        <TextView
+            style="@style/FinalBookingTitle" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:text="@string/booking_patient_history" />
+    </LinearLayout>
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:paddingStart="@dimen/final_screen_gutter" android:paddingEnd="@dimen/final_screen_gutter"
+            android:paddingBottom="20dp" android:orientation="vertical">
+            <TextView
+                android:id="@+id/bookingPatientHistoryStatus" style="@style/FinalBookingCaption"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="16dp" android:gravity="center" android:accessibilityLiveRegion="polite" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/bookingPatientHistoryRetry" style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center"
+                android:textColor="@color/final_text_accent_accessible" android:text="@string/booking_patient_history_retry"
+                android:visibility="gone" />
+            <LinearLayout android:id="@+id/bookingPatientHistoryList"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:clipChildren="false" android:orientation="vertical" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

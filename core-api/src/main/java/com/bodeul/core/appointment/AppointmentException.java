@@ -137,6 +137,21 @@ final class AppointmentException extends RuntimeException {
                 "MVP에서는 긴급 지원 상태를 새로 저장하지 않습니다.");
     }
 
+    static AppointmentException qualificationForbidden() {
+        return new AppointmentException(HttpStatus.FORBIDDEN, "qualification_forbidden",
+                "활성 매니저 계정의 본인 선택 항목만 확인할 수 있습니다.");
+    }
+
+    static AppointmentException qualificationUnavailable() {
+        return new AppointmentException(HttpStatus.SERVICE_UNAVAILABLE, "qualification_unavailable",
+                "선택 자격 항목을 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.");
+    }
+
+    static AppointmentException qualificationConflict() {
+        return new AppointmentException(HttpStatus.CONFLICT, "qualification_version_conflict",
+                "선택 자격 항목이 변경되었습니다. 목록을 새로 불러와 주세요.");
+    }
+
     static AppointmentException matchingUnavailable() {
         return new AppointmentException(HttpStatus.SERVICE_UNAVAILABLE, "matching_unavailable",
                 "지금은 직접 매칭을 이용할 수 없습니다. 잠시 후 다시 확인해 주세요.");

@@ -96,8 +96,13 @@
         android:visibility="gone">
         <LinearLayout android:id="@+id/carePatient" style="@style/BookingCareGroup"
             android:layout_marginTop="0dp" android:layout_marginBottom="40dp">
-            <TextView style="@style/FinalBookingTitle" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:text="@string/booking_care_patient" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="center_vertical" android:baselineAligned="false" android:orientation="horizontal">
+                <TextView style="@style/FinalBookingTitle" android:layout_width="0dp" android:layout_weight="1"
+                    android:layout_height="wrap_content" android:text="@string/booking_care_patient" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/carePatientHistory"
+                    style="@style/BookingPatientHistoryLink" />
+            </LinearLayout>
             <TextView style="@style/FinalBookingCaption" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:layout_marginTop="10dp"
                 android:text="@string/booking_care_preview" />

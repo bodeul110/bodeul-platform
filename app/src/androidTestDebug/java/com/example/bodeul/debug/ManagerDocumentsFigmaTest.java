@@ -37,6 +37,8 @@ import org.junit.runner.RunWith;
 /** 실제 등록·관리 화면의 파일 계약과 화면 재생성을 합성 저장소로 검증한다. */
 @RunWith(AndroidJUnit4.class)
 public class ManagerDocumentsFigmaTest {
+    private final EnumMap<QualificationSamples.Kind, QualificationReview> reviews =
+            new EnumMap<>(QualificationSamples.Kind.class);
     private User user;
     private ManagerHomeProfile profile;
     private boolean failRead, delayRead, failDraft;
@@ -64,6 +66,20 @@ public class ManagerDocumentsFigmaTest {
         ManagerDocumentsFigmaPreviewActivity.repository = (ManagerRepository) Proxy.newProxyInstance(ManagerRepository.class.getClassLoader(), new Class[]{ManagerRepository.class}, (p,m,a) -> {
             switch (m.getName()) {
                 case "isFirebaseBacked": return false;
+                case "getQualificationReviews":
+                    assertEquals(user.getId(), a[0]);
+                    ((RepositoryCallback<List<QualificationReview>>) a[1]).onSuccess(new ArrayList<>(reviews.values()));
+                    return null;
+                case "submitQualificationReview":
+                    assertEquals(user.getId(), a[0]);
+                    QualificationSamples.Kind kind = (QualificationSamples.Kind) a[1];
+                    long version = (long) a[2];
+                    assertEquals(reviews.containsKey(kind) ? reviews.get(kind).version() : 0L, version);
+                    reviews.put(kind, new QualificationReview(kind, a[3] == null
+                            ? QualificationReview.Status.REMOVED : QualificationReview.Status.PENDING,
+                            version + 1, (Bitmap) a[3], "2026-12-31T00:00:00Z"));
+                    ((RepositoryCallback<List<QualificationReview>>) a[4]).onSuccess(new ArrayList<>(reviews.values()));
+                    return null;
                 case "getManagerDocumentOverview":
                     reads++;
                     RepositoryCallback<ManagerDocumentOverview> callback = (RepositoryCallback<ManagerDocumentOverview>) a[1];
@@ -130,6 +146,137 @@ public class ManagerDocumentsFigmaTest {
             assertEquals(0, ManagerDocumentsFigmaPreviewActivity.pickerCount);
             assertEquals(0, uploads);
         }
+    }
+
+    @Test public void optionalReviewRequiresSeparateConsentAndUsesServerVersion() throws Exception {
+        Assume.assumeTrue(com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW);
+        String uid = "test-" + UUID.randomUUID();
+        user = new User(uid, UserRole.MANAGER, "검수", "test@example.test", "01000000000");
+        Bitmap sample = Bitmap.createBitmap(128, 128, Bitmap.Config.RGB_565);
+        sample.eraseColor(android.graphics.Color.BLUE);
+        var kind = QualificationSamples.Kind.CARE;
+        var store = QualificationSamples.forOwner(uid);
+        store.set(context(), kind, sample);
+        try (var scenario = launch(true)) {
+            awaitOptional(scenario, R.id.optionalCare, true);
+            assertTrue(reviews.isEmpty());
+            var submitButton = org.hamcrest.Matchers.allOf(withId(R.id.optionalReviewSend),
+                    isDescendantOfA(withId(R.id.optionalCare)));
+            onView(submitButton).perform(scrollTo(), click());
+            onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click());
+            assertTrue(reviews.isEmpty());
+            onView(submitButton).perform(scrollTo(), click());
+            onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+            assertEquals(QualificationReview.Status.PENDING, reviews.get(kind).status());
+            onView(withSubstring(context().getString(R.string.optional_review_pending))).check(matches(isDisplayed()));
+            scenario.moveToState(Lifecycle.State.CREATED);
+            reviews.put(kind, new QualificationReview(kind, QualificationReview.Status.REJECTED,
+                    2, sample, "2026-12-31T00:01:00Z"));
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            onView(withSubstring(context().getString(R.string.optional_review_rejected))).perform(scrollTo());
+            clickReviewAction(scenario, R.id.optionalReviewSend);
+            onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+            assertEquals(3, reviews.get(kind).version());
+            scenario.moveToState(Lifecycle.State.CREATED);
+            reviews.put(kind, new QualificationReview(kind, QualificationReview.Status.APPROVED,
+                    4, sample, "2026-12-31T00:03:00Z"));
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            onView(withSubstring(context().getString(R.string.optional_review_approved))).perform(scrollTo());
+            clickReviewAction(scenario, R.id.optionalReviewView);
+            onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+            assertEquals(QualificationReview.Status.REMOVED, reviews.get(kind).status());
+            assertEquals(5, reviews.get(kind).version());
+            assertNull(reviews.get(kind).image());
+            assertNotNull(store.get(kind));
+            assertEquals(0, submissions);
+        } finally {
+            store.set(context(), kind, null);
+            QualificationSamples.clear();
+        }
+    }
+
+    private static void clickReviewAction(ActivityScenario<ManagerDocumentsFigmaPreviewActivity> scenario, int button) {
+        var control = onView(org.hamcrest.Matchers.allOf(withId(button), isDescendantOfA(withId(R.id.optionalCare))));
+        control.perform(scrollTo()).check(matches(isDisplayed())).check(matches(isEnabled()));
+        scenario.onActivity(a -> {
+            View target = a.findViewById(R.id.optionalCare).findViewById(button);
+            assertTrue(target.performClick());
+        });
+        awaitSheet();
+    }
+
+    @Test public void optionalSamplesCanBeRestoredAndDiscardedWithoutSubmitting() throws Exception {
+        Assume.assumeTrue(com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW);
+        String uid = "test-" + UUID.randomUUID();
+        user = new User(uid, UserRole.MANAGER, "검수", "test@example.test", "01000000000");
+        createSample();
+        try (FileOutputStream out = new FileOutputStream(sample)) {
+            Bitmap image = Bitmap.createBitmap(360, 200, Bitmap.Config.ARGB_8888);
+            image.eraseColor(android.graphics.Color.BLUE);
+            assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, out));
+        }
+        int[] slots = {R.id.optionalCare, R.id.optionalPrivate, R.id.optionalDementia};
+        try {
+            try (var scenario = launch(false)) {
+                for (int slot : slots) {
+                    openOptional(scenario, slot, false);
+                    onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+                    scenario.onActivity(a -> {
+                        assertNotEquals(-1, a.optionalPickerCode);
+                        assertTrue(a.getActivityResultRegistry().dispatchResult(a.optionalPickerCode,
+                                android.app.Activity.RESULT_OK, new Intent().setData(sampleUri())));
+                    });
+                    awaitSheet();
+                    onView(withText(R.string.optional_proof_apply)).inRoot(isDialog()).perform(click());
+                    awaitOptional(scenario, slot, true);
+                }
+            }
+            QualificationSamples.clear();
+            try (var scenario = launch(true)) {
+                for (int slot : slots) {
+                    openOptional(scenario, slot, true);
+                    onView(withText(R.string.optional_proof_remove)).inRoot(isDialog()).perform(click());
+                    awaitOptional(scenario, slot, false);
+                }
+            }
+            assertEquals(0, uploads);
+            assertEquals(0, drafts);
+            assertEquals(0, submissions);
+        } finally {
+            var store = QualificationSamples.forOwner(uid);
+            for (var key : QualificationSamples.Kind.values()) store.set(context(), key, null);
+            QualificationSamples.clear();
+        }
+    }
+
+    private static void openOptional(ActivityScenario<ManagerDocumentsFigmaPreviewActivity> scenario,
+                                     int slot, boolean filled) {
+        awaitOptional(scenario, slot, filled);
+        onView(org.hamcrest.Matchers.allOf(withId(R.id.optionalProofSelect), isDescendantOfA(withId(slot))))
+                .perform(scrollTo(), click());
+    }
+
+    private static void awaitOptional(ActivityScenario<ManagerDocumentsFigmaPreviewActivity> scenario,
+                                      int slot, boolean filled) {
+        long deadline = android.os.SystemClock.elapsedRealtime() + 5000;
+        var ready = new java.util.concurrent.atomic.AtomicBoolean();
+        do {
+            scenario.onActivity(a -> {
+                View row = a.findViewById(slot);
+                android.widget.ImageView photo = row.findViewById(R.id.optionalProofPhoto);
+                ready.set(row.findViewById(R.id.optionalProofSelect).isEnabled()
+                        && (photo.getDrawable() != null) == filled);
+            });
+            if (ready.get()) return;
+            android.os.SystemClock.sleep(40);
+        } while (android.os.SystemClock.elapsedRealtime() < deadline);
+        scenario.onActivity(a -> {
+            android.view.View row = a.findViewById(slot);
+            android.widget.ImageView photo = row.findViewById(R.id.optionalProofPhoto);
+            fail("항목=" + a.getResources().getResourceEntryName(slot) + ", 표시=" + row.isShown()
+                    + ", 활성=" + row.findViewById(R.id.optionalProofSelect).isEnabled()
+                    + ", 기대=" + filled + ", 보관=" + (photo.getDrawable() != null));
+        });
     }
     @Test public void pickerCancellationAndRecreationKeepTypeWithoutUploadingTwice() {
         try (ActivityScenario<ManagerDocumentsFigmaPreviewActivity> scenario = launch(false)) {

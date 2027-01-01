@@ -1,6 +1,12 @@
 package com.example.bodeul.debug;
 
 import static org.junit.Assert.*;
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -47,6 +53,50 @@ public class BookingLifecycleTest {
     @After public void tearDown() {
         BookingLifecyclePreviewActivity.testAuth = null;
         BookingLifecyclePreviewActivity.testBooking = null;
+    }
+
+    @Test public void patientHistoryFillsBasicsOnlyAndPreservesManagerPreference() {
+        org.junit.Assume.assumeTrue(BuildConfig.CARE_DETAILS_PREVIEW);
+        fixture.matchPreview = true;
+        try (var scenario = launch()) {
+            scenario.onActivity(a -> {
+                fill(a);
+                fixture.previousCare = new AppointmentRequest("prior", "synthetic-patient", "", "이전 병원",
+                        "이전 진료과", "2026-01-01 10:00", "이전 장소", "", AppointmentStatus.REQUESTED, "",
+                        "합성 환자", "01000000000", "", "", "", "", "", "", "INDEPENDENT", "ONE_WAY",
+                        "ANY", "BANK_TRANSFER", "NONE", 40000, 0, 0, 40000, "PREVIEW_MATCHING", "", "", "");
+                fixture.previousCare.setCareDetails(new BookingCareDetails("MALE", 76, 168, 64,
+                        List.of("이전 진료 질문"), "01000000001"));
+                a.findViewById(R.id.carePatientHistory).performClick();
+            });
+            onView(withId(R.id.bookingPatientHistoryAge)).inRoot(isDialog()).check(matches(withText("76세")));
+            onView(withId(R.id.bookingPatientHistoryBack)).inRoot(isDialog()).perform(click());
+            scenario.onActivity(a -> {
+                assertEquals("", text(a, R.id.careAge));
+                a.findViewById(R.id.carePatientHistory).performClick();
+            });
+            onView(withId(R.id.bookingPatientHistoryItem)).inRoot(isDialog()).perform(click());
+            scenario.onActivity(a -> {
+                assertEquals(3, fixture.careReads);
+                assertEquals("76", text(a, R.id.careAge));
+                assertEquals("168", text(a, R.id.careHeight));
+                assertEquals("64", text(a, R.id.careWeight));
+                assertEquals("", text(a, R.id.careEmergency));
+                assertEquals(0, ((ViewGroup) a.findViewById(R.id.careQuestions)).getChildCount());
+                assertEquals("합성 보호자", text(a, R.id.inputBookingLinkedName));
+                assertFalse(form(a).validateStep(BookingStep.VISIT));
+                a.findViewById(R.id.careNo).performClick();
+                set(a, R.id.careEmergency, "01000000002");
+                a.findViewById(R.id.buttonBookingPaymentBankTransfer).performClick();
+                a.findViewById(R.id.buttonBookingManagerGenderFemale).performClick();
+                assertTrue(form(a).validateStep(BookingStep.PAYMENT));
+                assertEquals("MALE", form(a).buildDraft().getCareDetails().sex());
+                assertEquals(BookingManagerGenderPreference.FEMALE, form(a).buildDraft().getManagerGenderPreference());
+                a.findViewById(R.id.buttonBookingManagerGenderMale).performClick();
+                assertEquals(BookingManagerGenderPreference.MALE, form(a).buildDraft().getManagerGenderPreference());
+                assertEquals(0, fixture.saveCalls);
+            });
+        }
     }
 
     @Test public void carePreviewSendsOnlyCheckedMatchingFieldsAndClearsOnSuccess() {
@@ -513,12 +563,24 @@ public class BookingLifecycleTest {
         boolean delayDashboard;
         boolean failSave;
         boolean matchPreview;
+        AppointmentRequest previousCare;
+        int careReads;
         BookingRequestDraft sent;
         int saveCalls;
         String lastSaveMethod;
         final BookingRepository booking = (BookingRepository) Proxy.newProxyInstance(
                 BookingRepository.class.getClassLoader(), new Class<?>[]{BookingRepository.class}, (proxy, method, args) -> {
                     if ("isMatchPaymentPreviewEnabled".equals(method.getName())) return matchPreview;
+                    if (previousCare != null && "getMyAppointmentRequests".equals(method.getName())) {
+                        callback(args[1]).onSuccess(List.of(previousCare));
+                        return null;
+                    }
+                    if ("getOwnCareSource".equals(method.getName())) {
+                        assertEquals(previousCare.getId(), args[1]);
+                        careReads++;
+                        callback(args[2]).onSuccess(previousCare);
+                        return null;
+                    }
                     if ("createAppointmentRequest".equals(method.getName())) sent = (BookingRequestDraft) args[1];
                     if ("getMyAppointmentRequests".equals(method.getName()) && delayDashboard) {
                         dashboards.add(() -> delegate.getMyAppointmentRequests((User) args[0], callback(args[1])));

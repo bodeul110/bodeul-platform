@@ -143,6 +143,10 @@
         <activity android:name=".ui.booking.ClientProgressActivity" android:exported="false" android:theme="@style/Theme.Bodeul.FinalHome" />
         <activity android:name=".ui.chat.ChatRoomsActivity" android:exported="false" android:theme="@style/Theme.Bodeul.FinalHome"
             android:windowSoftInputMode="stateAlwaysHidden|adjustResize" />
+        <activity android:name=".ui.profile.ManagerSettlementActivity"
+            android:theme="@style/Theme.Bodeul.FinalHome" android:exported="false" />
+        <activity android:name=".ui.profile.PreviewCardActivity"
+            android:theme="@style/Theme.Bodeul.FinalHome" android:exported="false" />
         <activity android:name=".ui.profile.PaymentInfoActivity"
             android:theme="@style/Theme.Bodeul.FinalHome" android:exported="false" />
         <activity android:name=".ui.profile.NotificationSettingsActivity"

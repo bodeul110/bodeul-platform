@@ -736,27 +736,20 @@ public final class BookingFormBinder {
                 || (editing != null && BookingMobilitySupport.WHEELCHAIR.name().equals(editing.getMobilitySupportCode()));
     }
 
-    private boolean supportsGenderPreference() {
-        return BookingMatchEligibility.supportsPreference(matchPreview, editing,
-                paymentMethodGroupBinder.getSelection(), managerGenderGroupBinder.getSelection());
-    }
-
     private boolean validatePaymentMethod() {
-        if (paymentMethodGroupBinder.getSelection().isSelectableForRequest() && supportsGenderPreference()) {
+        if (paymentMethodGroupBinder.getSelection().isSelectableForRequest()) {
             return true;
         }
         bindPaymentHelper();
-        if (!supportsGenderPreference()) {
-            genderNotice.post(() -> genderNotice.requestRectangleOnScreen(
-                    new android.graphics.Rect(0, 0, genderNotice.getWidth(), genderNotice.getHeight())));
-        }
         return false;
     }
 
     private void bindPaymentHelper() {
         guideNotice.setVisibility((editing == null ? matchPreview : previewMethodLocked) ? View.VISIBLE : View.GONE);
-        genderNotice.setVisibility(supportsGenderPreference() ? View.GONE : View.VISIBLE);
         BookingPaymentMethod paymentMethod = paymentMethodGroupBinder.getSelection();
+        boolean matching = editing == null ? matchPreview && paymentMethod.supportsMatchPaymentPreview() : previewMethodLocked;
+        genderNotice.setVisibility(matching && managerGenderGroupBinder.getSelection() != BookingManagerGenderPreference.ANY
+                ? View.VISIBLE : View.GONE);
         if (!paymentMethod.isSelectableForRequest()) {
             textPaymentHelper.setText(R.string.booking_payment_unknown_selection_required);
             textPaymentHelper.setTextColor(ContextCompat.getColor(context, R.color.bodeul_error));

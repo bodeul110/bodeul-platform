@@ -8,6 +8,7 @@ import android.widget.TextView;
 import android.widget.ProgressBar;
 import com.example.bodeul.R;
 import com.example.bodeul.data.BookingRepository;
+import com.example.bodeul.data.PreviewCardWallet;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.ServiceLocator;
 import com.example.bodeul.domain.model.AppointmentRequest;
@@ -24,7 +25,8 @@ public class PaymentInfoActivity extends SettingsDetailActivity {
     @Override protected void showUser(User current, int attempt) {
         ready();
         content.setGravity(Gravity.TOP);
-        renderMethods();
+        PreviewCardWallet wallet = PreviewCardWallet.open(this, current);
+        renderMethods(wallet);
         DetailViews.space(content, 32);
         DetailViews.text(content, getString(R.string.batch_payment_history), R.style.FinalHomeTitle);
         LinearLayout history = DetailViews.column(content, false);
@@ -42,7 +44,7 @@ public class PaymentInfoActivity extends SettingsDetailActivity {
                     onError("");
                     return;
                 }
-                PaymentHistoryView.bind(history, PaymentHistoryEntry.from(rows), id -> {
+                PaymentHistoryView.bind(history, PaymentHistoryEntry.from(rows), wallet, id -> {
                     if (isCurrent(attempt)) startActivity(BookingStatusActivity.createIntent(PaymentInfoActivity.this, id));
                 });
             }
@@ -55,7 +57,7 @@ public class PaymentInfoActivity extends SettingsDetailActivity {
         });
     }
 
-    private void renderMethods() {
+    private void renderMethods(PreviewCardWallet wallet) {
         LinearLayout card = DetailViews.column(content, false);
         card.setBackgroundResource(R.drawable.bg_final_guide_outline);
         int inset = DetailViews.dp(this, 15);
@@ -64,15 +66,24 @@ public class PaymentInfoActivity extends SettingsDetailActivity {
         TextView title = DetailViews.text(heading, getString(R.string.batch_payment_methods), R.style.FinalHomeTitle);
         title.setTextSize(17);
         title.setTextColor(getColor(R.color.final_text_accent_accessible));
-        TextView more = DetailViews.text(heading, getString(R.string.batch_payment_card), R.style.FinalSettingsValue);
+        TextView more = DetailViews.text(heading, getString(wallet == null
+                ? R.string.batch_payment_card : R.string.preview_card_add), R.style.FinalSettingsValue);
         more.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         more.setTextColor(getColor(R.color.final_text_secondary));
         more.setPaintFlags(more.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
         more.setMinHeight(DetailViews.dp(this, 48));
         more.setFocusable(true);
-        more.setOnClickListener(v -> message(R.string.batch_payment_card, R.string.payment_card_guide));
+        more.setOnClickListener(v -> {
+            if (wallet == null) message(R.string.batch_payment_card, R.string.payment_card_guide);
+            else if (wallet.cards().size() >= PreviewCardWallet.LIMIT) message(R.string.preview_card_add, R.string.preview_card_limit);
+            else startActivity(PreviewCardActivity.intent(this, null));
+        });
         PaymentHistoryView.arrange(heading, title, more, 30);
         DetailViews.space(card, 8);
+        if (wallet != null) {
+            PreviewCardRows.show(this, card, wallet);
+            return;
+        }
         LinearLayout row = DetailViews.column(card, false);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);

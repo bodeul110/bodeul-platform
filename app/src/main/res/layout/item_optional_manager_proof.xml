@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:layout_marginTop="26dp">
+    <TextView android:id="@+id/optionalProofLabel" style="@style/FinalHomeTitle" android:textSize="15sp"
+        android:layout_width="match_parent" android:layout_height="wrap_content"/>
+    <FrameLayout android:id="@+id/optionalProofSelect" android:layout_width="match_parent"
+        android:layout_height="100dp" android:layout_marginTop="10dp" android:clickable="true"
+        android:focusable="true" android:foreground="?attr/selectableItemBackground" android:background="@drawable/bg_final_guide_input">
+        <ImageView android:id="@+id/optionalProofPhoto" android:layout_width="match_parent"
+            android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter"/>
+        <TextView android:id="@+id/optionalProofEmpty" style="@style/FinalDocumentCaption"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center"
+            android:textColor="@color/final_text_secondary" android:text="@string/optional_proof_pick"/>
+    </FrameLayout>
+    <TextView android:id="@+id/optionalReviewStatus" style="@style/FinalDocumentCaption"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="6dp" android:textColor="@color/final_text_secondary" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <TextView android:id="@+id/optionalReviewView" style="@style/FinalSettingsValue"
+            android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:minHeight="48dp" android:visibility="gone" android:gravity="center"
+            android:background="?attr/selectableItemBackground" android:textColor="@color/final_text_accent_accessible" />
+        <TextView android:id="@+id/optionalReviewSend" style="@style/FinalSettingsValue"
+            android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:minHeight="48dp" android:visibility="gone" android:gravity="center"
+            android:background="?attr/selectableItemBackground" android:textColor="@color/final_text_accent_accessible" />
+    </LinearLayout>
+</LinearLayout>

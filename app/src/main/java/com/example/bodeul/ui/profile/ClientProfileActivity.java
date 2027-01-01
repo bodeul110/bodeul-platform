@@ -119,7 +119,18 @@ public class ClientProfileActivity extends AppCompatActivity {
                 boolean allowed = ProfileAccessPolicy.canOpenHome(result.getRole(), isManagerPage());
                 if (!allowed) { showPermission(); return; }
                 user = result;
-                if (BuildConfig.INTEGRATED_PREVIEW) auth.loadOwnPhoto(user.getId(), new RepositoryCallback<byte[]>() {
+                if (BuildConfig.INTEGRATED_PREVIEW && isManagerPage()) {
+                    ManagerRepository managers = provideManagerRepository();
+                    if (managers != null && managers.isManagerProfileEnabled()) {
+                        managers.getOwnProfile(user.getId(), new RepositoryCallback<com.example.bodeul.domain.model.ManagerPublicProfile>() {
+                            @Override public void onSuccess(com.example.bodeul.domain.model.ManagerPublicProfile row) {
+                                if (attempt == generation && row != null)
+                                    com.example.bodeul.data.ManagerPortrait.bind(findViewById(R.id.ownPortrait), row.portrait(), 13);
+                            }
+                            @Override public void onError(String message) { /* 공개 조회에 실패하면 기본 아이콘을 유지한다. */ }
+                        });
+                    }
+                } else if (BuildConfig.INTEGRATED_PREVIEW) auth.loadOwnPhoto(user.getId(), new RepositoryCallback<byte[]>() {
                     @Override public void onSuccess(byte[] data) {
                         if (attempt == generation) displayPortrait(findViewById(R.id.ownPortrait), data, 13);
                     }

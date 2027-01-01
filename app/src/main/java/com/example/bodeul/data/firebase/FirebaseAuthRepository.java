@@ -442,6 +442,7 @@ public class FirebaseAuthRepository implements AuthRepository {
     @Override
     public void signOut() {
         BookingVisitDraft.clear();
+        com.example.bodeul.data.QualificationSamples.clear();
         // Firebase 세션과 구글 자격 증명 상태를 함께 정리한다.
         cachedUser = null;
         notificationTokenRegistrar.clearCurrentUserToken();

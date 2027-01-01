@@ -7,6 +7,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.example.bodeul.R;
+import com.example.bodeul.data.PreviewCardWallet;
 import com.example.bodeul.domain.model.BookingPaymentMethod;
 import com.example.bodeul.ui.booking.BookingPresentationFormatter;
 import com.example.bodeul.ui.common.DetailViews;
@@ -17,7 +18,8 @@ import java.util.function.Consumer;
 final class PaymentHistoryView {
     private PaymentHistoryView() {}
 
-    static void bind(LinearLayout parent, List<PaymentHistoryEntry> entries, Consumer<String> open) {
+    static void bind(LinearLayout parent, List<PaymentHistoryEntry> entries, PreviewCardWallet wallet,
+                     Consumer<String> open) {
         Context context = parent.getContext();
         if (entries.isEmpty()) {
             DetailViews.space(parent, 28);
@@ -60,11 +62,18 @@ final class PaymentHistoryView {
             addHeadline(row, label, price);
             DetailViews.space(row, 4);
             String status = format.toPaymentStatusLabel(item.status().name());
-            if (item.canceled()) {
+            int refund = item.status().simulatedRefund(item.canceled(), item.price());
+            if (wallet != null && refund > 0) {
+                status = context.getString(R.string.preview_refund_history, format.formatPrice(refund));
+            } else if (item.canceled()) {
                 status = item.obsoleteAfterCancellation() ? context.getString(R.string.payment_history_canceled)
                         : context.getString(R.string.payment_history_canceled_status, status);
             }
             caption(row, status);
+            if (wallet != null && item.method() == BookingPaymentMethod.CARD && item.status().isPreview()) {
+                String card = wallet.receipt(item.id());
+                if (card != null) caption(row, card);
+            }
             if (!item.manager().isEmpty() && !item.hospital().isEmpty()) caption(row, hospital);
             if (!item.meeting().isEmpty()) {
                 caption(row, context.getString(R.string.payment_history_meeting, item.meeting()));

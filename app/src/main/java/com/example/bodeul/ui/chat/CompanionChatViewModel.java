@@ -21,6 +21,7 @@ import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
 import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.domain.model.BookingPaymentStatus;
+import com.example.bodeul.domain.model.ChatRoomUpdate;
 import com.example.bodeul.domain.model.CompanionChatAttachment;
 import com.example.bodeul.domain.model.CompanionSession;
 import com.example.bodeul.domain.model.ManagerDashboard;
@@ -34,6 +35,8 @@ import com.example.bodeul.ui.navigation.ClientBottomNavigationVisibility;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 
 public class CompanionChatViewModel extends ViewModel {
     private static final long GUARDIAN_POLL_INTERVAL_MILLIS = 15_000L;
@@ -217,6 +220,28 @@ public class CompanionChatViewModel extends ViewModel {
                     && status == other.status && TextUtils.equals(managerId, other.managerId)
                     && TextUtils.equals(sessionId, other.sessionId)
                     && TextUtils.equals(sessionManagerId, other.sessionManagerId) && sessionStatus == other.sessionStatus;
+        }
+
+        void loadPortrait(Consumer<String> display) {
+            if (!com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW || status == AppointmentStatus.COMPLETED
+                    || sessionStatus == SessionStatus.CARE_ENDED || sessionStatus == SessionStatus.COMPLETED) return;
+            // 프로필 단건 조회보다 동의 조건이 엄격한 채팅 목록 응답만 사용한다.
+            repository.getChatActivity(viewer, new RepositoryCallback<Map<String, ChatRoomUpdate>>() {
+                @Override public void onSuccess(Map<String, ChatRoomUpdate> rows) {
+                    if (rows == null) { display.accept(""); return; }
+                    var update = rows.get(requestId);
+                    if (update == null) {
+                        for (var entry : rows.entrySet()) {
+                            if (repository.isKnownAppointmentAlias(requestId, entry.getKey())) {
+                                update = entry.getValue();
+                                break;
+                            }
+                        }
+                    }
+                    display.accept(update == null ? "" : update.portrait());
+                }
+                @Override public void onError(String message) { display.accept(""); }
+            });
         }
 
         @Override public String toString() { return "ProfileTarget[비공개]"; }

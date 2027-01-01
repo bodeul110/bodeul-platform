@@ -33,12 +33,16 @@ public final class BookingCancelDialog {
     private static final int LIMIT = 100;
     private Dialog active;
     private BookingCancellation shown;
+    private int simulatedRefund;
 
     void open(Context context, User user, AppointmentRequest request, Consumer<BookingCancellation> confirm) {
         if (active != null) return;
         shown = BookingCancellation.capture(user, request);
         if (shown == null) return;
         BookingCancellation snapshot = shown;
+        simulatedRefund = com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW
+                ? com.example.bodeul.domain.model.BookingPaymentStatus.fromValue(shown.payment())
+                .simulatedRefund(true, request.getFinalPrice()) : 0;
         reasons(context, false, (code, note) -> confirm.accept(snapshot.withReason(code, note)));
     }
 
@@ -99,6 +103,11 @@ public final class BookingCancelDialog {
         int message = manager ? R.string.booking_cancel_manager_body
                 : requesting ? R.string.booking_cancel_match_body : R.string.booking_cancel_dialog_body_matched;
         body.setText(context.getString(R.string.booking_cancel_review, context.getString(message), reason));
+        if (!manager && simulatedRefund > 0) {
+            body.append("\n\n");
+            body.append(context.getString(R.string.preview_refund_confirm,
+                    new BookingPresentationFormatter(context).formatPrice(simulatedRefund)));
+        }
         positive.setText(manager ? R.string.booking_cancel_manager_confirm
                 : requesting ? R.string.booking_cancel_match_title : R.string.booking_cancel_dialog_confirm);
         keep.setOnClickListener(v -> dialog.dismiss());

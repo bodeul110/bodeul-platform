@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="public_portrait_edit">프로필 사진 변경</string>
+    <string name="public_portrait_scope">수정하기를 누르면 배정된 환자와 공유에 동의한 보호자가 프로필과 채팅에서 사진을 볼 수 있어요. 검수용 이미지로만 진행해 주세요.</string>
+    <string name="public_portrait_choose">공개할 사진 선택</string>
+</resources>

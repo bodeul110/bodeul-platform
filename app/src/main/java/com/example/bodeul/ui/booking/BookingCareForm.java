@@ -14,6 +14,8 @@ import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.example.bodeul.R;
+import com.example.bodeul.data.AuthRepository;
+import com.example.bodeul.data.BookingRepository;
 import com.example.bodeul.domain.model.BookingCareDetails;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
@@ -49,8 +51,9 @@ final class BookingCareForm {
     private String owner;
     private boolean loading;
     private BottomSheetDialog notice;
+    private BookingPatientHistoryDialog history;
 
-    BookingCareForm(BookingActivity activity) {
+    BookingCareForm(BookingActivity activity, AuthRepository auth, BookingRepository repository) {
         this.activity = activity;
         pending = new ViewModelProvider(activity).get(Pending.class);
         panels = new View[]{activity.findViewById(R.id.carePatient), activity.findViewById(R.id.careGuardianship),
@@ -65,6 +68,24 @@ final class BookingCareForm {
         questions = activity.findViewById(R.id.careQuestions);
         add = activity.findViewById(R.id.careAddQuestion);
         add.setOnClickListener(v -> append("", true));
+        activity.findViewById(R.id.carePatientHistory).setOnClickListener(v -> {
+            if (!active() || loading || history != null) return;
+            String expected = owner;
+            var dialog = new BookingPatientHistoryDialog(activity, BookingPatientHistory.self(auth, repository, expected),
+                    entry -> {
+                        if (loading || !expected.equals(owner)) return;
+                        sex.setSelection(entry.sex());
+                        age.setText(String.format(java.util.Locale.ROOT, "%d", entry.age()));
+                        height.setText(String.format(java.util.Locale.ROOT, "%d", entry.height()));
+                        weight.setText(String.format(java.util.Locale.ROOT, "%d", entry.weight()));
+                        for (int id : new int[]{R.id.careSexError, R.id.careAgeError, R.id.careHeightError, R.id.careWeightError}) {
+                            activity.findViewById(id).setVisibility(View.GONE);
+                        }
+                    });
+            history = dialog;
+            dialog.setOnDismissListener(ignored -> history = null);
+            dialog.show();
+        });
         activity.findViewById(R.id.careGuardianshipInfo).setOnClickListener(v -> showNotice());
     }
 
@@ -88,6 +109,7 @@ final class BookingCareForm {
     void bind(@Nullable User patient, boolean resume) {
         String next = patient != null && patient.getRole() == UserRole.PATIENT ? patient.getId() : null;
         if (resume && next != null && next.equals(owner)) return;
+        if (history != null) history.dismiss();
         owner = next;
         for (View panel : panels) panel.setVisibility(active() ? View.VISIBLE : View.GONE);
         boolean restore = resume && active() && owner.equals(pending.owner);
@@ -106,6 +128,7 @@ final class BookingCareForm {
     }
 
     void onStop() {
+        if (history != null) history.dismiss();
         if (notice != null) notice.dismiss();
         if (!active()) return;
         pending.owner = owner;
@@ -119,6 +142,7 @@ final class BookingCareForm {
 
     void setLoading(boolean loading) {
         this.loading = loading;
+        if (loading && history != null) history.dismiss();
         for (View panel : panels) enabled(panel, !loading);
         updateRows();
     }

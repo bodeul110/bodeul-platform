@@ -287,8 +287,9 @@ class DefaultAppointmentService implements AppointmentService {
             throw AppointmentException.invalidRequest("휠체어·와상 동행은 아직 신청할 수 없습니다. 고객센터에 문의해 주세요.");
         }
         if (!"ANY".equals(draft.managerGenderPreferenceCode())
-                && (existing == null || !draft.managerGenderPreferenceCode().equals(existing.managerGenderPreferenceCode()))) {
-            throw AppointmentException.invalidRequest("직접 매칭은 매니저 성별을 ‘성별 무관’으로 선택해 주세요.");
+                && (existing == null || !draft.managerGenderPreferenceCode().equals(existing.managerGenderPreferenceCode()))
+                && !appointmentRepository.hasPreviewMatchingGender(draft.managerGenderPreferenceCode())) {
+            throw AppointmentException.invalidRequest("선택한 성별로 등록된 매니저가 없습니다. 성별 무관을 선택하거나 나중에 다시 시도해 주세요.");
         }
         if ((existing == null || !draft.hospitalName().equals(existing.hospitalName())
                 || !draft.departmentName().equals(existing.departmentName()))

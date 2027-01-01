@@ -16,6 +16,12 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
         DefaultGuardianSharingConsentService.class, JdbcGuardianSharingConsentRepository.class,
         GuardianSharingConsentAuthorizer.class})
 public class GuardianBookingPostgresConfiguration {
+    public static void shareChat(ApplicationContext context, AppUser patient, UUID id) {
+        context.getBean(GuardianSharingConsentService.class).grant(patient, id,
+                Set.of(AdultPatientGuardianSharingPolicy.InformationScope.APPOINTMENT,
+                        AdultPatientGuardianSharingPolicy.InformationScope.CHAT), true);
+    }
+
     public static void shareAppointment(ApplicationContext context, AppUser patient, UUID id, boolean share) {
         var consents = context.getBean(GuardianSharingConsentService.class);
         if (share) {

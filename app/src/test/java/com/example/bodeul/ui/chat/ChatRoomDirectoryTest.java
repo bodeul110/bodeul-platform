@@ -83,4 +83,17 @@ public class ChatRoomDirectoryTest {
         assertTrue(ChatRoomDirectory.filter(rooms,ChatRoomDirectory.Filter.UNREAD,"").isEmpty());
         assertTrue(ChatRoomDirectory.filter(rooms,ChatRoomDirectory.Filter.ACTIVE,"beta").isEmpty());
     }
+
+    @Test public void onlyCurrentAssignmentRetainsPortraitAndOldResponsesKeepInitials() {
+        var rooms = ChatRoomDirectory.client(UserRole.PATIENT, List.of(
+                row("a","새봄",AppointmentStatus.MATCHED), row("b","가을",AppointmentStatus.COMPLETED),
+                row("c","한빛",AppointmentStatus.IN_PROGRESS)));
+        var pixels = new ChatRoomUpdate(0, false, 0, "", "sample");
+        var result = ChatRoomDirectory.withActivity(rooms, Map.of(
+                "a", pixels, "b", pixels, "c", new ChatRoomUpdate(0, false)));
+        assertEquals("sample", result.get(0).portrait);
+        assertEquals("", result.get(1).portrait);
+        assertEquals("", result.get(2).portrait);
+        assertFalse(pixels.toString().contains("sample"));
+    }
 }

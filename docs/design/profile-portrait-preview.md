@@ -1,5 +1,7 @@
 # 본인 프로필 사진
 
+이 문서는 본인만 보는 회원 사진 기준이다. [매니저가 별도로 공개한 사진](manager-portrait-and-samples.md)과 저장소·조회 권한을 공유하지 않는다.
+
 - 작업 목적: [내 프로필 편집](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-4286)에서 사진과 이름의 변경 절차를 구분한다.
 - 선택한 방식: 통합 개발 앱과 개발 Firebase에 한해 앨범에서 고른 테스트 이미지의 정사각형 축소본만 본인 문서에 저장한다. 이름은 [본인인증 안내](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-16918)로 분리한다. 검증된 이름을 제공하는 실명인증 계약 없이는 바꾸지 않는다.
 - 대안: 공개 URL이나 원본 업로드, 계정 구분 없이 단말 전체에서 공유하는 이미지는 사용하지 않는다.

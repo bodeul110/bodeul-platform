@@ -13,6 +13,10 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.ViewCompat;
 
 import com.example.bodeul.R;
+import com.example.bodeul.BuildConfig;
+import com.example.bodeul.data.PreviewCardWallet;
+import com.example.bodeul.domain.model.BookingPaymentMethod;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.example.bodeul.domain.model.BookingPaymentApproval;
 
 import java.text.SimpleDateFormat;
@@ -24,6 +28,23 @@ import java.util.Locale;
  */
 public class BookingPaymentApprovalActivity extends AppCompatActivity {
     private static final String EXTRA_MATCH_PREVIEW = "matchPaymentPreview";
+    static final String CARD_ID = "previewCardId";
+    private static final String CARD_IDS = "previewCardIds";
+    private static final String CARD_LABELS = "previewCardLabels";
+    private int selected;
+    private androidx.appcompat.app.AlertDialog picker;
+
+    static void attachCards(Intent intent, @Nullable PreviewCardWallet wallet) {
+        if (wallet == null) return;
+        java.util.List<PreviewCardWallet.Card> cards = wallet.cards();
+        String[] ids = new String[cards.size() + 1];
+        String[] labels = new String[ids.length];
+        for (int i = 0; i < cards.size(); i++) {
+            ids[i] = cards.get(i).id();
+            labels[i] = wallet.label(cards.get(i));
+        }
+        intent.putExtra(CARD_IDS, ids).putExtra(CARD_LABELS, labels);
+    }
     private static final String EXTRA_PAYMENT_STATUS = "paymentStatus";
     private static final String EXTRA_PAYMENT_PROVIDER = "paymentProvider";
     private static final String EXTRA_PAYMENT_APPROVAL_CODE = "paymentApprovalCode";
@@ -93,6 +114,10 @@ public class BookingPaymentApprovalActivity extends AppCompatActivity {
                 checkConsent,
                 findViewById(R.id.buttonBookingPaymentApprove)
         ).bind(screenModel);
+        if (BuildConfig.DEBUG && BuildConfig.INTEGRATED_PREVIEW && getIntent().getBooleanExtra(EXTRA_MATCH_PREVIEW, false)
+                && snapshot.getPaymentMethod() == BookingPaymentMethod.CARD) {
+            showCards(savedInstanceState, checkConsent);
+        }
 
         findViewById(R.id.buttonBackBookingPayment).setOnClickListener(view -> finish());
         findViewById(R.id.buttonBookingPaymentApprove).setOnClickListener(view -> {
@@ -108,11 +133,50 @@ public class BookingPaymentApprovalActivity extends AppCompatActivity {
         });
     }
 
+    private void showCards(@Nullable Bundle state, CheckBox consent) {
+        String[] labels = getIntent().getStringArrayExtra(CARD_LABELS);
+        if (labels == null || labels.length == 0) return;
+        labels[labels.length - 1] = getString(R.string.preview_card_once);
+        selected = state == null ? 0 : state.getInt(CARD_ID, 0);
+        android.widget.TextView choice = findViewById(R.id.previewCardChoice);
+        choice.setVisibility(android.view.View.VISIBLE);
+        if (labels.length == 1) {
+            choice.setText(labels[0]);
+            return;
+        }
+        Runnable render = () -> choice.setText(getString(R.string.preview_card_choice,
+                labels[selected], getString(R.string.preview_card_change)));
+        render.run();
+        choice.setFocusable(true);
+        choice.setOnClickListener(view -> picker = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.preview_card_checkout)
+                .setSingleChoiceItems(labels, selected, (dialog, which) -> {
+                    if (selected != which) consent.setChecked(false);
+                    selected = which;
+                    render.run();
+                    dialog.dismiss();
+                }).setNegativeButton(android.R.string.cancel, null).show());
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putInt(CARD_ID, selected);
+        super.onSaveInstanceState(state);
+    }
+
+    @Override protected void onStop() {
+        if (picker != null) picker.dismiss();
+        super.onStop();
+    }
+
     private void finishWithApproval(BookingPaymentApprovalScreenModel screenModel) {
         if (!screenModel.isConfirmable()) {
             return;
         }
         Intent resultIntent = new Intent();
+        String[] ids = getIntent().getStringArrayExtra(CARD_IDS);
+        if (ids != null && selected < ids.length && ids[selected] != null) {
+            resultIntent.putExtra(CARD_ID, ids[selected]);
+        }
         resultIntent.putExtra(
                 EXTRA_PAYMENT_STATUS,
                 screenModel.isDeferredPayment() ? "DEFERRED" : "SIMULATED"

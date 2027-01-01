@@ -80,6 +80,16 @@ public final class CoreApiBookingRepository implements BookingRepository {
     }
 
     @Override
+    public void getOwnCareSource(User patient, String requestId, RepositoryCallback<AppointmentRequest> callback) {
+        if (patient == null || patient.getRole() != UserRole.PATIENT || patient.getId() == null
+                || patient.getId().isEmpty() || appointmentClient.getKnownCoreId(requestId).isEmpty()) {
+            BookingRepository.super.getOwnCareSource(patient, requestId, callback);
+            return;
+        }
+        appointmentClient.getAppointment(patient.getId(), requestId, callback);
+    }
+
+    @Override
     public boolean isKnownAppointmentAlias(String first, String second) {
         return appointmentClient.isKnownAppointmentAlias(first, second);
     }

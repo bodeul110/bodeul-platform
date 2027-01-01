@@ -2,7 +2,9 @@ package com.example.bodeul.data;
 
 import com.example.bodeul.domain.model.PatientFinalCheck;
 
+import android.graphics.Bitmap;
 import android.net.Uri;
+import androidx.annotation.Nullable;
 
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.ManagerMatchOffer;
@@ -418,6 +420,16 @@ public interface ManagerRepository {
         return false;
     }
 
+    default void getQualificationReviews(String uid, RepositoryCallback<List<QualificationReview>> callback) {
+        callback.onError("이 환경에서는 선택 증빙을 조회할 수 없습니다.");
+    }
+
+    /** 새 등록은 버전 0, 교체·철회는 조회한 버전으로 요청한다. 이미지를 비우면 철회한다. */
+    default void submitQualificationReview(String uid, QualificationSamples.Kind kind, long version,
+                                           @Nullable Bitmap image, RepositoryCallback<List<QualificationReview>> callback) {
+        callback.onError("이 환경에서는 선택 증빙을 변경할 수 없습니다.");
+    }
+
     default void getOwnProfile(String uid, RepositoryCallback<ManagerPublicProfile> callback) {
         callback.onError("이 환경에서는 매니저 프로필을 조회할 수 없습니다.");
     }
@@ -425,6 +437,11 @@ public interface ManagerRepository {
     default void saveIntroduction(String uid, String introduction, long version,
                                   RepositoryCallback<ManagerPublicProfile> callback) {
         callback.onError("이 환경에서는 자기소개를 저장할 수 없습니다.");
+    }
+
+    default void savePublicPortrait(String uid, String introduction, long version, String pixels,
+                                    RepositoryCallback<ManagerPublicProfile> callback) {
+        callback.onError("이 환경에서는 검수용 공개 사진을 저장할 수 없습니다.");
     }
 
     default void getMatchOffers(String uid, String sex, Integer minAge, Integer maxAge,

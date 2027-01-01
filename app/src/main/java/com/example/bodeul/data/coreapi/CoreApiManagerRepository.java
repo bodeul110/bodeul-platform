@@ -3,11 +3,15 @@ package com.example.bodeul.data.coreapi;
 import com.example.bodeul.domain.model.PatientFinalCheck;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.net.Uri;
+import androidx.annotation.Nullable;
 
 import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
 import com.example.bodeul.data.ManagerRepository;
+import com.example.bodeul.data.QualificationReview;
+import com.example.bodeul.data.QualificationSamples;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.firebase.FirebaseManagerRepository;
 import com.example.bodeul.domain.model.AppointmentRequest;
@@ -637,6 +641,25 @@ public final class CoreApiManagerRepository implements ManagerRepository {
     }
 
     @Override
+    public void getQualificationReviews(String uid, RepositoryCallback<List<QualificationReview>> callback) {
+        if (!isManagerProfileEnabled()) {
+            ManagerRepository.super.getQualificationReviews(uid, callback);
+            return;
+        }
+        appointmentClient.profiles.getQualificationReviews(uid, callback);
+    }
+
+    @Override
+    public void submitQualificationReview(String uid, QualificationSamples.Kind kind, long version,
+                                          @Nullable Bitmap image, RepositoryCallback<List<QualificationReview>> callback) {
+        if (!isManagerProfileEnabled()) {
+            ManagerRepository.super.submitQualificationReview(uid, kind, version, image, callback);
+            return;
+        }
+        appointmentClient.profiles.submitQualificationReview(uid, kind, version, image, callback);
+    }
+
+    @Override
     public void getOwnProfile(String uid, RepositoryCallback<ManagerPublicProfile> callback) {
         if (!isManagerProfileEnabled()) {
             ManagerRepository.super.getOwnProfile(uid, callback);
@@ -653,6 +676,16 @@ public final class CoreApiManagerRepository implements ManagerRepository {
             return;
         }
         appointmentClient.profiles.save(uid, introduction, version, callback);
+    }
+
+    @Override
+    public void savePublicPortrait(String uid, String introduction, long version, String pixels,
+                                   RepositoryCallback<ManagerPublicProfile> callback) {
+        if (!isManagerProfileEnabled() || pixels == null) {
+            ManagerRepository.super.savePublicPortrait(uid, introduction, version, pixels, callback);
+            return;
+        }
+        appointmentClient.profiles.save(uid, introduction, version, pixels, callback);
     }
 
     @Override

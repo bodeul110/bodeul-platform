@@ -184,6 +184,13 @@ public final class GuardianBookingInboxCoordinator {
         begin(Phase.EDITING);
     }
 
+    BookingPatientHistory.Source patientHistory() {
+        if (!checkAccount() || phase != Phase.EDITING || identity == null || identity.patient) return null;
+        long token = generation;
+        return BookingPatientHistory.guardian(repository, identity.id, clock,
+                () -> token == generation && phase == Phase.EDITING && checkAccount());
+    }
+
     public void review(String patientCode, BookingRequestDraft draft) {
         if (!checkAccount() || phase != Phase.EDITING) return;
         try {
