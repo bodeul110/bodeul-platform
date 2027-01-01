@@ -1,7 +1,9 @@
 package com.example.bodeul.ui.manager;
 
 import android.app.Application;
+import android.content.ContentResolver;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -10,11 +12,15 @@ import androidx.core.content.FileProvider;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.MutableLiveData;
 
+import com.example.bodeul.data.ManagerDocumentUploadPolicy;
 import com.example.bodeul.data.SignupImageReader;
 import com.example.bodeul.ui.manager.ManagerDocumentRegistrationViewModel.PendingDocumentSelection;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -25,13 +31,13 @@ public final class QualificationDraft extends AndroidViewModel {
         final PendingDocumentSelection selection;
         final Uri uri;
         final Bitmap image;
-        private final File capture;
+        private final File snapshot;
 
-        Preview(PendingDocumentSelection selection, Uri uri, Bitmap image, File capture) {
+        Preview(PendingDocumentSelection selection, Uri uri, Bitmap image, File snapshot) {
             this.selection = selection;
             this.uri = uri;
             this.image = image;
-            this.capture = capture;
+            this.snapshot = snapshot;
         }
     }
 
@@ -50,7 +56,7 @@ public final class QualificationDraft extends AndroidViewModel {
         super(app);
         directory = new File(app.getCacheDir(), "qualification-capture");
         authority = app.getPackageName() + ".fileprovider";
-        // 프로세스 강제 종료로 남은 카메라 임시 파일만 정리한다.
+        // 프로세스 강제 종료로 남은 촬영·미리보기 임시 파일만 정리한다.
         reader.execute(() -> {
             File[] files = directory.listFiles();
             long deadline = System.currentTimeMillis() - TimeUnit.HOURS.toMillis(1);
@@ -84,15 +90,16 @@ public final class QualificationDraft extends AndroidViewModel {
         reading.setValue(true);
         reader.execute(() -> {
             try {
-                Bitmap image = SignupImageReader.read(getApplication().getContentResolver(), uri);
+                Preview next = preparePreview(selection, uri);
+                remove(original);
                 main.post(() -> {
                     if (request != generation) {
-                        remove(original);
+                        remove(next.snapshot);
                         return;
                     }
                     Preview old = preview.getValue();
-                    if (old != null) remove(old.capture);
-                    preview.setValue(new Preview(selection, uri, image, original));
+                    if (old != null) remove(old.snapshot);
+                    preview.setValue(next);
                     reading.setValue(false);
                 });
             } catch (IOException | RuntimeException error) {
@@ -106,6 +113,45 @@ public final class QualificationDraft extends AndroidViewModel {
         });
     }
 
+    // 외부 URI는 선택 후에도 바뀔 수 있으므로 한 번 읽은 바이트로 미리보기와 제출을 모두 처리한다.
+    private Preview preparePreview(PendingDocumentSelection selection, Uri source) throws IOException {
+        ContentResolver resolver = getApplication().getContentResolver();
+        if (!ContentResolver.SCHEME_CONTENT.equals(source.getScheme())) throw new IOException("잘못된 서류 경로");
+        String mime = ManagerDocumentUploadPolicy.resolveContentType(resolver, source).toLowerCase(Locale.ROOT);
+        String extension = switch (mime) {
+            case "image/jpeg" -> ".jpg";
+            case "image/png" -> ".png";
+            case "image/webp" -> ".webp";
+            default -> throw new IOException("허용되지 않은 이미지 형식");
+        };
+        if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("서류 저장 공간 없음");
+        File snapshot = File.createTempFile("proof-", extension, directory);
+        boolean ready = false;
+        try {
+            try (InputStream in = resolver.openInputStream(source);
+                 FileOutputStream out = new FileOutputStream(snapshot)) {
+                if (in == null) throw new IOException("서류를 열 수 없음");
+                byte[] buffer = new byte[16384];
+                long remaining = ManagerDocumentUploadPolicy.MAX_FILE_SIZE_BYTES;
+                for (int count; (count = in.read(buffer)) != -1;) {
+                    remaining -= count;
+                    if (remaining < 0) throw new IOException("이미지 크기 초과");
+                    out.write(buffer, 0, count);
+                }
+            }
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(snapshot.getAbsolutePath(), bounds);
+            if (!mime.equals(bounds.outMimeType)) throw new IOException("이미지 형식 불일치");
+            Uri local = FileProvider.getUriForFile(getApplication(), authority, snapshot);
+            Bitmap image = SignupImageReader.read(resolver, local);
+            ready = true;
+            return new Preview(selection, local, image, snapshot);
+        } finally {
+            if (!ready) remove(snapshot);
+        }
+    }
+
     boolean consumeFailure() {
         boolean value = failed;
         failed = false;
@@ -113,7 +159,7 @@ public final class QualificationDraft extends AndroidViewModel {
     }
 
     void beginUpload(Preview item) {
-        uploading = item.capture;
+        uploading = item.snapshot;
         preview.setValue(null);
     }
 
@@ -125,7 +171,7 @@ public final class QualificationDraft extends AndroidViewModel {
     void discard() {
         generation++;
         Preview current = preview.getValue();
-        if (current != null) remove(current.capture);
+        if (current != null) remove(current.snapshot);
         preview.setValue(null);
         reading.setValue(false);
         failed = false;

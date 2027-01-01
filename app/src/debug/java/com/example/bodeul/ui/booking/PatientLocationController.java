@@ -31,6 +31,7 @@ final class PatientLocationController {
     private boolean sharing;
     private boolean starting;
     private boolean ready;
+    private int failedReads;
     private LocationListener listener;
 
     PatientLocationController(PatientLocationActivity screen, boolean patient, PatientLocationRepository api) {
@@ -51,6 +52,7 @@ final class PatientLocationController {
     void refresh() {
         if (!open || starting) return;
         cancelWork();
+        failedReads = 0;
         ready = false;
         screen.render(R.string.location_check, null, sharing, false);
         read();
@@ -61,8 +63,18 @@ final class PatientLocationController {
             ready = true;
             sharing = patient && state.sharing();
             display(state);
-            if (!patient) handler.postDelayed(this::read, 15_000);
-        }, () -> screen.render(R.string.location_unavailable, null, sharing, true)));
+            failedReads = 0;
+            scheduleGuardianRead();
+        }, () -> {
+            handler.removeCallbacks(expire);
+            screen.render(R.string.location_unavailable, null, sharing, true);
+            failedReads++;
+            scheduleGuardianRead();
+        }));
+    }
+
+    private void scheduleGuardianRead() {
+        if (!patient && failedReads <= 2) handler.postDelayed(this::read, 15_000);
     }
 
     void begin() {
@@ -89,14 +101,21 @@ final class PatientLocationController {
     private void display(State state) {
         handler.removeCallbacks(expire);
         screen.render(state.sharing() ? R.string.location_wait : R.string.location_idle, state, sharing, true);
-        if (state.sharing()) handler.postDelayed(expire, Math.max(0,
-                Math.min(120_000, state.expiresAt() - System.currentTimeMillis())));
+        if (state.sharing()) {
+            long delay = expiryDelayMs(state.expiresAt(), System.currentTimeMillis());
+            if (patient || delay > 0) handler.postDelayed(expire, delay);
+        }
+    }
+
+    static long expiryDelayMs(long expiresAt, long now) {
+        return Math.max(0, Math.min(120_000, expiresAt - now));
     }
 
     private final Runnable expire = this::expirePoint;
     private void expirePoint() {
         if (patient) stop();
-        else refresh();
+        // 만료는 표시만 지운다. 시계 차이로 재요청이 반복되지 않도록 다음 조회는 기존 타이머에 맡긴다.
+        else screen.render(R.string.location_idle, null, false, true);
     }
 
     @SuppressLint("MissingPermission")

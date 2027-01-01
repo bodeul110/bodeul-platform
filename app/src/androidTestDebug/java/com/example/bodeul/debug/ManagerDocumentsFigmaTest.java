@@ -42,6 +42,7 @@ public class ManagerDocumentsFigmaTest {
     private boolean failRead, delayRead, failDraft;
     private int uploads, drafts, submissions, previews, reads;
     private ManagerDocumentFileType uploadedType;
+    private Uri uploadedUri;
     private File sample;
     private RepositoryCallback<ManagerDocumentFileMetadata> upload;
     private RepositoryCallback<ManagerHomeProfile> submit;
@@ -87,7 +88,7 @@ public class ManagerDocumentsFigmaTest {
         ManagerDocumentsFigmaPreviewActivity.uploader = new ManagerDocumentStorageUploader() {
             @Override public boolean isFirebaseBacked() { return false; }
             @Override public void uploadDocument(String id, ManagerDocumentFileType type, Uri uri, RepositoryCallback<ManagerDocumentFileMetadata> callback) {
-                assertEquals("owner", id); uploads++; uploadedType = type; upload = callback;
+                assertEquals("owner", id); uploads++; uploadedType = type; uploadedUri = uri; upload = callback;
             }
         };
         ManagerDocumentsFigmaPreviewActivity.resolver = (metadata, callback) -> {
@@ -119,6 +120,7 @@ public class ManagerDocumentsFigmaTest {
             onView(withId(R.id.buttonManagerDocumentPrimaryUpload)).perform(scrollTo(), click());
             onView(withText(R.string.manager_document_registration_document_nursing_license)).inRoot(isDialog()).perform(click());
             onView(withText(R.string.qualification_notice_scope)).inRoot(isDialog()).perform(scrollTo());
+            awaitSheet();
             capture("notice");
             onView(withId(R.id.qualificationNoticeClose)).inRoot(isDialog()).perform(click());
             assertEquals(0, ManagerDocumentsFigmaPreviewActivity.pickerCount);
@@ -184,6 +186,7 @@ public class ManagerDocumentsFigmaTest {
                 onView(withId(R.id.cardManagerDocumentSummary)).perform(click());
                 onView(withId(R.id.documentDetailTitle)).inRoot(isDialog()).check(matches(withText(R.string.manager_document_registration_document_nursing_license)));
                 scenario.recreate();
+                awaitSheet();
                 onView(withId(R.id.documentDetailPreview)).inRoot(isDialog()).check(matches(isEnabled()));
                 onView(withId(R.id.documentDetailPreview)).inRoot(isDialog()).perform(scrollTo(), click());
                 layout(scenario); capture("detail-" + status.name().toLowerCase(Locale.ROOT));
@@ -197,9 +200,7 @@ public class ManagerDocumentsFigmaTest {
         try (ActivityScenario<ManagerDocumentsFigmaPreviewActivity> scenario = launch(true)) {
             geometry(scenario); capture("empty");
             onView(withId(R.id.cardManagerDocumentSummary)).perform(click());
-            onView(withText(R.string.manager_document_registration_document_nursing_license)).inRoot(isDialog()).perform(click());
-            onView(withId(R.id.qualificationNoticeConfirm)).inRoot(isDialog()).perform(click());
-            onView(withId(R.id.signupFiles)).inRoot(isDialog()).perform(click());
+            confirmSource(true, R.id.signupFiles);
             assertEquals(1, ManagerDocumentsFigmaPreviewActivity.pickerCount);
             scenario.onActivity(a -> a.deliverFile(null));
             onView(withId(R.id.buttonManagerDocumentHistory)).perform(scrollTo(), click());
@@ -283,7 +284,9 @@ public class ManagerDocumentsFigmaTest {
         try (ActivityScenario<ManagerDocumentsFigmaPreviewActivity> scenario = launch(false)) {
             chooseType(true);
             deliverSample(scenario);
+            awaitSheet();
             onView(withId(R.id.qualificationPreviewReplace)).inRoot(isDialog()).perform(scrollTo(), click());
+            awaitSheet();
             onView(withId(R.id.signupGallery)).inRoot(isDialog()).perform(click());
             scenario.onActivity(a -> a.deliverFile(null));
             onView(withId(R.id.qualificationPreviewImage)).inRoot(isDialog()).perform(scrollTo());
@@ -294,7 +297,52 @@ public class ManagerDocumentsFigmaTest {
             assertEquals(0, uploads); assertEquals(0, drafts);
         }
     }
-    @Test public void cameraOriginalRemovedAfterUploadNotAtConfirmation() throws Exception {
+    @Test public void editedSourceDoesNotChangeConfirmedUpload() throws Exception {
+        try (var scenario = launch(false)) {
+            chooseSource(false, R.id.signupGallery);
+            deliverSample(scenario);
+            Uri source = sampleUri();
+            byte[] expected = readImage(source);
+            try (FileOutputStream out = new FileOutputStream(sample)) {
+                assertTrue(Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+                        .compress(Bitmap.CompressFormat.PNG, 100, out));
+            }
+            assertFalse(Arrays.equals(expected, readImage(source)));
+            savePreview();
+            assertEquals(1, uploads);
+            assertNotEquals(source, uploadedUri);
+            assertEquals("image/png", context().getContentResolver().getType(uploadedUri));
+            assertArrayEquals(expected, readImage(uploadedUri));
+            scenario.onActivity(a -> upload.onError("검수용 전송 실패"));
+            assertRemoved(uploadedUri);
+            assertTrue(sample.exists());
+        }
+    }
+
+    @Test public void mislabeledAndOversizedFilesDoNotLeaveSnapshots() throws Exception {
+        try (var scenario = launch(false)) {
+            createSample();
+            Set<String> before = snapshots();
+            for (boolean oversized : new boolean[]{false, true}) {
+                chooseType(false);
+                try (FileOutputStream out = new FileOutputStream(sample)) {
+                    assertTrue(Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888).compress(
+                            oversized ? Bitmap.CompressFormat.PNG : Bitmap.CompressFormat.JPEG, 90, out));
+                }
+                if (oversized) {
+                    try (java.io.RandomAccessFile data = new java.io.RandomAccessFile(sample, "rw")) {
+                        data.setLength(ManagerDocumentUploadPolicy.MAX_FILE_SIZE_BYTES + 1);
+                    }
+                }
+                scenario.onActivity(a -> a.deliverFile(sampleUri()));
+                waitForRead(scenario);
+                assertTrue(before.containsAll(snapshots()));
+                assertEquals(0, uploads);
+            }
+        }
+    }
+
+    @Test public void cameraCopySurvivesUntilUploadCompletes() throws Exception {
         try (ActivityScenario<ManagerDocumentsFigmaPreviewActivity> scenario = launch(false)) {
             chooseSource(true, R.id.signupCamera);
             Uri output = ManagerDocumentsFigmaPreviewActivity.cameraOutput;
@@ -305,19 +353,16 @@ public class ManagerDocumentsFigmaTest {
             scenario.recreate();
             scenario.onActivity(a -> a.deliverCamera(true));
             waitForRead(scenario);
+            assertRemoved(output);
             assertEquals(0, uploads);
             savePreview();
             assertEquals(1, uploads);
             assertEquals(ManagerDocumentFileType.NURSING_LICENSE, uploadedType);
-            try (java.io.InputStream file = context().getContentResolver().openInputStream(output)) {
-                assertTrue(file.read() >= 0);
-            }
+            assertEquals("image/jpeg", context().getContentResolver().getType(uploadedUri));
+            assertTrue(readImage(uploadedUri).length > 0);
             scenario.onActivity(a -> upload.onSuccess(file(ManagerDocumentFileType.NURSING_LICENSE)));
-            try (java.io.InputStream ignored = context().getContentResolver().openInputStream(output)) {
-                fail("전송 후 촬영 임시 파일이 남았습니다.");
-            } catch (java.io.FileNotFoundException expected) {
-                assertEquals(1, drafts); assertEquals(0, submissions);
-            }
+            assertRemoved(uploadedUri);
+            assertEquals(1, drafts); assertEquals(0, submissions);
         }
     }
     @Test public void invalidPhotoDoesNotUpload() {
@@ -372,22 +417,60 @@ public class ManagerDocumentsFigmaTest {
     }
     private void chooseSource(boolean nursing, int source) {
         onView(withId(R.id.buttonManagerDocumentPrimaryUpload)).perform(scrollTo(), click());
+        confirmSource(nursing, source);
+    }
+    private void confirmSource(boolean nursing, int source) {
+        awaitSheet();
         onView(withText(nursing ? R.string.manager_document_registration_document_nursing_license : R.string.manager_document_registration_document_elderly_care_license)).inRoot(isDialog()).perform(click());
+        awaitSheet();
         onView(withId(R.id.qualificationNoticeConfirm)).inRoot(isDialog()).perform(click());
+        awaitSheet();
         onView(withId(source)).inRoot(isDialog()).perform(scrollTo(), click());
+    }
+    // 기본 애니메이션이 켜진 기기에서 닫히는 시트가 다음 클릭을 받지 않게 한다.
+    private static void awaitSheet() {
+        var instrumentation = InstrumentationRegistry.getInstrumentation();
+        instrumentation.waitForIdleSync();
+        try { instrumentation.getUiAutomation().waitForIdle(350, 5000); }
+        catch (java.util.concurrent.TimeoutException e) { throw new AssertionError(e); }
+    }
+    private static byte[] readImage(Uri uri) throws java.io.IOException {
+        try (java.io.InputStream file = context().getContentResolver().openInputStream(uri)) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buffer = new byte[4096];
+            for (int count; (count = file.read(buffer)) != -1;) out.write(buffer, 0, count);
+            return out.toByteArray();
+        }
+    }
+    private static void assertRemoved(Uri uri) throws java.io.IOException {
+        try (java.io.InputStream ignored = context().getContentResolver().openInputStream(uri)) {
+            fail("서류 임시 파일이 남았습니다.");
+        } catch (java.io.FileNotFoundException expected) {
+            // 파일 제공자를 통해 다시 열 수 없어야 한다.
+        }
+    }
+    private Set<String> snapshots() {
+        String[] names = sample.getParentFile().list((dir, name) -> name.startsWith("proof-"));
+        assertNotNull(names);
+        return new HashSet<>(Arrays.asList(names));
+    }
+    private Uri sampleUri() {
+        return FileProvider.getUriForFile(context(), context().getPackageName() + ".fileprovider", sample);
+    }
+    private void createSample() throws java.io.IOException {
+        File dir = new File(context().getCacheDir(), "qualification-capture");
+        assertTrue(dir.isDirectory() || dir.mkdirs());
+        sample = File.createTempFile("test-", ".png", dir);
     }
     private void deliverSample(ActivityScenario<ManagerDocumentsFigmaPreviewActivity> scenario) {
         try {
             if (sample == null) {
-                File dir = new File(context().getCacheDir(), "qualification-capture");
-                assertTrue(dir.isDirectory() || dir.mkdirs());
-                sample = File.createTempFile("test-", ".png", dir);
+                createSample();
                 try (FileOutputStream output = new FileOutputStream(sample)) {
                     assertTrue(Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, output));
                 }
             }
-            Uri uri = FileProvider.getUriForFile(context(), context().getPackageName() + ".fileprovider", sample);
-            scenario.onActivity(a -> a.deliverFile(uri));
+            scenario.onActivity(a -> a.deliverFile(sampleUri()));
             waitForRead(scenario);
         } catch (java.io.IOException error) { throw new AssertionError(error); }
     }
@@ -406,6 +489,7 @@ public class ManagerDocumentsFigmaTest {
         catch (InterruptedException e) { throw new AssertionError(e); }
     }
     private static void savePreview() {
+        awaitSheet();
         onView(withId(R.id.qualificationPreviewContent)).inRoot(isDialog()).check((v, error) -> {
             if (error != null) throw error;
             assertTextFits(v);
