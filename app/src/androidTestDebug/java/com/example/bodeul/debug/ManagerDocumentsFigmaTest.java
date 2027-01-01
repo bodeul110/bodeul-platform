@@ -166,7 +166,9 @@ public class ManagerDocumentsFigmaTest {
                 assertTextFits(view.getRootView());
             });
             scenario.recreate();
+            awaitSheet();
             onView(withId(R.id.buttonManagerQualificationCompleteConfirm)).inRoot(isDialog()).perform(scrollTo(), click());
+            awaitSheet();
             onView(withId(R.id.buttonManagerDocumentRequest)).check(matches(not(isEnabled())));
             assertEquals(1, submissions);
         }
