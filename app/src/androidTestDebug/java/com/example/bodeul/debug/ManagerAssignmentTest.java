@@ -103,6 +103,7 @@ public class ManagerAssignmentTest {
                 onView(withText(containsString("검증용 전달사항"))).inRoot(isDialog())
                         .perform(scrollTo()).check(matches(isDisplayed()));
                 onView(withId(R.id.buttonMatchClose)).inRoot(isDialog()).perform(click());
+                BookingWindow.awaitInputReady(scenario, R.id.buttonAssignmentChat);
                 onView(withId(R.id.buttonAssignmentChat)).perform(click());
                 scenario.onActivity(a -> target(a.navigation, CompanionChatActivity.class));
                 onView(withId(R.id.buttonAssignmentPrimary)).check(matches(withText("ready".equals(mode)

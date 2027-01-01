@@ -1311,6 +1311,9 @@ class GuardianBookingTransactionPostgresTests {
                 new JdbcTemplate(dataSource("bodeul_admin_runtime")), create(grant()).appointmentId())) {
             UUID session;
             String payment;
+            // V38도 V33의 매칭 후보와 수락 함수를 교체하므로, 테스트가 끝나면 최신 정의까지 복원한다.
+            owner.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
+                    "db/rollback/V38__remove_appointment_cancellation_and_rematch.sql")));
             owner.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
                     "db/rollback/V33__remove_preview_after_match_payment.sql")));
             owner.execute(rollback);
@@ -1331,6 +1334,10 @@ class GuardianBookingTransactionPostgresTests {
                 owner.execute(migration);
                 owner.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
                         "src/main/resources/db/migration/V33__preview_after_match_payment.sql")));
+                // 실제 Flyway와 같은 소유자여야 매칭·보관 집계 함수가 취소 이력을 읽을 수 있다.
+                var migrator = new JdbcTemplate(dataSource("bodeul_migration"));
+                migrator.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
+                        "src/main/resources/db/migration/V38__appointment_cancellation_and_rematch.sql")));
             }
             fixture.assertOnlyAssignment(fixture.first, session, command.expectedFinalPrice());
             assertThat(fixture.paymentHistory()).isEqualTo(payment);
