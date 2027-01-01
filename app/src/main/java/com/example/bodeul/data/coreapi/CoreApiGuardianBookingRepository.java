@@ -20,6 +20,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 /** 생성 승인 전용 경계다. 기존 예약 API·Firestore·정보공유 동의로 우회하지 않는다. */
@@ -247,7 +248,7 @@ public final class CoreApiGuardianBookingRepository implements GuardianBookingRe
         Object value = response.get(key);
         if (value == JSONObject.NULL) return null;
         try {
-            return Instant.parse(text(response, key));
+            return OffsetDateTime.parse(text(response, key)).toInstant();
         } catch (java.time.format.DateTimeParseException error) {
             throw new JSONException("예약 승인 시각이 올바르지 않습니다.");
         }

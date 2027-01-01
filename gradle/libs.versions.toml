@@ -1,5 +1,6 @@
 [versions]
 androidGradlePlugin = "9.5.3"
+desugarJdkLibs = "2.1.5"
 googleServices = "4.6.0"
 firebaseBom = "35.3.0"
 androidxAppcompat = "1.8.0"
@@ -21,6 +22,7 @@ android-application = { id = "com.android.application", version.ref = "androidGr
 google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
 
 [libraries]
+desugar-jdk-libs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugarJdkLibs" }
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "androidxAppcompat" }
 androidx-credentials = { module = "androidx.credentials:credentials", version.ref = "androidxCredentials" }

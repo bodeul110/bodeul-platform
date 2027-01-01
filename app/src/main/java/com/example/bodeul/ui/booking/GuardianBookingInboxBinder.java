@@ -15,7 +15,6 @@ import com.example.bodeul.ui.booking.GuardianBookingInboxCoordinator.State;
 import com.google.android.material.checkbox.MaterialCheckBox;
 
 /** 상세 실패·계정 종료 시 숨기기뿐 아니라 표시 문자열과 확인 체크도 지운다. */
-@androidx.annotation.RequiresApi(26)
 public final class GuardianBookingInboxBinder {
     private final View root;
     private final Context context;

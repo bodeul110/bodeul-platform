@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.UUID;
 
 /** 합성 메모리 저장소만 사용한다. 실제 로그인·원문·네트워크에는 접근하지 않는다. */
-@androidx.annotation.RequiresApi(26)
 public final class GuardianBookingInboxPreviewActivity extends GuardianBookingInboxActivity {
     private final LocalSession session = new LocalSession();
     private LocalRepository repository;

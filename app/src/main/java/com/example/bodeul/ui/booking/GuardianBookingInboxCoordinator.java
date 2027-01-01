@@ -24,7 +24,6 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /** 화면의 계정·요청·조회 세대가 모두 같을 때만 원문과 승인 결과를 표시한다. */
-@androidx.annotation.RequiresApi(26)
 public final class GuardianBookingInboxCoordinator {
     public enum Phase { EMPTY, LOADING_LIST, LIST, LOADING_DETAIL, DETAIL, SAVING, LOADING_RECEIPTS, RECEIPTS,
         EDITING, CONFIRMING, SENDING_DRAFT, UNCERTAIN_DRAFT, DRAFT_SENT, ERROR, CLOSED }

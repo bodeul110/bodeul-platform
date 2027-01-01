@@ -11,7 +11,6 @@ import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 import java.util.Locale;
 
-@androidx.annotation.RequiresApi(26)
 final class GuardianBookingForm {
     static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm", Locale.KOREA)

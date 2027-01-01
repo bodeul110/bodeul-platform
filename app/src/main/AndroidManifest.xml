@@ -198,8 +198,7 @@
             android:exported="false" />
         <activity
             android:name=".ui.booking.GuardianBookingInboxActivity"
-            android:enabled="@bool/guardian_booking_runtime_supported"
-            tools:targetApi="26"
+            android:enabled="@bool/bodeul_guardian_booking_inbox_enabled"
             android:exported="false" />
         <activity
             android:name=".ui.booking.BookingActivity"
