@@ -109,10 +109,13 @@ class DefaultAppointmentService implements AppointmentService {
     @Transactional(readOnly = true)
     public List<AppointmentView> getMyAppointments(AppUserRepository.AppUser appUser) {
         requireReadableRole(appUser);
-        return appointmentRepository.findAllForParticipant(appUser.id(), appUser.role())
+        List<AppointmentRecord> appointments = appointmentRepository.findAllForParticipant(appUser.id(), appUser.role())
                 .stream()
                 .filter(appointment -> guardianCanReadAppointment(appUser, appointment))
-                .map(appointment -> toViewForReader(appUser, appointment))
+                .toList();
+        Map<UUID, CancellationView> cancellations = cancellationsFor(appUser, appointments);
+        return appointments.stream()
+                .map(appointment -> toViewForReader(appUser, appointment, cancellations.get(appointment.id())))
                 .toList();
     }
 
@@ -305,6 +308,18 @@ class DefaultAppointmentService implements AppointmentService {
             AppUserRepository.AppUser appUser,
             UUID appointmentId,
             long version) {
+        return cancel(appUser, appointmentId, version, null);
+    }
+
+    @Override
+    @Transactional
+    public AppointmentView cancelWithReason(AppUserRepository.AppUser appUser, UUID appointmentId,
+                                             CancellationRequest request) {
+        return cancel(appUser, appointmentId, request.version(), request);
+    }
+
+    private AppointmentView cancel(AppUserRepository.AppUser appUser, UUID appointmentId, long version,
+                                   CancellationRequest request) {
         requireSupportedRole(appUser);
         if (appUser.role() == AppUserRole.GUARDIAN) {
             throw AppointmentException.guardianMutationNotSupported();
@@ -328,6 +343,7 @@ class DefaultAppointmentService implements AppointmentService {
                 && !appointmentRepository.cancelActiveSession(appointmentId)) {
             throw AppointmentException.stateConflict();
         }
+        if (request != null) appointmentRepository.recordCancellation(appointmentId, appUser.id(), request);
         Instant cancellationBoundary = appointmentRepository.findCancellationBoundary(appointmentId)
                 .orElseThrow(AppointmentException::stateConflict);
         consentAccess.finalizeExpiryAfterCareBoundary(appointmentId, cancellationBoundary);
@@ -650,13 +666,28 @@ class DefaultAppointmentService implements AppointmentService {
                 });
     }
 
+    private Map<UUID, CancellationView> cancellationsFor(AppUserRepository.AppUser reader,
+                                                         List<AppointmentRecord> appointments) {
+        if (reader.role() == AppUserRole.GUARDIAN) return Map.of();
+        List<UUID> ids = appointments.stream()
+                .filter(a -> "CANCELED".equals(a.status()) || "REQUESTED".equals(a.status()))
+                .map(AppointmentRecord::id).toList();
+        return ids.isEmpty() ? Map.of() : appointmentRepository.cancellations(reader.id(), ids);
+    }
+
+    private AppointmentView toViewForReader(AppUserRepository.AppUser appUser, AppointmentRecord appointment) {
+        return toViewForReader(appUser, appointment, cancellationsFor(appUser, List.of(appointment)).get(appointment.id()));
+    }
+
     private AppointmentView toViewForReader(
             AppUserRepository.AppUser appUser,
-            AppointmentRecord appointment) {
+            AppointmentRecord appointment, CancellationView cancellation) {
         boolean guardianView = appUser.role() == AppUserRole.GUARDIAN;
+        boolean canceledManagerView = appUser.role() == AppUserRole.MANAGER && "CANCELED".equals(appointment.status());
+        boolean hideParticipants = guardianView || canceledManagerView;
         boolean managerViewAfterCareEnded = appUser.role() == AppUserRole.MANAGER
-                && appointmentRepository.hasCareEnded(appointment.id());
-        boolean redactCareDetails = guardianView || managerViewAfterCareEnded;
+                && !canceledManagerView && appointmentRepository.hasCareEnded(appointment.id());
+        boolean redactCareDetails = hideParticipants || managerViewAfterCareEnded;
         boolean canReadPublicCode = appUser.id().equals(appointment.requesterUserId())
                 || (appUser.role() == AppUserRole.MANAGER
                 && appUser.id().equals(appointment.managerUserId()));
@@ -670,18 +701,18 @@ class DefaultAppointmentService implements AppointmentService {
                 appointment.id(),
                 guardianView ? "" : nullToEmpty(appointment.firestoreId()),
                 canReadPublicCode ? nullToEmpty(appointment.publicCode()) : "",
-                guardianView ? null : appointment.patientUserId(),
-                guardianView ? null : appointment.guardianUserId(),
+                hideParticipants ? null : appointment.patientUserId(),
+                hideParticipants ? null : appointment.guardianUserId(),
                 guardianView ? null : appointment.managerUserId(),
                 guardianView || manager == null ? "" : manager.name(),
                 guardianView || manager == null ? "" : manager.phone(),
                 guardianView || manager == null ? "" : manager.email(),
-                guardianView ? "" : appointment.patient().name(),
-                guardianView ? "" : appointment.patient().phone(),
-                guardianView ? "" : appointment.patient().email(),
-                guardianView ? "" : appointment.guardian().name(),
-                guardianView ? "" : appointment.guardian().phone(),
-                guardianView ? "" : appointment.guardian().email(),
+                hideParticipants ? "" : appointment.patient().name(),
+                hideParticipants ? "" : appointment.patient().phone(),
+                hideParticipants ? "" : appointment.patient().email(),
+                hideParticipants ? "" : appointment.guardian().name(),
+                hideParticipants ? "" : appointment.guardian().phone(),
+                hideParticipants ? "" : appointment.guardian().email(),
                 appointment.hospitalName(),
                 appointment.departmentName(),
                 appointment.hospitalLatitude(),
@@ -689,7 +720,7 @@ class DefaultAppointmentService implements AppointmentService {
                 APPOINTMENT_FORMATTER.format(appointment.appointmentAt().atZone(SEOUL)),
                 appointment.hospitalAppointmentAt() == null ? null
                         : APPOINTMENT_FORMATTER.format(appointment.hospitalAppointmentAt().atZone(SEOUL)),
-                guardianView ? "" : appointment.meetingPlace(),
+                hideParticipants ? "" : appointment.meetingPlace(),
                 redactCareDetails ? "" : appointment.specialNotes(),
                 redactCareDetails ? "" : appointment.patientConditionSummary(),
                 redactCareDetails ? "" : appointment.medicationSummary(),
@@ -710,6 +741,7 @@ class DefaultAppointmentService implements AppointmentService {
                         : appointment.paymentApprovedAt().toString(),
                 guardianView ? "" : appointment.paymentProviderLabel(),
                 showDeadline ? appointment.previewPaymentUntil().toString() : null,
+                cancellation,
                 appointment.version());
     }
 

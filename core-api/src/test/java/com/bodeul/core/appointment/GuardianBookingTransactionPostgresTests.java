@@ -656,6 +656,82 @@ class GuardianBookingTransactionPostgresTests {
                     .containsEntry("activePreviewManagerHolds", active);
         }
 
+        @ParameterizedTest
+        @CsvSource({"CARD,1,PREVIEW_CARD_SIMULATED", "BANK_TRANSFER,2,PREVIEW_DEPOSIT_SIMULATED"})
+        void releasedBookingKeepsPaymentAndRestrictsCareAndCancellationNotes(
+                String method, long version, String payment) throws Exception {
+            var care = context.getBean(PreviewCareDetailsService.class);
+            var input = request(method);
+            var details = new PreviewCareDetails("FEMALE", 62, 160, 55, List.of("질문"), "01000000000");
+            var id = care.create(PATIENT, new AppointmentService.CreateAppointmentCommand(
+                    input.clientRequestId(), input.draft(), input.pricePolicyVersion(), amount, true, details))
+                    .appointment().id();
+            try (var fixture = actors(id); AutoCloseable history = () -> clearRematchHistory(id)) {
+                var first = new AppUser(fixture.first, fixture.first.toString(), AppUserRole.MANAGER);
+                var second = new AppUser(fixture.second, fixture.second.toString(), AppUserRole.MANAGER);
+                matches.claim(first, id, 0);
+                if (method.equals("BANK_TRANSFER")) payments.confirm(PATIENT, id, 1, amount);
+                assertThat(care.get(first, id).careDetails()).isEqualTo(details);
+                var reason = new CancellationRequest(version, "OTHER", "전 담당자 메모");
+                assertThatThrownBy(() -> matches.release(second, id, reason)).isInstanceOf(AppointmentException.class);
+                matches.release(first, id, reason);
+
+                var waiting = appointments.getAppointment(PATIENT, id);
+                assertThat(waiting.status()).isEqualTo("REQUESTED");
+                assertThat(waiting.version()).isEqualTo(version + 1);
+                assertThat(waiting.managerUserId()).isNull();
+                assertThat(waiting.paymentStatusCode()).isEqualTo(payment);
+                assertThat(waiting.cancellation().actorRole()).isEqualTo("MANAGER");
+                assertThat(waiting.cancellation().reasonCode()).isEqualTo("OTHER");
+                assertThat(waiting.cancellation().memo()).isNull();
+                assertThat(appointments.getMyAppointments(PATIENT)).contains(waiting);
+                assertThat(appointments.getMyAppointments(first)).isEmpty();
+                assertThatThrownBy(() -> care.get(first, id)).isInstanceOf(AppointmentException.class);
+                assertThat(matches.list(first)).extracting(ManagerMatchService.Offer::id).doesNotContain(id);
+                assertThat(matches.list(second)).extracting(ManagerMatchService.Offer::id).contains(id);
+                assertThatThrownBy(() -> matches.claim(first, id, waiting.version())).isInstanceOf(AppointmentException.class);
+                assertThatThrownBy(() -> appointments.cancelWithReason(PATIENT, id, reason))
+                        .isInstanceOf(AppointmentException.class);
+
+                assertThat(matches.claim(second, id, waiting.version())).isNotNull();
+                var reassigned = appointments.getAppointment(PATIENT, id);
+                assertThat(reassigned.version()).isEqualTo(version + 2);
+                assertThat(reassigned.status()).isEqualTo("MATCHED");
+                assertThat(reassigned.managerUserId()).isEqualTo(second.id());
+                assertThat(reassigned.paymentStatusCode()).isEqualTo(payment);
+                assertThat(reassigned.finalPrice()).isEqualTo(amount);
+                assertThat(reassigned.cancellation()).isNull();
+                assertThat(care.get(second, id).careDetails()).isEqualTo(details);
+                assertThatThrownBy(() -> care.get(first, id)).isInstanceOf(AppointmentException.class);
+
+                var canceled = appointments.cancelWithReason(PATIENT, id,
+                        new CancellationRequest(reassigned.version(), "OTHER", "환자 메모"));
+                assertThat(canceled.status()).isEqualTo("CANCELED");
+                assertThat(canceled.version()).isEqualTo(version + 3);
+                assertThat(canceled.cancellation().actorRole()).isEqualTo("PATIENT");
+                assertThat(canceled.cancellation().memo()).isEqualTo("환자 메모");
+                assertThat(canceled.cancellation().canceledAt()).isNotBlank();
+                assertThat(appointments.getMyAppointments(PATIENT)).contains(canceled);
+                assertThat(appointments.getAppointment(PATIENT, id)).isEqualTo(canceled);
+                assertThat(appointments.getAppointment(second, id).cancellation().memo()).isNull();
+                assertThat(care.get(second, id).careDetails()).isNull();
+                assertThatThrownBy(() -> appointments.getAppointment(first, id)).isInstanceOf(AppointmentException.class);
+            }
+        }
+
+        private void clearRematchHistory(UUID id) {
+            // 일반 배정 fixture의 예약 ID 조회로는 분리된 이전 세션을 찾을 수 없다.
+            owner.update("delete from bodeul.appointment_cancellations where appointment_id = ?", id);
+            owner.update("""
+                    with audited as (
+                        delete from bodeul.companion_session_assignment_audits
+                        where appointment_request_id = ? returning companion_session_id
+                    )
+                    delete from bodeul.companion_sessions
+                    where appointment_request_id is null and id in (select companion_session_id from audited)
+                    """, id);
+        }
+
         @Test
         void filteredMatchesOnlyNarrowVisibleOffersAndNeverExposeCareColumns() {
             var profiles = context.getBean(PreviewManagerService.class);

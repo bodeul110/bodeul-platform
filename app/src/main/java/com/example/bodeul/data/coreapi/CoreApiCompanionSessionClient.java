@@ -121,7 +121,17 @@ final class CoreApiCompanionSessionClient {
         getSessions(new RepositoryCallback<List<SessionSnapshot>>() {
             @Override
             public void onSuccess(List<SessionSnapshot> result) {
-                callback.onSuccess(findKnown(legacySessionId, coreAppointmentId));
+                // 재매칭 직후에는 캐시나 최초 조회한 세션 대신 최신 예약에 속한 세션만 사용한다.
+                String appointment = valueOrEmpty(coreAppointmentId);
+                String session = valueOrEmpty(legacySessionId);
+                for (SessionSnapshot row : result) {
+                    if (!appointment.isEmpty() ? appointment.equals(row.getCoreAppointmentId())
+                            : session.equals(row.getCoreId()) || session.equals(row.getExternalId())) {
+                        callback.onSuccess(row);
+                        return;
+                    }
+                }
+                callback.onSuccess(null);
             }
 
             @Override

@@ -669,6 +669,20 @@ public final class CoreApiManagerRepository implements ManagerRepository {
         appointmentClient.matches.claim(uid, offer, callback);
     }
 
+    @Override public boolean supportsAssignmentRelease() {
+        return BuildConfig.DEBUG;
+    }
+
+    @Override public void releaseAssignment(String uid, String requestId, long version, String reasonCode, String memo,
+                                             RepositoryCallback<Void> callback) {
+        String coreId = appointmentClient.getKnownCoreId(requestId);
+        if (!supportsAssignmentRelease() || coreId.isEmpty()) {
+            callback.onError("배정 목록을 다시 확인해 주세요.");
+            return;
+        }
+        appointmentClient.matches.release(uid, coreId, version, reasonCode, memo, callback);
+    }
+
     @Override
     public void getAssignedInstructions(String uid, String requestId, RepositoryCallback<AppointmentRequest> callback) {
         appointmentClient.getAssignedInstructions(uid, requestId, callback);

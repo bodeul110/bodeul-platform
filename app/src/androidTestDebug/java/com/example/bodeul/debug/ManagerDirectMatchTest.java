@@ -17,6 +17,7 @@ import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
 import com.example.bodeul.domain.model.ManagerMatchOffer;
 import com.example.bodeul.ui.manager.ManagerActivity;
+import com.example.bodeul.ui.manager.ManagerAssignmentActivity;
 import com.google.android.material.slider.RangeSlider;
 
 import java.io.File;
@@ -93,6 +94,23 @@ public class ManagerDirectMatchTest {
                 assertEquals(2, a.appointmentLoads);
             });
             pressBack();
+            scenario.onActivity(a -> assertEquals(5, ((ListView) a.findViewById(R.id.listMatchOffers)).getCount()));
+        }
+    }
+
+    @Test public void confirmedOfferOpensTheSameAssignmentDetailAndRefreshesOnReturn() {
+        try (var scenario = launch("match-assignment")) {
+            open();
+            onView(withId(R.id.buttonMatchSubmit)).perform(click());
+            onView(withId(R.id.buttonMatchResultDetail)).inRoot(isDialog()).perform(scrollTo(), click());
+            scenario.onActivity(a -> {
+                assertEquals(ManagerAssignmentActivity.class.getName(), a.lastNavigation.getComponent().getClassName());
+                assertEquals(ManagerHomeFigmaPreviewActivity.offers().get(0).getId().toString(),
+                        a.lastNavigation.getStringExtra("assignment.requestId"));
+            });
+            scenario.moveToState(Lifecycle.State.CREATED);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            onView(withId(R.id.panelMatchDetail)).check(matches(not(isDisplayed())));
             scenario.onActivity(a -> assertEquals(5, ((ListView) a.findViewById(R.id.listMatchOffers)).getCount()));
         }
     }

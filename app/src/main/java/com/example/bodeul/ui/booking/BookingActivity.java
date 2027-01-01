@@ -31,7 +31,6 @@ import com.example.bodeul.data.VisitPlaceSearch;
 import com.example.bodeul.data.coreapi.CoreApiVisitPlaceSearch;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.BookingCancellation;
-import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.domain.model.BookingHospitalSelection;
 import com.example.bodeul.domain.model.BookingPaymentApproval;
 import com.example.bodeul.domain.model.BookingRequestDraft;
@@ -395,8 +394,7 @@ public class BookingActivity extends AppCompatActivity {
         pendingEditRequestId = null;
         if (!TextUtils.isEmpty(editingId)) {
             AppointmentRequest refreshed = findRequestById(dashboard, editingId);
-            if (refreshed == null || refreshed.isPreviewDepositDue() || refreshed.getStatus() != AppointmentStatus.REQUESTED
-                    || !BookingMutationPolicy.isAllowed(currentUser.getRole(), BookingMutationPolicy.Operation.UPDATE)) {
+            if (!BookingMutationPolicy.canEdit(currentUser.getRole(), refreshed)) {
                 editingRequest = null;
                 form = null;
                 flow = null;
@@ -599,6 +597,7 @@ public class BookingActivity extends AppCompatActivity {
             showGuardianMutationBlockedDialog();
             return;
         }
+        if (!BookingMutationPolicy.canEdit(currentUser.getRole(), request)) return;
         editingRequest = request;
         pharmacy.restoreSelection(false);
         formBinder.bindEditMode(currentUser, request);

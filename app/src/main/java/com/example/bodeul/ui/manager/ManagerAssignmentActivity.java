@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
+import android.widget.Toast;
 
 import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
@@ -19,6 +20,7 @@ import com.example.bodeul.domain.model.ManagerSchedule;
 import com.example.bodeul.domain.model.ManagerSchedule.Action;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
+import com.example.bodeul.ui.booking.BookingCancelDialog;
 import com.example.bodeul.ui.chat.CompanionChatActivity;
 import com.example.bodeul.ui.profile.SettingsDetailActivity;
 import com.example.bodeul.ui.report.FinalReportActivity;
@@ -28,8 +30,10 @@ public class ManagerAssignmentActivity extends SettingsDetailActivity {
     private static final String REQUEST_ID = "assignment.requestId";
     private static final String FROM_CHAT = "assignment.fromChat";
     private final ManagerMatchPlaces places = new ManagerMatchPlaces(this::searchMatchHospital);
+    private final BookingCancelDialog cancellation = new BookingCancelDialog();
     private ManagerMatchOverlays overlays;
     private View actions;
+    private boolean releasing;
 
     public static Intent createIntent(Context context, String requestId) {
         return new Intent(context, ManagerAssignmentActivity.class).putExtra(REQUEST_ID, requestId);
@@ -54,6 +58,7 @@ public class ManagerAssignmentActivity extends SettingsDetailActivity {
     }
 
     @Override protected void showUser(User account, int attempt) {
+        if (releasing) return;
         String id = getIntent().getStringExtra(REQUEST_ID);
         if (account.getRole() != UserRole.MANAGER || id == null || id.trim().isEmpty()) {
             unavailable(R.string.assignment_missing);
@@ -78,7 +83,11 @@ public class ManagerAssignmentActivity extends SettingsDetailActivity {
                     unavailable(R.string.manager_schedule_retry);
                     return;
                 }
-                showAssignment(row, action, attempt);
+                if (BuildConfig.CARE_DETAILS_PREVIEW && repository.supportsAppointmentSelection() && action.allowsChat()) {
+                    loadAssignedDetail(repository, account.getId(), row, action, attempt);
+                } else {
+                    showAssignment(repository, row, action, attempt);
+                }
             }
 
             @Override public void onError(String ignored) {
@@ -98,7 +107,28 @@ public class ManagerAssignmentActivity extends SettingsDetailActivity {
         return selected;
     }
 
-    private void showAssignment(AppointmentRequest row, Action action, int attempt) {
+    private void loadAssignedDetail(ManagerRepository repository, String uid, AppointmentRequest row,
+                                    Action action, int attempt) {
+        // 목록에는 신체정보가 없다. 배정이 유지된 동일 버전의 상세만 표시한다.
+        repository.getAssignedInstructions(uid, row.getId(), new RepositoryCallback<AppointmentRequest>() {
+            @Override public void onSuccess(AppointmentRequest detail) {
+                if (!isCurrent(attempt)) return;
+                if (detail == null || !row.getId().equals(detail.getId()) || row.getStatus() != detail.getStatus()
+                        || row.getServerVersion() != detail.getServerVersion()
+                        || !java.util.Objects.equals(row.getManagerUserId(), detail.getManagerUserId())) {
+                    unavailable(R.string.manager_schedule_retry);
+                    return;
+                }
+                showAssignment(repository, detail, action, attempt);
+            }
+
+            @Override public void onError(String ignored) {
+                if (isCurrent(attempt)) unavailable(R.string.match_unavailable);
+            }
+        });
+    }
+
+    private void showAssignment(ManagerRepository repository, AppointmentRequest row, Action action, int attempt) {
         ready();
         View detail = getLayoutInflater().inflate(R.layout.manager_assignment_detail, content, false);
         content.addView(detail);
@@ -108,7 +138,7 @@ public class ManagerAssignmentActivity extends SettingsDetailActivity {
         root.addView(bar);
         String id = row.getId();
         ManagerAssignmentBinder.bind(detail, bar, row, action, places, overlays,
-                v -> showInstructions(v, row, attempt),
+                v -> showInstructions(repository, v, row, attempt),
                 v -> {
                     if (!isCurrent(attempt)) return;
                     // 같은 방을 다시 쌓지 않고 작성하던 메시지와 첨부로 돌아간다.
@@ -120,17 +150,59 @@ public class ManagerAssignmentActivity extends SettingsDetailActivity {
                     startActivity(action == Action.NONE ? FinalReportActivity.createIntent(this, id)
                             : ManagerGuideActivity.forAppointment(this, id));
                 });
+        if (repository.supportsAssignmentRelease()
+                && ManagerMatchingOverview.canRelease(row, action, System.currentTimeMillis())) {
+            View button = detail.findViewById(R.id.buttonAssignmentRelease);
+            button.setVisibility(View.VISIBLE);
+            button.setOnClickListener(v -> {
+                if (!isCurrent(attempt) || releasing) return;
+                cancellation.showManager(this, (reason, memo) -> {
+                    if (!isCurrent(attempt) || releasing) return;
+                    if (!ManagerMatchingOverview.canRelease(row, action, System.currentTimeMillis())) {
+                        reload();
+                        return;
+                    }
+                    release(repository, id, row.getServerVersion(), reason, memo);
+                });
+            });
+        }
     }
 
-    private void showInstructions(View button, AppointmentRequest row, int attempt) {
-        if (!isCurrent(attempt) || !button.isEnabled()) return;
+    private void release(ManagerRepository repository, String id, long version, String reason, String memo) {
+        String uid = user.getId();
+        releasing = true;
+        clearAssignment();
+        findViewById(R.id.settingsDetailProgress).setVisibility(View.VISIBLE);
+        repository.releaseAssignment(uid, id, version, reason, memo, new RepositoryCallback<Void>() {
+            @Override public void onSuccess(Void unused) { complete(true); }
+            @Override public void onError(String ignored) { complete(false); }
+
+            private void complete(boolean success) {
+                releasing = false;
+                if (user == null || isFinishing() || isDestroyed()) return;
+                if (!uid.equals(user.getId())) {
+                    reload();
+                    return;
+                }
+                Toast.makeText(ManagerAssignmentActivity.this, success ? R.string.assignment_released
+                        : R.string.assignment_release_retry, Toast.LENGTH_LONG).show();
+                if (success) finish();
+                else reload();
+            }
+        });
+    }
+
+    private void showInstructions(ManagerRepository repository, View button, AppointmentRequest row, int attempt) {
+        if (!isCurrent(attempt) || !button.isEnabled() || releasing) return;
         if (!BuildConfig.CARE_DETAILS_PREVIEW) {
             overlays.notes(row);
             return;
         }
-        // 목록에는 질문과 비상 연락처가 없다. 열 때마다 현재 배정 권한으로 상세를 다시 조회한다.
+        // 질문과 비상 연락처를 열 때마다 현재 배정 권한으로 다시 조회한다.
         button.setEnabled(false);
-        provideManagerRepository().getAssignedInstructions(user.getId(), row.getId(), new RepositoryCallback<AppointmentRequest>() {
+        View release = findViewById(R.id.buttonAssignmentRelease);
+        release.setEnabled(false);
+        repository.getAssignedInstructions(user.getId(), row.getId(), new RepositoryCallback<AppointmentRequest>() {
             @Override public void onSuccess(AppointmentRequest detail) {
                 if (!isCurrent(attempt)) return;
                 if (detail == null || !row.getId().equals(detail.getId()) || row.getStatus() != detail.getStatus()) {
@@ -138,12 +210,14 @@ public class ManagerAssignmentActivity extends SettingsDetailActivity {
                     return;
                 }
                 button.setEnabled(true);
+                release.setEnabled(true);
                 overlays.notes(detail);
             }
 
             @Override public void onError(String ignored) {
                 if (!isCurrent(attempt)) return;
                 button.setEnabled(true);
+                release.setEnabled(true);
                 message(R.string.match_message, R.string.instructions_unavailable);
             }
         });
@@ -157,6 +231,12 @@ public class ManagerAssignmentActivity extends SettingsDetailActivity {
     }
 
     @Override protected void onPrivateStateCleared() {
+        clearAssignment();
+    }
+
+    private void clearAssignment() {
+        cancellation.dismiss();
+        content.removeAllViews();
         places.clear();
         overlays.clear();
         if (actions != null) {

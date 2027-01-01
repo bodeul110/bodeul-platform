@@ -10,7 +10,7 @@
 
 [진행 전](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-10063)·[진행 중](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-9793)·[완료](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-9870)·[취소](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-9941)·[전달사항](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-15774)을 비교했다. 실제로 저장된 만남 시각과 진료 예약 시각을 구분한다. 배정·취소 시각, 사유, 키·몸무게, 비상연락처가 없으면 다른 필드로 대신하지 않는다.
 
-[매니저 취소 가능 상태](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-10136)는 매니저의 취소 가능 여부·기한·후속 배정 계약이 없어 버튼만 연결하지 않는다. 관리자 배정·실제 결제·DB·Core API 및 운영 권한은 변경하지 않는다.
+[매니저 취소 가능 상태](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-10136)는 [예약 취소와 동행 재배정](booking-cancellation-rematch.md)을 따른다. 개발 앱에서 만남 시각 전이고 아직 시작하지 않은 배정만 취소할 수 있다. 취소 후에는 이전 동행의 환자 정보를 다시 표시하지 않는다. 추가 정보가 있는 경우 현재 배정과 예약 버전이 일치하는 상세에서만 성별·나이와 키·몸무게를 표시한다.
 
 ## 개발 검증 (2026-12-22)
 

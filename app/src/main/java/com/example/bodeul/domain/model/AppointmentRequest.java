@@ -41,6 +41,7 @@ public class AppointmentRequest {
     private long previewPaymentVersion = -1;
     private long serverVersion = -1;
     private BookingCareDetails careDetails;
+    private AppointmentCancellation cancellation;
     private AppointmentStatus status;
     private String managerUserId;
     private String managerName = "";
@@ -548,6 +549,10 @@ public class AppointmentRequest {
     public BookingCareDetails getCareDetails() { return careDetails; }
 
     public void setCareDetails(BookingCareDetails details) { careDetails = details; }
+
+    public AppointmentCancellation getCancellation() { return cancellation; }
+
+    public void setCancellation(AppointmentCancellation cancellation) { this.cancellation = cancellation; }
 
     public long getServerVersion() {
         return serverVersion;

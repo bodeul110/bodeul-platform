@@ -48,6 +48,15 @@ public interface ManagerRepository {
         return false;
     }
 
+    default boolean supportsAssignmentRelease() {
+        return false;
+    }
+
+    default void releaseAssignment(String uid, String requestId, long version, String reasonCode, String memo,
+                                   RepositoryCallback<Void> callback) {
+        callback.onError("현재 환경에서는 매칭을 취소할 수 없습니다.");
+    }
+
     default ManagerRepository forAppointment(String requestId) {
         return this;
     }

@@ -427,12 +427,12 @@ public class BookingFigmaPreviewTest {
                 });
                 onView(withId(R.id.buttonCloseBooking)).perform(click());
                 onView(withId(R.id.buttonBookingRequestCancel)).perform(scrollTo(), click());
+                onView(withId(R.id.cancelReasonPlan)).perform(scrollTo(), click());
+                onView(withId(R.id.reviewBookingCancel)).perform(click());
                 if (status == AppointmentStatus.MATCHED) {
-                    onView(withId(R.id.cancelReasonPlan)).perform(scrollTo(), click());
-                    onView(withId(R.id.reviewBookingCancel)).perform(click());
                     onView(withText(R.string.booking_cancel_dialog_title)).check(matches(isDisplayed()));
                 } else {
-                    onView(withText(R.string.booking_cancel_match_body)).check(matches(isDisplayed()));
+                    onView(withId(R.id.cancelDialogTitle)).check(matches(withText(R.string.booking_cancel_match_title)));
                 }
                 assertDialogButtonContrast(android.R.id.button1);
                 assertDialogButtonContrast(android.R.id.button2);
@@ -441,10 +441,8 @@ public class BookingFigmaPreviewTest {
                 scenario.onActivity(activity -> assertEquals(status,
                         ((BookingDashboard) field(activity, "currentDashboard")).getLatestRequest().getStatus()));
                 onView(withId(R.id.buttonBookingRequestCancel)).perform(scrollTo(), click());
-                if (status == AppointmentStatus.MATCHED) {
-                    onView(withId(R.id.cancelReasonTransit)).perform(scrollTo(), click());
-                    onView(withId(R.id.reviewBookingCancel)).perform(click());
-                }
+                onView(withId(R.id.cancelReasonTransit)).perform(scrollTo(), click());
+                onView(withId(R.id.reviewBookingCancel)).perform(click());
                 onView(withId(android.R.id.button1)).perform(click());
                 scenario.onActivity(activity -> assertEquals(AppointmentStatus.CANCELED,
                         ((BookingDashboard) field(activity, "currentDashboard")).getLatestRequest().getStatus()));

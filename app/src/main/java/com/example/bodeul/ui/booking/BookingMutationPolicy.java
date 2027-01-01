@@ -1,5 +1,8 @@
 package com.example.bodeul.ui.booking;
 
+import com.example.bodeul.domain.model.AppointmentRequest;
+import com.example.bodeul.domain.model.AppointmentStatus;
+import com.example.bodeul.domain.model.BookingPaymentStatus;
 import com.example.bodeul.domain.model.UserRole;
 
 /**
@@ -17,6 +20,14 @@ public final class BookingMutationPolicy {
 
     public static boolean isAllowed(UserRole role, Operation operation) {
         return role == UserRole.PATIENT;
+    }
+
+    static boolean canEdit(UserRole role, AppointmentRequest request) {
+        if (!isAllowed(role, Operation.UPDATE) || request == null || request.getStatus() != AppointmentStatus.REQUESTED) {
+            return false;
+        }
+        BookingPaymentStatus payment = BookingPaymentStatus.fromValue(request.getPaymentStatusCode());
+        return !payment.isPreview() || payment == BookingPaymentStatus.PREVIEW_MATCHING;
     }
 
     public static boolean isStatusActionAllowed(UserRole role, BookingStatusActionType actionType) {

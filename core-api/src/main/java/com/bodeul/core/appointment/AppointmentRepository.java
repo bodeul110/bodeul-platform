@@ -2,6 +2,7 @@ package com.bodeul.core.appointment;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -33,6 +34,10 @@ interface AppointmentRepository {
 
     Optional<AppointmentRecord> updateInstructions(
             UUID appointmentId, UUID patientId, AppointmentService.UpdateInstructionsCommand command);
+
+    void recordCancellation(UUID appointmentId, UUID patientId, CancellationRequest request);
+
+    Map<UUID, AppointmentService.CancellationView> cancellations(UUID readerId, List<UUID> appointmentIds);
 
     Optional<AppointmentRecord> cancel(
             UUID appointmentId,
@@ -124,7 +129,8 @@ interface AppointmentRepository {
         }
 
         boolean previewExpired(Instant now) {
-            return "REQUESTED".equals(status) && previewPayment()
+            return "REQUESTED".equals(status)
+                    && ("PREVIEW_MATCHING".equals(paymentStatusCode) || "PREVIEW_DEPOSIT_DUE".equals(paymentStatusCode))
                     && (previewPaymentUntil == null || !previewPaymentUntil.isAfter(now));
         }
     }

@@ -5,11 +5,14 @@ import android.text.TextUtils;
 
 import androidx.annotation.Nullable;
 
+import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
+import com.example.bodeul.domain.model.AppointmentCancellation;
 import com.example.bodeul.domain.model.AppointmentFollowUpRecord;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
 import com.example.bodeul.domain.model.AppointmentStatus;
+import com.example.bodeul.domain.model.BookingCareDetails;
 import com.example.bodeul.domain.model.BookingPaymentStatus;
 import com.example.bodeul.domain.model.CompanionSession;
 import com.example.bodeul.domain.model.GuideStep;
@@ -77,9 +80,10 @@ public final class BookingStatusCoordinator {
                 progressOverview.getTitleText(),
                 progressOverview.getBodyText(),
                 progressOverview,
-                createParticipantLines(detail),
+                createParticipantLines(currentUser, detail),
                 createSummaryLines(detail),
-                createPaymentLines(request),
+                createPaymentLines(currentUser, request),
+                releaseLines(currentUser, request),
                 TextUtils.isEmpty(request.getPublicCode()) ? "" : context.getString(
                         R.string.final_booking_status_reference, request.getPublicCode()),
                 detail.getManager() == null ? "" : TextUtils.isEmpty(detail.getManager().getName())
@@ -92,7 +96,8 @@ public final class BookingStatusCoordinator {
                 request.isPreviewDepositDue() && currentUser.getRole() == UserRole.PATIENT,
                 createLiveLines(detail),
                 createReportSections(detail, followUpRecord),
-                request.isPreviewDepositDue() ? null : buildPrimaryAction(currentUser, request.getStatus()),
+                request.getStatus() == AppointmentStatus.REQUESTED && !BookingMutationPolicy.canEdit(currentUser.getRole(), request)
+                        ? null : buildPrimaryAction(currentUser, request.getStatus()),
                 currentUser.getRole() == UserRole.GUARDIAN && request.getStatus() == AppointmentStatus.COMPLETED
                         && detail.getSessionReport() == null ? null : buildSecondaryAction(currentUser, request.getStatus())
         );
@@ -125,7 +130,17 @@ public final class BookingStatusCoordinator {
                 == BookingPaymentStatus.AWAITING_DEPOSIT;
     }
 
-    private List<BookingStatusLineItem> createParticipantLines(AppointmentRequestDetail detail) {
+    public static String sexAge(Context context, BookingCareDetails care) {
+        return context.getString(R.string.final_booking_status_sex_age_value,
+                context.getString("MALE".equals(care.sex()) ? R.string.booking_care_male : R.string.booking_care_female),
+                care.age());
+    }
+
+    public static String heightWeight(Context context, BookingCareDetails care) {
+        return context.getString(R.string.final_booking_status_height_weight_value, care.heightCm(), care.weightKg());
+    }
+
+    private List<BookingStatusLineItem> createParticipantLines(User currentUser, AppointmentRequestDetail detail) {
         AppointmentRequest request = detail.getAppointmentRequest();
         List<BookingStatusLineItem> items = new ArrayList<>();
         User patient = detail.getPatient();
@@ -139,6 +154,11 @@ public final class BookingStatusCoordinator {
         items.add(new BookingStatusLineItem(context.getString(R.string.final_booking_status_patient_name),
                 TextUtils.isEmpty(patientName) ? context.getString(R.string.booking_status_contact_missing)
                         : patientName, false));
+        BookingCareDetails care = request.getCareDetails();
+        if (BuildConfig.CARE_DETAILS_PREVIEW && currentUser.getRole() == UserRole.PATIENT && care != null && care.valid()) {
+            addOptionalLine(items, R.string.final_booking_status_sex_age, sexAge(context, care), false);
+            addOptionalLine(items, R.string.final_booking_status_height_weight, heightWeight(context, care), false);
+        }
         items.add(new BookingStatusLineItem(context.getString(R.string.final_booking_status_contact),
                 TextUtils.isEmpty(patientContact) ? context.getString(R.string.booking_status_contact_missing)
                         : patientContact, false));
@@ -205,7 +225,26 @@ public final class BookingStatusCoordinator {
                 : context.getString(R.string.final_booking_status_schedule, dateTime.getDate(), dateTime.getTime());
     }
 
-    private List<BookingStatusLineItem> createPaymentLines(AppointmentRequest request) {
+    public static String cancellationTime(AppointmentCancellation cancellation) {
+        Date date = BankTransferPaymentCoordinator.parseIsoTimestamp(cancellation.canceledAt());
+        if (date == null) return "";
+        SimpleDateFormat format = new SimpleDateFormat("MM.dd(E) a hh:mm", Locale.KOREA);
+        format.setTimeZone(TimeZone.getTimeZone("Asia/Seoul"));
+        return format.format(date);
+    }
+
+    private List<BookingStatusLineItem> releaseLines(User currentUser, AppointmentRequest request) {
+        List<BookingStatusLineItem> lines = new ArrayList<>();
+        AppointmentCancellation cancellation = request.getCancellation();
+        if (currentUser.getRole() == UserRole.PATIENT && request.getStatus() == AppointmentStatus.REQUESTED
+                && cancellation != null && cancellation.actorRole() == UserRole.MANAGER) {
+            addOptionalLine(lines, R.string.booking_cancel_time, cancellationTime(cancellation), false);
+            addOptionalLine(lines, R.string.booking_cancel_reason, BookingCancelDialog.reasonLabel(context, cancellation), false);
+        }
+        return lines;
+    }
+
+    private List<BookingStatusLineItem> createPaymentLines(User currentUser, AppointmentRequest request) {
         List<BookingStatusLineItem> items = new ArrayList<>();
         if (request.isPreviewDepositDue()) {
             items.add(new BookingStatusLineItem(context.getString(R.string.match_payment_deposit_amount),
@@ -230,8 +269,16 @@ public final class BookingStatusCoordinator {
                 buildPaymentStatusValue(request),
                 false
         );
-        if (BookingPaymentStatus.fromValue(request.getPaymentStatusCode()).isPreview()) {
-            if (request.getStatus() == AppointmentStatus.REQUESTED) {
+        AppointmentCancellation cancellation = request.getCancellation();
+        if (currentUser.getRole() == UserRole.PATIENT && request.getStatus() == AppointmentStatus.CANCELED
+                && cancellation != null && cancellation.actorRole() == UserRole.PATIENT) {
+            addOptionalLine(items, R.string.booking_cancel_time, cancellationTime(cancellation), false);
+            addOptionalLine(items, R.string.booking_cancel_reason, BookingCancelDialog.reasonLabel(context, cancellation), false);
+            addOptionalLine(items, R.string.booking_cancel_memo, cancellation.memo(), false);
+        }
+        BookingPaymentStatus payment = BookingPaymentStatus.fromValue(request.getPaymentStatusCode());
+        if (payment.isPreview()) {
+            if (request.getStatus() == AppointmentStatus.REQUESTED && payment == BookingPaymentStatus.PREVIEW_MATCHING) {
                 items.add(new BookingStatusLineItem(context.getString(R.string.match_payment_waiting_until),
                         previewDeadline(request), false));
             }

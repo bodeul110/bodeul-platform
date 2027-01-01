@@ -45,6 +45,14 @@ class ManagerMatchController {
                 .body(new Claim(appointmentId, session, session == null));
     }
 
+    @PostMapping("/{appointmentId}/release")
+    ResponseEntity<Release> release(@AuthenticationPrincipal AppUser user, @PathVariable UUID appointmentId,
+                                    @RequestBody JsonNode body) {
+        service.release(user, appointmentId, CancellationRequest.parse(body));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Release(appointmentId, "REQUESTED"));
+    }
+
+    record Release(UUID appointmentId, String status) {}
     record Offers(List<ManagerMatchService.Offer> offers) {}
     record Claim(UUID appointmentId, UUID sessionId,
             @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean depositPending) {}

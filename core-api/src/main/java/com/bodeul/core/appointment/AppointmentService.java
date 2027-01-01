@@ -31,6 +31,11 @@ public interface AppointmentService {
             UUID appointmentId,
             long version);
 
+    AppointmentView cancelWithReason(AppUserRepository.AppUser appUser, UUID appointmentId,
+                                     CancellationRequest request);
+
+    record CancellationView(String actorRole, String reasonCode, String memo, String canceledAt) {}
+
     AppointmentFollowUpView getAppointmentFollowUp(
             AppUserRepository.AppUser appUser,
             UUID appointmentId);
@@ -150,6 +155,7 @@ public interface AppointmentService {
             String paymentApprovedAt,
             String paymentProviderLabel,
             @JsonInclude(JsonInclude.Include.NON_NULL) String previewPaymentUntil,
+            @JsonInclude(JsonInclude.Include.NON_NULL) CancellationView cancellation,
             long version) {
     }
 

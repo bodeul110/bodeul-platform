@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
 import com.example.bodeul.data.RepositoryCallback;
+import com.example.bodeul.domain.model.AppointmentCancellation;
 import com.example.bodeul.domain.model.AppointmentNotice;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.BookingInstructions;
@@ -17,6 +18,7 @@ import com.example.bodeul.domain.model.BookingPaymentStatus;
 import com.example.bodeul.domain.model.BookingPricePolicy;
 import com.example.bodeul.domain.model.BookingCancellation;
 import com.example.bodeul.domain.model.BookingRequestDraft;
+import com.example.bodeul.domain.model.UserRole;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -327,13 +329,24 @@ final class CoreApiAppointmentClient {
             String id = getKnownCoreId(shown.requestId());
             if (id.isEmpty()) throw new JSONException("취소할 예약을 다시 불러와 주세요.");
             // 매칭 직전 확인한 버전을 최신 버전으로 바꿔 보내면 새 배정까지 취소된다.
-            JSONObject result = requestJson("POST", "/api/appointments/" + UUID.fromString(id) + "/cancel",
-                    cancellationBody(shown), token, check);
+            JSONObject body = cancellationBody(shown);
+            // 사유가 있는 요청을 구형 경로로 재시도하면 사유 없이 예약이 종료된다.
+            String route = body.has("reasonCode") ? "/cancel-with-reason" : "/cancel";
+            JSONObject result = requestJson("POST", "/api/appointments/" + UUID.fromString(id) + route,
+                    body, token, check);
             if (!id.equals(result.getString("id")) || !AppointmentStatus.CANCELED.name().equals(result.getString("status"))
                     || result.getLong("version") != shown.version() + 1) {
                 throw new JSONException("취소 결과를 다시 확인해 주세요.");
             }
-            return parseAndRemember(result).request;
+            AppointmentRequest saved = parseAndRemember(result).request;
+            if (body.has("reasonCode")) {
+                AppointmentCancellation cancellation = saved.getCancellation();
+                if (cancellation == null || cancellation.actorRole() != UserRole.PATIENT
+                        || !shown.reasonCode().equals(cancellation.reasonCode()) || !shown.memo().equals(cancellation.memo())) {
+                    throw new JSONException("저장된 취소 사유를 다시 확인해 주세요.");
+                }
+            }
+            return saved;
         }, callback, "취소 결과를 확인하지 못했습니다. 예약을 새로고침해 주세요.", "예약 취소");
     }
 
@@ -342,7 +355,33 @@ final class CoreApiAppointmentClient {
                 && shown.status() != AppointmentStatus.MATCHED)) {
             throw new JSONException("취소할 예약의 버전과 상태가 필요합니다.");
         }
-        return new JSONObject().put("version", shown.version());
+        if ("".equals(shown.reasonCode()) && "".equals(shown.memo())) {
+            return new JSONObject().put("version", shown.version());
+        }
+        return reasonBody(shown.version(), shown.reasonCode(), shown.memo());
+    }
+
+    static JSONObject reasonBody(long version, String reasonCode, String memo) throws JSONException {
+        if (version < 0 || !AppointmentCancellation.knownReason(reasonCode) || memo == null
+                || memo.codePointCount(0, memo.length()) > 100 || memo.indexOf(0) >= 0
+                || !memo.equals(memo.trim()) || "OTHER".equals(reasonCode) != !memo.isEmpty()) {
+            throw new JSONException("취소 사유를 확인해 주세요.");
+        }
+        return new JSONObject().put("version", version).put("reasonCode", reasonCode).put("memo", memo);
+    }
+
+    @Nullable
+    private static AppointmentCancellation parseCancellation(JSONObject item) throws JSONException {
+        if (item.isNull("cancellation")) return null;
+        JSONObject entry = item.getJSONObject("cancellation");
+        String actor = requireText(entry, "actorRole");
+        String code = requireText(entry, "reasonCode");
+        String note = optText(entry, "memo");
+        if (!("PATIENT".equals(actor) || "MANAGER".equals(actor)) || !AppointmentCancellation.knownReason(code)
+                || (!"OTHER".equals(code) && !note.isEmpty()) || note.length() > 200) {
+            throw new JSONException("취소 내역을 확인할 수 없습니다.");
+        }
+        return new AppointmentCancellation(UserRole.valueOf(actor), code, note, requireText(entry, "canceledAt"));
     }
 
     void resolveLegacyFirestoreId(
@@ -589,6 +628,7 @@ final class CoreApiAppointmentClient {
                 optText(item, "managerPhone"),
                 optText(item, "managerEmail"));
         request.setServerVersion(version);
+        request.setCancellation(parseCancellation(item));
         request.setPublicCode(optText(item, "publicCode"));
         request.setHospitalAppointmentAt(optText(item, "hospitalAppointmentAt"));
         if (BookingPaymentStatus.fromValue(request.getPaymentStatusCode()).isPreview()) {

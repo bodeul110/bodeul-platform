@@ -88,18 +88,32 @@ class ManagerMatchRepository {
         if (session == null) throw AppointmentException.stateConflict();
     }
 
+    void release(UUID appointment, UUID manager, CancellationRequest request) {
+        try {
+            jdbc.queryForObject("select bodeul.release_manager_match(?, ?, ?, ?, ?)", Object.class,
+                    appointment, manager, request.version(), request.reasonCode(), request.memo());
+        } catch (DataAccessException error) {
+            throw matchError(error);
+        }
+    }
+
     private UUID execute(String statement, Object... params) {
         try {
             return jdbc.queryForObject(statement, UUID.class, params);
         } catch (DataAccessException error) {
-            if (!(error.getMostSpecificCause() instanceof SQLException sql) || sql.getSQLState() == null) throw error;
-            throw switch (sql.getSQLState()) {
-                case "P0003" -> AppointmentException.matchTaken();
-                case "P0002", "23505" -> AppointmentException.matchUnavailable();
-                case "40001" -> AppointmentException.versionConflict();
-                case "42501" -> AppointmentException.matchingForbidden();
-                default -> error;
-            };
+            throw matchError(error);
         }
+    }
+
+    private RuntimeException matchError(DataAccessException error) {
+        if (!(error.getMostSpecificCause() instanceof SQLException sql) || sql.getSQLState() == null) return error;
+        return switch (sql.getSQLState()) {
+            case "P0003" -> AppointmentException.matchTaken();
+            case "P0002", "23505" -> AppointmentException.matchUnavailable();
+            case "40001" -> AppointmentException.versionConflict();
+            case "42501" -> AppointmentException.matchingForbidden();
+            case "42883" -> AppointmentException.matchingUnavailable();
+            default -> error;
+        };
     }
 }

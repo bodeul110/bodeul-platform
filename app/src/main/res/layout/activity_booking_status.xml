@@ -83,6 +83,15 @@
                             android:layout_height="wrap_content" android:minHeight="48dp"
                             android:textColor="@color/final_text_accent_accessible" app:strokeColor="@color/final_brand_primary" />
                     </LinearLayout>
+                    <LinearLayout android:id="@+id/bookingStatusReleaseSection" style="@style/FinalBookingStatusSection"
+                        android:visibility="gone">
+                        <TextView android:id="@+id/textBookingStatusReleaseTitle" style="@style/FinalBookingLabel"
+                            android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/booking_manager_release" />
+                        <TextView style="@style/FinalBookingCaption" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                            android:text="@string/booking_manager_release_reason" />
+                        <LinearLayout android:id="@+id/bookingStatusReleaseContainer" style="@style/FinalBookingStatusLines" />
+                    </LinearLayout>
                     <LinearLayout android:id="@+id/bookingStatusPatientSection" style="@style/FinalBookingStatusSection">
                         <TextView android:id="@+id/textBookingStatusPatientTitle" style="@style/FinalBookingLabel"
                             android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/final_booking_status_patient" />

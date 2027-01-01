@@ -10,6 +10,7 @@ import com.example.bodeul.data.map.KakaoPlaceCoordinate;
 import com.example.bodeul.data.mock.MockAuthRepository;
 import com.example.bodeul.data.mock.MockManagerRepository;
 import com.example.bodeul.domain.model.AppointmentRequest;
+import com.example.bodeul.domain.model.AppointmentCancellation;
 import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.domain.model.BookingCareDetails;
 import com.example.bodeul.domain.model.ManagerSchedule;
@@ -28,6 +29,10 @@ public class ManagerAssignmentPreviewActivity extends ManagerAssignmentActivity 
     public RepositoryCallback<ManagerSchedule> pending;
     public RepositoryCallback<AppointmentRequest> pendingInstructions;
     public int instructionLoads;
+    public RepositoryCallback<Void> pendingRelease;
+    public String releaseReason;
+    public String releaseMemo;
+    public int releaseCount;
     public boolean patient;
     public int loads;
 
@@ -49,6 +54,20 @@ public class ManagerAssignmentPreviewActivity extends ManagerAssignmentActivity 
 
     @Override protected ManagerRepository provideManagerRepository() {
         return new MockManagerRepository(new MockBodeulRepository()) {
+            @Override public boolean supportsAssignmentRelease() { return true; }
+            @Override public boolean supportsAppointmentSelection() { return "release".equals(scenario()); }
+
+            @Override public void releaseAssignment(String uid, String id, long version, String code,
+                                                    String memo, RepositoryCallback<Void> callback) {
+                if (!"demo-manager".equals(uid) || !"selected".equals(id) || version != 7) {
+                    throw new AssertionError("취소할 매니저·예약·버전이 다릅니다.");
+                }
+                releaseCount++;
+                releaseReason = code;
+                releaseMemo = memo;
+                pendingRelease = callback;
+            }
+
             @Override public boolean isKnownAppointmentAlias(String first, String second) {
                 return "mapped".equals(scenario()) && AppointmentInboxPreviewActivity.ID.equals(first)
                         && "selected".equals(second);
@@ -79,7 +98,7 @@ public class ManagerAssignmentPreviewActivity extends ManagerAssignmentActivity 
     public static AppointmentRequest instructions(String mode) {
         for (AppointmentRequest request : schedule(mode).appointments) {
             if (!"selected".equals(request.getId())) continue;
-            if ("care".equals(mode)) {
+            if ("care".equals(mode) || "release".equals(mode)) {
                 request.setCareDetails(new BookingCareDetails("MALE", 57, 170, 65,
                         List.of("검증용 질문", "추가 질문"), "01000000000"));
             }
@@ -93,18 +112,24 @@ public class ManagerAssignmentPreviewActivity extends ManagerAssignmentActivity 
         AppointmentStatus status = switch (scenario) {
             case "done", "retry" -> AppointmentStatus.COMPLETED;
             case "canceled" -> AppointmentStatus.CANCELED;
-            case "ready" -> AppointmentStatus.MATCHED;
+            case "ready", "release" -> AppointmentStatus.MATCHED;
             case "new" -> AppointmentStatus.REQUESTED;
             default -> AppointmentStatus.IN_PROGRESS;
         };
+        String date = "release".equals(scenario) ? "2099-09-14" : "2026-09-14";
         AppointmentRequest selected = new AppointmentRequest("selected", "demo-patient", "", "서울대학교병원",
-                "신경과", "2026-09-14 14:00", "혜화역 1번 출구", "천천히 말씀해 주세요.\n검증용 전달사항",
+                "신경과", date + " 14:00", "혜화역 1번 출구", "천천히 말씀해 주세요.\n검증용 전달사항",
                 status, "demo-manager", "합성환자", "010-0000-0000", "", "", "", "");
-        selected.setHospitalAppointmentAt("2026-09-14 14:20");
+        selected.setHospitalAppointmentAt(date + " 14:20");
+        selected.setServerVersion(7);
+        if ("canceled".equals(scenario)) {
+            selected.setCancellation(new AppointmentCancellation(UserRole.PATIENT, "OTHER",
+                    "상대방 비공개 사유", "2026-09-12T01:30:00Z"));
+        }
         if (!"removed".equals(scenario)) rows.add(selected);
         if ("duplicate".equals(scenario)) rows.add(selected);
         Action action = switch (scenario) {
-            case "ready" -> Action.START;
+            case "ready", "release" -> Action.START;
             case "ended" -> Action.JOURNAL;
             case "retry" -> Action.REPORT_RETRY;
             case "done", "canceled", "unknown" -> Action.NONE;

@@ -518,6 +518,24 @@ class DefaultAppointmentServiceTests {
     }
 
     @Test
+    void canceledAppointmentShowsOnlyCancellationCategoryAndNoPatientContactsToManager() {
+        appointmentRepository.current = Optional.of(existingAppointment("CANCELED", 2, MANAGER_ID));
+        appointmentRepository.cancellation = new AppointmentService.CancellationView(
+                "PATIENT", "HEALTH", null, NOW.toString());
+        var row = service.getAppointment(manager(), APPOINTMENT_ID);
+        assertThat(row.cancellation().reasonCode()).isEqualTo("HEALTH");
+        assertThat(row.patientUserId()).isNull();
+        assertThat(row.guardianUserId()).isNull();
+        assertThat(row.patientPhone()).isEmpty();
+        assertThat(row.guardianPhone()).isEmpty();
+        assertThat(row.meetingPlace()).isEmpty();
+        assertThat(row.specialNotes()).isEmpty();
+        assertThat(row.patientConditionSummary()).isEmpty();
+        assertThat(row.medicationSummary()).isEmpty();
+        assertThat(service.getAppointment(patient(), APPOINTMENT_ID).patientName()).isNotEmpty();
+    }
+
+    @Test
     void assignedManagerCannotReadCareDetailsAfterCareBoundary() {
         appointmentRepository.current = Optional.of(existingAppointment("IN_PROGRESS", 1, MANAGER_ID));
         appointmentRepository.careEnded = true;
@@ -798,6 +816,19 @@ class DefaultAppointmentServiceTests {
                 .isInstanceOfSatisfying(AppointmentException.class,
                         e -> assertThat(e.error()).isEqualTo("appointment_version_conflict"));
         assertThat(appointmentRepository.attemptedInstructions).isEqualTo(command);
+    }
+
+    @Test
+    void cancellationReasonSurvivesReloadOnlyAfterSuccessfulVersionCheck() {
+        appointmentRepository.current = Optional.of(existingAppointment("MATCHED", 4));
+        assertThatThrownBy(() -> service.cancelWithReason(patient(), APPOINTMENT_ID,
+                new CancellationRequest(3, "OTHER", "이전 요청"))).isInstanceOf(AppointmentException.class);
+        assertThat(appointmentRepository.cancellation).isNull();
+        var response = service.cancelWithReason(patient(), APPOINTMENT_ID,
+                new CancellationRequest(4, "OTHER", "  변경 사유  "));
+        assertThat(response.cancellation()).isEqualTo(
+                new AppointmentService.CancellationView("PATIENT", "OTHER", "변경 사유", NOW.toString()));
+        assertThat(service.getAppointment(patient(), APPOINTMENT_ID).cancellation()).isEqualTo(response.cancellation());
     }
 
     @Test
@@ -1390,6 +1421,21 @@ class DefaultAppointmentServiceTests {
         void putLegacyClientRequest(UUID clientRequestId, AppointmentRecord appointment) {
             current = Optional.of(appointment);
             byClientRequest.put(PATIENT_ID + ":" + clientRequestId, appointment);
+        }
+
+        private AppointmentService.CancellationView cancellation;
+
+        @Override
+        public void recordCancellation(UUID appointmentId, UUID patientId, CancellationRequest request) {
+            assertThat(patientId).isEqualTo(PATIENT_ID);
+            assertThat(appointmentId).isEqualTo(APPOINTMENT_ID);
+            cancellation = new AppointmentService.CancellationView("PATIENT", request.reasonCode(),
+                    request.memo(), NOW.toString());
+        }
+
+        @Override
+        public Map<UUID, AppointmentService.CancellationView> cancellations(UUID readerId, List<UUID> ids) {
+            return cancellation == null ? Map.of() : Map.of(APPOINTMENT_ID, cancellation);
         }
 
         @Override

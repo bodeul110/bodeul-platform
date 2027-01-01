@@ -23,6 +23,7 @@ public final class BookingStatusScreenModel {
     private final List<BookingStatusLineItem> participantLines;
     private final List<BookingStatusLineItem> summaryLines;
     private final List<BookingStatusLineItem> paymentLines;
+    private final List<BookingStatusLineItem> releaseLines;
     private final String referenceText;
     private final String managerName;
     private final String managerContact;
@@ -48,6 +49,7 @@ public final class BookingStatusScreenModel {
             List<BookingStatusLineItem> participantLines,
             List<BookingStatusLineItem> summaryLines,
             List<BookingStatusLineItem> paymentLines,
+            List<BookingStatusLineItem> releaseLines,
             String referenceText,
             String managerName,
             String managerContact,
@@ -70,6 +72,7 @@ public final class BookingStatusScreenModel {
         this.participantLines = Collections.unmodifiableList(participantLines);
         this.summaryLines = Collections.unmodifiableList(summaryLines);
         this.paymentLines = Collections.unmodifiableList(paymentLines);
+        this.releaseLines = Collections.unmodifiableList(releaseLines);
         this.referenceText = referenceText;
         this.managerName = managerName;
         this.managerContact = managerContact;
@@ -123,6 +126,7 @@ public final class BookingStatusScreenModel {
     }
 
     public List<BookingStatusLineItem> getPaymentLines() { return paymentLines; }
+    public List<BookingStatusLineItem> getReleaseLines() { return releaseLines; }
     public String getReferenceText() { return referenceText; }
     public String getManagerName() { return managerName; }
     public String getManagerContact() { return managerContact; }

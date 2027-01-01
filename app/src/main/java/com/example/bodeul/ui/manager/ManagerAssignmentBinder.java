@@ -12,6 +12,9 @@ import com.example.bodeul.data.map.KakaoPlaceCoordinate;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.domain.model.ManagerSchedule.Action;
+import com.example.bodeul.domain.model.UserRole;
+import com.example.bodeul.ui.booking.BookingCancelDialog;
+import com.example.bodeul.ui.booking.BookingStatusCoordinator;
 
 final class ManagerAssignmentBinder {
     private ManagerAssignmentBinder() {}
@@ -52,6 +55,15 @@ final class ManagerAssignmentBinder {
                 title.setText(R.string.assignment_canceled);
                 ManagerMatchBinder.row(meeting, R.string.assignment_canceled_state,
                         context.getString(R.string.assignment_canceled_done), false);
+                var cancellation = request.getCancellation();
+                if (cancellation != null && cancellation.actorRole() == UserRole.PATIENT) {
+                    label.setText(R.string.assignment_patient_canceled);
+                    ManagerMatchBinder.row(meeting, R.string.booking_cancel_time,
+                            BookingStatusCoordinator.cancellationTime(cancellation), false);
+                    // 상대방의 자유 입력 내용은 표시하지 않는다.
+                    ManagerMatchBinder.row(meeting, R.string.booking_cancel_reason,
+                            BookingCancelDialog.reasonLabel(context, cancellation), false);
+                }
             } else {
                 title.setVisibility(View.GONE);
                 ManagerMatchBinder.note(meeting, R.string.assignment_closed);

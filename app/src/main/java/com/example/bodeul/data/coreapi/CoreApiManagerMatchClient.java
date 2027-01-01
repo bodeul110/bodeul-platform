@@ -78,6 +78,24 @@ final class CoreApiManagerMatchClient {
         return new JSONObject().put("version", offer.getVersion());
     }
 
+    void release(String uid, String coreId, long version, String reasonCode, String memo,
+                 RepositoryCallback<Void> callback) {
+        http.executeForAccount(uid, (token, check) -> {
+            UUID expected = UUID.fromString(coreId);
+            if (!expected.toString().equalsIgnoreCase(coreId)) throw new JSONException("예약 식별자를 확인해 주세요.");
+            JSONObject receipt = http.requestJson("POST", PATH + "/" + expected + "/release",
+                    CoreApiAppointmentClient.reasonBody(version, reasonCode, memo), token, check);
+            verifyRelease(expected, receipt);
+            return null;
+        }, callback, "매칭 취소 결과를 확인하지 못했습니다.", "매칭 취소");
+    }
+
+    static void verifyRelease(UUID expected, JSONObject receipt) throws JSONException {
+        if (!expected.equals(id(receipt, "appointmentId")) || !"REQUESTED".equals(receipt.get("status"))) {
+            throw new JSONException("재매칭 요청을 확인하지 못했습니다.");
+        }
+    }
+
     private static boolean approvalRequired(CoreApiAuthenticatedClient.ApiException error) {
         return error.getStatusCode() == 403 && "matching_forbidden".equals(error.getErrorCode());
     }

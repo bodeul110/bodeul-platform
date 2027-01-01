@@ -113,10 +113,20 @@ public class BookingStatusFigmaTest {
         fixture.detail.getAppointmentRequest().setCareDetails(sampleCare());
         try (var scenario = launch()) {
             onView(withId(R.id.buttonOpenInstructions)).check(matches(not(isDisplayed())));
+            scenario.onActivity(a -> {
+                String participant = allText(a.findViewById(R.id.bookingStatusParticipantContainer));
+                assertFalse(participant.contains("60세"));
+                assertFalse(participant.contains("160cm"));
+            });
             fixture.user = user(UserRole.PATIENT);
             fixture.detail = detail(AppointmentStatus.MATCHED, "AUTHORIZED", false);
             fixture.detail.getAppointmentRequest().setCareDetails(sampleCare());
             scenario.recreate();
+            scenario.onActivity(a -> {
+                String participant = allText(a.findViewById(R.id.bookingStatusParticipantContainer));
+                assertEquals(BuildConfig.CARE_DETAILS_PREVIEW, participant.contains("여성 60세"));
+                assertEquals(BuildConfig.CARE_DETAILS_PREVIEW, participant.contains("160cm 55kg"));
+            });
             openInstructions();
             if (BuildConfig.CARE_DETAILS_PREVIEW) {
                 onView(withId(R.id.readInstructionsQuestions)).check(matches(withText("1. 첫 질문\n2. 둘째 질문")));
@@ -544,9 +554,15 @@ public class BookingStatusFigmaTest {
         }
     }
 
+    private static void choosePersonalReason() {
+        onView(withId(R.id.cancelReasonPlan)).perform(scrollTo(), click());
+        onView(withId(R.id.reviewBookingCancel)).perform(click());
+    }
+
     @Test public void cancelDialogKeepDoesNotWrite() {
         try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
             onView(withId(R.id.buttonBookingStatusSecondary)).perform(scrollTo(), click());
+            choosePersonalReason();
             onView(withText(R.string.booking_cancel_dialog_keep)).perform(click());
             scenario.onActivity(a -> assertEquals("매칭중", text(a, R.id.textBookingStatusHeroBadge)));
             assertEquals(0, fixture.cancelCalls);
@@ -557,6 +573,7 @@ public class BookingStatusFigmaTest {
         fixture.detail = editableDetail("PREVIEW_MATCHING");
         try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
             onView(withId(R.id.buttonBookingStatusSecondary)).perform(scrollTo(), click());
+            choosePersonalReason();
             onView(withId(R.id.cancelDialogBody)).inRoot(isDialog()).check(matches(isDisplayed()));
             scenario.onActivity(a -> {
                 fixture.latest().onError("합성 일시 조회 실패");
@@ -587,6 +604,7 @@ public class BookingStatusFigmaTest {
                 assertTrue(a.findViewById(R.id.buttonOpenInstructions).isEnabled());
             });
             onView(withId(R.id.buttonBookingStatusSecondary)).perform(scrollTo(), click());
+            choosePersonalReason();
             onView(withText(R.string.booking_cancel_dialog_keep)).perform(click());
             assertEquals(0, fixture.cancelCalls);
         }
@@ -596,7 +614,8 @@ public class BookingStatusFigmaTest {
         fixture.detail = editableDetail("PREVIEW_MATCHING");
         try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
             onView(withId(R.id.buttonBookingStatusSecondary)).perform(scrollTo(), click());
-            onView(withText(R.string.booking_cancel_match_body)).check(matches(isDisplayed()));
+            choosePersonalReason();
+            onView(withId(R.id.cancelDialogTitle)).check(matches(withText(R.string.booking_cancel_match_title)));
             scenario.onActivity(a -> {
                 fixture.detail = detail(AppointmentStatus.MATCHED, "DEPOSIT_CONFIRMED", false);
                 fixture.detail.getAppointmentRequest().setServerVersion(24);
@@ -653,9 +672,12 @@ public class BookingStatusFigmaTest {
         fixture.preview = true;
         try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
             onView(withId(R.id.buttonBookingStatusSecondary)).perform(scrollTo(), click());
-            onView(withId(R.id.cancelDialogBody)).check(matches(withText(R.string.booking_cancel_match_body)));
+            choosePersonalReason();
+            onView(withId(R.id.cancelDialogTitle)).check(matches(withText(R.string.booking_cancel_match_title)));
             onView(withId(android.R.id.button1)).perform(scrollTo(), click());
             assertEquals(1, fixture.cancelCalls);
+            assertEquals("PERSONAL", fixture.canceled.reasonCode());
+            assertEquals("", fixture.canceled.memo());
             assertEquals(11, fixture.canceled.version());
             assertEquals(0, fixture.deposits);
         }
@@ -672,8 +694,58 @@ public class BookingStatusFigmaTest {
                 assertEquals("취소", text(a, R.id.textBookingStatusHeroBadge));
                 assertVisible(a, R.id.buttonBookingStatusSecondary, false);
                 assertVisible(a, R.id.buttonBookingStatusEdit, false);
+                assertContains(a.findViewById(R.id.bookingStatusPaymentContainer), a.getString(R.string.booking_cancel_reason_transit));
             });
             assertEquals(1, fixture.cancelCalls);
+            assertEquals("TRANSPORT", fixture.canceled.reasonCode());
+        }
+    }
+
+    @Test public void otherReasonAndTimeComeFromSavedDetailAndAreNotShownToGuardian() {
+        fixture.detail = editableDetail("PREVIEW_MATCHING");
+        try (var scenario = launch()) {
+            onView(withId(R.id.buttonBookingStatusSecondary)).perform(scrollTo(), click());
+            onView(withId(R.id.cancelReasonOther)).perform(scrollTo(), click());
+            onView(withId(R.id.cancelReasonNote)).perform(scrollTo(), replaceText("  합성 사유  "), closeSoftKeyboard());
+            onView(withId(R.id.reviewBookingCancel)).perform(click());
+            onView(withId(android.R.id.button1)).perform(scrollTo(), click());
+            assertEquals(1, fixture.cancelCalls);
+            assertEquals("OTHER", fixture.canceled.reasonCode());
+            assertEquals("합성 사유", fixture.canceled.memo());
+            scenario.recreate();
+            scenario.onActivity(a -> {
+                assertEquals("결제 취소 정보", text(a, R.id.textBookingStatusPaymentTitle));
+                View lines = a.findViewById(R.id.bookingStatusPaymentContainer);
+                assertContains(lines, "합성 사유");
+                assertContains(lines, "오전 10:31");
+            });
+            fixture.user = user(UserRole.GUARDIAN);
+            scenario.recreate();
+            scenario.onActivity(a -> assertFalse(allText(a.findViewById(R.id.bookingStatusRoot)).contains("합성 사유")));
+        }
+    }
+
+    @Test public void managerReleaseShowsCategoryButNotTheirMemoUntilReassigned() {
+        fixture.detail = detail(AppointmentStatus.REQUESTED, "PREVIEW_CARD_SIMULATED", false, true);
+        fixture.detail.getAppointmentRequest().setCancellation(new AppointmentCancellation(
+                UserRole.MANAGER, "OTHER", "비공개 상세 사유", "2028-02-28T01:31:00.123456Z"));
+        try (var scenario = launch()) {
+            scenario.onActivity(a -> {
+                assertVisible(a, R.id.bookingStatusReleaseSection, true);
+                assertContains(a.findViewById(R.id.bookingStatusReleaseContainer), "기타 사유");
+                assertContains(a.findViewById(R.id.bookingStatusReleaseContainer), "오전 10:31");
+                assertFalse(allText(a.findViewById(R.id.bookingStatusRoot)).contains("비공개 상세 사유"));
+                assertEquals("매칭중", text(a, R.id.textBookingStatusHeroBadge));
+                assertVisible(a, R.id.buttonBookingStatusEdit, false);
+                assertVisible(a, R.id.buttonBookingStatusSecondary, true);
+                assertVisible(a, R.id.buttonBookingStatusPreviewDeposit, false);
+                assertFalse(allText(a.findViewById(R.id.bookingStatusPaymentContainer))
+                        .contains(a.getString(R.string.match_payment_waiting_until)));
+                fixture.detail = detail(AppointmentStatus.MATCHED, "PREVIEW_CARD_SIMULATED", false);
+                fixture.latest().onSuccess(fixture.detail);
+                assertVisible(a, R.id.bookingStatusReleaseSection, false);
+                assertFalse(allText(a.findViewById(R.id.bookingStatusReleaseContainer)).contains("기타 사유"));
+            });
         }
     }
 
@@ -1336,6 +1408,8 @@ public class BookingStatusFigmaTest {
                             canceled = (BookingCancellation) args[1];
                             assertTrue(canceled.matches(user, detail.getAppointmentRequest()));
                             detail = detail(AppointmentStatus.CANCELED, "REFUNDED", false);
+                            detail.getAppointmentRequest().setCancellation(new AppointmentCancellation(UserRole.PATIENT,
+                                    canceled.reasonCode(), canceled.memo(), "2028-02-28T01:31:00.123456Z"));
                             ((RepositoryCallback<AppointmentRequest>) args[2]).onSuccess(detail.getAppointmentRequest());
                             return null;
                         }

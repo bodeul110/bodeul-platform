@@ -52,7 +52,8 @@ public final class BookingStatusBinder {
                     content.getVisibility() != View.VISIBLE));
         }
         for (int id : new int[]{R.id.textBookingStatusHeroBadge, R.id.textBookingStatusPatientTitle,
-                R.id.textBookingStatusMeetingTitle, R.id.textBookingStatusPaymentTitle}) {
+                R.id.textBookingStatusMeetingTitle, R.id.textBookingStatusPaymentTitle,
+                R.id.textBookingStatusReleaseTitle}) {
             ViewCompat.setAccessibilityHeading(root.findViewById(id), true);
         }
         if (largeText) {
@@ -114,8 +115,11 @@ public final class BookingStatusBinder {
         text(R.id.textBookingStatusNote, model.getManagerNote());
         bindLines(root.findViewById(R.id.bookingStatusParticipantContainer), model.getParticipantLines());
         bindLines(root.findViewById(R.id.bookingStatusSummaryContainer), model.getSummaryLines());
+        visible(R.id.bookingStatusReleaseSection, !model.getReleaseLines().isEmpty());
+        bindLines(root.findViewById(R.id.bookingStatusReleaseContainer), model.getReleaseLines());
         ((TextView) root.findViewById(R.id.textBookingStatusPaymentTitle)).setText(model.isPreviewDeposit()
-                ? R.string.match_payment_deposit_title : R.string.final_booking_status_payment);
+                ? R.string.match_payment_deposit_title : model.getStatus() == AppointmentStatus.CANCELED
+                ? R.string.booking_cancel_payment_info : R.string.final_booking_status_payment);
         text(R.id.textBookingStatusDepositGuide, model.isPreviewDeposit()
                 ? context.getString(R.string.match_payment_deposit_guide) : "");
         visible(R.id.textBookingStatusDepositGuide, model.isPreviewDeposit());

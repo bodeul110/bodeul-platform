@@ -16,17 +16,20 @@ import android.widget.TextView;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import com.example.bodeul.R;
+import com.example.bodeul.domain.model.AppointmentCancellation;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.domain.model.BookingCancellation;
 import com.example.bodeul.domain.model.User;
+import com.example.bodeul.domain.model.UserRole;
 import com.example.bodeul.ui.common.DetailViews;
 import com.example.bodeul.ui.common.DialogContent;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
-/** 예약 목록과 상세가 같은 취소 절차를 사용한다. 사유는 마지막 확인창을 벗어나지 않는다. */
-final class BookingCancelDialog {
+/** 환자의 예약 취소와 매니저의 배정 반납은 사유 입력만 공유한다. */
+public final class BookingCancelDialog {
     private static final int LIMIT = 100;
     private Dialog active;
     private BookingCancellation shown;
@@ -35,11 +38,24 @@ final class BookingCancelDialog {
         if (active != null) return;
         shown = BookingCancellation.capture(user, request);
         if (shown == null) return;
-        if (shown.status() == AppointmentStatus.MATCHED && !BookingStatusCoordinator.isAwaitingDeposit(request)) {
-            reasons(context, confirm);
-        } else {
-            popup(context, null, confirm);
-        }
+        BookingCancellation snapshot = shown;
+        reasons(context, false, (code, note) -> confirm.accept(snapshot.withReason(code, note)));
+    }
+
+    public void showManager(Context context, BiConsumer<String, String> confirm) {
+        if (active == null) reasons(context, true, confirm);
+    }
+
+    public static String reasonLabel(Context context, AppointmentCancellation cancellation) {
+        boolean manager = cancellation.actorRole() == UserRole.MANAGER;
+        return switch (cancellation.reasonCode()) {
+            case "PERSONAL" -> context.getString(manager
+                    ? R.string.booking_cancel_manager_plan : R.string.booking_cancel_reason_plan);
+            case "HEALTH" -> context.getString(manager
+                    ? R.string.booking_cancel_manager_health : R.string.booking_cancel_reason_health);
+            case "TRANSPORT" -> context.getString(R.string.booking_cancel_reason_transit);
+            default -> context.getString(R.string.booking_cancel_reason_other);
+        };
     }
 
     boolean closeIfChanged(User user, AppointmentRequest request) {
@@ -48,7 +64,7 @@ final class BookingCancelDialog {
         return true;
     }
 
-    void dismiss() {
+    public void dismiss() {
         Dialog old = active;
         active = null;
         shown = null;
@@ -66,7 +82,7 @@ final class BookingCancelDialog {
         });
     }
 
-    private void popup(Context context, String reason, Consumer<BookingCancellation> confirm) {
+    private void popup(Context context, boolean manager, String reason, Runnable confirm) {
         Dialog dialog = new Dialog(context);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.dialog_booking_cancel);
@@ -77,35 +93,36 @@ final class BookingCancelDialog {
         TextView body = dialog.findViewById(R.id.cancelDialogBody);
         TextView positive = dialog.findViewById(android.R.id.button1);
         TextView keep = dialog.findViewById(android.R.id.button2);
-        if (reason == null) {
-            title.setText(R.string.booking_cancel_match_title);
-            body.setText(R.string.booking_cancel_match_body);
-            positive.setText(R.string.booking_cancel_match_title);
-        } else {
-            title.setText(R.string.booking_cancel_dialog_title);
-            body.setText(context.getString(R.string.booking_cancel_review,
-                    context.getString(R.string.booking_cancel_dialog_body_matched), reason));
-            positive.setText(R.string.booking_cancel_dialog_confirm);
-        }
+        boolean requesting = !manager && shown.status() == AppointmentStatus.REQUESTED;
+        title.setText(manager ? R.string.booking_cancel_reason_title
+                : requesting ? R.string.booking_cancel_match_title : R.string.booking_cancel_dialog_title);
+        int message = manager ? R.string.booking_cancel_manager_body
+                : requesting ? R.string.booking_cancel_match_body : R.string.booking_cancel_dialog_body_matched;
+        body.setText(context.getString(R.string.booking_cancel_review, context.getString(message), reason));
+        positive.setText(manager ? R.string.booking_cancel_manager_confirm
+                : requesting ? R.string.booking_cancel_match_title : R.string.booking_cancel_dialog_confirm);
         keep.setOnClickListener(v -> dialog.dismiss());
         positive.setOnClickListener(v -> {
-            if (active != dialog || !dialog.isShowing() || shown == null) return;
-            BookingCancellation snapshot = shown;
+            if (active != dialog || !dialog.isShowing()) return;
             dismiss();
-            confirm.accept(snapshot);
+            confirm.run();
         });
         dialog.show();
         int width = context.getResources().getDisplayMetrics().widthPixels - DetailViews.dp(context, 30);
         window.setLayout(Math.min(width, DetailViews.dp(context, 340)), WindowManager.LayoutParams.WRAP_CONTENT);
     }
 
-    private void reasons(Context context, Consumer<BookingCancellation> confirm) {
+    private void reasons(Context context, boolean manager, BiConsumer<String, String> confirm) {
         BottomSheetDialog sheet = new BottomSheetDialog(context);
         View root = DialogContent.inflate(LayoutInflater.from(sheet.getContext()), R.layout.sheet_booking_cancel);
         sheet.setContentView(root);
         track(sheet);
         View close = root.findViewById(R.id.closeCancelReasons);
         RadioGroup group = root.findViewById(R.id.cancelReasonGroup);
+        if (manager) {
+            ((RadioButton) group.findViewById(R.id.cancelReasonPlan)).setText(R.string.booking_cancel_manager_plan);
+            ((RadioButton) group.findViewById(R.id.cancelReasonHealth)).setText(R.string.booking_cancel_manager_health);
+        }
         EditText note = root.findViewById(R.id.cancelReasonNote);
         View panel = root.findViewById(R.id.cancelReasonNotePanel);
         TextView count = root.findViewById(R.id.cancelReasonCount);
@@ -145,11 +162,18 @@ final class BookingCancelDialog {
             if (active != sheet || !sheet.isShowing() || !review.isEnabled()) return;
             RadioButton selected = group.findViewById(group.getCheckedRadioButtonId());
             if (selected == null) return;
-            String text = selected.getId() == R.id.cancelReasonOther
-                    ? note.getText().toString().trim() : selected.getText().toString();
+            int id = selected.getId();
+            String code;
+            if (id == R.id.cancelReasonPlan) code = "PERSONAL";
+            else if (id == R.id.cancelReasonHealth) code = "HEALTH";
+            else if (id == R.id.cancelReasonTransit) code = "TRANSPORT";
+            else if (id == R.id.cancelReasonOther) code = "OTHER";
+            else return;
+            String memo = id == R.id.cancelReasonOther ? note.getText().toString().trim() : "";
+            String text = memo.isEmpty() ? selected.getText().toString() : memo;
             sheet.setOnDismissListener(null);
             sheet.dismiss();
-            popup(context, text, confirm);
+            popup(context, manager, text, () -> confirm.accept(code, memo));
         });
         sheet.show();
         BookingSelectorSheet.configure(sheet, 620);

@@ -169,6 +169,13 @@ final class ManagerMatchDetail {
                     result.dialog.setOnDismissListener(null);
                     result.dialog.dismiss();
                     result = null;
+                    if (repository.supportsAssignmentRelease()) {
+                        // 직후의 확정 응답을 재사용하지 않고 배정 내역과 같은 화면에서 권한과 세션을 다시 확인한다.
+                        clear();
+                        var context = root.getContext();
+                        context.startActivity(ManagerAssignmentActivity.createIntent(context, request.getId()));
+                        return;
+                    }
                     root.findViewById(R.id.buttonMatchLocation).setEnabled(true);
                     render(request);
                 });

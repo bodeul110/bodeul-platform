@@ -62,6 +62,7 @@ public class FirebaseAppCheckFilter extends OncePerRequestFilter {
                 || path.startsWith("/api/companion-sessions/chat-activity")
                 || path.startsWith("/api/places/visit")
                 || (path.startsWith("/api/appointments/") && (path.endsWith("/instructions")
+                    || path.endsWith("/cancel-with-reason")
                     || path.endsWith("/care-details") || path.endsWith("/manager-profile")
                     || "true".equals(request.getParameter("includeCareDetails"))))
                 || path.startsWith("/api/appointments/notifications")

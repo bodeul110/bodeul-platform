@@ -22,6 +22,7 @@ import org.junit.runner.RunWith;
 
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
@@ -128,9 +129,14 @@ public class ManagerAssignmentTest {
                 onView(withId(R.id.settingsDetailRoot)).check(matches(not(hasDescendant(withText("합성환자")))));
                 onView(withId(R.id.settingsDetailRoot)).check(matches(not(hasDescendant(withText("혜화역 1번 출구")))));
                 onView(withId(R.id.buttonMatchNotes)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+                onView(withId(R.id.buttonAssignmentRelease)).check(matches(withEffectiveVisibility(Visibility.GONE)));
                 onView(withId(R.id.buttonAssignmentChat)).check(matches(not(isDisplayed())));
                 if ("canceled".equals(mode)) {
                     onView(withId(R.id.layoutMatchMeeting)).check(matches(hasDescendant(withText(R.string.assignment_canceled_done))));
+                    onView(withId(R.id.assignmentStatus)).check(matches(withText(R.string.assignment_patient_canceled)));
+                    onView(withId(R.id.layoutMatchMeeting)).check(matches(hasDescendant(withText(R.string.booking_cancel_reason_other))));
+                    onView(withId(R.id.layoutMatchMeeting)).check(matches(hasDescendant(withText(containsString("10:30")))));
+                    onView(withText("상대방 비공개 사유")).check(doesNotExist());
                     onView(withId(R.id.buttonAssignmentPrimary)).check(matches(not(isDisplayed())));
                     continue;
                 }
@@ -143,6 +149,57 @@ public class ManagerAssignmentTest {
                 scenario.onActivity(a -> target(a.navigation, "done".equals(mode)
                         ? FinalReportActivity.class : ManagerGuideActivity.class));
             }
+        }
+    }
+
+    @Test public void confirmedManagerReleaseHidesPatientAndSendsTheDisplayedVersionOnce() {
+        try (var scenario = launch("release")) {
+            if (BuildConfig.CARE_DETAILS_PREVIEW) {
+                onView(withId(R.id.layoutMatchPatient)).check(matches(hasDescendant(withText(containsString("57세")))));
+                onView(withId(R.id.layoutMatchPatient)).check(matches(hasDescendant(withText(containsString("170cm")))));
+            }
+            onView(withId(R.id.buttonAssignmentRelease)).perform(scrollTo(), click());
+            onView(withId(R.id.reviewBookingCancel)).check(matches(not(isEnabled())));
+            onView(withId(R.id.cancelReasonPlan)).check(matches(withText(R.string.booking_cancel_manager_plan)))
+                    .perform(scrollTo(), click());
+            onView(withId(R.id.reviewBookingCancel)).perform(click());
+            onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click());
+            scenario.onActivity(a -> assertEquals(0, a.releaseCount));
+            onView(withId(R.id.buttonAssignmentRelease)).perform(scrollTo(), click());
+            onView(withId(R.id.cancelReasonOther)).perform(scrollTo(), click());
+            onView(withId(R.id.reviewBookingCancel)).check(matches(not(isEnabled())));
+            onView(withId(R.id.cancelReasonNote)).perform(scrollTo(), replaceText("  검증용 취소 사유  "));
+            onView(withId(R.id.reviewBookingCancel)).perform(click());
+            onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+            scenario.onActivity(a -> {
+                assertEquals(1, a.releaseCount);
+                assertEquals("OTHER", a.releaseReason);
+                assertEquals("검증용 취소 사유", a.releaseMemo);
+                assertNull(a.findViewById(R.id.buttonAssignmentChat));
+                assertNull(a.findViewById(R.id.buttonAssignmentRelease));
+                assertNull(a.findViewById(R.id.layoutMatchPatient));
+                a.pendingRelease.onSuccess(null);
+                assertTrue(a.isFinishing());
+            });
+        }
+    }
+
+    @Test public void releaseConflictRechecksAssignmentAndCannotRestoreOldAccess() {
+        try (var scenario = launch("release")) {
+            onView(withId(R.id.buttonAssignmentRelease)).perform(scrollTo(), click());
+            onView(withId(R.id.cancelReasonHealth)).perform(scrollTo(), click());
+            onView(withId(R.id.reviewBookingCancel)).perform(click());
+            onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+            scenario.onActivity(a -> {
+                assertEquals("HEALTH", a.releaseReason);
+                assertEquals("", a.releaseMemo);
+                a.getIntent().putExtra("scenario", "removed");
+                a.pendingRelease.onError("배정 변경");
+                assertEquals(2, a.loads);
+            });
+            onView(withId(R.id.settingsDetailState)).check(matches(hasDescendant(withText(R.string.assignment_missing))));
+            onView(withId(R.id.layoutMatchPatient)).check(doesNotExist());
+            onView(withId(R.id.buttonAssignmentPrimary)).check(doesNotExist());
         }
     }
 

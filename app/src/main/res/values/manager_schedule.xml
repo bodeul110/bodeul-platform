@@ -6,6 +6,10 @@
     <string name="assignment_canceled">취소 정보</string>
     <string name="assignment_canceled_state">취소 상태</string>
     <string name="assignment_canceled_done">취소 완료</string>
+    <string name="assignment_patient_canceled">환자 요청 취소</string>
+    <string name="assignment_release_action"><u>취소하기</u></string>
+    <string name="assignment_released">배정을 취소했습니다. 환자의 예약은 다시 매칭됩니다.</string>
+    <string name="assignment_release_retry">취소 결과를 확인하지 못했습니다. 최신 매칭내역을 확인해 주세요.</string>
     <string name="assignment_detail_action">매칭 상세 보기</string>
     <string name="manager_schedule_progress">진행</string>
     <string name="manager_schedule_all">전체 매칭내역 보기</string>
