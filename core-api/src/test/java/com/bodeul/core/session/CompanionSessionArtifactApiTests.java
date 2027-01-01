@@ -18,16 +18,19 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.mock.web.MockPart;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -63,6 +66,48 @@ class CompanionSessionArtifactApiTests {
                 .andExpect(header().string("Cache-Control", "no-store"));
         verify(service).replace(eq(manager), eq(session), eq(purpose), eq(requestId),
                 argThat(files -> files.size() == count && files.stream().noneMatch(f -> f.isEmpty())));
+    }
+
+    private MockHttpServletRequestBuilder download(UUID id) {
+        return get("/api/companion-sessions/{session}/artifacts/{id}", session, id)
+                .header("Authorization", "Bearer user")
+                .header("X-Firebase-AppCheck", "app")
+                .accept(MediaType.IMAGE_JPEG, MediaType.IMAGE_PNG, MediaType.APPLICATION_PDF);
+    }
+
+    @Test
+    void successfulDownloadKeepsOriginalBytesAndType() throws Exception {
+        UUID id = UUID.randomUUID();
+        byte[] bytes = {1, 2, 3};
+        when(service.download(manager, session, id)).thenReturn(
+                new CompanionSessionArtifactService.DownloadedArtifact("image.jpg", "image/jpeg", bytes));
+        mvc.perform(download(id))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_JPEG))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(content().bytes(bytes));
+    }
+
+    @Test
+    void deniedDownloadPreservesForbiddenStatus() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(service.download(manager, session, id)).thenThrow(CompanionSessionException.permissionDenied());
+        mvc.perform(download(id))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.error").value("companion_session_permission_denied"));
+    }
+
+    @Test
+    void missingFileReturnsJsonEvenWhenAndroidRequestsOnlyBinaryFormats() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(service.download(manager, session, id)).thenThrow(CompanionSessionException.artifactNotFound());
+        mvc.perform(download(id))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.error").value("companion_session_artifact_not_found"));
     }
 
     @Test

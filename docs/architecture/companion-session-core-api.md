@@ -111,6 +111,8 @@ V8은 Firestore의 `chatMessages`, `sharedLocationHistory`, 좌표와 읽음 시
 
 동행 첨부 교체는 `multipart/form-data`로 보낸다. `purpose`와 `clientRequestId`(UUID 문자열)는 일반 폼 필드이며, `attachments`만 파일 파트로 보낸다. 파일이 여러 장이면 같은 필드명을 반복한다. 관리자 웹의 심사 서류 계약에는 영향이 없다.
 
+첨부 원본을 불러올 때 성공하면 원래 형식의 파일을, 실패하면 기존 상태 코드와 JSON 오류를 반환한다. 배포된 Android 앱은 `Accept`에 JPEG·PNG·PDF만 보내므로 앱 헤더만 바꾸면 기존 설치본에서 삭제된 파일이 인증 오류처럼 보일 수 있다. 서버가 동행 오류 응답의 `Content-Type`을 명시해 이 문제를 방지한다. 클라이언트는 성공 여부를 먼저 확인하고 오류 본문을 파일로 저장하지 않는다.
+
 환자 본인의 예약 취소는 `REQUESTED`와 `MATCHED`에서만 허용한다. `MATCHED` 취소는 예약을 먼저 잠근 뒤 활성 세션을 `CANCELED`로 바꾸며, 세션 갱신이 실패하면 전체 트랜잭션을 rollback한다. 정보공유 동의는 대리권이 아니므로 보호자는 예약을 취소할 수 없다. 매니저는 배정된 예약 상세를 읽을 수 있지만 환자용 예약 생성·수정·취소 API는 사용할 수 없다.
 
 ## 권한 경계
