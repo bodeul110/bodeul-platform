@@ -41,6 +41,11 @@ class ManagerMatchService {
         return repository.claim(appointmentId, user.id(), version);
     }
 
+    void release(AppUser user, UUID appointmentId, CancellationRequest request) {
+        requireApprovedManager(user);
+        repository.release(appointmentId, user.id(), request);
+    }
+
     void requireEnabled() {
         if (!enabled) throw AppointmentException.matchingUnavailable();
     }

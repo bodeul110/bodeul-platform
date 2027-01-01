@@ -332,6 +332,32 @@ class AppointmentApiIntegrationTests {
     }
 
     @Test
+    void cancellationRequiresAppCheckAndAnExplicitReason() throws Exception {
+        appointmentService.result = appointment();
+        String path = "/api/appointments/{id}/cancel-with-reason";
+        String body = """
+                {"version":2,"reasonCode":"OTHER","memo":"  일정 변경  "}
+                """;
+        mockMvc.perform(post(path, APPOINTMENT_ID).header("Authorization", "Bearer valid-token")
+                        .contentType("application/json").content(body))
+                .andExpect(status().isUnauthorized());
+        for (String invalid : List.of(body.replace("OTHER", "UNKNOWN"), body.replace("OTHER", "HEALTH"),
+                body.replace("일정 변경", ""), body.replace("일정 변경", "가".repeat(101)),
+                body.replace(":2", ":2.5"), body.replace(":2", ":-1"),
+                body.replace("}", ",\"actorRole\":\"MANAGER\"}"))) {
+            mockMvc.perform(post(path, APPOINTMENT_ID).header("Authorization", "Bearer valid-token")
+                    .header("X-Firebase-AppCheck", "valid-app-check")
+                    .contentType("application/json").content(invalid)).andExpect(status().isBadRequest());
+        }
+        assertThat(appointmentService.lastCancellation).isNull();
+        mockMvc.perform(post(path, APPOINTMENT_ID).header("Authorization", "Bearer valid-token")
+                        .header("X-Firebase-AppCheck", "valid-app-check")
+                        .contentType("application/json").content(body))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"));
+        assertThat(appointmentService.lastCancellation).isEqualTo(new CancellationRequest(2, "OTHER", "일정 변경"));
+    }
+
+    @Test
     void instructionsAcceptOnlyTheDisplayedVersionAndThreeTextFields() throws Exception {
         appointmentService.result = appointment();
         String path = "/api/appointments/{appointmentId}/instructions";
@@ -472,6 +498,7 @@ class AppointmentApiIntegrationTests {
                 "",
                 "",
                 null,
+                null,
                 2);
     }
 
@@ -575,6 +602,7 @@ class AppointmentApiIntegrationTests {
 
     static final class MutableAppointmentService implements AppointmentService {
         private AppointmentView result;
+        private CancellationRequest lastCancellation;
         private AppointmentService createDelegate;
         private RuntimeException failure;
         private AppUserRepository.AppUser lastUser;
@@ -627,6 +655,14 @@ class AppointmentApiIntegrationTests {
         }
 
         @Override
+        public AppointmentView cancelWithReason(AppUserRepository.AppUser appUser, UUID appointmentId,
+                                                 CancellationRequest request) {
+            recordCall(appUser, appointmentId);
+            lastCancellation = request;
+            return result;
+        }
+
+        @Override
         public AppointmentView cancelAppointment(
                 AppUserRepository.AppUser appUser,
                 UUID appointmentId,
@@ -659,6 +695,7 @@ class AppointmentApiIntegrationTests {
             createDelegate = null;
             lastUser = null;
             lastAppointmentId = null;
+            lastCancellation = null;
             lastCreateCommand = null;
             lastUpdateCommand = null;
             lastInstructions = null;

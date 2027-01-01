@@ -11,6 +11,7 @@ import androidx.annotation.Nullable;
 
 import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
+import com.example.bodeul.ui.booking.BookingStatusCoordinator;
 import com.example.bodeul.ui.common.BookingCareText;
 import com.example.bodeul.ui.common.HospitalThumbnail;
 import com.example.bodeul.domain.model.AppointmentRequest;
@@ -51,6 +52,13 @@ final class ManagerMatchBinder {
 
     static void patientRows(LinearLayout patient, AppointmentRequest confirmed) {
         row(patient, R.string.match_patient_name, confirmed.getPatientName(), false);
+        var care = BuildConfig.CARE_DETAILS_PREVIEW ? confirmed.getCareDetails() : null;
+        if (care != null && care.valid()) {
+            row(patient, R.string.final_booking_status_sex_age,
+                    BookingStatusCoordinator.sexAge(patient.getContext(), care), false);
+            row(patient, R.string.final_booking_status_height_weight,
+                    BookingStatusCoordinator.heightWeight(patient.getContext(), care), false);
+        }
         row(patient, R.string.match_phone, confirmed.getPatientPhone(), false);
         row(patient, R.string.match_notice, confirmed.getSpecialNotes(), false);
     }

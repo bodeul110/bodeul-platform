@@ -4,7 +4,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -445,6 +447,37 @@ class JdbcAppointmentRepository implements AppointmentRepository, AppointmentNot
                 .addValue("condition", command.patientConditionSummary())
                 .addValue("medication", command.medicationSummary())
                 .addValue("notes", command.specialNotes()));
+    }
+
+    @Override
+    public void recordCancellation(UUID appointmentId, UUID patientId, CancellationRequest request) {
+        if (!hasCancellationSchema()) throw AppointmentException.matchingUnavailable();
+        jdbcTemplate.getJdbcTemplate().queryForObject(
+                "select bodeul.record_patient_cancellation(?, ?, ?, ?, ?)", Object.class,
+                appointmentId, patientId, request.version(), request.reasonCode(), request.memo());
+    }
+
+    private boolean hasCancellationSchema() {
+        return Boolean.TRUE.equals(jdbcTemplate.getJdbcTemplate().queryForObject(
+                "select to_regprocedure('bodeul.read_appointment_cancellation(uuid,uuid)') is not null",
+                Boolean.class));
+    }
+
+    @Override
+    public Map<UUID, AppointmentService.CancellationView> cancellations(UUID readerId, List<UUID> appointmentIds) {
+        if (appointmentIds.isEmpty() || !hasCancellationSchema()) return Map.of();
+        Map<UUID, AppointmentService.CancellationView> results = new HashMap<>();
+        jdbcTemplate.query("""
+                select a.id, c.actor_role, c.reason_code, c.memo, c.canceled_at
+                from bodeul.appointment_requests a
+                cross join lateral bodeul.read_appointment_cancellation(a.id, :reader) c
+                where a.id in (:ids)
+                """, Map.of("reader", readerId, "ids", appointmentIds), rs -> {
+            results.put(rs.getObject("id", UUID.class), new AppointmentService.CancellationView(
+                    rs.getString("actor_role"), rs.getString("reason_code"), rs.getString("memo"),
+                    rs.getTimestamp("canceled_at").toInstant().toString()));
+        });
+        return results;
     }
 
     @Override

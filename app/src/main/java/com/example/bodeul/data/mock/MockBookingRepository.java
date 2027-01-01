@@ -262,6 +262,7 @@ public class MockBookingRepository implements BookingRepository {
     public void sendCompanionChatMessage(
             User currentUser,
             String requestId,
+            String expectedSessionId,
             String message,
             List<CompanionChatAttachment> attachments,
             RepositoryCallback<AppointmentRequestDetail> callback
@@ -274,6 +275,7 @@ public class MockBookingRepository implements BookingRepository {
         AppointmentRequestDetail detail = bookingStore.appendBookingCompanionChatMessage(
                 currentUser,
                 requestId,
+                expectedSessionId,
                 message,
                 attachments
         );

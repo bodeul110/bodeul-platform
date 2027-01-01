@@ -362,7 +362,7 @@ public class CompanionChatViewModel extends ViewModel {
                 @Override public void onError(String message) { sendFailed(op, message); }
             });
         } else {
-            bookingRepository.sendCompanionChatMessage(op.user, op.requestId, op.body, op.uploaded,
+            bookingRepository.sendCompanionChatMessage(op.user, op.requestId, op.sessionId, op.body, op.uploaded,
                     new RepositoryCallback<AppointmentRequestDetail>() {
                         @Override public void onSuccess(AppointmentRequestDetail result) { sendSucceeded(op); }
                         @Override public void onError(String message) { sendFailed(op, message); }

@@ -635,25 +635,16 @@ public class AutomationEntryActivity extends AppCompatActivity {
             message = DEFAULT_CHAT_MESSAGE;
         }
 
-        if (requestedChatAttachment) {
-            prepareChatAttachment(user, message, completionAction);
-            return;
-        }
-        sendChatMessageWithAttachments(
-                user,
-                message,
-                Collections.<CompanionChatAttachment>emptyList(),
-                completionAction
-        );
+        prepareChatSession(user, message, completionAction);
     }
 
-    private void prepareChatAttachment(User user, String message, Runnable completionAction) {
-        updateStatus("채팅 첨부 세션 확인 중", user.getRole().name());
+    private void prepareChatSession(User user, String message, Runnable completionAction) {
+        updateStatus("채팅 세션 확인 중", user.getRole().name());
         if (user.getRole() == UserRole.MANAGER) {
             managerRepository.getManagerDashboard(user.getId(), new RepositoryCallback<ManagerDashboard>() {
                 @Override
                 public void onSuccess(ManagerDashboard result) {
-                    uploadChatAttachmentAndSend(
+                    sendToChatSession(
                             user,
                             result.getAppointmentRequest().getId(),
                             result.getSession() == null ? "" : result.getSession().getId(),
@@ -664,7 +655,7 @@ public class AutomationEntryActivity extends AppCompatActivity {
 
                 @Override
                 public void onError(String errorMessage) {
-                    showError("채팅 첨부 세션을 찾지 못했습니다.", errorMessage);
+                    showError("채팅 세션을 찾지 못했습니다.", errorMessage);
                 }
             });
             return;
@@ -674,15 +665,16 @@ public class AutomationEntryActivity extends AppCompatActivity {
             showError("채팅 자동화는 환자, 보호자, 매니저만 지원합니다.", user.getRole().name());
             return;
         }
+        String requestId = resolveChatRequestId();
         bookingRepository.getAppointmentRequestDetail(
                 user,
-                resolveChatRequestId(),
+                requestId,
                 new RepositoryCallback<AppointmentRequestDetail>() {
                     @Override
                     public void onSuccess(AppointmentRequestDetail result) {
-                        uploadChatAttachmentAndSend(
+                        sendToChatSession(
                                 user,
-                                resolveChatRequestId(),
+                                requestId,
                                 result.getSession() == null ? "" : result.getSession().getId(),
                                 message,
                                 completionAction
@@ -691,13 +683,13 @@ public class AutomationEntryActivity extends AppCompatActivity {
 
                     @Override
                     public void onError(String errorMessage) {
-                        showError("채팅 첨부 세션을 찾지 못했습니다.", errorMessage);
+                        showError("채팅 세션을 찾지 못했습니다.", errorMessage);
                     }
                 }
         );
     }
 
-    private void uploadChatAttachmentAndSend(
+    private void sendToChatSession(
             User user,
             String expectedRequestId,
             String sessionId,
@@ -705,7 +697,12 @@ public class AutomationEntryActivity extends AppCompatActivity {
             Runnable completionAction
     ) {
         if (TextUtils.isEmpty(sessionId)) {
-            showError("채팅 첨부 세션 정보가 없습니다.", resolveChatRequestId());
+            showError("채팅 세션 정보가 없습니다.", expectedRequestId);
+            return;
+        }
+        if (!requestedChatAttachment) {
+            sendChatMessageWithAttachments(user, expectedRequestId, sessionId, message,
+                    Collections.emptyList(), completionAction, () -> { });
             return;
         }
 
@@ -739,35 +736,6 @@ public class AutomationEntryActivity extends AppCompatActivity {
                         showError("채팅 첨부 업로드에 실패했습니다.", errorMessage);
                     }
                 }
-        );
-    }
-
-    private void sendChatMessageWithAttachments(
-            User user,
-            String message,
-            java.util.List<CompanionChatAttachment> attachments,
-            Runnable completionAction
-    ) {
-        if (user.getRole() == UserRole.MANAGER) {
-            managerRepository.getManagerDashboard(user.getId(), new RepositoryCallback<ManagerDashboard>() {
-                @Override public void onSuccess(ManagerDashboard result) {
-                    sendChatMessageWithAttachments(user, result.getAppointmentRequest().getId(),
-                            result.getSession().getId(), message, attachments, completionAction, () -> { });
-                }
-                @Override public void onError(String error) {
-                    showError("채팅 세션을 찾지 못했습니다.", error);
-                }
-            });
-            return;
-        }
-        sendChatMessageWithAttachments(
-                user,
-                resolveChatRequestId(),
-                "",
-                message,
-                attachments,
-                completionAction,
-                () -> { }
         );
     }
 
@@ -813,6 +781,7 @@ public class AutomationEntryActivity extends AppCompatActivity {
         bookingRepository.sendCompanionChatMessage(
                 user,
                 expectedRequestId,
+                expectedSessionId,
                 message,
                 attachments,
                 new RepositoryCallback<AppointmentRequestDetail>() {

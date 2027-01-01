@@ -21,7 +21,7 @@ public class BookingCancellationTest {
         return row;
     }
 
-    @Test public void versionIsFrozenAndTheOnlyFieldSentToCore() throws Exception {
+    @Test public void legacyAutomationSendsOnlyTheFrozenVersion() throws Exception {
         AppointmentRequest request = row("a");
         BookingCancellation displayed = BookingCancellation.capture(patient, request);
         assertTrue(displayed.matches(patient, request));
@@ -33,6 +33,75 @@ public class BookingCancellationTest {
         request.setServerVersion(-1);
         assertThrows(JSONException.class, () ->
                 CoreApiAppointmentClient.cancellationBody(BookingCancellation.capture(patient, request)));
+    }
+
+    @Test public void reasonDoesNotChangeTheSnapshotOrAdoptNewerVersion() throws Exception {
+        AppointmentRequest request = row("a");
+        BookingCancellation confirmed = BookingCancellation.capture(patient, request)
+                .withReason("OTHER", "  일정 변경\n검증 메모  ");
+        assertTrue(confirmed.matches(patient, request));
+        request.setServerVersion(18);
+        assertFalse(confirmed.matches(patient, request));
+        JSONObject body = CoreApiAppointmentClient.cancellationBody(confirmed);
+        assertEquals(3, body.length());
+        assertEquals(17, body.getLong("version"));
+        assertEquals("OTHER", body.getString("reasonCode"));
+        assertEquals("일정 변경\n검증 메모", body.getString("memo"));
+        assertFalse(confirmed.toString().contains("검증 메모"));
+    }
+
+    @Test public void onlyOtherAcceptsMemoAndUnicodeLimitCountsCodePoints() throws Exception {
+        BookingCancellation snapshot = BookingCancellation.capture(patient, row("a"));
+        for (String code : new String[]{"PERSONAL", "HEALTH", "TRANSPORT"}) {
+            JSONObject body = CoreApiAppointmentClient.cancellationBody(snapshot.withReason(code, ""));
+            assertEquals(code, body.getString("reasonCode"));
+            assertEquals("", body.getString("memo"));
+            assertThrows(JSONException.class, () ->
+                    CoreApiAppointmentClient.cancellationBody(snapshot.withReason(code, "숨은 메모")));
+        }
+        String boundary = new String(Character.toChars(0x20000)).repeat(100);
+        assertEquals(boundary, CoreApiAppointmentClient.cancellationBody(snapshot.withReason("OTHER", boundary)).getString("memo"));
+        for (String memo : new String[]{"  ", boundary + "가", "잘못된\0사유"}) {
+            assertThrows(JSONException.class, () ->
+                    CoreApiAppointmentClient.cancellationBody(snapshot.withReason("OTHER", memo)));
+        }
+        assertThrows(JSONException.class, () ->
+                CoreApiAppointmentClient.cancellationBody(snapshot.withReason("UNSUPPORTED", "")));
+    }
+
+    @Test public void parsesSavedOrRedactedCancellationWithoutConfusingOlderRows() throws Exception {
+        JSONObject response = new JSONObject().put("status", "CANCELED");
+        assertNull(CoreApiAppointmentClient.parseRequest(response, "a", 15).getCancellation());
+        JSONObject entry = new JSONObject().put("actorRole", "PATIENT").put("reasonCode", "OTHER")
+                .put("memo", "검증 메모").put("canceledAt", "2028-02-28T01:31:00.123456Z");
+        response.put("cancellation", entry);
+        var saved = CoreApiAppointmentClient.parseRequest(response, "a", 16).getCancellation();
+        assertEquals(UserRole.PATIENT, saved.actorRole());
+        assertEquals("검증 메모", saved.memo());
+        assertFalse(saved.toString().contains("검증 메모"));
+        entry.put("actorRole", "MANAGER").put("memo", JSONObject.NULL);
+        response.put("status", "REQUESTED");
+        var released = CoreApiAppointmentClient.parseRequest(response, "a", 17).getCancellation();
+        assertEquals(UserRole.MANAGER, released.actorRole());
+        assertEquals("", released.memo());
+        assertEquals("2028-02-28T01:31:00.123456Z", released.canceledAt());
+        entry.put("actorRole", "GUARDIAN");
+        assertThrows(JSONException.class, () -> CoreApiAppointmentClient.parseRequest(response, "a", 18));
+    }
+
+    @Test public void releaseClearsManagerAndNewAssignmentUsesTheCurrentContact() {
+        AppointmentRequest request = row("a");
+        assertNull(CoreApiBookingRepository.currentManager(request));
+        request.assignManager("old");
+        request.setManagerProfile("기존", "01000000001", "");
+        assertEquals("기존", CoreApiBookingRepository.currentManager(request).getName());
+        request.setStatus(AppointmentStatus.REQUESTED);
+        assertNull(CoreApiBookingRepository.currentManager(request));
+        request.assignManager("new");
+        request.setManagerProfile("신규", "01000000002", "");
+        User manager = CoreApiBookingRepository.currentManager(request);
+        assertEquals("new", manager.getId());
+        assertEquals("01000000002", manager.getPhone());
     }
 
     @Test public void changesToActorStatusPaymentOrBookingInvalidateConfirmation() {

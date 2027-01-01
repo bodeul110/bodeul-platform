@@ -89,7 +89,7 @@ public final class BookingRequestCardBinder {
 
         cardView.setStrokeColor(ContextCompat.getColor(context, resolveStatusStrokeColor(request.getStatus())));
         requestView.setOnClickListener(view -> actionListener.onOpenRequest(request));
-        boolean editable = canEditRequest(request, currentUserRole);
+        boolean editable = BookingMutationPolicy.canEdit(currentUserRole, request);
         boolean cancelable = canCancelRequest(request, currentUserRole);
         if (editable || cancelable) {
             actionsView.setVisibility(View.VISIBLE);
@@ -170,11 +170,6 @@ public final class BookingRequestCardBinder {
                 formatter.toPaymentMethodLabel(request.getPaymentMethodCode()),
                 formatter.toCouponLabel(request.getCouponCode())
         );
-    }
-
-    private boolean canEditRequest(AppointmentRequest request, UserRole currentUserRole) {
-        return currentUserRole == UserRole.PATIENT
-                && request.getStatus() == AppointmentStatus.REQUESTED && !request.isPreviewDepositDue();
     }
 
     private boolean canCancelRequest(AppointmentRequest request, UserRole currentUserRole) {

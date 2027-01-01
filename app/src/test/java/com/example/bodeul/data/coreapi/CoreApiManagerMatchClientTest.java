@@ -100,6 +100,17 @@ public class CoreApiManagerMatchClientTest {
         assertThrows(CoreApiAuthenticatedClient.ApiException.class, () -> rejection(409, "other"));
     }
 
+    @Test public void releaseOnlyAcceptsTheSameAppointmentReturnedToMatching() throws Exception {
+        UUID expected = UUID.fromString(ID);
+        var receipt = new JSONObject().put("appointmentId", ID).put("status", "REQUESTED");
+        CoreApiManagerMatchClient.verifyRelease(expected, receipt);
+        assertThrows(JSONException.class, () -> CoreApiManagerMatchClient.verifyRelease(UUID.randomUUID(), receipt));
+        for (String status : new String[]{"CANCELED", "MATCHED", "COMPLETED"}) {
+            assertThrows(JSONException.class,
+                    () -> CoreApiManagerMatchClient.verifyRelease(expected, receipt.put("status", status)));
+        }
+    }
+
     private Result rejection(int status, String code) throws Exception {
         return CoreApiManagerMatchClient.rejection(CoreApiAuthenticatedClient.ApiException.fromResponse(status,
                 new JSONObject().put("error", code).put("message", "임의 메시지").toString()));

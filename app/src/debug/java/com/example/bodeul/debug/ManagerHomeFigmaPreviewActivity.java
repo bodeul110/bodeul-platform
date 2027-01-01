@@ -104,6 +104,7 @@ public class ManagerHomeFigmaPreviewActivity extends ManagerActivity {
     @Override protected ManagerRepository provideManagerRepository() {
         return new MockManagerRepository(new MockBodeulRepository()) {
             @Override public boolean supportsDirectMatching() { return !"match-legacy".equals(mode()); }
+            @Override public boolean supportsAssignmentRelease() { return "match-assignment".equals(mode()); }
             @Override public boolean supportsAppointmentSelection() { return true; }
             @Override public void getManagerSchedule(String uid, RepositoryCallback<ManagerSchedule> callback) {
                 getManagerAppointments(uid, new RepositoryCallback<List<AppointmentRequest>>() {

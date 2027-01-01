@@ -17,6 +17,7 @@ import com.example.bodeul.domain.model.AppointmentReviewStars;
 import com.example.bodeul.domain.model.AppointmentFollowUpSettlementStatus;
 import com.example.bodeul.domain.model.AppointmentNotice;
 import com.example.bodeul.domain.model.AppointmentRequest;
+import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.domain.model.BookingInstructions;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
 import com.example.bodeul.domain.model.BookingHospitalOption;
@@ -379,12 +380,20 @@ public final class CoreApiBookingRepository implements BookingRepository {
     public void sendCompanionChatMessage(
             User currentUser,
             String requestId,
+            String expectedSessionId,
             String message,
             List<CompanionChatAttachment> attachments,
             RepositoryCallback<AppointmentRequestDetail> callback
     ) {
+        CoreApiCompanionSessionClient.SessionSnapshot session =
+                sessionClient.findKnown(null, appointmentClient.getKnownCoreId(requestId));
+        if (session == null || TextUtils.isEmpty(expectedSessionId)
+                || !expectedSessionId.equals(session.getExternalId())) {
+            callback.onError("동행 정보가 변경되었습니다. 채팅을 다시 열어 주세요.");
+            return;
+        }
         sessionClient.sendRealtimeMessage(
-                resolveKnownSessionId(requestId),
+                session.getCoreId(),
                 message,
                 attachments,
                 new RepositoryCallback<CoreApiCompanionSessionClient.RealtimeSnapshot>() {
@@ -441,6 +450,10 @@ public final class CoreApiBookingRepository implements BookingRepository {
             AppointmentRequestDetail legacyDetail,
             RepositoryCallback<AppointmentRequestDetail> callback
     ) {
+        if (request.getStatus() == AppointmentStatus.REQUESTED || request.getStatus() == AppointmentStatus.CANCELED) {
+            callback.onSuccess(copyDetail(request, legacyDetail, null, null, legacyDetail.getHospitalGuide()));
+            return;
+        }
         CompanionSession legacySession = legacyDetail.getSession();
         sessionClient.findSession(
                 legacySession == null ? null : legacySession.getId(),
@@ -463,9 +476,13 @@ public final class CoreApiBookingRepository implements BookingRepository {
                                     legacyDetail.getHospitalGuide()));
                             return;
                         }
+                        if (!sessionSnapshot.getManagerUserId().equals(request.getManagerUserId())) {
+                            callback.onError("담당 매니저가 변경되었습니다. 예약을 다시 확인해 주세요.");
+                            return;
+                        }
                         CompanionSession session = sessionSnapshot.merge(
-                                legacySession,
-                                request.getId());
+                                legacySession != null && sessionSnapshot.getExternalId().equals(legacySession.getId())
+                                        ? legacySession : null, request.getId());
                         sessionClient.enrichWithRealtime(
                                 sessionSnapshot,
                                 session,
@@ -542,7 +559,7 @@ public final class CoreApiBookingRepository implements BookingRepository {
                 request,
                 legacyDetail.getPatient(),
                 legacyDetail.getGuardian(),
-                legacyDetail.getManager(),
+                currentManager(request),
                 session,
                 report,
                 hospitalGuide,
@@ -694,17 +711,20 @@ public final class CoreApiBookingRepository implements BookingRepository {
                         request.getGuardianName(),
                         request.getGuardianEmail(),
                         request.getGuardianPhone()),
-                toParticipant(
-                        request.getManagerUserId(),
-                        UserRole.MANAGER,
-                        request.getManagerName().isEmpty()
-                                ? "배정 매니저"
-                                : request.getManagerName(),
-                        request.getManagerEmail(),
-                        request.getManagerPhone()),
+                currentManager(request),
                 null,
                 null,
                 null);
+    }
+
+    @Nullable
+    static User currentManager(AppointmentRequest request) {
+        // 최초 조회 때의 매니저를 재사용하면 배정 반납 후에도 이전 연락처가 보인다.
+        String id = request.getManagerUserId();
+        if (request.getStatus() == AppointmentStatus.REQUESTED || id == null || id.isEmpty()) return null;
+        return new User(id, UserRole.MANAGER,
+                request.getManagerName().isEmpty() ? "배정 매니저" : request.getManagerName(),
+                request.getManagerEmail(), request.getManagerPhone());
     }
 
     @Nullable

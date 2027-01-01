@@ -105,11 +105,32 @@ class ManagerMatchApiIntegrationTests {
         verify(matches).claim(BOOKING, MANAGER, 4);
     }
 
+    private MockHttpServletRequestBuilder release() {
+        return verified(post(PATH + "/" + BOOKING + "/release")).contentType("application/json")
+                .content("""
+                        {"version":4,"reasonCode":"TRANSPORT","memo":""}
+                        """);
+    }
+
+    @Test
+    void onlyApprovedManagerCanReturnAnAssignmentAndGetsNoPatientData() throws Exception {
+        when(approval.approved(UID)).thenReturn(false);
+        mvc.perform(release()).andExpect(status().isForbidden());
+        verifyNoInteractions(matches);
+        when(approval.approved(UID)).thenReturn(true);
+        mvc.perform(release()).andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(content().json("""
+                        {"appointmentId":"%s","status":"REQUESTED"}
+                        """.formatted(BOOKING), JsonCompareMode.STRICT));
+        verify(matches).release(BOOKING, MANAGER, new CancellationRequest(4, "TRANSPORT", ""));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"PATIENT", "GUARDIAN", "ADMIN"})
     void noOtherRoleCanUseTheManagerRoute(String role) throws Exception {
         when(users.findByFirebaseUid(UID)).thenReturn(Optional.of(new AppUser(MANAGER, UID, AppUserRole.valueOf(role))));
         mvc.perform(verified(get(PATH))).andExpect(status().isForbidden());
+        mvc.perform(release()).andExpect(status().isForbidden());
         mvc.perform(claim("{\"version\":4}")).andExpect(status().isForbidden());
         verifyNoInteractions(accounts, approval, matches);
     }

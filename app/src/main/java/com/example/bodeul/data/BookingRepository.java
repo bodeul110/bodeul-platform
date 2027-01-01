@@ -123,6 +123,7 @@ public interface BookingRepository {
     void sendCompanionChatMessage(
             User currentUser,
             String requestId,
+            String expectedSessionId,
             String message,
             List<CompanionChatAttachment> attachments,
             RepositoryCallback<AppointmentRequestDetail> callback

@@ -2,6 +2,7 @@ package com.example.bodeul.ui.manager;
 
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentStatus;
+import com.example.bodeul.domain.model.ManagerSchedule;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -50,16 +51,27 @@ public final class ManagerMatchingOverview {
     }
 
     private static String dateOf(AppointmentRequest request) {
-        // Core API와 기존 앱의 서울 로컬 일정 문자열(yyyy-MM-dd HH:mm)을 날짜로 비교한다.
         String value = safe(request.getAppointmentAt());
-        if (!value.matches("\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}(:\\d{2})?")) return "";
+        return appointmentTime(value) == null ? "" : value.substring(0, 10);
+    }
+
+    static boolean canRelease(AppointmentRequest request, ManagerSchedule.Action action, long now) {
+        if (request.getStatus() != AppointmentStatus.MATCHED || action != ManagerSchedule.Action.START
+                || request.getServerVersion() < 0 || safe(request.getManagerUserId()).isEmpty()) return false;
+        java.util.Date time = appointmentTime(safe(request.getAppointmentAt()));
+        return time != null && time.getTime() > now;
+    }
+
+    private static java.util.Date appointmentTime(String value) {
+        // Core API와 기존 앱의 서울 로컬 일정 문자열(yyyy-MM-dd HH:mm)을 날짜로 비교한다.
+        if (!value.matches("\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}(:\\d{2})?")) return null;
         java.text.SimpleDateFormat parser = new java.text.SimpleDateFormat(
                 value.length() == 19 ? "yyyy-MM-dd HH:mm:ss" : "yyyy-MM-dd HH:mm", java.util.Locale.ROOT);
         parser.setLenient(false);
         parser.setTimeZone(java.util.TimeZone.getTimeZone("Asia/Seoul"));
         String local = value.replace('T', ' ');
-        try { parser.parse(local); return value.substring(0, 10); }
-        catch (java.text.ParseException ignored) { return ""; }
+        try { return parser.parse(local); }
+        catch (java.text.ParseException ignored) { return null; }
     }
 
     private static String safe(String value) { return value == null ? "" : value.trim(); }

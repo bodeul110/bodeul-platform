@@ -3,6 +3,7 @@ package com.example.bodeul.ui.manager;
 import static org.junit.Assert.*;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentStatus;
+import com.example.bodeul.domain.model.ManagerSchedule.Action;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -10,6 +11,26 @@ import java.util.List;
 import org.junit.Test;
 
 public class ManagerMatchingOverviewTest {
+    @Test public void onlyVersionedMatchedReadyAssignmentsBeforeTheSeoulMeetingCanBeReleased() {
+        long meeting = java.time.Instant.parse("2026-11-09T01:30:00Z").toEpochMilli();
+        AppointmentRequest row = request("a", AppointmentStatus.MATCHED, "2026-11-09 10:30");
+        assertFalse(ManagerMatchingOverview.canRelease(row, Action.START, meeting - 1));
+        row.setServerVersion(4);
+        assertTrue(ManagerMatchingOverview.canRelease(row, Action.START, meeting - 1));
+        assertFalse(ManagerMatchingOverview.canRelease(row, Action.START, meeting));
+        assertFalse(ManagerMatchingOverview.canRelease(row, Action.RESUME, meeting - 1));
+        assertFalse(ManagerMatchingOverview.canRelease(row, Action.NONE, meeting - 1));
+        for (AppointmentStatus status : AppointmentStatus.values()) {
+            if (status == AppointmentStatus.MATCHED) continue;
+            AppointmentRequest other = request("a", status, "2026-11-09 10:30");
+            other.setServerVersion(4);
+            assertFalse(ManagerMatchingOverview.canRelease(other, Action.START, meeting - 1));
+        }
+        AppointmentRequest invalid = request("a", AppointmentStatus.MATCHED, "2027-02-31 10:30");
+        invalid.setServerVersion(4);
+        assertFalse(ManagerMatchingOverview.canRelease(invalid, Action.START, meeting - 1));
+    }
+
     @Test public void distinguishesAssignedOngoingCompletedCanceledAndRequested() {
         List<AppointmentRequest> source = new ArrayList<>();
         for (AppointmentStatus status : AppointmentStatus.values()) source.add(request(status.name(), status, "2026-11-09 10:30"));

@@ -299,6 +299,7 @@ public final class MockBookingStore {
     public AppointmentRequestDetail appendBookingCompanionChatMessage(
             User currentUser,
             String requestId,
+            String expectedSessionId,
             String message,
             @Nullable List<CompanionChatAttachment> attachments
     ) {
@@ -312,7 +313,7 @@ public final class MockBookingStore {
             return null;
         }
         CompanionSession session = detail.getSession();
-        if (session == null) {
+        if (session == null || !session.getId().equals(expectedSessionId)) {
             return null;
         }
         long sentAtMillis = System.currentTimeMillis();

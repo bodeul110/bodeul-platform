@@ -116,6 +116,14 @@ class AppointmentController {
                 body.get("specialNotes").textValue());
     }
 
+    // 구버전 서버에서 사유가 조용히 무시되지 않도록 취소 경로를 구분한다.
+    @PostMapping("/{appointmentId}/cancel-with-reason")
+    ResponseEntity<AppointmentService.AppointmentView> cancelWithReason(
+            @AuthenticationPrincipal AppUserRepository.AppUser appUser,
+            @PathVariable UUID appointmentId, @RequestBody JsonNode body) {
+        return noStore(appointmentService.cancelWithReason(appUser, appointmentId, CancellationRequest.parse(body)));
+    }
+
     @PostMapping("/{appointmentId}/cancel")
     ResponseEntity<AppointmentService.AppointmentView> cancelAppointment(
             @AuthenticationPrincipal AppUserRepository.AppUser appUser,

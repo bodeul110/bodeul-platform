@@ -66,4 +66,17 @@
         android:padding="15dp"
         android:text="@string/match_message"
         app:drawableEndCompat="@drawable/bodeul_final_booking_dropdown_down" />
+    <androidx.appcompat.widget.AppCompatButton
+        android:id="@+id/buttonAssignmentRelease"
+        style="@style/Widget.AppCompat.Button.Borderless"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="14dp"
+        android:fontFamily="@font/pretendard_medium"
+        android:minHeight="48dp"
+        android:text="@string/assignment_release_action"
+        android:textColor="@color/final_text_error"
+        android:textSize="13sp"
+        android:visibility="gone" />
 </LinearLayout>

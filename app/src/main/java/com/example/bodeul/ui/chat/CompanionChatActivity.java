@@ -73,6 +73,7 @@ public class CompanionChatActivity extends AppCompatActivity {
     private EditText inputMessage;
     private CompanionChatScreenModel currentScreen;
     private String draftOwner = "";
+    private String pickerOwner = "";
     private Toast currentToast;
     private String requestId;
     private boolean chatRefreshReceiverRegistered;
@@ -313,6 +314,7 @@ public class CompanionChatActivity extends AppCompatActivity {
     }
 
     private void openAttachmentPicker() {
+        pickerOwner = draftOwner;
         attachmentPickerLauncher.launch(new String[]{"application/pdf", "image/*"});
     }
 
@@ -361,6 +363,7 @@ public class CompanionChatActivity extends AppCompatActivity {
         super.onSaveInstanceState(state);
         state.putString("chat.draft", inputMessage.getText().toString());
         state.putString("chat.owner", draftOwner);
+        state.putString("chat.pickerOwner", pickerOwner);
         ArrayList<Bundle> attachments = new ArrayList<>();
         for (CompanionChatPendingAttachment item : pendingAttachments) {
             Bundle value = new Bundle();
@@ -376,6 +379,7 @@ public class CompanionChatActivity extends AppCompatActivity {
         if (state == null) return;
         inputMessage.setText(state.getString("chat.draft", ""));
         draftOwner = state.getString("chat.owner", "");
+        pickerOwner = state.getString("chat.pickerOwner", "");
         ArrayList<Bundle> values = state.getParcelableArrayList("chat.attachments");
         if (values != null) for (Bundle value : values) {
             String uri = value.getString("uri", "");
@@ -385,7 +389,10 @@ public class CompanionChatActivity extends AppCompatActivity {
     }
 
     private void handleAttachmentsPicked(@Nullable List<Uri> fileUris) {
-        if (fileUris == null || fileUris.isEmpty()) {
+        // 파일 선택 중 같은 예약에 다른 매니저가 배정된 경우 이전 첨부를 넘기지 않는다.
+        boolean sameDraft = !pickerOwner.isEmpty() && pickerOwner.equals(draftOwner);
+        pickerOwner = "";
+        if (!sameDraft || fileUris == null || fileUris.isEmpty()) {
             return;
         }
 

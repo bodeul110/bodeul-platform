@@ -35,6 +35,7 @@
                 android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"
                 android:visibility="gone" android:background="@drawable/bg_cancel_reason">
                 <androidx.appcompat.widget.AppCompatEditText android:id="@+id/cancelReasonNote"
+                    android:saveEnabled="false"
                     style="@style/InstructionsInput" android:background="@null" android:minHeight="72dp" android:maxLines="5"
                     android:paddingHorizontal="15dp" android:hint="@string/booking_cancel_reason_hint" />
                 <TextView android:id="@+id/cancelReasonCount" android:layout_width="match_parent" android:layout_height="wrap_content"
