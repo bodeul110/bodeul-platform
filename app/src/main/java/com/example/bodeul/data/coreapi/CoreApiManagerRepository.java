@@ -71,6 +71,11 @@ public final class CoreApiManagerRepository implements ManagerRepository {
     }
 
     @Override
+    public boolean isKnownAppointmentAlias(String first, String second) {
+        return appointmentClient.isKnownAppointmentAlias(first, second);
+    }
+
+    @Override
     public boolean supportsAppointmentSelection() {
         return true;
     }
@@ -161,6 +166,18 @@ public final class CoreApiManagerRepository implements ManagerRepository {
             RepositoryCallback<ManagerDashboard> callback
     ) {
         updateSessionText(managerUserId, "guardianUpdate", guardianUpdate, callback);
+    }
+
+    @Override
+    public void saveReceptionUpdate(String managerUserId, ReceptionConfirmation expected, String message,
+                                    RepositoryCallback<ManagerDashboard> callback) {
+        withDashboard(managerUserId, callback, dashboard -> {
+            if (dashboard == null || !expected.matches(dashboard.getSession())) {
+                callback.onError(MESSAGE_STALE_GUIDE_STEP);
+                return;
+            }
+            sessionClient.updateReception(expected, message, refreshCallback(managerUserId, callback));
+        });
     }
 
     @Override

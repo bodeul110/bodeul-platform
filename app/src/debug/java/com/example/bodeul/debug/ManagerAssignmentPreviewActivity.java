@@ -49,6 +49,11 @@ public class ManagerAssignmentPreviewActivity extends ManagerAssignmentActivity 
 
     @Override protected ManagerRepository provideManagerRepository() {
         return new MockManagerRepository(new MockBodeulRepository()) {
+            @Override public boolean isKnownAppointmentAlias(String first, String second) {
+                return "mapped".equals(scenario()) && AppointmentInboxPreviewActivity.ID.equals(first)
+                        && "selected".equals(second);
+            }
+
             @Override public void getAssignedInstructions(String uid, String id, RepositoryCallback<AppointmentRequest> callback) {
                 instructionLoads++;
                 if (!"demo-manager".equals(uid) || !"selected".equals(id) || "care-error".equals(scenario())) {

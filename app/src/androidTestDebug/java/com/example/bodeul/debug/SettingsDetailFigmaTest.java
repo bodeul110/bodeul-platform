@@ -9,7 +9,9 @@ import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Rect;
@@ -18,6 +20,7 @@ import android.os.Build;
 import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.LinearLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -33,6 +36,7 @@ import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.domain.model.AccountSignInInfo;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
+import com.example.bodeul.firebase.CompanionArrivalNotifier;
 import com.example.bodeul.firebase.CompanionChatPushNotifier;
 import com.example.bodeul.ui.auth.ProfileCompletionActivity;
 import com.example.bodeul.ui.manager.ManagerSupportActivity;
@@ -57,8 +61,8 @@ import org.junit.runner.RunWith;
 public class SettingsDetailFigmaTest {
     private User user;
     private String email, provider;
-    private boolean failAuth, failInfo, delayInfo, chatEnabled;
-    private int resets, infoReads, chatOpens, appOpens;
+    private boolean failAuth, failInfo, delayInfo, chatEnabled, arrivalEnabled;
+    private int resets, infoReads, chatOpens, appOpens, arrivalOpens;
     private RepositoryCallback<Void> resetCallback;
     private final List<RepositoryCallback<AccountSignInInfo>> pendingInfo = new ArrayList<>();
 
@@ -96,6 +100,12 @@ public class SettingsDetailFigmaTest {
                     }
                 });
         ProfilePreviewDependencies.notifications = new NotificationSettingsRepository() {
+            @Override public boolean isArrivalEnabled() { return arrivalEnabled; }
+            @Override public Intent arrivalSettingsIntent() {
+                arrivalOpens++;
+                return new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_CHANNEL_ID, CompanionArrivalNotifier.CHANNEL_ID);
+            }
             @Override public boolean isChatEnabled() { return chatEnabled; }
             @Override public Intent chatSettingsIntent() { chatOpens++; return new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS); }
             @Override public Intent appSettingsIntent() { appOpens++; return new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS); }
@@ -203,8 +213,11 @@ public class SettingsDetailFigmaTest {
         try (ActivityScenario<AccountSettingsPreviewActivity> scenario = accountScreen()) {
             confirmReset();
             scenario.onActivity(a -> resetCallback.onError("발송 실패"));
-            onView(withText(R.string.final_settings_password_error)).inRoot(isDialog()).check(matches(isDisplayed()));
+            CountDownLatch errorNotice = observeResetNotice(R.string.final_settings_password_error);
+            BookingWindow.awaitIdle();
             onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+            awaitWindow(errorNotice, "재전송 전에 실패 안내 창이 닫히지 않았습니다.");
+            awaitAccountFocus(scenario);
             assertEquals(1, resets);
             confirmReset();
             assertEquals(2, resets);
@@ -231,28 +244,82 @@ public class SettingsDetailFigmaTest {
             scenario.onActivity(a -> {
                 if (success) resetCallback.onSuccess(null); else resetCallback.onError("발송 실패");
             });
-            onView(withText(result)).inRoot(isDialog()).check(matches(isDisplayed()));
+            CountDownLatch original = observeResetNotice(result);
             scenario.recreate();
-            onView(withText(result)).inRoot(isDialog()).check(matches(isDisplayed()));
+            awaitWindow(original, "재생성 전 결과 창이 닫히지 않았습니다.");
+            CountDownLatch recreated = observeResetNotice(result);
             scenario.moveToState(Lifecycle.State.CREATED);
+            awaitWindow(recreated, "백그라운드 전환 시 결과 창이 닫히지 않았습니다.");
             scenario.moveToState(Lifecycle.State.RESUMED);
-            onView(withText(result)).inRoot(isDialog()).check(matches(isDisplayed()));
+            CountDownLatch resumed = observeResetNotice(result);
+            BookingWindow.awaitIdle();
             onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+            awaitWindow(resumed, "확인한 결과 창이 닫히지 않았습니다.");
+            awaitAccountFocus(scenario);
             scenario.recreate();
+            awaitAccountFocus(scenario);
+            BookingWindow.awaitIdle();
             onView(withId(R.id.buttonAccountResetMail)).perform(scrollTo(), click());
             onView(withText(R.string.final_settings_cancel)).inRoot(isDialog()).perform(click());
             assertEquals(1, resets);
+        }
+    }
+
+    // 이전 결과 창을 새 창으로 오인하지 않도록 실제 표시된 창의 분리 시점을 확인한다.
+    private static CountDownLatch observeResetNotice(int result) {
+        CountDownLatch detached = new CountDownLatch(1);
+        onView(withText(result)).inRoot(isDialog()).check(matches(isDisplayed())).check((view, error) -> {
+            if (error != null) throw error;
+            view.getRootView().addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override public void onViewAttachedToWindow(View v) {}
+                @Override public void onViewDetachedFromWindow(View v) {
+                    v.removeOnAttachStateChangeListener(this);
+                    detached.countDown();
+                }
+            });
+        });
+        return detached;
+    }
+
+    private static void awaitAccountFocus(ActivityScenario<AccountSettingsPreviewActivity> scenario) {
+        CountDownLatch focused = new CountDownLatch(1);
+        scenario.onActivity(a -> {
+            View root = a.getWindow().getDecorView();
+            if (root.hasWindowFocus()) {
+                focused.countDown();
+                return;
+            }
+            root.getViewTreeObserver().addOnWindowFocusChangeListener(new ViewTreeObserver.OnWindowFocusChangeListener() {
+                @Override public void onWindowFocusChanged(boolean hasFocus) {
+                    if (!hasFocus) return;
+                    root.getViewTreeObserver().removeOnWindowFocusChangeListener(this);
+                    focused.countDown();
+                }
+            });
+        });
+        awaitWindow(focused, "결과 확인 후 계정 화면이 포커스를 받지 못했습니다.");
+    }
+
+    private static void awaitWindow(CountDownLatch signal, String message) {
+        try {
+            assertTrue(message, signal.await(5, TimeUnit.SECONDS));
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError(error);
         }
     }
     @Test public void newAccountNeverSeesPreviousUnreadResetNotice() {
         try (ActivityScenario<AccountSettingsPreviewActivity> scenario = accountScreen()) {
             confirmReset();
             scenario.onActivity(a -> resetCallback.onSuccess(null));
-            onView(withText(R.string.final_settings_password_sent)).inRoot(isDialog()).check(matches(isDisplayed()));
+            CountDownLatch original = observeResetNotice(R.string.final_settings_password_sent);
             scenario.moveToState(Lifecycle.State.CREATED);
+            awaitWindow(original, "이전 계정의 결과 창이 닫히지 않았습니다.");
             email = "other@example.test";
             user = new User("other", UserRole.GUARDIAN, "다른 계정", email, "01000000000");
             scenario.moveToState(Lifecycle.State.RESUMED);
+            awaitAccountFocus(scenario);
+            BookingWindow.awaitIdle();
             onView(withId(R.id.accountSettingsEmail)).check(matches(withText(email)));
             onView(withId(R.id.buttonAccountResetMail)).perform(scrollTo(), click());
             onView(withText(R.string.final_settings_cancel)).inRoot(isDialog()).perform(click());
@@ -376,7 +443,8 @@ public class SettingsDetailFigmaTest {
             scenario.onActivity(a -> {
                 LinearLayout rows = a.findViewById(R.id.settingsDetailContent);
                 assertEquals(6, rows.getChildCount());
-                for (int i = 0; i < 5; i++) assertEquals(a.getString(i == 3 ? R.string.final_settings_notification_on : R.string.final_settings_link_pending),
+                for (int i = 0; i < 5; i++) assertEquals(a.getString(i == 3 ? R.string.final_settings_notification_on
+                                : i == 2 ? R.string.final_settings_notification_off : R.string.final_settings_link_pending),
                         text(rows.getChildAt(i).findViewById(R.id.notificationSettingState)));
                 assertTextFits(a.findViewById(android.R.id.content));
                 View toggle = rows.getChildAt(3).findViewById(R.id.notificationSettingSwitch);
@@ -443,15 +511,44 @@ public class SettingsDetailFigmaTest {
             assertEquals(1, chatOpens);
         }
     }
+    @Test public void arrivalShortcutReadsBackOnlyTheGuardianChannelOnResume() {
+        try (ActivityScenario<NotificationSettingsPreviewActivity> scenario = notificationScreen()) {
+            scenario.onActivity(a -> {
+                View progress = ((LinearLayout) a.findViewById(R.id.settingsDetailContent)).getChildAt(2);
+                assertEquals(a.getString(R.string.final_settings_notification_progress_body),
+                        text(progress.findViewById(R.id.notificationSettingDescription)));
+                View toggle = progress.findViewById(R.id.notificationSettingSwitch);
+                assertTrue(toggle.getContentDescription().toString().contains(a.getString(R.string.final_settings_arrival_channel)));
+                toggle.performClick();
+                assertEquals(a.getString(R.string.final_settings_notification_off), text(progress.findViewById(R.id.notificationSettingState)));
+            });
+            assertEquals(CompanionArrivalNotifier.CHANNEL_ID,
+                    ProfilePreviewDependencies.lastNavigation.getStringExtra(Settings.EXTRA_CHANNEL_ID));
+            scenario.moveToState(Lifecycle.State.STARTED);
+            arrivalEnabled = true;
+            chatEnabled = false;
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            scenario.onActivity(a -> {
+                LinearLayout rows = a.findViewById(R.id.settingsDetailContent);
+                assertEquals(a.getString(R.string.final_settings_notification_on),
+                        text(rows.getChildAt(2).findViewById(R.id.notificationSettingState)));
+                assertEquals(a.getString(R.string.final_settings_notification_off),
+                        text(rows.getChildAt(3).findViewById(R.id.notificationSettingState)));
+            });
+            scenario.recreate();
+            assertEquals(1, arrivalOpens);
+            assertEquals(0, chatOpens + appOpens);
+        }
+    }
     @Test public void pendingNotificationsNeverOpenSystemSettingsOrStoreOptIn() {
         try (ActivityScenario<NotificationSettingsPreviewActivity> scenario = notificationScreen()) {
-            for (int i : new int[]{0, 1, 2, 4}) {
+            for (int i : new int[]{0, 1, 4}) {
                 scenario.onActivity(a -> ((LinearLayout) a.findViewById(R.id.settingsDetailContent))
                         .getChildAt(i).findViewById(R.id.notificationSettingSwitch).performClick());
                 onView(withText(R.string.final_settings_notification_pending)).inRoot(isDialog()).check(matches(isDisplayed()));
                 onView(withText(R.string.permission_guide_confirm)).perform(click());
             }
-            assertEquals(0, chatOpens + appOpens);
+            assertEquals(0, chatOpens + arrivalOpens + appOpens);
             assertNull(ProfilePreviewDependencies.lastNavigation);
         }
     }
@@ -481,25 +578,70 @@ public class SettingsDetailFigmaTest {
             if (before != null) assertEquals(before.getImportance(), after.getImportance());
         } else assertEquals(repository.appSettingsIntent().getAction(), target.getAction());
     }
+    @Test public void arrivalShortcutOpensTheActualChannelWithoutOverwritingItsImportance() {
+        DeviceNotificationSettingsRepository repository = new DeviceNotificationSettingsRepository(context());
+        NotificationManager manager = context().getSystemService(NotificationManager.class);
+        String id = CompanionArrivalNotifier.CHANNEL_ID;
+        NotificationChannel before = Build.VERSION.SDK_INT >= 26 ? manager.getNotificationChannel(id) : null;
+        boolean allowed = NotificationPermissionSupport.canPostNotifications(context());
+        assertEquals(allowed && (before == null || before.getImportance() != NotificationManager.IMPORTANCE_NONE),
+                repository.isArrivalEnabled());
+        Intent target = repository.arrivalSettingsIntent();
+        if (Build.VERSION.SDK_INT >= 26 && allowed) {
+            assertEquals(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS, target.getAction());
+            assertEquals(context().getPackageName(), target.getStringExtra(Settings.EXTRA_APP_PACKAGE));
+            assertEquals(id, target.getStringExtra(Settings.EXTRA_CHANNEL_ID));
+            NotificationChannel after = manager.getNotificationChannel(id);
+            assertNotNull(after);
+            assertEquals(before == null ? NotificationManager.IMPORTANCE_DEFAULT : before.getImportance(), after.getImportance());
+        } else {
+            assertEquals(repository.appSettingsIntent().getAction(), target.getAction());
+            assertFalse(target.hasExtra(Settings.EXTRA_CHANNEL_ID));
+        }
+    }
+    @Test public void deniedNotificationPermissionRoutesBothShortcutsToTheAppSettings() {
+        Assume.assumeTrue(Build.VERSION.SDK_INT >= 33);
+        Context denied = new ContextWrapper(context()) {
+            @Override public Context getApplicationContext() { return this; }
+            @Override public int checkPermission(String permission, int pid, int uid) {
+                if ("android.permission.POST_NOTIFICATIONS".equals(permission)) return PackageManager.PERMISSION_DENIED;
+                return super.checkPermission(permission, pid, uid);
+            }
+        };
+        DeviceNotificationSettingsRepository repository = new DeviceNotificationSettingsRepository(denied);
+        assertFalse(repository.isArrivalEnabled());
+        assertFalse(repository.isChatEnabled());
+        for (Intent target : new Intent[]{repository.arrivalSettingsIntent(), repository.chatSettingsIntent()}) {
+            assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, target.getAction());
+            assertEquals(context().getPackageName(), target.getStringExtra(Settings.EXTRA_APP_PACKAGE));
+            assertFalse(target.hasExtra(Settings.EXTRA_CHANNEL_ID));
+        }
+    }
     @Test public void settingsMenuRoundTripUsesAuthenticatedDetailsWithoutIdentityExtras() {
         try (ActivityScenario<ProfileSettingsPreviewActivity> scenario = ActivityScenario.launch(
                 new Intent(context(), ProfileSettingsPreviewActivity.class).putExtra("openDetails", true))) {
             onView(withId(R.id.profileMenuAccount)).perform(scrollTo(), click());
+            BookingWindow.awaitIdle();
             onView(withId(R.id.accountSettingsEmail)).check(matches(withText(email)));
             assertTarget(AccountSettingsActivity.class);
             assertNull(ProfilePreviewDependencies.lastNavigation.getExtras());
             onView(withId(R.id.buttonSettingsDetailBack)).perform(click());
+            BookingWindow.awaitIdle();
             onView(withId(R.id.profileMenuNotifications)).perform(scrollTo(), click());
+            BookingWindow.awaitIdle();
             assertTarget(NotificationSettingsActivity.class);
             onView(withText(R.string.final_settings_notifications_title)).check(matches(isDisplayed()));
             androidx.test.espresso.Espresso.pressBack();
+            BookingWindow.awaitIdle();
             onView(withId(R.id.profileMenuNotifications)).check(matches(isDisplayed()));
         }
     }
 
     private void confirmReset() {
+        BookingWindow.awaitIdle();
         onView(withId(R.id.buttonAccountResetMail)).perform(scrollTo(), click());
         onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+        BookingWindow.awaitIdle();
     }
     private ActivityScenario<AccountSettingsPreviewActivity> accountScreen() { return ActivityScenario.launch(AccountSettingsPreviewActivity.class); }
     private ActivityScenario<NotificationSettingsPreviewActivity> notificationScreen() { return ActivityScenario.launch(NotificationSettingsPreviewActivity.class); }

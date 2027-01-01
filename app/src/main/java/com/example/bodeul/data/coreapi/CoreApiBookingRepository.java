@@ -79,6 +79,11 @@ public final class CoreApiBookingRepository implements BookingRepository {
     }
 
     @Override
+    public boolean isKnownAppointmentAlias(String first, String second) {
+        return appointmentClient.isKnownAppointmentAlias(first, second);
+    }
+
+    @Override
     public boolean isManagerProfileEnabled() {
         return CoreApiManagerProfileClient.enabled();
     }

@@ -74,7 +74,7 @@ public class BookingStatusActivity extends AppCompatActivity {
     private Runnable detailObserverRegistration;
     private boolean detailObservationActive;
     private boolean hasRenderedDetail;
-    private boolean refreshFailureNotified;
+    private boolean refreshFailed;
     private boolean loading;
     private int detailLoadGeneration;
 
@@ -124,6 +124,9 @@ public class BookingStatusActivity extends AppCompatActivity {
                 getIntent().getBooleanExtra(EXTRA_REVIEW, false), savedInstanceState);
 
         findViewById(R.id.buttonBackBookingStatus).setOnClickListener(view -> finish());
+        findViewById(R.id.buttonBookingStatusRetry).setOnClickListener(view -> {
+            if (detailObservationActive && refreshFailed && !loading) reloadDetail();
+        });
         buttonPrimary.setOnClickListener(view -> handleAction(
                 currentScreenModel == null ? null : currentScreenModel.getPrimaryAction()
         ));
@@ -162,11 +165,7 @@ public class BookingStatusActivity extends AppCompatActivity {
 
     @Override
     protected void onStop() {
-        managerProfile.dismiss();
-        hospitalMap.dismiss();
-        cancellation.dismiss();
-        if (previewDialog != null) previewDialog.dismiss();
-        instructions.stop();
+        dismissDetailDialogs();
         reviews.stop();
         detailObservationActive = false;
         detailLoadGeneration++;
@@ -187,11 +186,21 @@ public class BookingStatusActivity extends AppCompatActivity {
         return currentUser != null && currentUser.getRole() == UserRole.GUARDIAN;
     }
 
-    private void clearDetail() {
+    private void dismissDetailDialogs() {
         managerProfile.dismiss();
         hospitalMap.dismiss();
         cancellation.dismiss();
+        if (previewDialog != null) {
+            previewDialog.dismiss();
+            previewDialog = null;
+        }
         instructions.stop();
+    }
+
+    private void clearDetail() {
+        dismissDetailDialogs();
+        refreshFailed = false;
+        findViewById(R.id.buttonBookingStatusRetry).setVisibility(View.GONE);
         hasRenderedDetail = false;
         currentDetail = null;
         currentScreenModel = null;
@@ -200,10 +209,7 @@ public class BookingStatusActivity extends AppCompatActivity {
     }
 
     private void reloadDetail() {
-        managerProfile.dismiss();
-        hospitalMap.dismiss();
-        cancellation.dismiss();
-        instructions.stop();
+        dismissDetailDialogs();
         stopObservingDetail();
         int loadGeneration = ++detailLoadGeneration;
         if (TextUtils.isEmpty(requestId)) {
@@ -263,6 +269,7 @@ public class BookingStatusActivity extends AppCompatActivity {
                                     managerProfile.dismiss();
                                 }
                                 currentDetail = result;
+                                refreshFailed = false;
                                 setLoading(true);
                                 loadFollowUpIfNeeded(result, loadGeneration);
                             }
@@ -272,25 +279,21 @@ public class BookingStatusActivity extends AppCompatActivity {
                                 if (!isCurrentDetailLoad(loadGeneration)) {
                                     return;
                                 }
-                                setLoading(false);
-                                managerProfile.dismiss();
-                                hospitalMap.dismiss();
-                                cancellation.dismiss();
-                                instructions.stop();
-                                if (isGuardian()) clearDetail();
-                                if (hasRenderedDetail
-                                        && bookingStatusContentContainer.getVisibility()
-                                        == View.VISIBLE) {
-                                    if (!refreshFailureNotified) {
-                                        refreshFailureNotified = true;
+                                if (!isGuardian() && hasRenderedDetail
+                                        && bookingStatusContentContainer.getVisibility() == View.VISIBLE) {
+                                    dismissDetailDialogs();
+                                    if (!refreshFailed) {
                                         Toast.makeText(
                                                 BookingStatusActivity.this,
                                                 R.string.booking_status_refresh_delayed,
                                                 Toast.LENGTH_SHORT
                                         ).show();
                                     }
+                                    refreshFailed = true;
+                                    setLoading(false);
                                     return;
                                 }
+                                setLoading(false);
                                 showLoadErrorState(message);
                             }
                         });
@@ -344,7 +347,7 @@ public class BookingStatusActivity extends AppCompatActivity {
                 new RepositoryCallback<AppointmentFollowUpRecord>() {
                     @Override
                     public void onSuccess(AppointmentFollowUpRecord result) {
-                        if (!isCurrentDetailLoad(loadGeneration) || currentDetail != detail) {
+                        if (!isCurrentDetailLoad(loadGeneration) || refreshFailed || currentDetail != detail) {
                             return;
                         }
                         renderDetail(detail, result);
@@ -352,7 +355,7 @@ public class BookingStatusActivity extends AppCompatActivity {
 
                     @Override
                     public void onError(String message) {
-                        if (!isCurrentDetailLoad(loadGeneration) || currentDetail != detail) {
+                        if (!isCurrentDetailLoad(loadGeneration) || refreshFailed || currentDetail != detail) {
                             return;
                         }
                         renderDetail(detail, null);
@@ -418,13 +421,19 @@ public class BookingStatusActivity extends AppCompatActivity {
                         : View.GONE);
         bookingStatusContentContainer.setVisibility(View.VISIBLE);
         hasRenderedDetail = true;
-        refreshFailureNotified = false;
         hideBlockingState();
         setLoading(false);
     }
 
+    private boolean actionEnabled(@Nullable BookingStatusActionModel action) {
+        if (loading || action == null || currentDetail == null) return false;
+        // 마지막 조회 내용은 유지하되 예약을 변경하는 작업만 새 응답까지 잠근다.
+        return !refreshFailed || (action.getActionType() != BookingStatusActionType.EDIT
+                && action.getActionType() != BookingStatusActionType.CANCEL);
+    }
+
     private void handleAction(@Nullable BookingStatusActionModel actionModel) {
-        if (loading || actionModel == null || currentDetail == null) {
+        if (!actionEnabled(actionModel)) {
             return;
         }
         if (currentUser == null || !BookingMutationPolicy.isStatusActionAllowed(
@@ -462,12 +471,12 @@ public class BookingStatusActivity extends AppCompatActivity {
     }
 
     private void confirmCancelRequest() {
-        if (!detailObservationActive || loading || currentDetail == null) return;
+        if (!detailObservationActive || loading || refreshFailed || currentDetail == null) return;
         cancellation.open(this, currentUser, currentDetail.getAppointmentRequest(), this::performCancelRequest);
     }
 
     private void performCancelRequest(BookingCancellation shown) {
-        if (!detailObservationActive || loading) return;
+        if (!detailObservationActive || loading || refreshFailed) return;
         if (currentDetail == null || !shown.matches(currentUser, currentDetail.getAppointmentRequest())
                 || !BookingMutationPolicy.isAllowed(currentUser.getRole(), BookingMutationPolicy.Operation.CANCEL)) {
             Toast.makeText(this, R.string.booking_cancel_changed, Toast.LENGTH_LONG).show();
@@ -573,7 +582,7 @@ public class BookingStatusActivity extends AppCompatActivity {
     }
 
     private void confirmPreviewDeposit() {
-        if (loading || previewDialog != null || !detailObservationActive || currentDetail == null
+        if (loading || refreshFailed || previewDialog != null || !detailObservationActive || currentDetail == null
                 || currentUser == null || currentUser.getRole() != UserRole.PATIENT
                 || !bookingRepository.isMatchPaymentPreviewEnabled()) return;
         AppointmentRequest shown = currentDetail.getAppointmentRequest();
@@ -582,14 +591,18 @@ public class BookingStatusActivity extends AppCompatActivity {
         previewDialog = new MaterialAlertDialogBuilder(this)
                 .setTitle(getString(R.string.match_payment_deposit_prompt, amount))
                 .setMessage(R.string.match_payment_deposit_note)
-                .setPositiveButton(R.string.match_payment_deposit_button, (dialog, which) -> submitPreviewDeposit(shown))
+                .setPositiveButton(R.string.match_payment_deposit_button, (dialog, which) -> {
+                    if (dialog == previewDialog && previewDialog.isShowing()) submitPreviewDeposit(shown);
+                })
                 .setNegativeButton(R.string.match_payment_deposit_back, null)
-                .setOnDismissListener(dialog -> previewDialog = null)
+                .setOnDismissListener(dialog -> {
+                    if (dialog == previewDialog) previewDialog = null;
+                })
                 .show();
     }
 
     private void submitPreviewDeposit(AppointmentRequest shown) {
-        if (!detailObservationActive || loading || currentDetail == null || currentUser == null) return;
+        if (!detailObservationActive || loading || refreshFailed || currentDetail == null || currentUser == null) return;
         AppointmentRequest latest = currentDetail.getAppointmentRequest();
         if (currentUser.getRole() != UserRole.PATIENT || !bookingRepository.isMatchPaymentPreviewEnabled()
                 || !samePreviewDeposit(shown, latest)) {
@@ -619,7 +632,7 @@ public class BookingStatusActivity extends AppCompatActivity {
     }
 
     private void openBankTransferPayment() {
-        if (loading || currentDetail == null || currentUser == null
+        if (loading || refreshFailed || currentDetail == null || currentUser == null
                 || BookingPaymentStatus.fromValue(currentDetail.getAppointmentRequest().getPaymentStatusCode()).isPreview()
                 || !BankTransferPaymentAccessPolicy.canOpen(
                 currentUser.getRole(),
@@ -643,7 +656,7 @@ public class BookingStatusActivity extends AppCompatActivity {
     }
 
     private void openManagerProfile() {
-        if (!detailObservationActive || loading || refreshFailureNotified || !hasManagerProfile(currentDetail)) return;
+        if (!detailObservationActive || loading || refreshFailed || !hasManagerProfile(currentDetail)) return;
         managerProfile.showBooking(this, bookingRepository, currentUser, requestId);
     }
 
@@ -655,14 +668,16 @@ public class BookingStatusActivity extends AppCompatActivity {
     private void setLoading(boolean loading) {
         this.loading = loading;
         progressBookingStatus.setVisibility(loading ? View.VISIBLE : View.GONE);
-        findViewById(R.id.buttonOpenInstructions).setEnabled(!loading && !refreshFailureNotified);
-        findViewById(R.id.buttonBookingManagerDetail).setEnabled(!loading && !refreshFailureNotified);
-        buttonPrimary.setEnabled(!loading);
-        buttonSecondary.setEnabled(!loading);
-        buttonBankTransferPayment.setEnabled(!loading);
-        findViewById(R.id.buttonBookingStatusPreviewDeposit).setEnabled(!loading);
+        boolean ready = !loading && !refreshFailed;
+        findViewById(R.id.buttonBookingStatusRetry).setVisibility(refreshFailed && !loading ? View.VISIBLE : View.GONE);
+        findViewById(R.id.buttonOpenInstructions).setEnabled(ready);
+        findViewById(R.id.buttonBookingManagerDetail).setEnabled(ready);
+        buttonPrimary.setEnabled(currentScreenModel != null && actionEnabled(currentScreenModel.getPrimaryAction()));
+        buttonSecondary.setEnabled(currentScreenModel != null && actionEnabled(currentScreenModel.getSecondaryAction()));
+        buttonBankTransferPayment.setEnabled(ready);
+        findViewById(R.id.buttonBookingStatusPreviewDeposit).setEnabled(ready);
         buttonGuardianSharingConsent.setEnabled(!loading);
-        findViewById(R.id.buttonBookingStatusEdit).setEnabled(!loading);
+        findViewById(R.id.buttonBookingStatusEdit).setEnabled(ready);
         findViewById(R.id.buttonBookingStatusMap).setEnabled(!loading);
     }
 
@@ -719,12 +734,7 @@ public class BookingStatusActivity extends AppCompatActivity {
             @Nullable CharSequence secondaryText,
             @Nullable View.OnClickListener secondaryListener
     ) {
-        managerProfile.dismiss();
-        hospitalMap.dismiss();
-        hasRenderedDetail = false;
-        currentDetail = null;
-        currentScreenModel = null;
-        instructions.stop();
+        clearDetail();
         StatePanelHelper.show(
                 bookingStatusStatePanel,
                 tone,
@@ -736,7 +746,6 @@ public class BookingStatusActivity extends AppCompatActivity {
                 secondaryText,
                 secondaryListener
         );
-        bookingStatusContentContainer.setVisibility(View.GONE);
     }
 
     private void hideBlockingState() {

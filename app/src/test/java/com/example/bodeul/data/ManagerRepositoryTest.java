@@ -180,6 +180,41 @@ public class ManagerRepositoryTest {
     }
 
     @Test
+    public void receptionConfirmation_requiresSameActiveStepAndPreviousMessage() {
+        CompanionSession session = chatSession(SessionStatus.IN_TREATMENT);
+        session.setCurrentStepCode("RECEPTION_QUEUE");
+        session.setGuardianUpdate("기존 안내");
+        ManagerRepository.ReceptionConfirmation confirmed = ManagerRepository.ReceptionConfirmation.from(session);
+        assertTrue(confirmed.matches(session));
+        assertFalse(confirmed.matches(null));
+        session.setGuardianUpdate("다른 기기의 안내");
+        assertFalse(confirmed.matches(session));
+        session.setGuardianUpdate("기존 안내");
+        session.setCurrentStepOrder(2);
+        assertFalse(confirmed.matches(session));
+        session.setCurrentStepOrder(1);
+        session.setCurrentStepCode("LEGACY_CORE_RECEPTION");
+        assertFalse(confirmed.matches(session));
+        assertTrue(ManagerRepository.ReceptionConfirmation.from(session).matches(session));
+        session.setCurrentStepCode("RECEPTION_QUEUE");
+        session.setStatus(SessionStatus.CARE_ENDED);
+        assertFalse(confirmed.matches(session));
+    }
+
+    @Test
+    public void receptionConfirmation_rejectsAnotherSessionOrManager() {
+        CompanionSession session = chatSession(SessionStatus.IN_TREATMENT);
+        session.setCurrentStepCode("RECEPTION_QUEUE");
+        ManagerRepository.ReceptionConfirmation confirmed = ManagerRepository.ReceptionConfirmation.from(session);
+        for (String[] ids : new String[][] {{"other", "manager-1"}, {"session-1", "another"}}) {
+            CompanionSession changed = new CompanionSession(ids[0], "appointment-1", ids[1], 1,
+                    SessionStatus.IN_TREATMENT, "", "", "", "", "", false);
+            changed.setCurrentStepCode("RECEPTION_QUEUE");
+            assertFalse(confirmed.matches(changed));
+        }
+    }
+
+    @Test
     public void matchesConsultationExpectation_acceptsLegacyAliasButKeepsRawIdentity() {
         CompanionSession session = new CompanionSession(
                 "session-1",

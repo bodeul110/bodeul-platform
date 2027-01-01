@@ -26,12 +26,17 @@ import com.example.bodeul.util.StatePanelHelper;
 
 public class ManagerAssignmentActivity extends SettingsDetailActivity {
     private static final String REQUEST_ID = "assignment.requestId";
+    private static final String FROM_CHAT = "assignment.fromChat";
     private final ManagerMatchPlaces places = new ManagerMatchPlaces(this::searchMatchHospital);
     private ManagerMatchOverlays overlays;
     private View actions;
 
     public static Intent createIntent(Context context, String requestId) {
         return new Intent(context, ManagerAssignmentActivity.class).putExtra(REQUEST_ID, requestId);
+    }
+
+    public static Intent fromChat(Context context, String requestId) {
+        return createIntent(context, requestId).putExtra(FROM_CHAT, true);
     }
 
     @Override protected void onCreate(Bundle state) {
@@ -54,19 +59,20 @@ public class ManagerAssignmentActivity extends SettingsDetailActivity {
             unavailable(R.string.assignment_missing);
             return;
         }
-        provideManagerRepository().getManagerSchedule(account.getId(), new RepositoryCallback<ManagerSchedule>() {
+        ManagerRepository repository = provideManagerRepository();
+        repository.getManagerSchedule(account.getId(), new RepositoryCallback<ManagerSchedule>() {
             @Override public void onSuccess(ManagerSchedule schedule) {
                 if (!isCurrent(attempt)) return;
                 if (schedule == null || schedule.actionsUnavailable) {
                     unavailable(R.string.manager_schedule_retry);
                     return;
                 }
-                AppointmentRequest row = selected(schedule, id);
+                AppointmentRequest row = selected(schedule, id, repository);
                 if (row == null) {
                     unavailable(R.string.assignment_missing);
                     return;
                 }
-                Action action = schedule.actionFor(id);
+                Action action = schedule.actionFor(row.getId());
                 if (action == Action.NONE && row.getStatus() != AppointmentStatus.CANCELED
                         && row.getStatus() != AppointmentStatus.COMPLETED) {
                     unavailable(R.string.manager_schedule_retry);
@@ -82,10 +88,10 @@ public class ManagerAssignmentActivity extends SettingsDetailActivity {
     }
 
     // 현재 계정에 인가된 예약 목록만 사용한다. 서버의 담당자 ID와 인증 UID는 서로 다른 키다.
-    private static AppointmentRequest selected(ManagerSchedule schedule, String id) {
+    private static AppointmentRequest selected(ManagerSchedule schedule, String id, ManagerRepository repository) {
         AppointmentRequest selected = null;
         for (AppointmentRequest row : schedule.appointments) {
-            if (row == null || !id.equals(row.getId())) continue;
+            if (row == null || (!id.equals(row.getId()) && !repository.isKnownAppointmentAlias(id, row.getId()))) continue;
             if (selected != null || row.getStatus() == null || row.getStatus() == AppointmentStatus.REQUESTED) return null;
             selected = row;
         }
@@ -103,7 +109,12 @@ public class ManagerAssignmentActivity extends SettingsDetailActivity {
         String id = row.getId();
         ManagerAssignmentBinder.bind(detail, bar, row, action, places, overlays,
                 v -> showInstructions(v, row, attempt),
-                v -> { if (isCurrent(attempt)) startActivity(CompanionChatActivity.createIntent(this, id)); },
+                v -> {
+                    if (!isCurrent(attempt)) return;
+                    // 같은 방을 다시 쌓지 않고 작성하던 메시지와 첨부로 돌아간다.
+                    if (getIntent().getBooleanExtra(FROM_CHAT, false)) finish();
+                    else startActivity(CompanionChatActivity.createIntent(this, id));
+                },
                 v -> {
                     if (!isCurrent(attempt)) return;
                     startActivity(action == Action.NONE ? FinalReportActivity.createIntent(this, id)

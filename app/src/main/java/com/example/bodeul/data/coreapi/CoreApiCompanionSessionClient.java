@@ -690,6 +690,11 @@ final class CoreApiCompanionSessionClient {
         });
     }
 
+    void updateReception(ManagerRepository.ReceptionConfirmation expected, String message,
+                         RepositoryCallback<SessionSnapshot> callback) {
+        updateSession(expected.sessionId(), "guardianUpdate", message, expected.stepCode(), expected, callback);
+    }
+
     private void updateSession(
             String externalSessionId,
             String field,
@@ -697,11 +702,23 @@ final class CoreApiCompanionSessionClient {
             String expectedStepCode,
             RepositoryCallback<SessionSnapshot> callback
     ) {
+        updateSession(externalSessionId, field, value, expectedStepCode, null, callback);
+    }
+
+    private void updateSession(
+            String externalSessionId,
+            String field,
+            Object value,
+            String expectedStepCode,
+            @Nullable ManagerRepository.ReceptionConfirmation reception,
+            RepositoryCallback<SessionSnapshot> callback
+    ) {
         resolveSession(externalSessionId, new RepositoryCallback<SessionSnapshot>() {
             @Override
             public void onSuccess(SessionSnapshot session) {
-                if (expectedStepCode != null
-                        && !matchesExpectedStep(expectedStepCode, session.currentStepCode)) {
+                // 재조회와 전송 사이 캐시가 갱신돼도 검사한 스냅샷의 버전만 전송한다.
+                if ((expectedStepCode != null && !matchesExpectedStep(expectedStepCode, session.currentStepCode))
+                        || (reception != null && !reception.matches(session.merge(null, null)))) {
                     callback.onError(ManagerRepository.MESSAGE_STALE_GUIDE_STEP);
                     return;
                 }

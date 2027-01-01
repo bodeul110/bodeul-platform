@@ -15,6 +15,7 @@ import com.example.bodeul.data.AuthRepository;
 import com.example.bodeul.data.ManagerRepository;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.realtime.CompanionRealtimeSubscriber;
+import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.CompanionSession;
 import com.example.bodeul.domain.model.ManagerDashboard;
 import com.example.bodeul.domain.model.MedicationComparisonDecision;
@@ -441,6 +442,14 @@ public class ManagerGuideViewModel extends ViewModel {
         });
     }
 
+    void saveReceptionUpdate(ManagerRepository.ReceptionConfirmation expected, String message) {
+        UiState state = _uiState.getValue();
+        if (currentUser == null || state == null || state.dashboard == null
+                || !expected.matches(state.dashboard.getSession()) || TextUtils.isEmpty(message)) return;
+        if (!beginMutation()) return;
+        managerRepository.saveReceptionUpdate(currentUser.getId(), expected, message, guardianUpdateCallback());
+    }
+
     public void saveGuardianUpdate(String message) {
         if (currentUser == null) return;
         if (TextUtils.isEmpty(message)) {
@@ -448,7 +457,11 @@ public class ManagerGuideViewModel extends ViewModel {
             return;
         }
         if (!beginMutation()) return;
-        managerRepository.saveGuardianUpdate(currentUser.getId(), message, new RepositoryCallback<ManagerDashboard>() {
+        managerRepository.saveGuardianUpdate(currentUser.getId(), message, guardianUpdateCallback());
+    }
+
+    private RepositoryCallback<ManagerDashboard> guardianUpdateCallback() {
+        return new RepositoryCallback<ManagerDashboard>() {
             @Override
             public void onSuccess(ManagerDashboard result) {
                 finishMutation();
@@ -460,8 +473,9 @@ public class ManagerGuideViewModel extends ViewModel {
             public void onError(String errorMessage) {
                 finishMutation();
                 _toastMessage.setValue(errorMessage);
+                if (ManagerRepository.MESSAGE_STALE_GUIDE_STEP.equals(errorMessage)) loadDashboard();
             }
-        });
+        };
     }
 
     public void saveConsultationGuardianUpdate(String message) {
@@ -1410,6 +1424,15 @@ public class ManagerGuideViewModel extends ViewModel {
                 decision,
                 valueFromState(state, "medicationComparisonNote"),
                 valueFromState(state, "nextVisit"));
+    }
+
+    void getAssignedInstructions(String uid, String requestId, RepositoryCallback<AppointmentRequest> callback) {
+        if (uid == null || uid.isEmpty() || !uid.equals(currentManagerId())) {
+            callback.onError(null);
+            return;
+        }
+        // 회전 후에도 대시보드 조회로 예약 ID를 확인한 저장소를 사용한다.
+        managerRepository.getAssignedInstructions(uid, requestId, callback);
     }
 
     String currentManagerId() {

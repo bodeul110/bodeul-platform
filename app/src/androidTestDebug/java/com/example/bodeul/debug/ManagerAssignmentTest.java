@@ -34,8 +34,12 @@ import static org.junit.Assert.*;
 @RunWith(AndroidJUnit4.class)
 public class ManagerAssignmentTest {
     private ActivityScenario<ManagerAssignmentPreviewActivity> launch(String mode) {
+        return launch(mode, "selected");
+    }
+
+    private ActivityScenario<ManagerAssignmentPreviewActivity> launch(String mode, String requestId) {
         Context context = ApplicationProvider.getApplicationContext();
-        Intent intent = ManagerAssignmentActivity.createIntent(context, "selected")
+        Intent intent = ManagerAssignmentActivity.createIntent(context, requestId)
                 .setClass(context, ManagerAssignmentPreviewActivity.class).putExtra("scenario", mode);
         return ActivityScenario.launch(intent);
     }
@@ -153,6 +157,30 @@ public class ManagerAssignmentTest {
                     assertNull(a.navigation);
                 });
             }
+        }
+    }
+
+    @Test public void migratedNoticeRequiresAnExactKnownAliasAndUsesTheRowForActions() {
+        try (var scenario = launch("mapped", AppointmentInboxPreviewActivity.ID)) {
+            onView(withId(R.id.buttonAssignmentPrimary)).check(matches(withText(R.string.manager_schedule_resume)));
+            onView(withId(R.id.buttonAssignmentChat)).perform(click());
+            scenario.onActivity(a -> target(a.navigation, CompanionChatActivity.class));
+        }
+        try (var scenario = launch("mapped", AppointmentInboxPreviewActivity.OTHER_ID)) {
+            onView(withId(R.id.settingsDetailState)).check(matches(hasDescendant(withText(R.string.assignment_missing))));
+            onView(withId(R.id.layoutMatchPatient)).check(doesNotExist());
+        }
+    }
+
+    @Test public void removedAssignmentCannotReopenFromAnotherReservationAfterReturn() {
+        try (var scenario = launch("ongoing")) {
+            onView(withId(R.id.buttonAssignmentChat)).check(matches(isDisplayed()));
+            scenario.moveToState(Lifecycle.State.CREATED);
+            scenario.onActivity(a -> a.getIntent().putExtra("scenario", "removed"));
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            onView(withId(R.id.settingsDetailState)).check(matches(hasDescendant(withText(R.string.assignment_missing))));
+            onView(withId(R.id.buttonAssignmentChat)).check(doesNotExist());
+            onView(withId(R.id.layoutMatchPatient)).check(doesNotExist());
         }
     }
 

@@ -1,13 +1,22 @@
 package com.example.bodeul.debug;
 
+import android.content.Intent;
 import com.example.bodeul.data.*;
 import com.example.bodeul.data.realtime.CompanionRealtimeSubscriber;
 import com.example.bodeul.ui.chat.CompanionChatActivity;
+import com.example.bodeul.ui.manager.ManagerAssignmentActivity;
 
 /** 실제 인증·서버 대신 계측 테스트가 제공한 메모리 저장소만 사용한다. */
 public final class CompanionChatPreviewActivity extends CompanionChatActivity {
-    static android.content.Intent lastNavigation;
-    @Override public void startActivity(android.content.Intent intent) { lastNavigation = intent; }
+    static Intent lastNavigation;
+    @Override public void startActivity(Intent intent) {
+        lastNavigation = intent;
+        if (intent.getComponent() != null
+                && ManagerAssignmentActivity.class.getName().equals(intent.getComponent().getClassName())) {
+            super.startActivity(new Intent(intent).setClass(this, ManagerAssignmentPreviewActivity.class)
+                    .putExtra("scenario", "ongoing"));
+        }
+    }
     static AuthRepository auth;
     static BookingRepository bookings;
     static ManagerRepository managers;

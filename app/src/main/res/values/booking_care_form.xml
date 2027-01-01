@@ -34,12 +34,12 @@
     <string name="booking_care_unavailable">현재는 성년후견이 개시된 경우 예약할 수 없습니다.</string>
     <string name="booking_care_invalid_question">사전 질문을 100자 이내로 입력하거나 삭제해 주세요.</string>
 
-    <style name="BookingCareGroup">
+    <style name="BookingCareGroup" parent="BookingCareGroupBase" />
+    <style name="BookingCareGroupBase">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">40dp</item>
         <item name="android:orientation">vertical</item>
-        <item name="android:importantForAutofill">noExcludeDescendants</item>
         <item name="android:visibility">gone</item>
     </style>
     <style name="BookingCareLabel" parent="FinalBookingLabel">

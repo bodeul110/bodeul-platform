@@ -2,6 +2,7 @@ package com.example.bodeul.ui.support;
 
 import com.example.bodeul.ui.support.FaqSelection.Category;
 import com.example.bodeul.ui.support.FaqSelection.Question;
+import com.example.bodeul.R;
 import static org.junit.Assert.*;
 import org.junit.Test;
 import java.util.Arrays;
@@ -15,6 +16,14 @@ public class FaqSelectionTest {
         assertEquals(Category.ALL, state.category());
         assertNull(state.expanded());
         assertEquals(Arrays.asList(Question.SERVICE, Question.BOOKING, Question.MANAGER, Question.PAYMENT), visible());
+    }
+
+    @Test public void onlyThePaymentAnswerChangesForMatchPaymentPreview() {
+        assertEquals(R.string.faq_payment_answer, Question.PAYMENT.answer(false));
+        assertEquals(R.string.faq_payment_preview_answer, Question.PAYMENT.answer(true));
+        for (Question question : Question.values()) {
+            if (question != Question.PAYMENT) assertEquals(question.answer(false), question.answer(true));
+        }
     }
 
     @Test public void filterShowsOnlyItsOwnQuestionsAndOtherIsEmpty() {

@@ -369,6 +369,37 @@ public class BookingStatusFigmaTest {
         }
     }
 
+    @Test public void failedRefreshDismissesDepositAndWaitsForSuccessfulObservation() {
+        fixture.preview = true;
+        fixture.detail = detail(AppointmentStatus.REQUESTED, "PREVIEW_DEPOSIT_DUE", false);
+        fixture.detail.getAppointmentRequest().setPreviewPayment("2028-02-28T02:30:00Z", 7);
+        try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
+            onView(withId(R.id.buttonBookingStatusPreviewDeposit)).perform(scrollTo(), click());
+            onView(withId(android.R.id.button1)).inRoot(isDialog()).check(matches(isDisplayed()));
+            scenario.onActivity(a -> {
+                fixture.latest().onError("합성 일시 조회 실패");
+                assertVisible(a, R.id.bookingStatusContentContainer, true);
+                assertVisible(a, R.id.buttonBookingStatusRetry, true);
+                assertFalse(a.findViewById(R.id.buttonBookingStatusPreviewDeposit).isEnabled());
+                assertFalse(a.findViewById(R.id.buttonBookingStatusSecondary).isEnabled());
+                a.findViewById(R.id.buttonBookingStatusPreviewDeposit).performClick();
+            });
+            onView(withId(android.R.id.button1)).check(doesNotExist());
+            assertEquals(0, fixture.deposits);
+            scenario.onActivity(a -> {
+                fixture.latest().onSuccess(fixture.detail);
+                assertVisible(a, R.id.buttonBookingStatusRetry, false);
+                assertTrue(a.findViewById(R.id.buttonBookingStatusPreviewDeposit).isEnabled());
+                assertTrue(a.findViewById(R.id.buttonBookingStatusSecondary).isEnabled());
+            });
+            onView(withId(android.R.id.button1)).check(doesNotExist());
+            BookingWindow.awaitIdle();
+            onView(withId(R.id.buttonBookingStatusPreviewDeposit)).perform(scrollTo(), click());
+            onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+            assertEquals(1, fixture.deposits);
+        }
+    }
+
     @Test public void malformedDeadlineBlocksConfirmationAndExpiryClosesTheOpenDialog() {
         fixture.preview = true;
         fixture.detail = detail(AppointmentStatus.REQUESTED, "PREVIEW_DEPOSIT_DUE", false);
@@ -518,6 +549,45 @@ public class BookingStatusFigmaTest {
             onView(withId(R.id.buttonBookingStatusSecondary)).perform(scrollTo(), click());
             onView(withText(R.string.booking_cancel_dialog_keep)).perform(click());
             scenario.onActivity(a -> assertEquals("매칭중", text(a, R.id.textBookingStatusHeroBadge)));
+            assertEquals(0, fixture.cancelCalls);
+        }
+    }
+
+    @Test public void failedRefreshDismissesCancelAndManualRetryRejectsStaleObserver() {
+        fixture.detail = editableDetail("PREVIEW_MATCHING");
+        try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
+            onView(withId(R.id.buttonBookingStatusSecondary)).perform(scrollTo(), click());
+            onView(withId(R.id.cancelDialogBody)).inRoot(isDialog()).check(matches(isDisplayed()));
+            scenario.onActivity(a -> {
+                fixture.latest().onError("합성 일시 조회 실패");
+                assertFalse(a.findViewById(R.id.buttonBookingStatusEdit).isEnabled());
+                assertFalse(a.findViewById(R.id.buttonBookingStatusSecondary).isEnabled());
+                assertFalse(a.findViewById(R.id.buttonOpenInstructions).isEnabled());
+                a.findViewById(R.id.buttonBookingStatusSecondary).performClick();
+                a.findViewById(R.id.buttonBookingStatusEdit).performClick();
+                assertNull(a.lastStartedIntent);
+            });
+            onView(withId(R.id.cancelDialogBody)).check(doesNotExist());
+            BookingWindow.awaitIdle();
+            scenario.onActivity(a -> {
+                fixture.failDetail = true;
+                assertVisible(a, R.id.buttonBookingStatusRetry, true);
+                a.findViewById(R.id.buttonBookingStatusRetry).performClick();
+                assertEquals(2, fixture.observers.size());
+                fixture.observers.get(0).onSuccess(fixture.detail);
+                assertVisible(a, R.id.buttonBookingStatusRetry, true);
+                assertFalse(a.findViewById(R.id.buttonBookingStatusSecondary).isEnabled());
+                fixture.failDetail = false;
+            });
+            onView(withId(R.id.buttonBookingStatusRetry)).perform(click());
+            scenario.onActivity(a -> {
+                assertVisible(a, R.id.buttonBookingStatusRetry, false);
+                assertTrue(a.findViewById(R.id.buttonBookingStatusEdit).isEnabled());
+                assertTrue(a.findViewById(R.id.buttonBookingStatusSecondary).isEnabled());
+                assertTrue(a.findViewById(R.id.buttonOpenInstructions).isEnabled());
+            });
+            onView(withId(R.id.buttonBookingStatusSecondary)).perform(scrollTo(), click());
+            onView(withText(R.string.booking_cancel_dialog_keep)).perform(click());
             assertEquals(0, fixture.cancelCalls);
         }
     }
@@ -922,6 +992,7 @@ public class BookingStatusFigmaTest {
     }
 
     @Test public void refreshErrorKeepsLastRenderedData() {
+        fixture.profileEnabled = true;
         fixture.detail = detail(AppointmentStatus.MATCHED, "DEPOSIT_CONFIRMED", false);
         try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
             scenario.onActivity(a -> {
@@ -929,6 +1000,23 @@ public class BookingStatusFigmaTest {
                 assertVisible(a, R.id.bookingStatusContentContainer, true);
                 assertVisible(a, R.id.bookingStatusStatePanel, false);
                 assertEquals("진행전", text(a, R.id.textBookingStatusHeroBadge));
+                assertFalse(a.findViewById(R.id.buttonBookingManagerDetail).isEnabled());
+                fixture.latest().onSuccess(fixture.detail);
+                assertTrue(a.findViewById(R.id.buttonBookingManagerDetail).isEnabled());
+            });
+        }
+    }
+
+    @Test public void lateFollowUpCannotUnlockActionsAfterFailedRefresh() {
+        fixture.delayFollowUp = true;
+        try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
+            scenario.onActivity(a -> {
+                fixture.latest().onSuccess(detail(AppointmentStatus.COMPLETED, "AUTHORIZED", false));
+                fixture.latest().onError("합성 일시 조회 실패");
+                fixture.followUps.get(0).onSuccess(null);
+                assertVisible(a, R.id.buttonBookingStatusRetry, true);
+                assertFalse(a.findViewById(R.id.buttonBookingStatusSecondary).isEnabled());
+                assertEquals("매칭중", text(a, R.id.textBookingStatusHeroBadge));
             });
         }
     }

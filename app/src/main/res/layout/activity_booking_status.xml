@@ -3,11 +3,15 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/bookingStatusRoot" android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical">
-    <FrameLayout android:layout_width="match_parent" android:layout_height="60dp">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="60dp">
         <ImageButton android:id="@+id/buttonBackBookingStatus" android:layout_width="48dp" android:layout_height="48dp"
             android:layout_gravity="start|center_vertical" android:layout_marginStart="6dp" android:padding="9dp"
             android:src="@drawable/bodeul_final_back" android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/guide_back" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/buttonBookingStatusRetry"
+            style="@style/FinalBookingChoice" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_gravity="end|center_vertical" android:layout_marginStart="60dp" android:layout_marginEnd="15dp"
+            android:minHeight="48dp" android:text="@string/booking_status_action_refresh" android:visibility="gone" />
     </FrameLayout>
     <ScrollView android:id="@+id/scrollBookingStatus" android:layout_width="match_parent" android:layout_height="0dp"
         android:layout_weight="1" android:fillViewport="true" android:scrollbars="none" android:clipToPadding="false">

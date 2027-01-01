@@ -517,7 +517,7 @@ public class FinalDetailBatchTest {
         }
     }
 
-    @Test public void guidebookRestoresReadingPositionAndRechecksRole() {
+    @Test public void guidebookRestoresReadingPositionAndRechecksRole() throws java.util.concurrent.TimeoutException {
         user = account("m",UserRole.MANAGER);
         try (var s = info(ProfileInfoActivity.Page.GUIDEBOOK)) {
             onView(withText(R.string.final_manager_notice_matching_title)).check(matches(isEnabled()));
@@ -534,6 +534,8 @@ public class FinalDetailBatchTest {
             user = account("g", UserRole.GUARDIAN);
             s.moveToState(Lifecycle.State.RESUMED);
             onView(withText(R.string.final_manager_notice_matching_body)).check(doesNotExist());
+            // 실기기는 RESUMED 이후에도 화면 전환 중이면 목록 터치를 받지 못한다.
+            InstrumentationRegistry.getInstrumentation().getUiAutomation().waitForIdle(450, 5000);
             onView(withText(R.string.client_home_notice_guardian_title)).perform(scrollTo(),click());
             onView(withText(R.string.client_home_notice_guardian_body)).check(matches(isEnabled()));
             onView(withText(R.string.final_home_support)).perform(scrollTo(),click());

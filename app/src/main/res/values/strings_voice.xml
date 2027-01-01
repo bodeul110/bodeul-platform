@@ -3,7 +3,7 @@
     <string name="voice_record">녹음</string>
     <string name="voice_start">녹음 시작</string>
     <string name="voice_stop">녹음 정지 및 저장</string>
-    <string name="voice_questions">사전 질문 및 요청 사항</string>
+    <string name="voice_questions">예약 요청 사항</string>
     <string name="voice_no_questions">등록된 요청 사항이 없습니다.</string>
     <string name="voice_ready">개발 테스트용 · 최대 30분</string>
     <string name="voice_consent_title">테스트 음성을 녹음할까요?</string>

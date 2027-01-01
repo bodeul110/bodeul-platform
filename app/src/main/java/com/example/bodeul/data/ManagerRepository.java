@@ -28,6 +28,8 @@ import java.util.List;
  * 매니저 홈, 가이드, 과거 이력 화면에서 사용하는 기능 전용 저장소 계약이다.
  */
 public interface ManagerRepository {
+    default boolean isKnownAppointmentAlias(String first, String second) { return false; }
+
     default void finalCheck(String managerId, String sessionId, PatientFinalCheck.Action action,
             PatientFinalCheck input, RepositoryCallback<PatientFinalCheck> callback) {
         callback.onError("최종 확인 서버에 연결할 수 없습니다.");
@@ -84,6 +86,41 @@ public interface ManagerRepository {
     }
 
     void saveGuardianUpdate(String managerUserId, String guardianUpdate, RepositoryCallback<ManagerDashboard> callback);
+
+    /** 확인 시점의 내용을 고정한다. 같은 동행에서도 다른 기기가 공유문을 먼저 수정할 수 있다. */
+    record ReceptionConfirmation(String sessionId, String managerId, String stepCode, int order,
+                                 String previousUpdate) {
+        public static ReceptionConfirmation from(CompanionSession session) {
+            return new ReceptionConfirmation(session.getId(), session.getManagerUserId(),
+                    session.getCurrentStepCode(), session.getCurrentStepOrder(), session.getGuardianUpdate());
+        }
+
+        public boolean matches(CompanionSession session) {
+            return session != null && !normalize(sessionId).isEmpty() && !normalize(managerId).isEmpty()
+                    && ("RECEPTION_QUEUE".equals(stepCode) || "LEGACY_CORE_RECEPTION".equals(stepCode))
+                    && session.getStatus() != null && session.getStatus() != SessionStatus.READY
+                    && session.getStatus() != SessionStatus.CANCELED && session.getStatus() != SessionStatus.CARE_ENDED
+                    && session.getStatus() != SessionStatus.COMPLETED && session.getCareEndedAtMillis() == 0
+                    && equals(from(session));
+        }
+
+        @Override public String toString() { return "ReceptionConfirmation[비공개]"; }
+    }
+
+    default void saveReceptionUpdate(String managerUserId, ReceptionConfirmation expected, String message,
+                                     RepositoryCallback<ManagerDashboard> callback) {
+        getManagerDashboard(managerUserId, new RepositoryCallback<ManagerDashboard>() {
+            @Override public void onSuccess(ManagerDashboard dashboard) {
+                if (dashboard == null || !expected.matches(dashboard.getSession())) {
+                    callback.onError(MESSAGE_STALE_GUIDE_STEP);
+                    return;
+                }
+                saveGuardianUpdate(managerUserId, message, callback);
+            }
+
+            @Override public void onError(String message) { callback.onError(message); }
+        });
+    }
 
     /** 진료 보조 화면에서 확인한 세션과 단계가 그대로일 때만 보호자 공유 내용을 저장한다. */
     default void saveConsultationGuardianUpdate(

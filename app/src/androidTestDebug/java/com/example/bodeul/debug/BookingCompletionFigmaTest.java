@@ -45,6 +45,7 @@ public class BookingCompletionFigmaTest {
             capture("payment-card-top");
             onView(withId(R.id.checkBookingPaymentConsent)).perform(scrollTo(), click());
             scenario.recreate();
+            awaitWindowTransition();
             onView(withId(R.id.checkBookingPaymentConsent)).check(matches(isChecked()));
             onView(withId(R.id.buttonBookingPaymentApprove)).check(matches(isEnabled())).perform(click());
             assertApproval(scenario, BookingPaymentStatus.PENDING);
@@ -57,7 +58,7 @@ public class BookingCompletionFigmaTest {
             capture("payment-bank-top");
             onView(withId(R.id.checkBookingPaymentConsent)).perform(scrollTo(), click());
             capture("payment-bank-consent");
-            onView(withId(R.id.buttonBookingPaymentApprove)).perform(click());
+            onView(withId(R.id.buttonBookingPaymentApprove)).check(matches(isEnabled())).perform(click());
             assertApproval(scenario, BookingPaymentStatus.PENDING);
         }
     }
@@ -65,7 +66,7 @@ public class BookingCompletionFigmaTest {
     @Test public void easyPayStillReturnsSimulationOnly() {
         try (ActivityScenario<BookingPaymentApprovalActivity> scenario = payment("EASY_PAY")) {
             onView(withId(R.id.checkBookingPaymentConsent)).perform(scrollTo(), click());
-            onView(withId(R.id.buttonBookingPaymentApprove)).perform(click());
+            onView(withId(R.id.buttonBookingPaymentApprove)).check(matches(isEnabled())).perform(click());
             assertApproval(scenario, BookingPaymentStatus.PENDING);
         }
     }
@@ -74,7 +75,8 @@ public class BookingCompletionFigmaTest {
         try (ActivityScenario<BookingPaymentApprovalActivity> scenario = payment("ON_SITE")) {
             onView(withId(R.id.checkBookingPaymentConsent)).perform(scrollTo(), click());
             scenario.recreate();
-            onView(withId(R.id.buttonBookingPaymentApprove)).perform(click());
+            awaitWindowTransition();
+            onView(withId(R.id.buttonBookingPaymentApprove)).check(matches(isEnabled())).perform(click());
             assertApproval(scenario, BookingPaymentStatus.DEFERRED);
         }
     }
@@ -84,15 +86,18 @@ public class BookingCompletionFigmaTest {
             onView(withId(R.id.checkBookingPaymentConsent)).check(matches(not(isEnabled())));
             scenario.onActivity(a -> ((CheckBox)a.findViewById(R.id.checkBookingPaymentConsent)).setChecked(true));
             scenario.recreate();
+            awaitWindowTransition();
             onView(withId(R.id.buttonBookingPaymentApprove)).check(matches(not(isEnabled())));
             onView(withId(R.id.buttonBackBookingPayment)).perform(click());
-            assertEquals(Activity.RESULT_CANCELED, scenario.getResult().getResultCode());
+            assertCanceled(scenario);
         }
     }
 
     @Test public void uncheckingConsentDisablesConfirmation() {
         try (ActivityScenario<BookingPaymentApprovalActivity> scenario = payment("CARD")) {
-            onView(withId(R.id.checkBookingPaymentConsent)).perform(scrollTo(), click(), click());
+            onView(withId(R.id.checkBookingPaymentConsent)).perform(scrollTo(), click()).check(matches(isChecked()));
+            onView(withId(R.id.buttonBookingPaymentApprove)).check(matches(isEnabled()));
+            onView(withId(R.id.checkBookingPaymentConsent)).perform(click()).check(matches(not(isChecked())));
             onView(withId(R.id.buttonBookingPaymentApprove)).check(matches(not(isEnabled())));
         }
     }
@@ -101,15 +106,14 @@ public class BookingCompletionFigmaTest {
         try (ActivityScenario<BookingPaymentApprovalActivity> scenario = payment("BANK_TRANSFER")) {
             onView(withId(R.id.checkBookingPaymentConsent)).perform(scrollTo(), click());
             onView(withId(R.id.buttonBackBookingPayment)).perform(click());
-            assertEquals(Activity.RESULT_CANCELED, scenario.getResult().getResultCode());
-            assertNull(BookingPaymentApprovalActivity.parseResult(scenario.getResult().getResultData()));
+            assertCanceled(scenario);
         }
     }
 
     @Test public void systemBackCancelsPayment() {
         try (ActivityScenario<BookingPaymentApprovalActivity> scenario = payment("CARD")) {
             scenario.onActivity(a -> a.getOnBackPressedDispatcher().onBackPressed());
-            assertEquals(Activity.RESULT_CANCELED, scenario.getResult().getResultCode());
+            assertCanceled(scenario);
         }
     }
 
@@ -120,11 +124,12 @@ public class BookingCompletionFigmaTest {
                     .putExtra("hospitalAppointmentAt", "2028-02-29 12:35");
             try (ActivityScenario<BookingPaymentApprovalActivity> scenario =
                          ActivityScenario.launchActivityForResult(checkout)) {
+                awaitWindowTransition();
                 onView(withId(R.id.textBookingPaymentBody)).check(matches(withText(containsString("40,000원"))));
                 onView(withId(R.id.textBookingPaymentBody)).check(matches(withText(containsString("실제"))));
                 capture("preview-review-" + method);
                 onView(withId(R.id.checkBookingPaymentConsent)).perform(scrollTo(), click());
-                onView(withId(R.id.buttonBookingPaymentApprove)).perform(click());
+                onView(withId(R.id.buttonBookingPaymentApprove)).check(matches(isEnabled())).perform(click());
                 assertApproval(scenario, BookingPaymentStatus.PENDING);
             }
             Intent completion = completionIntent(false, false).putExtra("paymentMethodCode", method)
@@ -334,7 +339,31 @@ public class BookingCompletionFigmaTest {
     }
 
     private static ActivityScenario<BookingPaymentApprovalActivity> payment(String method) {
-        return ActivityScenario.launchActivityForResult(paymentIntent(method));
+        ActivityScenario<BookingPaymentApprovalActivity> scenario =
+                ActivityScenario.launchActivityForResult(paymentIntent(method));
+        try {
+            awaitWindowTransition();
+            return scenario;
+        } catch (RuntimeException | AssertionError error) {
+            scenario.close();
+            throw error;
+        }
+    }
+
+    // 실기기에서 화면 전환 중 첫 터치가 누락되거나 종료 전에 결과를 기다리지 않도록 한다.
+    private static void awaitWindowTransition() {
+        try {
+            InstrumentationRegistry.getInstrumentation().getUiAutomation().waitForIdle(450, 5000);
+        } catch (java.util.concurrent.TimeoutException e) {
+            throw new AssertionError("결제 화면 전환이 끝나지 않았습니다.", e);
+        }
+    }
+
+    private static void assertCanceled(ActivityScenario<BookingPaymentApprovalActivity> scenario) {
+        awaitWindowTransition();
+        var result = scenario.getResult();
+        assertEquals(Activity.RESULT_CANCELED, result.getResultCode());
+        assertNull(BookingPaymentApprovalActivity.parseResult(result.getResultData()));
     }
 
     private static Intent paymentIntent(String method) {
@@ -361,8 +390,10 @@ public class BookingCompletionFigmaTest {
     }
 
     private static void assertApproval(ActivityScenario<BookingPaymentApprovalActivity> scenario, BookingPaymentStatus expected) {
-        assertEquals(Activity.RESULT_OK, scenario.getResult().getResultCode());
-        BookingPaymentApproval result = BookingPaymentApprovalActivity.parseResult(scenario.getResult().getResultData());
+        awaitWindowTransition();
+        var returned = scenario.getResult();
+        assertEquals(Activity.RESULT_OK, returned.getResultCode());
+        BookingPaymentApproval result = BookingPaymentApprovalActivity.parseResult(returned.getResultData());
         assertNotNull(result);
         assertTrue(result.isCompleted());
         assertEquals(expected, result.getStatus());

@@ -21,7 +21,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.example.bodeul.R;
 import com.example.bodeul.domain.model.AppointmentNotice;
 import com.example.bodeul.ui.booking.BookingStatusActivity;
-import com.example.bodeul.ui.manager.ManagerActivity;
+import com.example.bodeul.ui.manager.ManagerAssignmentActivity;
 import com.example.bodeul.ui.support.ClientSupportActivity;
 
 import org.junit.Test;
@@ -38,7 +38,7 @@ public class AppointmentInboxFigmaTest {
                 AppointmentInboxPreviewActivity.class).putExtra("mode", mode));
     }
 
-    @Test public void rolesLimitDepositAndRouteToBookingOrCalendar() throws Exception {
+    @Test public void rolesLimitDepositAndRouteToBookingOrAssignment() throws Exception {
         for (String mode : new String[]{"patient", "guardian", "manager", "release"}) {
             try (var scenario = launch(mode)) {
                 onView(withId(R.id.inboxList)).check(matches(isDisplayed()));
@@ -75,9 +75,12 @@ public class AppointmentInboxFigmaTest {
                     list.performItemClick(list.getChildAt(0), 0, 0);
                     assertNotNull(a.target);
                     if ("manager".equals(mode)) {
-                        assertEquals(ManagerActivity.class.getName(), a.target.getComponent().getClassName());
-                        assertEquals(R.id.navManagerCalendar, a.target.getIntExtra("managerInitialTab", -1));
-                        assertEquals(AppointmentInboxPreviewActivity.VISIT, a.target.getLongExtra("managerCalendarDayMillis", -1));
+                        assertEquals(ManagerAssignmentActivity.class.getName(), a.target.getComponent().getClassName());
+                        assertEquals(AppointmentInboxPreviewActivity.ID, a.target.getStringExtra("assignment.requestId"));
+                        assertEquals(1, a.target.getExtras().size());
+                        list.performItemClick(list.getAdapter().getView(1, null, list), 1, 1);
+                        assertEquals(ManagerAssignmentActivity.class.getName(), a.target.getComponent().getClassName());
+                        assertEquals(AppointmentInboxPreviewActivity.OTHER_ID, a.target.getStringExtra("assignment.requestId"));
                     } else {
                         assertEquals(BookingStatusActivity.class.getName(), a.target.getComponent().getClassName());
                         assertEquals(AppointmentInboxPreviewActivity.ID, a.target.getStringExtra("requestId"));

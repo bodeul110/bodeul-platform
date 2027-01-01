@@ -1,11 +1,13 @@
 package com.example.bodeul.ui.support;
 
+import android.graphics.Rect;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.core.view.ViewCompat;
 import com.example.bodeul.R;
 import java.util.EnumMap;
@@ -21,7 +23,7 @@ final class FaqBinder {
         this.selection = selection;
     }
 
-    void bind() {
+    void bind(boolean matchPaymentPreview) {
         LayoutInflater inflater = LayoutInflater.from(root.getContext());
         LinearLayout chips = root.findViewById(R.id.faqFilters);
         LinearLayout list = root.findViewById(R.id.faqRows);
@@ -44,11 +46,21 @@ final class FaqBinder {
             View row = inflater.inflate(R.layout.item_faq_question, list, false);
             ((TextView) row.findViewById(R.id.faqCategory)).setText(question.category.label);
             ((TextView) row.findViewById(R.id.faqQuestion)).setText(question.title);
-            ((TextView) row.findViewById(R.id.faqAnswer)).setText(question.answer);
+            ((TextView) row.findViewById(R.id.faqAnswer)).setText(question.answer(matchPaymentPreview));
             View toggle = row.findViewById(R.id.faqToggle);
             toggle.setContentDescription(root.getResources().getString(R.string.faq_toggle_label,
                     root.getResources().getString(question.category.label), root.getResources().getString(question.title)));
-            toggle.setOnClickListener(view -> { selection.toggle(question); render(); });
+            toggle.setOnClickListener(view -> {
+                selection.toggle(question);
+                render();
+                if (selection.expanded() != question) return;
+                // 다른 답변이 접힌 뒤의 위치를 기준으로, 긴 답변은 질문과 첫 줄부터 보인다.
+                OneShotPreDrawListener.add(row, () -> {
+                    if (selection.expanded() != question) return;
+                    int height = Math.min(row.getHeight(), scroll.getHeight());
+                    row.requestRectangleOnScreen(new Rect(0, 0, row.getWidth(), height), true);
+                });
+            });
             list.addView(row);
             rows.put(question, row);
         }

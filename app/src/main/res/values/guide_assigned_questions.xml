@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_loading_questions">사전 질문을 불러오는 중입니다.</string>
+    <string name="guide_questions_error">사전 질문을 확인할 수 없습니다.</string>
+    <string name="guide_retry_questions">사전 질문 다시 불러오기</string>
+</resources>

@@ -37,7 +37,8 @@
     <string name="final_settings_notification_matching">매칭 알림</string>
     <string name="final_settings_notification_matching_body">동행 신청한 항목에 대한 매칭 시</string>
     <string name="final_settings_notification_progress">동행 진행 정보</string>
-    <string name="final_settings_notification_progress_body">동행 진행 시 전달되는 정보</string>
+    <string name="final_settings_notification_progress_body">앱을 보는 중 보호자에게 오는 귀가 알림</string>
+    <string name="final_settings_arrival_channel">앱 사용 중 귀가 알림(보호자용)</string>
     <string name="final_settings_notification_chat">매니저 채팅</string>
     <string name="final_settings_notification_chat_body">매니저 채팅 올 시</string>
     <string name="final_settings_notification_marketing">마케팅 알림</string>
@@ -48,5 +49,5 @@
     <string name="final_settings_notification_action">%1$s, %2$s. Android 알림 설정 열기</string>
     <string name="final_settings_notification_pending_action">%1$s, 준비 중. 안내 보기</string>
     <string name="final_settings_system_notifications">Android 알림 설정</string>
-    <string name="final_settings_system_notifications_note">채팅 알림은 이 기기의 Android 설정을 따릅니다. 고객센터 등 다른 앱 알림도 Android 설정에서 관리할 수 있습니다.</string>
+    <string name="final_settings_system_notifications_note">이 기기의 알림만 설정합니다. 앱을 닫았을 때의 귀가 알림은 Android 기본 알림 설정을 따릅니다. 위치 공유는 바뀌지 않습니다. 앱 알림이 꺼져 있다면 먼저 보들 알림을 허용해 주세요.</string>
 </resources>

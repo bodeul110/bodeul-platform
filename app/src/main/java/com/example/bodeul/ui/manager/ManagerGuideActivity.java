@@ -100,6 +100,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
     private ManagerGuideDashboardBinder managerGuideDashboardBinder;
     private ManagerGuideReceptionBinder managerGuideReceptionBinder;
     private ManagerGuidePreConsultationBinder managerGuidePreConsultationBinder;
+    private ManagerGuideQuestions guideQuestions;
     private ManagerGuideVitalsBinder managerGuideVitalsBinder;
     private ManagerGuidePaymentBinder managerGuidePaymentBinder;
     private ManagerGuidePrescriptionBinder managerGuidePrescriptionBinder;
@@ -352,6 +353,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
                 (MaterialButton) findViewById(R.id.buttonSubmitReport)
         );
         managerGuideReceptionBinder = new ManagerGuideReceptionBinder(findViewById(android.R.id.content));
+        guideQuestions = new ManagerGuideQuestions(findViewById(android.R.id.content), viewModel);
         managerGuidePreConsultationBinder = new ManagerGuidePreConsultationBinder(
                 findViewById(android.R.id.content));
         managerGuideVitalsBinder = new ManagerGuideVitalsBinder(
@@ -382,7 +384,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
         finalGuideBinder = new ManagerGuideFinalBinder(findViewById(android.R.id.content),
                 new ManagerGuideVideoGuidanceBinder(this, savedInstanceState),
                 savedInstanceState, shouldOpenGuideDetailsInitially(),
-                sessionId -> viewModel.advanceStep(sessionId, ""));
+                sessionId -> viewModel.advanceStep(sessionId, ""), this::showGuideQuestions);
         findViewById(R.id.buttonFinalGuideBack).setOnClickListener(view -> navigateBack());
 
         findViewById(R.id.buttonBackGuide).setOnClickListener(
@@ -419,10 +421,11 @@ public class ManagerGuideActivity extends AppCompatActivity {
             if (!isPresentationStep("RECEPTION_QUEUE") || mutationInFlight) {
                 return;
             }
-            String message = managerGuideReceptionBinder.buildGuardianUpdate();
-            if (message != null) {
-                viewModel.saveGuardianUpdate(message);
-            }
+            managerGuideReceptionBinder.confirmShare(this, (expected, message) -> {
+                if (activityVisible && !mutationInFlight && isPresentationStep("RECEPTION_QUEUE")) {
+                    viewModel.saveReceptionUpdate(expected, message);
+                }
+            });
         });
         findViewById(R.id.navGuideHome).setOnClickListener(
                 view -> attemptExit(this::openManagerHome));
@@ -628,6 +631,16 @@ public class ManagerGuideActivity extends AppCompatActivity {
         if (voiceController != null && voiceController.blocksAdvance()) return;
         if (finalGuideBinder == null || !finalGuideBinder.backToTimeline()) {
             attemptExit(this::finish);
+        }
+    }
+
+    private void showGuideQuestions(boolean details) {
+        ManagerGuideViewModel.UiState state = viewModel.getUiState().getValue();
+        if (details && activityVisible && state != null && state.screenModel != null
+                && !state.requireProfileCompletion && state.statePanelType == ManagerGuideViewModel.StatePanelType.NONE) {
+            guideQuestions.bind(viewModel.currentManagerId(), state.dashboard, state.screenModel.getPresentationStepCode());
+        } else {
+            guideQuestions.clear();
         }
     }
 
@@ -1704,6 +1717,8 @@ public class ManagerGuideActivity extends AppCompatActivity {
     @Override
     protected void onStop() {
         activityVisible = false;
+        managerGuideReceptionBinder.dismissConfirmation();
+        guideQuestions.clear();
         dismissArrivalConfirmation();
         if (voiceController != null) voiceController.clear();
         super.onStop();

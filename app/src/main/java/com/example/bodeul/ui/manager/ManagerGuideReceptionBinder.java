@@ -1,18 +1,26 @@
 package com.example.bodeul.ui.manager;
 
+import android.app.Activity;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.text.TextUtils;
 import android.view.View;
-import android.widget.EditText;
+import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.activity.ComponentDialog;
 import androidx.appcompat.widget.AppCompatButton;
 
 import com.example.bodeul.R;
+import com.example.bodeul.data.ManagerRepository.ReceptionConfirmation;
 import com.example.bodeul.domain.model.AppointmentRequest;
+import com.example.bodeul.domain.model.CompanionSession;
 import com.example.bodeul.domain.model.ManagerDashboard;
 import com.example.bodeul.util.EnvironmentModeBadgeHelper;
 import com.google.android.material.button.MaterialButton;
+
+import java.util.function.BiConsumer;
 
 /** 접수 단계 전용 위계와 기존 가이드 위계의 전환을 담당한다. */
 final class ManagerGuideReceptionBinder {
@@ -31,12 +39,15 @@ final class ManagerGuideReceptionBinder {
     private final TextView patient;
     private final TextView hospital;
     private final TextView lastShare;
-    private final EditText queue;
-    private final EditText waitMinutes;
+    private final ManagerGuideReceptionInputs inputs;
     private final AppCompatButton share;
     private final MaterialButton toggleFieldNote;
     private boolean fieldNoteExpanded;
     private String boundSessionId = "";
+    private CompanionSession session;
+    private String boundStep = "";
+    private String previousUpdate = "";
+    private ComponentDialog confirmation;
 
     ManagerGuideReceptionBinder(View root) {
         receptionContent = root.findViewById(R.id.managerGuideReceptionContent);
@@ -54,8 +65,7 @@ final class ManagerGuideReceptionBinder {
         patient = root.findViewById(R.id.textGuideReceptionPatient);
         hospital = root.findViewById(R.id.textGuideReceptionHospital);
         lastShare = root.findViewById(R.id.textGuideReceptionLastShare);
-        queue = root.findViewById(R.id.inputGuideReceptionQueue);
-        waitMinutes = root.findViewById(R.id.inputGuideReceptionWaitMinutes);
+        inputs = new ManagerGuideReceptionInputs(root);
         share = root.findViewById(R.id.buttonGuideReceptionShare);
         toggleFieldNote = root.findViewById(R.id.buttonGuideReceptionFieldNote);
         toggleFieldNote.setOnClickListener(view -> {
@@ -72,19 +82,27 @@ final class ManagerGuideReceptionBinder {
         defaultToolbar.setVisibility(receptionStep ? View.GONE : View.VISIBLE);
         setScrollTopPadding(receptionStep ? 0 : 24);
         if (!receptionStep) {
+            if (session != null) {
+                setShareEnabled(false);
+                inputs.clear();
+                session = null;
+                boundSessionId = "";
+            }
             fieldNoteExpanded = false;
             EnvironmentModeBadgeHelper.bind(mode, model.getModeLabel());
             return;
         }
 
-        String sessionId = dashboard == null || dashboard.getSession() == null
-                ? "" : dashboard.getSession().getId();
-        if (ManagerGuideReceptionDraftPolicy.shouldClear(boundSessionId, sessionId)) {
-            queue.setText(null);
-            waitMinutes.setText(null);
+        session = dashboard == null ? null : dashboard.getSession();
+        String sessionId = session == null ? "" : session.getId();
+        if (ManagerGuideReceptionDraftPolicy.shouldClear(boundSessionId, sessionId)
+                || !TextUtils.equals(boundStep, model.getCurrentStepCode())) {
+            dismissConfirmation();
+            inputs.clear();
             fieldNoteExpanded = false;
         }
         boundSessionId = sessionId;
+        boundStep = model.getCurrentStepCode();
 
         mode.setVisibility(View.GONE);
         subtitle.setVisibility(View.GONE);
@@ -124,19 +142,16 @@ final class ManagerGuideReceptionBinder {
         }
 
         String guardianUpdate = model.getGuardianUpdate();
+        if (!TextUtils.equals(previousUpdate, guardianUpdate)) dismissConfirmation();
+        previousUpdate = guardianUpdate;
         lastShare.setVisibility(TextUtils.isEmpty(guardianUpdate) ? View.GONE : View.VISIBLE);
-        if (!TextUtils.isEmpty(guardianUpdate)) {
-            lastShare.setText(lastShare.getContext().getString(
-                    R.string.guide_reception_last_share_format, guardianUpdate));
-        }
-
-        boolean inputsEnabled = model.isInputsEnabled() && !mutationInFlight;
-        queue.setEnabled(inputsEnabled);
-        waitMinutes.setEnabled(inputsEnabled);
-        share.setEnabled(inputsEnabled);
+        lastShare.setText(TextUtils.isEmpty(guardianUpdate) ? "" : lastShare.getContext().getString(
+                R.string.guide_reception_last_share_format, guardianUpdate));
+        setShareEnabled(!TextUtils.isEmpty(sessionId) && model.isInputsEnabled() && !mutationInFlight);
     }
 
     void hideForState() {
+        setShareEnabled(false);
         receptionContent.setVisibility(View.GONE);
         receptionToolbar.setVisibility(View.GONE);
         defaultToolbar.setVisibility(View.VISIBLE);
@@ -144,7 +159,8 @@ final class ManagerGuideReceptionBinder {
     }
 
     void setShareEnabled(boolean enabled) {
-        share.setEnabled(enabled);
+        if (!enabled) dismissConfirmation();
+        inputs.setWritable(enabled);
     }
 
     private void bindFieldNoteToggle() {
@@ -161,23 +177,44 @@ final class ManagerGuideReceptionBinder {
                 scrollContent.getPaddingRight(), scrollContent.getPaddingBottom());
     }
 
-    /** 유효한 입력에 한해 기존 보호자 공유 필드에 저장할 문구를 만든다. */
-    String buildGuardianUpdate() {
-        String queueValue = queue.getText().toString().trim();
-        if (!ManagerGuideReceptionInputPolicy.isValidQueue(queueValue)) {
-            queue.setError(queue.getContext().getString(R.string.guide_reception_queue_required));
-            queue.requestFocus();
-            return null;
+    void dismissConfirmation() {
+        if (confirmation != null) {
+            confirmation.dismiss();
+            confirmation = null;
         }
-        int minutes = ManagerGuideReceptionInputPolicy.parseWaitMinutes(
-                waitMinutes.getText().toString());
-        if (minutes == 0) {
-            waitMinutes.setError(waitMinutes.getContext().getString(
-                    R.string.guide_reception_wait_required));
-            waitMinutes.requestFocus();
-            return null;
+    }
+
+    void confirmShare(Activity owner, BiConsumer<ReceptionConfirmation, String> send) {
+        if (confirmation != null || session == null || !share.isShown() || !share.isEnabled()) return;
+        String message = inputs.message();
+        if (message == null) return;
+        ReceptionConfirmation expected = ReceptionConfirmation.from(session);
+        if (!expected.matches(session) || !TextUtils.equals(boundSessionId, expected.sessionId())) return;
+        inputs.finishInput();
+        ComponentDialog dialog = new ComponentDialog(owner);
+        confirmation = dialog;
+        dialog.setContentView(R.layout.dialog_guide_reception_share);
+        dialog.setOnDismissListener(unused -> {
+            if (confirmation == dialog) confirmation = null;
+        });
+        dialog.findViewById(R.id.buttonGuideReceptionCancel).setOnClickListener(v -> dialog.dismiss());
+        dialog.findViewById(R.id.buttonGuideReceptionConfirm).setOnClickListener(v -> {
+            if (confirmation != dialog || !dialog.isShowing()) return;
+            dismissConfirmation();
+            // 실시간 갱신과 중복 탭 모두 확인창을 열었던 시점의 값으로만 처리한다.
+            if (!expected.matches(session) || !share.isShown() || !share.isEnabled()
+                    || !message.equals(inputs.message())) return;
+            send.accept(expected, message);
+        });
+        dialog.show();
+        var window = dialog.getWindow();
+        if (window != null) {
+            float density = owner.getResources().getDisplayMetrics().density;
+            int width = Math.min(Math.round(314 * density),
+                    owner.getWindow().getDecorView().getWidth() - Math.round(30 * density));
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.setLayout(width > 0 ? width : ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
         }
-        return share.getContext().getString(
-                R.string.guide_reception_share_format, queueValue, minutes);
     }
 }

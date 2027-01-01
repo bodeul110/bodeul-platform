@@ -6,7 +6,7 @@
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:background="@color/final_surface" android:orientation="vertical">
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="60dp"
-                android:paddingStart="6dp" android:paddingEnd="15dp" android:gravity="center_vertical" android:orientation="horizontal">
+                android:paddingStart="6dp" android:paddingEnd="8dp" android:gravity="center_vertical" android:orientation="horizontal">
                 <androidx.appcompat.widget.AppCompatImageButton android:id="@+id/buttonBackCompanionChat" style="@style/BodeulFinalChatIcon"
                     android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/bodeul_final_back"
                     android:contentDescription="@string/guide_back"/>
@@ -14,11 +14,11 @@
                     android:layout_height="wrap_content" android:maxWidth="188dp" android:paddingTop="10dp" android:paddingBottom="10dp"
                     android:fontFamily="@font/pretendard_bold" android:textSize="22sp" android:text="@string/companion_chat_title"/>
                 <TextView android:id="@+id/textCompanionChatHeroBadge" style="@style/BodeulFinalChatText" android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" android:maxWidth="68dp" android:layout_marginStart="6dp" android:layout_marginEnd="10dp"
+                    android:layout_height="wrap_content" android:maxWidth="68dp" android:layout_marginStart="6dp" android:layout_marginEnd="3dp"
                     android:padding="4dp" android:textSize="10sp" android:background="@drawable/bg_final_chat_status" android:visibility="gone"/>
                 <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
-                <TextView android:id="@+id/textCompanionChatAvatar" style="@style/BodeulFinalChatText" android:layout_width="34dp"
-                    android:layout_height="34dp" android:gravity="center" android:background="@drawable/bg_final_chat_avatar"
+                <TextView android:id="@+id/textCompanionChatAvatar" style="@style/BodeulFinalChatText" android:layout_width="48dp"
+                    android:layout_height="48dp" android:gravity="center" android:background="@drawable/bg_final_chat_avatar_target"
                     android:textSize="12sp" android:importantForAccessibility="no" android:visibility="gone"/>
             </LinearLayout>
             <LinearLayout android:id="@+id/companionChatActions" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"

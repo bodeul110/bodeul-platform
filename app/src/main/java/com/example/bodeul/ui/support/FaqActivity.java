@@ -12,6 +12,7 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import com.example.bodeul.R;
+import com.example.bodeul.data.ServiceLocator;
 
 public final class FaqActivity extends AppCompatActivity {
     private static final String CATEGORY = "faq.category";
@@ -35,7 +36,7 @@ public final class FaqActivity extends AppCompatActivity {
         ViewCompat.setAccessibilityHeading(findViewById(R.id.faqTitle), true);
         selection = FaqSelection.restore(saved == null ? null : saved.getString(CATEGORY),
                 saved == null ? null : saved.getString(QUESTION));
-        new FaqBinder(root, selection).bind();
+        new FaqBinder(root, selection).bind(ServiceLocator.provideBookingRepository(this).isMatchPaymentPreviewEnabled());
     }
 
     @Override protected void onSaveInstanceState(@NonNull Bundle out) {

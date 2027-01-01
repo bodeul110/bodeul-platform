@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+    <TextView
+        style="@style/FinalGuideSection"
+        android:text="@string/instructions_questions" />
+    <TextView
+        android:id="@+id/guideQuestionList"
+        style="@style/FinalGuideHelper"
+        android:accessibilityLiveRegion="polite"
+        android:gravity="start"
+        android:lineSpacingExtra="4dp"
+        android:textColor="@color/final_text_secondary"
+        android:saveEnabled="false" />
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/guideRetryQuestions"
+        style="@style/FinalGuideSecondaryButton"
+        android:text="@string/guide_retry_questions"
+        android:visibility="gone" />
+</LinearLayout>

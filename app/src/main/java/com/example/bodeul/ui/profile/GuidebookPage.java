@@ -33,7 +33,7 @@ final class GuidebookPage extends ProfileReadingPage<ClientHomeNotice> {
     @Override String renderArticle(ClientHomeNotice article) {
         String title = host.getString(article.getTitleResId());
         TextView heading = DetailViews.text(content, title, R.style.FinalHomeTitle);
-        heading.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED);
+        heading.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_BALANCED);
         ViewCompat.setAccessibilityHeading(heading, true);
         DetailViews.space(content, 8);
         DetailViews.muted(DetailViews.text(content, host.getString(article.getEyebrowResId()), R.style.FinalSettingsValue));
