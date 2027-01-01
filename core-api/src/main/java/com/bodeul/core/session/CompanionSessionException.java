@@ -13,6 +13,11 @@ final class CompanionSessionException extends RuntimeException {
         this.error = error;
     }
 
+    static CompanionSessionException stepNotesUnavailable() {
+        return new CompanionSessionException(HttpStatus.SERVICE_UNAVAILABLE,
+                "step_notes_unavailable", "단계별 기록 저장을 준비 중입니다. 잠시 후 다시 시도해 주세요.");
+    }
+
     static CompanionSessionException invalidRequest(String message) {
         return new CompanionSessionException(
                 HttpStatus.BAD_REQUEST,

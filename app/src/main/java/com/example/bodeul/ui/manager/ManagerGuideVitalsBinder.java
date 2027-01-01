@@ -110,7 +110,7 @@ final class ManagerGuideVitalsBinder {
 
         String sessionId = dashboard == null || dashboard.getSession() == null
                 ? "" : dashboard.getSession().getId();
-        String note = model.getFieldPhotoNote() == null ? "" : model.getFieldPhotoNote().trim();
+        String note = model.getStepNote() == null ? "" : model.getStepNote().trim();
         if (!TextUtils.equals(boundSessionId, sessionId)
                 || (savedDraft == null && !TextUtils.equals(boundNote, note))) {
             bindDraft(savedDraft == null ? ManagerGuideVitalsDraft.parse(note) : savedDraft);

@@ -670,8 +670,16 @@ public class ManagerGuideViewModel extends ViewModel {
                 });
     }
 
-    /** 기초 측정 메모 저장 성공을 확인한 뒤 같은 세션의 다음 단계로 이동한다. */
     public void saveVitalsAndAdvance(String note) {
+        saveStepAndAdvance("VITALS_CHECK", note);
+    }
+
+    void savePharmacyAndAdvance(String note) {
+        saveStepAndAdvance("PHARMACY_ROUTE", note);
+    }
+
+    /** 단계 기록 저장 성공을 확인한 뒤 같은 세션의 다음 단계로만 이동한다. */
+    private void saveStepAndAdvance(String code, String note) {
         UiState state = _uiState.getValue();
         ManagerDashboard dashboard = state == null ? null : state.dashboard;
         if (currentUser == null || dashboard == null || dashboard.getSession() == null) {
@@ -680,44 +688,44 @@ public class ManagerGuideViewModel extends ViewModel {
         }
         String expectedSessionId = dashboard.getSession().getId();
         String expectedStepCode = dashboard.getSession().getCurrentStepCode();
-        if (!"VITALS_CHECK".equals(expectedStepCode)) {
+        if (!code.equals(expectedStepCode)) {
             _toastMessage.setValue(ManagerRepository.MESSAGE_STALE_GUIDE_STEP);
             return;
         }
         if (!beginMutation()) return;
-        managerRepository.saveVitalsNote(
-                currentUser.getId(),
-                expectedSessionId,
-                expectedStepCode,
-                note,
-                new RepositoryCallback<ManagerDashboard>() {
-                    @Override
-                    public void onSuccess(ManagerDashboard savedDashboard) {
-                        clearVitalsDraft(expectedSessionId);
-                        if (!ManagerRepository.matchesAdvanceExpectation(
-                                savedDashboard.getSession(),
-                                expectedSessionId,
-                                expectedStepCode)) {
-                            finishMutation();
-                            _toastMessage.setValue(ManagerRepository.MESSAGE_STALE_GUIDE_STEP);
-                            bindDashboard(savedDashboard);
-                            return;
-                        }
-                        advanceAfterVitalsSave(
-                                savedDashboard,
-                                expectedSessionId,
-                                expectedStepCode);
-                    }
+        var saved = new RepositoryCallback<ManagerDashboard>() {
+            @Override
+            public void onSuccess(ManagerDashboard savedDashboard) {
+                if ("VITALS_CHECK".equals(code)) clearVitalsDraft(expectedSessionId);
+                if (!ManagerRepository.matchesAdvanceExpectation(
+                        savedDashboard.getSession(),
+                        expectedSessionId,
+                        expectedStepCode)) {
+                    finishMutation();
+                    _toastMessage.setValue(ManagerRepository.MESSAGE_STALE_GUIDE_STEP);
+                    bindDashboard(savedDashboard);
+                    return;
+                }
+                advanceAfterStepSave(
+                        savedDashboard,
+                        expectedSessionId,
+                        expectedStepCode);
+            }
 
-                    @Override
-                    public void onError(String message) {
-                        finishMutation();
-                        _toastMessage.setValue(message);
-                    }
-                });
+            @Override
+            public void onError(String message) {
+                finishMutation();
+                _toastMessage.setValue(message);
+            }
+        };
+        if ("PHARMACY_ROUTE".equals(code)) {
+            managerRepository.savePharmacyVisit(currentUser.getId(), expectedSessionId, note, saved);
+        } else {
+            managerRepository.saveVitalsNote(currentUser.getId(), expectedSessionId, expectedStepCode, note, saved);
+        }
     }
 
-    private void advanceAfterVitalsSave(
+    private void advanceAfterStepSave(
             ManagerDashboard savedDashboard,
             String expectedSessionId,
             String expectedStepCode
@@ -730,7 +738,8 @@ public class ManagerGuideViewModel extends ViewModel {
                     @Override
                     public void onSuccess(ManagerDashboard result) {
                         finishMutation();
-                        _toastMessage.setValue("측정 결과를 저장하고 다음 단계로 이동했습니다.");
+                        _toastMessage.setValue("PHARMACY_ROUTE".equals(expectedStepCode)
+                                ? "방문 약국을 저장했습니다." : "측정 결과를 저장하고 다음 단계로 이동했습니다.");
                         bindDashboard(result);
                     }
 

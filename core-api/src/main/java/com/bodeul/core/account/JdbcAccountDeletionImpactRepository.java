@@ -131,9 +131,11 @@ class JdbcAccountDeletionImpactRepository implements AccountDeletionImpactReposi
     public SessionRecordImpact inspectSessionRecords(UUID userId) {
         var schema = jdbcTemplate.queryForObject("""
                 select to_regclass('bodeul.voice_report_drafts') is not null as voice,
-                       to_regclass('bodeul.companion_final_checks') is not null as final_checks
+                       to_regclass('bodeul.companion_final_checks') is not null as final_checks,
+                       to_regclass('bodeul.companion_step_notes') is not null as step_notes
                 """, new MapSqlParameterSource(), (rs, row) ->
-                new SessionRecordSchema(rs.getBoolean("voice"), rs.getBoolean("final_checks")));
+                new SessionRecordSchema(rs.getBoolean("voice"), rs.getBoolean("final_checks"),
+                        rs.getBoolean("step_notes")));
         if (schema == null) throw new DataRetrievalFailureException("동행 기록 저장소 상태를 확인할 수 없습니다.");
 
         // 연결 보호자나 재배정된 매니저가 아닌 환자 본인과 실제 작성자의 기록만 센다.
@@ -150,10 +152,16 @@ class JdbcAccountDeletionImpactRepository implements AccountDeletionImpactReposi
                 join bodeul.appointment_requests a on a.id = s.appointment_request_id
                 where a.patient_user_id = :userId or f.manager_user_id = :userId
                 """, params) : Optional.empty();
-        return new SessionRecordImpact(voice, checks);
+        Optional<Long> steps = schema.stepNotes() ? countSessionRecords("""
+                select count(*) from bodeul.companion_step_notes n
+                join bodeul.companion_sessions s on s.id = n.session_id
+                join bodeul.appointment_requests a on a.id = s.appointment_request_id
+                where a.patient_user_id = :userId or n.manager_user_id = :userId
+                """, params) : Optional.empty();
+        return new SessionRecordImpact(voice, checks, steps);
     }
 
-    private record SessionRecordSchema(boolean voice, boolean finalChecks) { }
+    private record SessionRecordSchema(boolean voice, boolean finalChecks, boolean stepNotes) { }
 
     private Optional<Long> countSessionRecords(String sql, MapSqlParameterSource params) {
         Long count = jdbcTemplate.queryForObject(sql, params, Long.class);

@@ -41,6 +41,22 @@ test("최종 확인 파기는 명시적으로 켠 경우에만 집계하고 appl
   assert.deepEqual(calls, [[false, 500], [false, 500], [true, 500]]);
 });
 
+test("단계별 기록 파기는 명시적으로 켠 경우에만 집계하고 apply에서만 삭제한다", async () => {
+  const calls = [];
+  const dependencies = guardianRetentionDependencies({processStepNotes: async (_job, apply, limit) => {
+    calls.push([apply, limit]);
+    return apply ? 2 : 3;
+  }});
+  dependencies.guardianBookingEnabled = false;
+  await runRetentionJob({...dependencies, apply: true});
+  assert.deepEqual(calls, []);
+  const dry = await runRetentionJob({...dependencies, apply: false, stepNotesEnabled: true});
+  assert.equal(dry.stepNotesPurged, 0);
+  const applied = await runRetentionJob({...dependencies, apply: true, stepNotesEnabled: true});
+  assert.equal(applied.stepNotesPurged, 2);
+  assert.deepEqual(calls, [[false, 500], [false, 500], [true, 500]]);
+});
+
 test("PostgreSQL 연결은 Supabase CA 검증을 강제한다", () => {
   const ca = "-----BEGIN CERTIFICATE-----\nfixture\n-----END CERTIFICATE-----";
   const options = postgresConnectionOptions(ca);

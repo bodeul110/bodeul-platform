@@ -144,6 +144,7 @@ class DefaultAccountDeletionReadinessService implements AccountDeletionReadiness
         });
         records.voiceReportDrafts().ifPresent(count -> allCounts.put("voiceReportDrafts", count));
         records.companionFinalChecks().ifPresent(count -> allCounts.put("companionFinalChecks", count));
+        records.companionStepNotes().ifPresent(count -> allCounts.put("companionStepNotes", count));
         holds.ifPresent(value -> {
             allCounts.put("previewManagerHolds", value.holdCount());
             allCounts.put("activePreviewManagerHolds", value.activeHoldCount());

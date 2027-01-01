@@ -140,7 +140,8 @@ class CompanionSessionController {
             Boolean pharmacyCompleted,
             Boolean medicationGuidanceCompleted,
             Boolean liveLocationSharingActive,
-            String locationAlertStage) {
+            String locationAlertStage,
+            SessionStepNotes.Edit stepNote) {
 
         CompanionSessionService.UpdateSessionCommand toCommand() {
             return new CompanionSessionService.UpdateSessionCommand(
@@ -155,7 +156,8 @@ class CompanionSessionController {
                     pharmacyCompleted,
                     medicationGuidanceCompleted,
                     liveLocationSharingActive,
-                    locationAlertStage);
+                    locationAlertStage,
+                    stepNote);
         }
     }
 

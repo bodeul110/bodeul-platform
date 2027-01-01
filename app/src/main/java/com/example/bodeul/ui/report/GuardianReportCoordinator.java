@@ -186,14 +186,14 @@ public final class GuardianReportCoordinator {
                         session,
                         entry.getAppointmentRequest().getAppointmentAt()
                 ),
-                entry.getPatient() == null || GuardianFinalReportPolicy.optionalText(entry.getPatient().getName()) == null
-                        ? entry.getAppointmentRequest().getPatientName()
-                        : entry.getPatient().getName(),
+                FinalReportFacts.patient(context,
+                        entry.getPatient() == null || GuardianFinalReportPolicy.optionalText(entry.getPatient().getName()) == null
+                                ? entry.getAppointmentRequest().getPatientName() : entry.getPatient().getName(),
+                        managerView || !finalReportReady ? null : entry.getAppointmentRequest().getCareDetails()),
                 entry.getAppointmentRequest().getHospitalName(),
                 entry.getAppointmentRequest().getDepartmentName(),
-                managerView ? null : GuardianFinalReportPolicy.optionalText(
-                        entry.getAppointmentRequest().getPatientConditionSummary()
-                ),
+                managerView || !finalReportReady || session == null ? FinalReportFacts.EMPTY :
+                        FinalReportFacts.from(context, session.getStepNotes()),
                 resolveManagerName(entry),
                 managerView ? context.getString(R.string.guardian_final_report_manager_message)
                         : resolveManagerMessageLabel(session),

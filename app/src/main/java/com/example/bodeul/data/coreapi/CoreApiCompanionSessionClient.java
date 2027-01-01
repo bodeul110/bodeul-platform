@@ -14,6 +14,7 @@ import com.example.bodeul.data.CompanionChatAttachmentUploadPolicy;
 import com.example.bodeul.data.CompanionSessionArtifactUploadPolicy;
 import com.example.bodeul.domain.model.CompanionSession;
 import com.example.bodeul.domain.model.CompanionSessionArtifact;
+import com.example.bodeul.domain.model.SessionStepNotes;
 import com.example.bodeul.domain.model.ChatRoomUpdate;
 import com.example.bodeul.domain.model.CompanionChatAttachment;
 import com.example.bodeul.domain.model.CompanionChatMessage;
@@ -749,7 +750,10 @@ final class CoreApiCompanionSessionClient {
                 JSONObject body = new JSONObject();
                 try {
                     body.put("version", session.version);
-                    body.put(field, value);
+                    if ("stepNote".equals(field) || reception != null) {
+                        body.put("stepNote", new JSONObject().put("stepCode", expectedStepCode).put("text", value));
+                    }
+                    if (!"stepNote".equals(field)) body.put(field, value);
                 } catch (JSONException exception) {
                     callback.onError("동행 변경 요청을 준비하지 못했습니다.");
                     return;
@@ -830,6 +834,22 @@ final class CoreApiCompanionSessionClient {
         return snapshot;
     }
 
+    private static SessionStepNotes parseStepNotes(JSONObject data) {
+        if (data == null) return SessionStepNotes.EMPTY;
+        java.util.Map<String, String> notes = new java.util.HashMap<>();
+        JSONObject values = data.optJSONObject("values");
+        if (values != null) {
+            java.util.Iterator<String> keys = values.keys();
+            while (keys.hasNext()) {
+                String key = keys.next();
+                String note = optText(values, key);
+                if (!note.isEmpty()) notes.put(key, note);
+            }
+        }
+        return new SessionStepNotes(notes, data.isNull("hospitalMinutes") ? null : data.optLong("hospitalMinutes", -1),
+                optText(data, "finalCondition"), parseInstantMillis(optText(data, "receivedAt")));
+    }
+
     static SessionSnapshot parseSessionSnapshot(JSONObject item) throws JSONException {
         String coreId = requireText(item, "id");
         String legacyFirestoreId = optText(item, "legacyFirestoreId");
@@ -896,6 +916,7 @@ final class CoreApiCompanionSessionClient {
                 optText(item, "guardianUpdate"),
                 optText(item, "locationSummary"),
                 optText(item, "fieldPhotoNote"),
+                parseStepNotes(item.optJSONObject("stepNotes")),
                 optText(item, "medicationNote"),
                 optText(item, "pharmacySummary"),
                 item.optBoolean("preConsultationConfirmed", false),
@@ -1130,6 +1151,7 @@ final class CoreApiCompanionSessionClient {
         private final String guardianUpdate;
         private final String locationSummary;
         private final String fieldPhotoNote;
+        private final SessionStepNotes stepNotes;
         private final String medicationNote;
         private final String pharmacySummary;
         private final boolean preConsultationConfirmed;
@@ -1168,6 +1190,7 @@ final class CoreApiCompanionSessionClient {
                 String guardianUpdate,
                 String locationSummary,
                 String fieldPhotoNote,
+                SessionStepNotes stepNotes,
                 String medicationNote,
                 String pharmacySummary,
                 boolean preConsultationConfirmed,
@@ -1205,6 +1228,7 @@ final class CoreApiCompanionSessionClient {
             this.guardianUpdate = guardianUpdate;
             this.locationSummary = locationSummary;
             this.fieldPhotoNote = fieldPhotoNote;
+            this.stepNotes = stepNotes;
             this.medicationNote = medicationNote;
             this.pharmacySummary = pharmacySummary;
             this.preConsultationConfirmed = preConsultationConfirmed;
@@ -1311,6 +1335,7 @@ final class CoreApiCompanionSessionClient {
                 result.setPharmacySummary(pharmacySummary);
                 result.setPharmacyCompleted(pharmacyCompleted);
             }
+            result.setStepNotes(stepNotes);
             result.setPrescriptionCollected(prescriptionCollected);
             result.setPreConsultationConfirmed(preConsultationConfirmed);
             result.setMedicationGuidanceCompleted(medicationGuidanceCompleted);

@@ -39,6 +39,7 @@ final class ManagerGuideConsultationSummaryBinder {
     private final TextView hospital;
     private final TextView department;
     private final TextInputEditText note;
+    private final MaterialButton importAnswers;
     private final MaterialButton saveNote;
     private final MaterialButton advance;
     private final DraftListener draftListener;
@@ -67,6 +68,7 @@ final class ManagerGuideConsultationSummaryBinder {
         hospital = root.findViewById(R.id.textGuideSummaryHospital);
         department = root.findViewById(R.id.textGuideSummaryDepartment);
         note = root.findViewById(R.id.inputGuideSummaryNote);
+        importAnswers = root.findViewById(R.id.buttonGuideImportAnswers);
         saveNote = root.findViewById(R.id.buttonGuideSummarySaveNote);
         advance = root.findViewById(R.id.buttonAdvanceGuide);
         note.addTextChangedListener(new TextWatcher() {
@@ -105,7 +107,23 @@ final class ManagerGuideConsultationSummaryBinder {
 
         CompanionSession session = dashboard == null ? null : dashboard.getSession();
         String sessionId = session == null ? "" : normalized(session.getId());
-        String serverNote = normalized(model.getFieldPhotoNote());
+        String serverNote = normalized(model.getStepNote());
+        String privateNote = session == null ? "" : session.getStepNotes().get("CONSULTATION_SUPPORT");
+        java.util.List<String> labels = new java.util.ArrayList<>();
+        for (int i = 1; i <= com.example.bodeul.domain.model.BookingCareDetails.MAX_QUESTIONS; i++) {
+            labels.add(note.getContext().getString(R.string.guide_question_entry, Integer.toString(i)));
+        }
+        importAnswers.setVisibility(ConsultationAnswerNote.importAnswers("", privateNote, labels).isEmpty()
+                ? View.GONE : View.VISIBLE);
+        importAnswers.setOnClickListener(v -> {
+            String updated = ConsultationAnswerNote.importAnswers(rawValueOf(note), privateNote, labels);
+            if (updated.length() > ConsultationAnswerNote.LIMIT) {
+                note.setError(v.getContext().getString(R.string.step_records_answers_limit));
+            } else if (!updated.equals(rawValueOf(note))) {
+                note.setText(updated);
+                note.setSelection(updated.length());
+            }
+        });
         boolean newSession = !TextUtils.equals(boundSessionId, sessionId);
         ManagerGuideSummaryDraft draft = newSession
                 ? (savedDraft == null ? ManagerGuideSummaryDraft.fromServer(serverNote)
@@ -134,6 +152,7 @@ final class ManagerGuideConsultationSummaryBinder {
 
     void setInputsEnabled(boolean enabled) {
         note.setEnabled(enabled);
+        importAnswers.setEnabled(enabled);
         saveNote.setEnabled(enabled);
     }
 

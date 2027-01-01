@@ -55,7 +55,16 @@ public interface CompanionSessionService {
             Boolean pharmacyCompleted,
             Boolean medicationGuidanceCompleted,
             Boolean liveLocationSharingActive,
-            String locationAlertStage) {
+            String locationAlertStage,
+            SessionStepNotes.Edit stepNote) {
+        public UpdateSessionCommand(long version, String guardianUpdate, String locationSummary,
+                String fieldPhotoNote, String medicationNote, String pharmacySummary,
+                Boolean preConsultationConfirmed, Boolean prescriptionCollected, Boolean pharmacyCompleted,
+                Boolean medicationGuidanceCompleted, Boolean liveLocationSharingActive, String locationAlertStage) {
+            this(version, guardianUpdate, locationSummary, fieldPhotoNote, medicationNote, pharmacySummary,
+                    preConsultationConfirmed, prescriptionCollected, pharmacyCompleted,
+                    medicationGuidanceCompleted, liveLocationSharingActive, locationAlertStage, null);
+        }
     }
 
     record SubmitReportCommand(
@@ -134,7 +143,8 @@ public interface CompanionSessionService {
             int reportGenerationAttempts,
             String reportGenerationLastError,
             String reportGenerationUpdatedAt,
-            List<ArtifactView> artifacts) {
+            List<ArtifactView> artifacts,
+            SessionStepNotes stepNotes) {
 
         public SessionView(
                 UUID id,
@@ -204,7 +214,7 @@ public interface CompanionSessionService {
                     0,
                     "",
                     "",
-                    List.of());
+                    List.of(), SessionStepNotes.EMPTY);
         }
     }
 

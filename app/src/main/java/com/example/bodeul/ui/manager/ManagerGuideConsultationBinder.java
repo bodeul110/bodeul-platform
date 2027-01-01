@@ -157,7 +157,7 @@ final class ManagerGuideConsultationBinder {
         String sessionId = dashboard == null || dashboard.getSession() == null
                 ? "" : dashboard.getSession().getId();
         String modelGuardian = normalized(model.getGuardianUpdate());
-        String modelFieldNote = normalized(model.getFieldPhotoNote());
+        String modelFieldNote = normalized(model.getStepNote());
         boolean newSession = !TextUtils.equals(boundSessionId, sessionId);
         ManagerGuideConsultationDraft reconciledDraft;
         if (newSession) {

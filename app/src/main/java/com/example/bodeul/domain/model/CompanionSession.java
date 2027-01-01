@@ -27,6 +27,7 @@ public class CompanionSession {
     private SessionStatus status;
     private String guardianUpdate;
     private String locationSummary;
+    private SessionStepNotes stepNotes;
     private String fieldPhotoNote;
     private String medicationNote;
     private String pharmacySummary;
@@ -420,6 +421,16 @@ public class CompanionSession {
                 latest.getLatitude(),
                 latest.getLongitude(),
                 latest.getCapturedAtMillis());
+    }
+
+    public SessionStepNotes getStepNotes() { return stepNotes == null ? SessionStepNotes.EMPTY : stepNotes; }
+
+    public void setStepNotes(SessionStepNotes value) {
+        stepNotes = value == null ? SessionStepNotes.EMPTY : value;
+    }
+
+    public String getCurrentStepNote() {
+        return stepNotes == null ? getFieldPhotoNote() : stepNotes.get(getCurrentStepCode());
     }
 
     public String getFieldPhotoNote() {

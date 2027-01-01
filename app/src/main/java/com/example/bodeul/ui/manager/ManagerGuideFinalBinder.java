@@ -90,7 +90,7 @@ final class ManagerGuideFinalBinder {
         timeline.removeAllViews();
         String hospital = dashboard.getAppointmentRequest().getHospitalName();
         for (int index = 0; index < items.size(); index++) {
-            bindItem(items.get(index), index == items.size() - 1, busy, hospital);
+            bindItem(items.get(index), index == items.size() - 1, busy, hospital, dashboard);
         }
         int group = ManagerGuideTimelinePolicy.groupOf(screen.getCurrentStepCode());
         boolean finalStage = group == 10 || "LEGACY_CORE_RETURN_AND_CLOSE".equals(
@@ -111,7 +111,7 @@ final class ManagerGuideFinalBinder {
         applyRoute();
     }
 
-    private void bindItem(ManagerGuideTimelinePolicy.Item item, boolean last, boolean busy, String hospital) {
+    private void bindItem(ManagerGuideTimelinePolicy.Item item, boolean last, boolean busy, String hospital, ManagerDashboard dashboard) {
         View row = LayoutInflater.from(context).inflate(R.layout.item_final_guide_timeline, timeline, false);
         boolean active = item.state() == ManagerGuideStageState.ACTIVE;
         boolean done = item.state() == ManagerGuideStageState.COMPLETED;
@@ -149,6 +149,8 @@ final class ManagerGuideFinalBinder {
                         : active ? R.string.final_guide_active : R.string.final_guide_upcoming)));
         header.setOnClickListener(v -> {
             if (active) openDetails();
+            else if (done && item.group > 0) GuideRecordDialog.show(v, item.group,
+                    dashboard.getAppointmentRequest(), dashboard.getSession(), String.join("\n\n", item.descriptions));
             else if (done) new AlertDialog.Builder(context)
                     .setTitle(title)
                     .setMessage(String.join("\n\n", item.descriptions))

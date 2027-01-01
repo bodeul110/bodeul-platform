@@ -26,6 +26,16 @@
             style="@style/FinalGuideHelper"
             android:gravity="start" />
     </LinearLayout>
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/guideRequestedPharmacy"
+        style="@style/FinalGuideSecondaryButton"
+        android:singleLine="false"
+        android:visibility="gone" />
+    <include layout="@layout/include_visit_places" />
+    <TextView
+        android:id="@+id/guideChosenPharmacy"
+        style="@style/FinalGuideLabel"
+        android:visibility="gone" />
     <TextView
         android:id="@+id/textGuidePharmacyActionHelp"
         style="@style/FinalGuideHelper"

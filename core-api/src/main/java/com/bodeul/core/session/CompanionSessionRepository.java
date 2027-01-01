@@ -15,6 +15,14 @@ interface CompanionSessionRepository {
 
     Optional<ReportRecord> findReportBySessionId(UUID sessionId);
 
+    default java.util.Map<UUID, List<SessionStepNotes.Row>> findStepNotes(List<UUID> ids) {
+        return java.util.Map.of();
+    }
+
+    default void storeStepNote(UUID sessionId, UUID managerId, SessionStepNotes.Edit note) {
+        throw CompanionSessionException.stepNotesUnavailable();
+    }
+
     default boolean hasFinalCheckSchema() { return false; }
     default boolean lockFinalCheckSession(UUID sessionId, UUID managerId) { return false; }
     default Optional<PatientFinalCheck.Stored> findFinalCheck(UUID sessionId) { return Optional.empty(); }

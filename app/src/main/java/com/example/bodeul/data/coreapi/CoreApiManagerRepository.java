@@ -76,6 +76,19 @@ public final class CoreApiManagerRepository implements ManagerRepository {
     }
 
     @Override
+    public void savePharmacyVisit(String managerUserId, String sessionId, String label,
+            RepositoryCallback<ManagerDashboard> callback) {
+        withDashboard(managerUserId, callback, dashboard -> {
+            if (!ManagerRepository.matchesAdvanceExpectation(dashboard.getSession(), sessionId, "PHARMACY_ROUTE")) {
+                callback.onError(ManagerRepository.MESSAGE_STALE_GUIDE_STEP);
+                return;
+            }
+            sessionClient.updateText(sessionId, "stepNote", label, "PHARMACY_ROUTE",
+                    refreshCallback(managerUserId, callback));
+        });
+    }
+
+    @Override
     public boolean isKnownAppointmentAlias(String first, String second) {
         return appointmentClient.isKnownAppointmentAlias(first, second);
     }
@@ -369,7 +382,7 @@ public final class CoreApiManagerRepository implements ManagerRepository {
                 managerUserId,
                 expectedSessionId,
                 expectedStepCode,
-                "fieldPhotoNote",
+                "stepNote",
                 fieldPhotoNote,
                 callback);
     }
@@ -390,7 +403,7 @@ public final class CoreApiManagerRepository implements ManagerRepository {
                 return;
             }
             sessionClient.updateText(
-                    session.getId(), "fieldPhotoNote", note, expectedStepCode,
+                    session.getId(), "stepNote", note, expectedStepCode,
                     refreshCallback(managerUserId, callback));
         });
     }
@@ -412,7 +425,7 @@ public final class CoreApiManagerRepository implements ManagerRepository {
             }
             sessionClient.updateText(
                     session.getId(),
-                    "fieldPhotoNote",
+                    "stepNote",
                     note,
                     expectedStepCode,
                     refreshCallback(managerUserId, callback));
@@ -436,7 +449,7 @@ public final class CoreApiManagerRepository implements ManagerRepository {
             }
             sessionClient.updateText(
                     session.getId(),
-                    "fieldPhotoNote",
+                    "stepNote",
                     note,
                     expectedStepCode,
                     refreshCallback(managerUserId, callback));

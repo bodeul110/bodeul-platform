@@ -372,7 +372,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
         managerGuideConsultationSummaryBinder = new ManagerGuideConsultationSummaryBinder(
                 findViewById(android.R.id.content), viewModel::saveSummaryDraft);
         managerGuidePharmacyRouteBinder = new ManagerGuidePharmacyRouteBinder(
-                findViewById(android.R.id.content));
+                findViewById(android.R.id.content), getSupportFragmentManager());
         managerGuideCareCompletionBinder = new ManagerGuideCareCompletionBinder(
                 LayoutInflater.from(this), findViewById(android.R.id.content));
         managerGuideJournalBinder = new ManagerGuideJournalBinder(
@@ -1039,9 +1039,11 @@ public class ManagerGuideActivity extends AppCompatActivity {
             });
             return;
         }
+        String pharmacy = managerGuidePharmacyRouteBinder.selected(expectedSessionId);
         new AlertDialog.Builder(this)
                 .setTitle(R.string.guide_route_confirmation_title)
-                .setMessage(R.string.guide_route_confirmation_body)
+                .setMessage(pharmacy.isEmpty() ? getString(R.string.guide_route_confirmation_body)
+                        : getString(R.string.step_records_confirm_pharmacy, pharmacy))
                 .setNegativeButton(R.string.guide_route_confirmation_cancel, null)
                 .setPositiveButton(
                         R.string.guide_action_route_confirmed,
@@ -1068,7 +1070,12 @@ public class ManagerGuideActivity extends AppCompatActivity {
                     Toast.LENGTH_SHORT).show();
             return;
         }
-        viewModel.advanceStep(expectedSessionId, expectedStepCode);
+        String pharmacy = managerGuidePharmacyRouteBinder.selected(expectedSessionId);
+        if ("PHARMACY_ROUTE".equals(expectedStepCode) && !pharmacy.isEmpty()) {
+            viewModel.savePharmacyAndAdvance(pharmacy);
+        } else {
+            viewModel.advanceStep(expectedSessionId, expectedStepCode);
+        }
     }
 
     private void selectCurrentStepArtifact() {

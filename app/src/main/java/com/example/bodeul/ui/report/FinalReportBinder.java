@@ -33,6 +33,18 @@ public final class FinalReportBinder {
         visible(R.id.cardGuardianFinalReportCondition,
                 !managerView && hasText(model.getPatientConditionText()));
 
+        FinalReportFacts facts = managerView ? FinalReportFacts.EMPTY : model.facts();
+        text(R.id.reportTime, facts.duration());
+        root.findViewById(R.id.reportTime).setContentDescription(
+                root.getContext().getString(R.string.final_report_duration_detail, facts.duration()));
+        visible(R.id.reportTimeCard, hasText(facts.duration()));
+        visible(R.id.reportVisitMetrics, hasText(facts.duration()) || hasText(facts.condition()));
+        text(R.id.reportMeasurement, facts.measurements());
+        text(R.id.reportMedication, facts.received());
+        visible(R.id.reportInsightCard, hasText(facts.measurements()) || hasText(facts.received()));
+        text(R.id.reportHospitalAddress, "");
+        portrait("");
+
         LinearLayout sections = root.findViewById(R.id.finalReportSections);
         sections.removeAllViews();
         if (!managerView && model.isFinalReportReady()) {
@@ -61,6 +73,25 @@ public final class FinalReportBinder {
         text(R.id.textGuardianFinalReportManagerName, model.getManagerNameText());
         text(R.id.textGuardianFinalReportManagerMessageLabel, model.getManagerMessageLabelText());
         text(R.id.textGuardianFinalReportManagerMessage, model.getManagerMessageText());
+    }
+
+    void address(String value) {
+        text(R.id.reportHospitalAddress, value);
+    }
+
+    void portrait(String pixels) {
+        android.widget.ImageView photo = root.findViewById(R.id.reportPortrait);
+        android.graphics.Bitmap bitmap = com.example.bodeul.data.ManagerPortrait.decode(pixels);
+        photo.setImageBitmap(bitmap);
+        photo.setVisibility(bitmap == null ? View.GONE : View.VISIBLE);
+        if (bitmap != null) {
+            photo.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View view, android.graphics.Outline outline) {
+                    outline.setOval(0, 0, view.getWidth(), view.getHeight());
+                }
+            });
+            photo.setClipToOutline(true);
+        }
     }
 
     private void text(int id, String value) {

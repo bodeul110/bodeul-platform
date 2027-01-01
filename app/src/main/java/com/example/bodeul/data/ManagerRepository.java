@@ -266,6 +266,11 @@ public interface ManagerRepository {
     }
 
     /** 기초 측정값은 화면에서 확인한 세션과 단계가 그대로일 때만 저장한다. */
+    default void savePharmacyVisit(String managerUserId, String sessionId, String label,
+            RepositoryCallback<ManagerDashboard> callback) {
+        callback.onError("방문 약국 저장에는 Core API 연결이 필요합니다.");
+    }
+
     default void saveVitalsNote(
             String managerUserId,
             String expectedSessionId,

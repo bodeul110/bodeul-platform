@@ -29,7 +29,11 @@ interface AccountDeletionImpactRepository {
         return new SessionRecordImpact(Optional.empty(), Optional.empty());
     }
 
-    record SessionRecordImpact(Optional<Long> voiceReportDrafts, Optional<Long> companionFinalChecks) {
+    record SessionRecordImpact(Optional<Long> voiceReportDrafts, Optional<Long> companionFinalChecks,
+                               Optional<Long> companionStepNotes) {
+        public SessionRecordImpact(Optional<Long> voice, Optional<Long> checks) {
+            this(voice, checks, Optional.empty());
+        }
         boolean complete() {
             return voiceReportDrafts.isPresent() && companionFinalChecks.isPresent();
         }

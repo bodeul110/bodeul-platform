@@ -21,7 +21,7 @@ public final class GuardianReportEntryCardModel {
     private final String hospitalNameText;
     private final String departmentNameText;
     @Nullable
-    private final String patientConditionText;
+    private final FinalReportFacts facts;
     @Nullable
     private final String managerNameText;
     @Nullable
@@ -50,7 +50,7 @@ public final class GuardianReportEntryCardModel {
             String patientNameText,
             String hospitalNameText,
             String departmentNameText,
-            @Nullable String patientConditionText,
+            FinalReportFacts facts,
             @Nullable String managerNameText,
             @Nullable String managerMessageLabelText,
             @Nullable String managerMessageText,
@@ -74,7 +74,7 @@ public final class GuardianReportEntryCardModel {
         this.patientNameText = patientNameText;
         this.hospitalNameText = hospitalNameText;
         this.departmentNameText = departmentNameText;
-        this.patientConditionText = patientConditionText;
+        this.facts = facts;
         this.managerNameText = managerNameText;
         this.managerMessageLabelText = managerMessageLabelText;
         this.managerMessageText = managerMessageText;
@@ -129,7 +129,11 @@ public final class GuardianReportEntryCardModel {
 
     @Nullable
     public String getPatientConditionText() {
-        return patientConditionText;
+        return facts.condition();
+    }
+
+    FinalReportFacts facts() {
+        return facts;
     }
 
     @Nullable

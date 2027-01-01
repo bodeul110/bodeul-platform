@@ -33,6 +33,25 @@ public class CoreApiCompanionSessionClientTest {
     };
 
     @Test
+    public void stepNotesDoNotReuseLegacyTextOrPersistAfterScopeChange() throws Exception {
+        var fixture = createSessionJson(2).put("fieldPhotoNote", "이전 현장 메모")
+                .put("stepNotes", new JSONObject().put("values", new JSONObject()
+                        .put("VITALS_CHECK", "측정 기록").put("PAYMENT_EVIDENCE", "수납 기록"))
+                        .put("hospitalMinutes", 71).put("finalCondition", "NORMAL"));
+        var first = CoreApiCompanionSessionClient.parseSessionSnapshot(fixture).merge(null, null);
+        assertEquals("측정 기록", first.getStepNotes().get("VITALS_CHECK"));
+        assertEquals("수납 기록", first.getStepNotes().get("PAYMENT_EVIDENCE"));
+        assertEquals("이전 현장 메모", first.getFieldPhotoNote());
+        assertEquals(Long.valueOf(71), first.getStepNotes().getHospitalMinutes());
+        assertEquals("NORMAL", first.getStepNotes().getFinalCondition());
+        fixture.remove("stepNotes");
+        var revoked = CoreApiCompanionSessionClient.parseSessionSnapshot(fixture).merge(first, null);
+        assertEquals("", revoked.getStepNotes().get("VITALS_CHECK"));
+        assertEquals("", revoked.getCurrentStepNote());
+        assertEquals("", revoked.getStepNotes().getFinalCondition());
+    }
+
+    @Test
     public void formatInstantMillis_writesUtcIsoInstant() {
         assertEquals(
                 "1970-01-01T00:00:01.234Z",

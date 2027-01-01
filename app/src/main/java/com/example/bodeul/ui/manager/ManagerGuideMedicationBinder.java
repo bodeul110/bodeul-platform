@@ -9,6 +9,7 @@ import android.widget.TextView;
 import androidx.core.content.ContextCompat;
 
 import com.example.bodeul.R;
+import com.example.bodeul.ui.common.SessionRecordText;
 import com.example.bodeul.data.CompanionSessionArtifactUploadPolicy;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.CompanionSession;
@@ -186,6 +187,17 @@ final class ManagerGuideMedicationBinder {
                 : prescriptionStatus.getContext().getString(
                         R.string.guide_medication_prescription_count,
                         prescriptionImageCount));
+        GuideRecordDialog.bindFileLink(prescriptionStatus, 8, request, session);
+        String pharmacy = session == null ? "" : session.getStepNotes().get("PHARMACY_ROUTE");
+        if (session != null && session.getStepNotes().getReceivedAtMillis() > 0) {
+            prescriptionStatus.append("\n" + prescriptionStatus.getContext().getString(
+                    R.string.step_records_receipt_time,
+                    SessionRecordText.receivedTime(session.getStepNotes().getReceivedAtMillis())));
+        }
+        if (!pharmacy.isEmpty()) {
+            prescriptionStatus.append("\n" + prescriptionStatus.getContext().getString(
+                    R.string.step_records_arrived, pharmacy));
+        }
     }
 
     private void bindProgress(CompanionSession session) {

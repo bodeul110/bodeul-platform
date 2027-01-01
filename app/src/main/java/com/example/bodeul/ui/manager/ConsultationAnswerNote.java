@@ -23,6 +23,18 @@ final class ConsultationAnswerNote {
         }
     }
 
+    static String importAnswers(String current, String source, java.util.List<String> labels) {
+        String result = current;
+        for (String label : labels) {
+            String answer = new ConsultationAnswerNote(source, label).answer().trim();
+            ConsultationAnswerNote destination = new ConsultationAnswerNote(result, label);
+            if (!answer.isEmpty() && !destination.ambiguous() && destination.answer().isEmpty()) {
+                result = destination.withAnswer(answer);
+            }
+        }
+        return result;
+    }
+
     boolean ambiguous() { return index == -2; }
 
     String answer() { return index < 0 ? "" : lines[index].substring(prefix.length()); }

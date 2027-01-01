@@ -145,10 +145,11 @@ final class ManagerGuidePaymentBinder {
                     ? Collections.emptyList()
                     : session.getArtifacts(
                             CompanionSessionArtifactUploadPolicy.PAYMENT_EVIDENCE));
+            GuideRecordDialog.bindFileLink(file, 7, dashboard == null ? null : dashboard.getAppointmentRequest(), session);
         } else {
             bindUnsupportedArtifact();
         }
-        String serverNote = session == null ? "" : normalized(session.getFieldPhotoNote());
+        String serverNote = session == null ? "" : normalized(session.getCurrentStepNote());
         ManagerGuidePaymentDraft reconciledDraft;
         if (newSession) {
             reconciledDraft = savedDraft == null

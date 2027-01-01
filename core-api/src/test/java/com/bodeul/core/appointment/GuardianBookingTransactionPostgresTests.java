@@ -150,6 +150,53 @@ class GuardianBookingTransactionPostgresTests {
     }
 
     @Test
+    void stepNotesKeepMeasurementsAndSeparateConsultationFromSharedAnswers() {
+        command = new AppointmentService.CreateAppointmentCommand(command.clientRequestId(),
+                GuardianBookingTestFixtures.draft(Instant.now().plus(Duration.ofDays(2)), "검증 병원", "BANK_TRANSFER"),
+                command.pricePolicyVersion(), command.expectedFinalPrice());
+        try (var fixture = new GuardianBookingAssignmentFixture(owner, context.getBean(JdbcTemplate.class),
+                new JdbcTemplate(dataSource("bodeul_admin_runtime")), create(grant()).appointmentId())) {
+            fixture.allowStepNotes();
+            fixture.prepareAndConfirm(PATIENT.id(), command.expectedFinalPrice());
+            UUID id = fixture.assign(fixture.second);
+            com.bodeul.core.session.StepNotePostgresFixture.verify(context.getBean(NamedParameterJdbcTemplate.class),
+                    transaction, id, new AppUser(fixture.second, fixture.second.toString(), AppUserRole.MANAGER),
+                    PATIENT, GUARDIAN);
+            assertThat(BookingInventoryPostgresConfiguration.completeCounts(context, PATIENT.id(), PATIENT.firebaseUid()))
+                    .containsEntry("companionStepNotes", 6L);
+            assertThat(BookingInventoryPostgresConfiguration.completeCounts(context, GUARDIAN.id(), GUARDIAN.firebaseUid()))
+                    .containsEntry("companionStepNotes", 0L);
+            new TransactionTemplate(new DataSourceTransactionManager(owner.getDataSource())).executeWithoutResult(tx -> {
+                tx.setRollbackOnly();
+                for (String role : List.of("anon", "authenticated", "service_role", "bodeul_admin_runtime",
+                        "bodeul_retention_runtime")) {
+                    assertThat(owner.queryForObject("select has_table_privilege(?,'bodeul.companion_step_notes','select')",
+                            Boolean.class, role)).as(role).isFalse();
+                }
+                owner.update("""
+                        update bodeul.companion_step_notes set expires_at = now() - interval '1 hour',
+                            legal_hold_until = case when step_code='VITALS_CHECK' then now() + interval '1 day' end
+                        where session_id = ?
+                        """, id);
+                owner.execute("set local role bodeul_retention_runtime");
+                UUID job = owner.queryForObject("select bodeul.begin_retention_job('APPLY',now(),now())", UUID.class);
+                String run = "select bodeul.process_expired_step_notes(?,?,2)";
+                assertThat(owner.queryForObject(run, Long.class, job, false)).isEqualTo(5L);
+                for (long count : List.of(2L, 2L, 1L, 0L)) {
+                    assertThat(owner.queryForObject(run, Long.class, job, true)).isEqualTo(count);
+                }
+                owner.execute("reset role");
+                assertThat(owner.queryForObject("""
+                        select step_code from bodeul.companion_step_notes where session_id=?
+                        """, String.class, id)).isEqualTo("VITALS_CHECK");
+                assertThat(owner.queryForObject("""
+                        select step_note_candidates=5 and step_notes_purged=5 from bodeul.retention_job_runs where id=?
+                        """, Boolean.class, job)).isTrue();
+            });
+        }
+    }
+
+    @Test
     void guardianApprovalAndReceiptPreserveBothTimesAndRejectAChangedHospitalTime() {
         Instant meeting = Instant.now().plus(Duration.ofDays(2)).truncatedTo(java.time.temporal.ChronoUnit.DAYS);
         var requestId = command.clientRequestId();
@@ -1453,6 +1500,8 @@ class GuardianBookingTransactionPostgresTests {
             String payment;
             // 매칭 후보를 교체한 버전을 역순으로 철회하고 최신 정의까지 복원한다.
             owner.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
+                    "db/rollback/V43__remove_approved_guardian_preview.sql")));
+            owner.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
                     "db/rollback/V40__remove_preview_manager_matching_gender.sql")));
             owner.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
                     "db/rollback/V38__remove_appointment_cancellation_and_rematch.sql")));
@@ -1482,6 +1531,8 @@ class GuardianBookingTransactionPostgresTests {
                         "src/main/resources/db/migration/V38__appointment_cancellation_and_rematch.sql")));
                 migrator.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
                         "src/main/resources/db/migration/V40__preview_manager_matching_gender.sql")));
+                migrator.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
+                        "src/main/resources/db/migration/V43__approved_guardian_preview_booking.sql")));
             }
             fixture.assertOnlyAssignment(fixture.first, session, command.expectedFinalPrice());
             assertThat(fixture.paymentHistory()).isEqualTo(payment);
