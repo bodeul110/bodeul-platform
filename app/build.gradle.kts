@@ -274,6 +274,9 @@ val naverClientName = localOrGradleProperty("naverClientName")
     .ifEmpty { "보들" }
 val signupEmulator = providers.gradleProperty("bodeulPhoneSignupEmulator").orNull == "true"
 val integratedPreview = providers.gradleProperty("bodeulIntegratedPreview").orNull == "true"
+val applePreview = providers.gradleProperty("bodeulAppleLoginPreview").orNull == "true"
+val kakaoOidcPreview = providers.gradleProperty("bodeulKakaoOidcPreview").orNull == "true"
+check(integratedPreview || (!applePreview && !kakaoOidcPreview)) { "추가 로그인 수단은 통합 개발 검수본 전용입니다." }
 val careDetailsPreview = providers.gradleProperty("bodeulCareDetailsPreview").orNull == "true"
 check(!careDetailsPreview || integratedPreview) { "추가 예약 정보는 통합 개발 검수본에서만 사용할 수 있습니다." }
 val emailRecoveryPreview = integratedPreview || providers.gradleProperty("bodeulEmailRecoveryPreviewEnabled").orNull == "true"
@@ -332,6 +335,8 @@ android {
         buildConfigField("boolean", "PHONE_SIGNUP_EMULATOR", "false")
         buildConfigField("boolean", "EMAIL_RECOVERY_PREVIEW", "false")
         buildConfigField("boolean", "INTEGRATED_PREVIEW", "false")
+        buildConfigField("boolean", "APPLE_LOGIN_PREVIEW", "false")
+        buildConfigField("boolean", "KAKAO_OIDC_PREVIEW", "false")
         buildConfigField("boolean", "CARE_DETAILS_PREVIEW", "false")
         manifestPlaceholders["kakaoScheme"] = "kakao$kakaoNativeAppKey"
         resValue("string", "kakao_native_app_key", kakaoNativeAppKey)
@@ -359,6 +364,8 @@ android {
             buildConfigField("boolean", "PHONE_SIGNUP_EMULATOR", signupEmulator.toString())
             buildConfigField("boolean", "EMAIL_RECOVERY_PREVIEW", emailRecoveryPreview.toString())
             buildConfigField("boolean", "INTEGRATED_PREVIEW", integratedPreview.toString())
+            buildConfigField("boolean", "APPLE_LOGIN_PREVIEW", applePreview.toString())
+            buildConfigField("boolean", "KAKAO_OIDC_PREVIEW", kakaoOidcPreview.toString())
             buildConfigField("boolean", "CARE_DETAILS_PREVIEW", careDetailsPreview.toString())
             manifestPlaceholders["signupNetwork"] = if (signupEmulator) "@xml/signup_local_network" else "@null"
             buildConfigField("boolean", "MATCH_PAYMENT_PREVIEW",

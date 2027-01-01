@@ -240,6 +240,24 @@ public class LoginFigmaPreviewTest {
         }
     }
 
+    @Test public void linkedAppleOnlyStartsAfterNoticeAndKeepsRole() {
+        try (ActivityScenario<LoginFigmaPreviewActivity> scenario = launch(UserRole.MANAGER)) {
+            scenario.onActivity(activity -> activity.repository.appleAvailable = true);
+            onView(withId(R.id.buttonSocialApple)).perform(scrollTo(), click());
+            onView(withText(R.string.account_apple_confirm)).check(matches(isDisplayed()));
+            onView(withText(android.R.string.cancel)).perform(click());
+            scenario.onActivity(activity -> assertEquals(0, activity.repository.calls));
+            onView(withId(R.id.buttonSocialApple)).perform(scrollTo(), click());
+            onView(withText(android.R.string.ok)).perform(click());
+            scenario.onActivity(activity -> {
+                assertEquals("apple", activity.repository.action);
+                assertEquals(UserRole.MANAGER, activity.repository.role);
+                assertEquals(1, activity.repository.calls);
+                activity.repository.fail();
+            });
+        }
+    }
+
     @Test public void appleClearlyExplainsUnavailableProviderAndDoesNotFakeLogin() {
         try (ActivityScenario<LoginFigmaPreviewActivity> scenario = launch(UserRole.MANAGER)) {
             onView(withId(R.id.buttonSocialApple)).perform(scrollTo(), click());
@@ -262,7 +280,9 @@ public class LoginFigmaPreviewTest {
                 WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(input);
                 assertNotNull(insets);
                 assertTrue("검증 중 실제 키보드가 열려 있어야 한다.", insets.isVisible(WindowInsetsCompat.Type.ime()));
-                assertTrue(bottom(input) <= visible.bottom);
+                assertTrue("비밀번호 하단=" + bottom(input) + ", 표시 영역=" + visible.bottom
+                        + ", IME 높이=" + insets.getInsets(WindowInsetsCompat.Type.ime()).bottom,
+                        bottom(input) <= visible.bottom);
             });
             capture("register-keyboard");
             onView(withId(R.id.buttonSubmitAuth)).perform(scrollTo()).check(matches(isDisplayed()));
@@ -345,6 +365,12 @@ public class LoginFigmaPreviewTest {
     }
 
     private static void openRecovery(int item) {
+        // 이전 인증 창이 사라진 뒤의 실제 터치만 검증한다.
+        try {
+            InstrumentationRegistry.getInstrumentation().getUiAutomation().waitForIdle(300, 3_000);
+        } catch (java.util.concurrent.TimeoutException interrupted) {
+            fail("인증 화면 전환이 끝나지 않았습니다.");
+        }
         onView(withId(R.id.textForgotPassword)).perform(scrollTo(), click());
         onView(withText(item == 0 ? R.string.forgot_password : R.string.resend_verification_email))
                 .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
@@ -370,11 +396,18 @@ public class LoginFigmaPreviewTest {
             @Override public String getDescription() { return "실제 IME inset이 적용될 때까지 대기"; }
             @Override public void perform(UiController controller, View view) {
                 long deadline = SystemClock.uptimeMillis() + 5_000;
+                int previous = -1;
+                int stable = 0;
                 do {
                     WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(view);
                     if (insets != null && insets.isVisible(WindowInsetsCompat.Type.ime())) {
-                        controller.loopMainThreadUntilIdle();
-                        return;
+                        int height = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
+                        stable = height > 0 && previous == height ? stable + 1 : 0;
+                        previous = height;
+                        if (stable >= 5) {
+                            controller.loopMainThreadUntilIdle();
+                            return;
+                        }
                     }
                     controller.loopMainThreadForAtLeast(50);
                 } while (SystemClock.uptimeMillis() < deadline);

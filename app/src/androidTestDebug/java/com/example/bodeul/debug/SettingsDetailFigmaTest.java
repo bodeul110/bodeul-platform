@@ -65,7 +65,8 @@ public class SettingsDetailFigmaTest {
     private String email, provider;
     private boolean failAuth, failInfo, delayInfo, chatEnabled, arrivalEnabled;
     private int resets, infoReads, chatOpens, appOpens, arrivalOpens;
-    private boolean googleAvailable, googleLinked;
+    private AccountSignInInfo.Provider availableProvider;
+    private boolean providerLinked;
     private int linkChanges;
     private RepositoryCallback<Void> resetCallback;
     private final List<RepositoryCallback<AccountSignInInfo>> pendingInfo = new ArrayList<>();
@@ -91,15 +92,16 @@ public class SettingsDetailFigmaTest {
                             else if (failInfo) info.onError("로그인 정보 조회 실패");
                             else info.onSuccess(account());
                             return null;
-                        case "changeGoogleLink":
+                        case "changeProviderLink":
                             AccountSignInInfo expected = (AccountSignInInfo) args[1];
-                            assertTrue(expected.canManageGoogle());
-                            assertEquals(googleLinked, expected.has(AccountSignInInfo.Provider.GOOGLE));
+                            assertEquals(availableProvider, args[2]);
+                            assertTrue(expected.canManage(availableProvider));
+                            assertEquals(providerLinked, expected.has(availableProvider));
                             assertEquals("patient", expected.getUserId());
-                            assertFalse(((String) args[2]).isEmpty());
+                            assertFalse(((String) args[3]).isEmpty());
                             linkChanges++;
-                            googleLinked = !googleLinked;
-                            ((RepositoryCallback<Void>) args[3]).onSuccess(null);
+                            providerLinked = !providerLinked;
+                            ((RepositoryCallback<Void>) args[4]).onSuccess(null);
                             return null;
                         case "resetCurrentAccountPassword":
                             resets++;
@@ -144,8 +146,13 @@ public class SettingsDetailFigmaTest {
         ProfilePreviewDependencies.rejectNotificationSettings = false;
     }
     private AccountSignInInfo account() {
-        if (googleAvailable) return new AccountSignInInfo(user.getId(), email, null,
-                googleLinked ? java.util.Arrays.asList(provider, "google.com") : Collections.singleton(provider), null, true);
+        if (availableProvider != null) {
+            String linkedId = availableProvider == AccountSignInInfo.Provider.APPLE ? "apple.com"
+                    : availableProvider == AccountSignInInfo.Provider.KAKAO ? "oidc.kakao" : "google.com";
+            return new AccountSignInInfo(user.getId(), email, null,
+                    providerLinked ? java.util.Arrays.asList(provider, linkedId) : Collections.singleton(provider),
+                    null, java.util.EnumSet.of(availableProvider));
+        }
         return new AccountSignInInfo(user.getId(), email, Collections.singleton(provider),
                 "custom".equals(provider) ? "KAKAO" : null);
     }
@@ -412,21 +419,37 @@ public class SettingsDetailFigmaTest {
         assertEquals(0, resets);
     }
     @Test public void googleChangeRequiresPasswordAndRefreshesProviderListWithoutSignIn() {
-        googleAvailable = true;
+        verifyProviderChange(AccountSignInInfo.Provider.GOOGLE, 1);
+    }
+    @Test public void appleLinkHasExplicitConsentAndCanBeRemoved() {
+        verifyProviderChange(AccountSignInInfo.Provider.APPLE, 2);
+    }
+    @Test public void kakaoLinkHasSameEmailWarningAndCanBeRemoved() {
+        verifyProviderChange(AccountSignInInfo.Provider.KAKAO, 0);
+    }
+
+    private void verifyProviderChange(AccountSignInInfo.Provider option, int position) {
+        availableProvider = option;
         try (ActivityScenario<AccountSettingsPreviewActivity> scenario = accountScreen()) {
             for (boolean linked : new boolean[]{false, true}) {
                 scenario.onActivity(a -> {
-                    View row = ((LinearLayout) a.findViewById(R.id.accountProviderRows)).getChildAt(1);
+                    View row = ((LinearLayout) a.findViewById(R.id.accountProviderRows)).getChildAt(position);
                     assertEquals(a.getString(linked ? R.string.google_link_disconnect : R.string.google_link_start),
                             text(row.findViewById(R.id.providerRowState)));
                     row.performClick();
                 });
+                if (!linked && option == AccountSignInInfo.Provider.APPLE) {
+                    onView(withText(R.string.account_link_agree)).inRoot(isDialog()).check(matches(isDisplayed()));
+                }
+                if (!linked && option == AccountSignInInfo.Provider.KAKAO) {
+                    onView(withText(R.string.account_link_confirm_kakao)).inRoot(isDialog()).check(matches(isDisplayed()));
+                }
                 onView(withId(R.id.googleLinkPassword)).inRoot(isDialog()).check(matches(withText("")));
                 onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
                 assertEquals(linked ? 1 : 0, linkChanges);
                 onView(withId(R.id.googleLinkPassword)).inRoot(isDialog()).perform(replaceText("synthetic"), closeSoftKeyboard());
                 onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
-                assertEquals(!linked, googleLinked);
+                assertEquals(!linked, providerLinked);
             }
             assertEquals(2, linkChanges);
             assertEquals(0, resets);

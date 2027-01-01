@@ -2,6 +2,7 @@ const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const logger = require("firebase-functions/logger");
 const {getAuth} = require("firebase-admin/auth");
 const {getFirestore} = require("firebase-admin/firestore");
+const kakaoLink = require("./kakao-account-link");
 
 const HTTP_FUNCTIONS_OPTIONS = {
   region: "asia-northeast3",
@@ -23,8 +24,13 @@ const CLIENT_CREATABLE_ROLES = new Set(["PATIENT", "GUARDIAN", "MANAGER"]);
 const kakaoCustomToken = onCall(CALLABLE_FUNCTIONS_OPTIONS, async (request) => {
   const accessToken = `${request.data?.accessToken ?? ""}`.trim();
   const role = `${request.data?.role ?? ""}`.trim();
+  const checking = request.data?.intent === "LINK";
+  const providerReady = kakaoLink.enabled(process.env);
 
-  if (!CLIENT_CREATABLE_ROLES.has(role)) {
+  if (checking && (!providerReady || !request.auth || !request.app)) {
+    throw unauthenticated("개발 계정 본인 확인이 필요합니다.");
+  }
+  if (!checking && !CLIENT_CREATABLE_ROLES.has(role)) {
     throw invalidArgument("허용되지 않은 사용자 역할입니다.");
   }
 
@@ -38,6 +44,16 @@ const kakaoCustomToken = onCall(CALLABLE_FUNCTIONS_OPTIONS, async (request) => {
     throw unauthenticated("카카오 사용자 정보를 확인하지 못했습니다.");
   }
 
+  if (providerReady) {
+    await kakaoLink.verifyApp(accessToken, providerUserId, process.env.BODEUL_KAKAO_APP_ID);
+    const context = {auth: getAuth(), app: request.app, role, roleOf: async (uid) => {
+      const doc = await getFirestore().collection("users").doc(uid).get();
+      return doc.exists ? doc.get("role") ?? "UNKNOWN" : null;
+    }};
+    if (checking) return kakaoLink.checkKakaoLink(context, request.auth, kakaoProfile);
+    const route = await kakaoLink.kakaoLoginRoute(context, providerUserId);
+    if (route) return route;
+  }
   const firebaseToken = await getAuth().createCustomToken(`kakao_${providerUserId}`);
   return {
     firebaseToken,
@@ -239,14 +255,11 @@ async function fetchKakaoProfile(accessToken) {
   try {
     responseBody = await response.json();
   } catch (error) {
-    logger.error("카카오 응답 JSON 파싱 실패", error);
+    logger.error("카카오 응답 JSON 파싱 실패");
   }
 
   if (!response.ok) {
-    logger.error("카카오 사용자 정보 조회 실패", {
-      status: response.status,
-      body: responseBody,
-    });
+    logger.error("카카오 사용자 정보 조회 실패", {status: response.status});
     throw unauthenticated("카카오 로그인 정보가 유효하지 않거나 만료되었습니다.");
   }
 

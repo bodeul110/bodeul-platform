@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_link_title">%1$s 계정 연동</string>
+    <string name="account_link_removed">%1$s 연동을 해제했습니다.</string>
+    <string name="account_link_added">%1$s 계정을 연동했습니다.</string>
+    <string name="account_link_confirm_apple">Apple 계정과 보들 회원 정보를 연결하는 데 동의하면 현재 비밀번호를 입력해 주세요. Apple 이메일을 가려도 두 계정이 연결됩니다.</string>
+    <string name="account_link_confirm_kakao">보들과 같은 이메일을 인증한 카카오 계정을 연결합니다. 이미 별도로 가입한 계정은 합칠 수 없습니다.</string>
+    <string name="account_unlink_confirm">%1$s 로그인을 해제해도 이메일과 비밀번호로 로그인할 수 있습니다. 보들 회원 정보는 유지됩니다.</string>
+    <string name="account_link_agree">동의 후 연동</string>
+    <string name="account_link_failed">연동 상태를 확인하지 못했습니다. 계정 관리에서 다시 확인해 주세요.</string>
+    <string name="account_link_taken">다른 계정의 로그인 수단은 연결할 수 없습니다.</string>
+    <string name="account_link_unverified">보들과 같은 이메일을 인증한 미가입 카카오 계정인지 확인해 주세요.</string>
+    <string name="account_link_cancelled">계정 인증을 취소했습니다.</string>
+    <string name="account_link_update">연동된 계정입니다. 최신 검수 앱에서 다시 로그인해 주세요.</string>
+    <string name="account_link_login_error">계정 연결을 확인할 수 없습니다. 기존 로그인 방식으로 다시 시도해 주세요.</string>
+    <string name="account_apple_confirm">보들 계정에 연결된 Apple 계정으로 로그인합니다. 처음 이용하는 경우 이메일로 가입한 뒤 계정 관리에서 연결해 주세요.</string>
+</resources>
