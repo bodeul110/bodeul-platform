@@ -840,6 +840,10 @@ class GuardianBookingTransactionPostgresTests {
                 var reason = new CancellationRequest(version, "OTHER", "전 담당자 메모");
                 assertThatThrownBy(() -> matches.release(second, id, reason)).isInstanceOf(AppointmentException.class);
                 matches.release(first, id, reason);
+                var inbox = context.getBean(AppointmentNotificationService.class);
+                assertThat(inbox.list(first)).isEmpty();
+                assertThat(inbox.list(PATIENT)).extracting(item -> item.kind().name())
+                        .containsExactlyInAnyOrder("MATCH_HISTORY", "RELEASED");
 
                 var waiting = appointments.getAppointment(PATIENT, id);
                 assertThat(waiting.status()).isEqualTo("REQUESTED");
@@ -860,6 +864,9 @@ class GuardianBookingTransactionPostgresTests {
 
                 assertThat(matches.claim(second, id, waiting.version())).isNotNull();
                 var reassigned = appointments.getAppointment(PATIENT, id);
+                assertThat(inbox.list(PATIENT)).extracting(item -> item.kind().name())
+                        .containsExactlyInAnyOrder("MATCH_HISTORY", "RELEASED", "MATCHED");
+                assertThat(inbox.list(second)).extracting(item -> item.kind().name()).containsExactly("MATCHED");
                 assertThat(reassigned.version()).isEqualTo(version + 2);
                 assertThat(reassigned.status()).isEqualTo("MATCHED");
                 assertThat(reassigned.managerUserId()).isEqualTo(second.id());
@@ -1189,8 +1196,8 @@ class GuardianBookingTransactionPostgresTests {
         @Test
         void depositReceiptAndFreshDetailUseTheDatabaseVersionNotClientState() throws Exception {
             // 인증 필터는 별도 API 테스트에서 검증한다. 여기서는 실제 컨트롤러와 DB 사이의 계약을 검증한다.
-            var mvc = MockMvcBuilders.standaloneSetup(new PreviewPaymentController(payments),
-                            new ManagerMatchController(matches), new AppointmentController(appointments))
+            var mvc = MockMvcBuilders.standaloneSetup(new PreviewPaymentController(payments, ignored -> {}),
+                            new ManagerMatchController(matches, ignored -> {}), new AppointmentController(appointments, ignored -> {}))
                     .defaultRequest(get("/").accept("application/json"))
                     .alwaysExpect(content().contentTypeCompatibleWith("application/json"))
                     .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
@@ -1500,6 +1507,8 @@ class GuardianBookingTransactionPostgresTests {
             String payment;
             // 매칭 후보를 교체한 버전을 역순으로 철회하고 최신 정의까지 복원한다.
             owner.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
+                    "db/rollback/V45__remove_patient_match_history.sql")));
+            owner.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
                     "db/rollback/V43__remove_approved_guardian_preview.sql")));
             owner.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
                     "db/rollback/V40__remove_preview_manager_matching_gender.sql")));
@@ -1533,6 +1542,8 @@ class GuardianBookingTransactionPostgresTests {
                         "src/main/resources/db/migration/V40__preview_manager_matching_gender.sql")));
                 migrator.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
                         "src/main/resources/db/migration/V43__approved_guardian_preview_booking.sql")));
+                migrator.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
+                        "src/main/resources/db/migration/V45__patient_match_history.sql")));
             }
             fixture.assertOnlyAssignment(fixture.first, session, command.expectedFinalPrice());
             assertThat(fixture.paymentHistory()).isEqualTo(payment);

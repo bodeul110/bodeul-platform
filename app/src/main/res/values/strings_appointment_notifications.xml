@@ -2,6 +2,10 @@
 <resources>
     <string name="inbox_title">알림</string>
     <string name="inbox_match">매칭</string>
+    <string name="inbox_released">[%1$s] 매니저 사정으로 기존 매칭이 취소되었습니다. 예약 상세에서 배정 상태를 확인해 주세요.</string>
+    <string name="inbox_deposit_expired">[%1$s] 모의 입금 기한이 지나 예약이 취소되었습니다.</string>
+    <string name="inbox_match_expired">[%1$s] 매칭 기한이 지나 예약이 취소되었습니다.</string>
+    <string name="inbox_preview_settled">[%1$s] 병원 동행이 완료되어 모의 정산 내역에 반영되었습니다.</string>
     <string name="inbox_care">병원 동행</string>
     <string name="inbox_matched">[%1$s] 매니저 매칭이 완료됐습니다.</string>
     <string name="inbox_matched_manager">[%1$s] 동행 예약이 배정됐습니다.</string>

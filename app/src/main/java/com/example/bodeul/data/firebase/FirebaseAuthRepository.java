@@ -447,6 +447,7 @@ public class FirebaseAuthRepository implements AuthRepository {
         cachedUser = null;
         notificationTokenRegistrar.clearCurrentUserToken();
         firebaseAuth.signOut();
+        com.example.bodeul.firebase.AppointmentAlertJob.clear(appContext);
         logoutFromNaver();
         clearCredentialState();
     }

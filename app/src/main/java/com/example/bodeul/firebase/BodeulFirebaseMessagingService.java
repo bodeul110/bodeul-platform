@@ -26,6 +26,11 @@ public class BodeulFirebaseMessagingService extends FirebaseMessagingService {
     public void onMessageReceived(RemoteMessage remoteMessage) {
         super.onMessageReceived(remoteMessage);
 
+        if ("appointment_inbox_refresh".equals(remoteMessage.getData().get("type"))) {
+            AppointmentAlertJob.refresh(this);
+            return;
+        }
+
         if ("companion_arrival".equals(remoteMessage.getData().get("type"))) {
             CompanionArrivalNotifier.show(this);
             return;

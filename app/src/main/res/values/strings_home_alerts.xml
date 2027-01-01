@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home_alert_due">동행 시간이 되었습니다. 알림함에서 일정을 확인해 주세요.</string>
-    <string name="home_alert_match">새로운 매칭이 있습니다. 알림함에서 확인해 주세요.</string>
-    <string name="home_alert_reminder_description">홈 화면을 보는 중 동행 시간이 되면 알림</string>
-    <string name="home_alert_match_description">홈 화면을 보는 중 새 매칭을 확인하면 알림</string>
+    <string name="home_alert_match">매칭 상태가 변경됐습니다. 알림함에서 확인해 주세요.</string>
+    <string name="home_alert_progress">동행 진행 정보가 변경됐습니다. 알림함에서 확인해 주세요.</string>
+    <string name="home_alert_reminder_description">동행 시간 도래 시</string>
+    <string name="home_alert_match_description">동행 신청한 항목에 대한 매칭 시</string>
 </resources>

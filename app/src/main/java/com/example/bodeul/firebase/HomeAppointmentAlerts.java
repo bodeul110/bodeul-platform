@@ -21,11 +21,11 @@ import com.example.bodeul.ui.notifications.AppointmentInboxActivity;
 import com.example.bodeul.util.NotificationPermissionSupport;
 import java.util.List;
 
-/** 통합 검수 앱의 홈이 보일 때만 서버에서 현재 계정에 허용한 알림을 확인한다. */
+/** 홈과 시스템 백그라운드 작업은 같은 신호 처리·중복 제거 기준을 적용한다. */
 public final class HomeAppointmentAlerts {
     public static final String MATCH = "bodeul_home_match";
     public static final String REMINDER = "bodeul_home_reminder";
-    private static final AppointmentAlertWindow WINDOW = new AppointmentAlertWindow();
+    static final String PROGRESS = "bodeul_inbox_progress";
     private final Handler handler = new Handler(Looper.getMainLooper());
     private int generation;
     private String activeUid;
@@ -39,6 +39,8 @@ public final class HomeAppointmentAlerts {
         if (activeUid != null && activeUid.equals(user.getId())) return;
         stop();
         if (!supported(context)) return;
+        if (!user.getId().equals(AppointmentAlertJob.currentUid(context))) return;
+        AppointmentAlertJob.start(context);
         activeUid = user.getId();
         load(context.getApplicationContext(), user, generation);
     }
@@ -50,20 +52,26 @@ public final class HomeAppointmentAlerts {
     }
 
     private void load(Context context, User user, int attempt) {
-        DeviceNotificationSettingsRepository channels = new DeviceNotificationSettingsRepository(context);
-        if (!channels.isReminderEnabled() && !channels.isMatchEnabled()) return;
+        if (!AppointmentAlertJob.enabled(context) || !user.getId().equals(AppointmentAlertJob.currentUid(context))) return;
+        long requestedAt = System.currentTimeMillis();
         ServiceLocator.provideBookingRepository(context).getAppointmentNotices(user, new RepositoryCallback<>() {
             @Override public void onSuccess(List<AppointmentNotice> notices) {
                 if (attempt != generation) return;
-                AppointmentAlertWindow.Alerts alerts = WINDOW.take(user.getId(), notices, System.currentTimeMillis());
-                if (alerts.match() && channels.isMatchEnabled()) show(context, MATCH);
-                if (alerts.reminder() && channels.isReminderEnabled()) show(context, REMINDER);
+                AppointmentAlertJob.accept(context, user.getId(), notices, requestedAt);
                 handler.postDelayed(() -> load(context, user, attempt), 60_000L);
             }
 
-            // 연결 실패 또는 계정 변경 시에는 다음 홈 진입 전까지 중단한다.
-            @Override public void onError(String ignored) {}
+            @Override public void onError(String ignored) {
+                if (attempt == generation) handler.postDelayed(() -> load(context, user, attempt), 120_000L);
+            }
         });
+    }
+
+    static void display(Context context, AppointmentAlertWindow.Plan plan) {
+        var channels = new DeviceNotificationSettingsRepository(context);
+        if (plan.match() && channels.isMatchEnabled()) show(context, MATCH);
+        if (plan.reminder() && channels.isReminderEnabled()) show(context, REMINDER);
+        if (plan.progress() && channels.isArrivalEnabled()) show(context, PROGRESS);
     }
 
     public static void ensureChannel(Context context, String channel) {
@@ -75,17 +83,21 @@ public final class HomeAppointmentAlerts {
     }
 
     private static int title(String channel) {
+        if (PROGRESS.equals(channel)) return R.string.final_settings_notification_progress;
         return MATCH.equals(channel) ? R.string.final_settings_notification_matching
                 : R.string.final_settings_notification_reminder;
     }
 
     private static void show(Context context, String channel) {
-        ensureChannel(context, channel);
+        String delivery = PROGRESS.equals(channel) ? CompanionArrivalNotifier.CHANNEL_ID : channel;
+        if (PROGRESS.equals(channel)) CompanionArrivalNotifier.createChannelIfNeeded(context);
+        else ensureChannel(context, channel);
         PendingIntent destination = PendingIntent.getActivity(context, channel.hashCode(),
                 AppointmentInboxActivity.createIntent(context), PendingIntent.FLAG_IMMUTABLE);
-        var message = new NotificationCompat.Builder(context, channel)
+        var message = new NotificationCompat.Builder(context, delivery)
                 .setContentTitle(context.getString(title(channel)))
-                .setContentText(context.getString(MATCH.equals(channel) ? R.string.home_alert_match : R.string.home_alert_due))
+                .setContentText(context.getString(PROGRESS.equals(channel) ? R.string.home_alert_progress
+                        : MATCH.equals(channel) ? R.string.home_alert_match : R.string.home_alert_due))
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentIntent(destination)
                 .setAutoCancel(true)

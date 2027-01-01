@@ -45,12 +45,17 @@ final class AppointmentNoticeAdapter extends BaseAdapter {
         AppointmentNotice item = getItem(position);
         String when = day.format(new Date(item.appointmentAtMillis()));
         String category = context.getString(switch (item.kind()) {
-            case MATCHED, PREVIEW_DEPOSIT_DUE, CANCELED -> R.string.inbox_match;
-            case STARTED, CARE_ENDED, COMPLETED -> R.string.inbox_care;
+            case MATCHED, MATCH_HISTORY, RELEASED, PREVIEW_DEPOSIT_DUE,
+                 PREVIEW_DEPOSIT_EXPIRED, PREVIEW_MATCH_EXPIRED, CANCELED -> R.string.inbox_match;
+            case STARTED, CARE_ENDED, COMPLETED, PREVIEW_SETTLED -> R.string.inbox_care;
         });
         String message = switch (item.kind()) {
-            case MATCHED -> context.getString(role == UserRole.MANAGER
+            case MATCHED, MATCH_HISTORY -> context.getString(role == UserRole.MANAGER
                     ? R.string.inbox_matched_manager : R.string.inbox_matched, when);
+            case RELEASED -> context.getString(R.string.inbox_released, when);
+            case PREVIEW_DEPOSIT_EXPIRED -> context.getString(R.string.inbox_deposit_expired, when);
+            case PREVIEW_MATCH_EXPIRED -> context.getString(R.string.inbox_match_expired, when);
+            case PREVIEW_SETTLED -> context.getString(R.string.inbox_preview_settled, when);
             case PREVIEW_DEPOSIT_DUE -> context.getString(R.string.inbox_deposit_due,
                     when, day.format(new Date(item.deadlineMillis())));
             case CANCELED -> context.getString(R.string.inbox_canceled, when);

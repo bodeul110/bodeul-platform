@@ -122,8 +122,8 @@ public final class CoreApiBookingRepository implements BookingRepository {
     }
 
     @Override
-    public void getAppointmentNotices(User user, RepositoryCallback<List<AppointmentNotice>> callback) {
-        appointmentClient.getNotifications(user.getId(), callback);
+    public void getSignedInNotices(String uid, RepositoryCallback<List<AppointmentNotice>> callback) {
+        appointmentClient.getNotifications(uid, callback);
     }
 
     @Override

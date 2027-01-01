@@ -6,6 +6,7 @@ import java.util.UUID;
 import com.bodeul.core.auth.AppUserRepository.AppUser;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -23,8 +24,11 @@ import org.springframework.web.bind.annotation.RestController;
 class ManagerMatchController {
     private final ManagerMatchService service;
 
-    ManagerMatchController(ManagerMatchService service) {
+    private final ApplicationEventPublisher events;
+
+    ManagerMatchController(ManagerMatchService service, ApplicationEventPublisher events) {
         this.service = service;
+        this.events = events;
     }
 
     @GetMapping
@@ -41,6 +45,7 @@ class ManagerMatchController {
             throw AppointmentException.invalidRequest("목록에서 확인한 예약 버전만 보내 주세요.");
         }
         UUID session = service.claim(user, appointmentId, body.get("version").longValue());
+        events.publishEvent(new AppointmentInboxRefresh(appointmentId, session == null));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(new Claim(appointmentId, session, session == null));
     }
@@ -49,6 +54,7 @@ class ManagerMatchController {
     ResponseEntity<Release> release(@AuthenticationPrincipal AppUser user, @PathVariable UUID appointmentId,
                                     @RequestBody JsonNode body) {
         service.release(user, appointmentId, CancellationRequest.parse(body));
+        events.publishEvent(new AppointmentInboxRefresh(appointmentId, true));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Release(appointmentId, "REQUESTED"));
     }
 

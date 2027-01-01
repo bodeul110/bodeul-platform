@@ -1,5 +1,7 @@
 package com.bodeul.core.session;
 
+import com.bodeul.core.appointment.AppointmentInboxRefresh;
+
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -177,13 +179,16 @@ class DefaultCompanionSessionService implements CompanionSessionService {
             throw CompanionSessionException.stateConflict();
         }
 
-        return sessionRepository.advance(
+        SessionRecord advanced = sessionRepository.advance(
                         sessionId,
                         appUser.id(),
                         version,
                         existing.appointmentRequestId())
-                .map(session -> toView(appUser, session))
                 .orElseThrow(CompanionSessionException::versionConflict);
+        if (existing.startedAt() == null && advanced.startedAt() != null) {
+            eventPublisher.publishEvent(new AppointmentInboxRefresh(advanced.appointmentRequestId(), false));
+        }
+        return toView(appUser, advanced);
     }
 
     @Override
@@ -286,6 +291,7 @@ class DefaultCompanionSessionService implements CompanionSessionService {
         consentAccess.finalizeExpiryAfterCareBoundary(
                 ended.appointmentRequestId(),
                 ended.careEndedAt());
+        eventPublisher.publishEvent(new AppointmentInboxRefresh(ended.appointmentRequestId(), false));
         return toView(appUser, ended);
     }
 
@@ -368,6 +374,7 @@ class DefaultCompanionSessionService implements CompanionSessionService {
                     finalized.careEndedAt() == null
                             ? finalized.completedAt()
                             : finalized.careEndedAt());
+            eventPublisher.publishEvent(new AppointmentInboxRefresh(finalized.appointmentRequestId(), false));
             if ("READY".equals(finalized.reportGenerationStatus())) {
                 return sessionRepository.findReportBySessionId(sessionId)
                         .map(this::toManagerSubmissionView)

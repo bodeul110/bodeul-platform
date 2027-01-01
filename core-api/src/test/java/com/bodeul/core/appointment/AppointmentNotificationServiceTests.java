@@ -42,7 +42,8 @@ class AppointmentNotificationServiceTests {
         var inbox = service(fact("COMPLETED", DAY));
         when(consent.isAllowed(GUARDIAN, ID, PATIENT.id(), GUARDIAN.id(), InformationScope.APPOINTMENT))
                 .thenReturn(true, false);
-        assertThat(inbox.list(GUARDIAN)).extracting(Notice::kind).containsExactly(Kind.COMPLETED);
+        assertThat(inbox.list(GUARDIAN)).extracting(Notice::kind)
+                .containsExactly(Kind.COMPLETED, Kind.STARTED, Kind.MATCH_HISTORY);
         assertThat(inbox.list(GUARDIAN)).isEmpty();
         for (AppUserRole role : List.of(AppUserRole.PATIENT, AppUserRole.GUARDIAN, AppUserRole.MANAGER)) {
             assertThat(inbox.list(new AppUser(UUID.randomUUID(), "other", role))).isEmpty();
@@ -53,11 +54,15 @@ class AppointmentNotificationServiceTests {
 
     @Test
     void canceledOrCompletedNeverSuggestPaymentOrOngoingCare() {
-        var inbox = service(fact("MATCHED", DAY), fact("COMPLETED", DAY),
-                fact("IN_PROGRESS", DAY), fact("CANCELED", DAY.plusSeconds(4)), fact("UNRECOGNIZED", DAY));
         for (AppUser user : List.of(PATIENT, MANAGER)) {
-            assertThat(inbox.list(user)).extracting(Notice::kind)
-                    .containsExactly(Kind.COMPLETED, Kind.CANCELED, Kind.STARTED, Kind.MATCHED);
+            assertThat(service(fact("CANCELED", DAY), fact("UNRECOGNIZED", DAY)).list(user))
+                    .extracting(Notice::kind).containsExactly(Kind.CANCELED);
+            assertThat(service(fact("COMPLETED", DAY)).list(user)).extracting(Notice::kind)
+                    .containsExactly(Kind.COMPLETED, Kind.STARTED, Kind.MATCH_HISTORY);
+            assertThat(service(fact("IN_PROGRESS", DAY)).list(user)).extracting(Notice::kind)
+                    .containsExactly(Kind.STARTED, Kind.MATCH_HISTORY);
+            assertThat(service(fact("MATCHED", DAY)).list(user)).extracting(Notice::kind)
+                    .containsExactly(Kind.MATCHED);
         }
         verifyNoInteractions(consent);
     }
@@ -68,16 +73,18 @@ class AppointmentNotificationServiceTests {
                 null, DAY, DAY, null, DAY.plusSeconds(10), null);
         var missing = new Facts(ID, PATIENT.id(), null, MANAGER.id(), DAY, "MATCHED", DAY, "",
                 null, null, null, null, null, null);
-        assertThat(service(ended, missing).list(PATIENT)).containsExactly(
-                new Notice(ID, Kind.CARE_ENDED, DAY.toEpochMilli(), DAY.plusSeconds(10).toEpochMilli(), null));
+        assertThat(service(ended, missing).list(PATIENT)).extracting(Notice::kind)
+                .containsExactly(Kind.CARE_ENDED, Kind.STARTED, Kind.MATCH_HISTORY);
     }
 
     @Test
     void onlyPatientSeesUnexpiredSimulatedPayment() {
         Instant until = Instant.now().plusSeconds(3600);
-        var inbox = service(due(until), due(null), due(Instant.now().minusSeconds(1)));
-        assertThat(inbox.list(PATIENT)).containsExactly(new Notice(ID, Kind.PREVIEW_DEPOSIT_DUE,
-                DAY.toEpochMilli(), DAY.toEpochMilli(), until.toEpochMilli()));
+        Instant expired = Instant.now().minusSeconds(1);
+        var inbox = service(due(until), due(null), due(expired));
+        assertThat(inbox.list(PATIENT)).containsExactlyInAnyOrder(new Notice(ID, Kind.PREVIEW_DEPOSIT_DUE,
+                DAY.toEpochMilli(), DAY.toEpochMilli(), until.toEpochMilli()),
+                new Notice(ID, Kind.PREVIEW_DEPOSIT_EXPIRED, DAY.toEpochMilli(), expired.toEpochMilli(), null));
         when(consent.isAllowed(GUARDIAN, ID, PATIENT.id(), GUARDIAN.id(), InformationScope.APPOINTMENT))
                 .thenReturn(true);
         assertThat(inbox.list(GUARDIAN)).isEmpty();
@@ -87,6 +94,14 @@ class AppointmentNotificationServiceTests {
     private Facts due(Instant until) {
         return new Facts(ID, PATIENT.id(), GUARDIAN.id(), null, DAY, "REQUESTED", DAY, "PREVIEW_DEPOSIT_DUE",
                 until, null, null, null, null, null);
+    }
+
+    @Test
+    void settlementIsManagerOnlyAndCannotBeInferredFromEndOfCare() {
+        var inbox = service(new Facts(ID, PATIENT.id(), null, MANAGER.id(), DAY, "COMPLETED", DAY,
+                "PREVIEW_CARD_SIMULATED", null, null, null, null, DAY, DAY.plusSeconds(3)));
+        assertThat(inbox.list(PATIENT)).extracting(Notice::kind).containsExactly(Kind.COMPLETED, Kind.CARE_ENDED);
+        assertThat(inbox.list(MANAGER)).extracting(Notice::kind).containsExactly(Kind.PREVIEW_SETTLED, Kind.CARE_ENDED);
     }
 
     @Test

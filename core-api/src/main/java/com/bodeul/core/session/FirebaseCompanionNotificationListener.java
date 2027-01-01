@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
+import com.bodeul.core.appointment.AppointmentInboxRefresh;
 import com.bodeul.core.auth.AppUserRepository;
 import com.bodeul.core.auth.AppUserRole;
 import com.bodeul.core.consent.GuardianSharingConsentAccess;
@@ -40,7 +41,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Component
 @Profile("database")
 @ConditionalOnProperty(name = "FIREBASE_PROJECT_ID")
-class FirebaseCompanionNotificationListener {
+class FirebaseCompanionNotificationListener implements AppointmentInboxRefresh.Sender {
 
     private static final String FIREBASE_APP_NAME = "bodeul-core-notification";
     private static final Logger LOGGER = LoggerFactory.getLogger(
@@ -124,6 +125,27 @@ class FirebaseCompanionNotificationListener {
                 .setNotification(Notification.builder().setTitle(title).setBody(body).build())
                 .setAndroidConfig(HIGH_PRIORITY);
         deliver(event.sessionId(), List.of(event.guardianId()), message, "귀가 알림");
+    }
+
+    @Override
+    public void refreshInbox(List<UUID> users) {
+        List<String> tokens = resolveTokens(users);
+        if (tokens.isEmpty()) return;
+        try {
+            ensureFirebaseServices();
+            var message = MulticastMessage.builder().addAllTokens(tokens)
+                    .putData("type", "appointment_inbox_refresh")
+                    .setAndroidConfig(AndroidConfig.builder().setCollapseKey("appointment_inbox")
+                            .setTtl(TimeUnit.MINUTES.toMillis(5)).build())
+                    .build();
+            var result = messaging.sendEachForMulticastAsync(message)
+                    .get(FIREBASE_OPERATION_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            if (result.getFailureCount() > 0) LOGGER.warn("일부 기기에 예약 알림함 신호를 전달하지 못했습니다.");
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        } catch (Exception unavailable) {
+            LOGGER.warn("예약 알림함 신호 전송 생략: {}", rootCauseType(unavailable));
+        }
     }
 
     private void deliver(
