@@ -1,4 +1,7 @@
 -- 이미 연결한 회원과 예약은 보존하고 등록 경로만 제거한다.
+begin;
+set local role bodeul_migration;
+lock table bodeul.app_users in access exclusive mode;
 drop function bodeul.enroll_new_member(text,text,text,text,text);
 do $$
 begin
@@ -7,3 +10,4 @@ begin
     end if;
 end;
 $$;
+commit;
