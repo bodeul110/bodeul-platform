@@ -12,6 +12,7 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
 import com.example.bodeul.domain.model.ManagerMatchOffer;
 import com.example.bodeul.ui.manager.ManagerActivity;
@@ -69,7 +70,12 @@ public class ManagerDirectMatchTest {
             onView(withText("합성환자")).perform(scrollTo()).check(matches(isDisplayed()));
             onView(withId(R.id.buttonMatchSubmit)).check(matches(withText(R.string.match_history)));
             capture("authorized");
+            scenario.onActivity(a -> assertEquals(0, a.instructionLoads));
             onView(withId(R.id.buttonMatchNotes)).perform(scrollTo(), click());
+            scenario.onActivity(a -> assertEquals(BuildConfig.CARE_DETAILS_PREVIEW ? 1 : 0, a.instructionLoads));
+            if (BuildConfig.CARE_DETAILS_PREVIEW) {
+                onView(withText("1. 새로 조회한 질문")).inRoot(isDialog()).perform(scrollTo()).check(matches(isDisplayed()));
+            }
             onView(withText("검증용 전달사항")).inRoot(isDialog()).perform(scrollTo()).check(matches(isDisplayed()));
             capture("notes");
             BookingWindow.awaitIdle();
@@ -162,6 +168,28 @@ public class ManagerDirectMatchTest {
                 onView(withId(R.id.managerAppointmentsPanel)).check(matches(isDisplayed()));
                 scenario.onActivity(a -> assertEquals(1, a.matchSubmissions));
             }
+        }
+    }
+
+    @Test public void lateInstructionsCannotReopenConfirmedMatchAfterAuthLoss() {
+        org.junit.Assume.assumeTrue(BuildConfig.CARE_DETAILS_PREVIEW);
+        try (var scenario = launch("match-notes-wait")) {
+            open();
+            onView(withId(R.id.buttonMatchSubmit)).perform(click());
+            BookingWindow.awaitIdle();
+            onView(withId(R.id.buttonMatchResultDetail)).inRoot(isDialog()).perform(scrollTo(), click());
+            BookingWindow.awaitIdle();
+            onView(withId(R.id.buttonMatchNotes)).perform(scrollTo(), click()).check(matches(not(isEnabled())));
+            scenario.onActivity(a -> {
+                assertNotNull(a.deliverInstructions);
+                a.authFailure = true;
+            });
+            scenario.moveToState(Lifecycle.State.CREATED);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            scenario.onActivity(a -> a.deliverInstructions.run());
+            BookingWindow.awaitIdle();
+            onView(withId(R.id.layoutMatchNotes)).check(androidx.test.espresso.assertion.ViewAssertions.doesNotExist());
+            onView(withId(R.id.panelMatchDetail)).check(matches(not(isDisplayed())));
         }
     }
 

@@ -36,6 +36,8 @@ public class ManagerHomeFigmaPreviewActivity extends ManagerActivity {
     public User user;
     public int matchSubmissions;
     public int matchDetailLoads;
+    public int instructionLoads;
+    public Runnable deliverInstructions;
     public int offerLoads;
     public RepositoryCallback<ManagerMatchOffer.Result> pendingClaim;
     public RepositoryCallback<List<ManagerMatchOffer>> pendingOffers;
@@ -132,6 +134,19 @@ public class ManagerHomeFigmaPreviewActivity extends ManagerActivity {
                 matchDetailLoads++;
                 if ("match-detail-error".equals(mode()) || confirmed != offer) callback.onError("합성 상세 오류");
                 else callback.onSuccess(matchedRequest());
+            }
+
+            @Override public void getAssignedInstructions(String uid, String id, RepositoryCallback<AppointmentRequest> callback) {
+                instructionLoads++;
+                AppointmentRequest request = matchedRequest();
+                if (!request.getId().equals(id) || !uid.equals(request.getManagerUserId())) {
+                    callback.onError("합성 배정 불일치");
+                    return;
+                }
+                request.setCareDetails(new BookingCareDetails("FEMALE", 42, 165, 60,
+                        Collections.singletonList("새로 조회한 질문"), "01000000000"));
+                if ("match-notes-wait".equals(mode())) deliverInstructions = () -> callback.onSuccess(request);
+                else callback.onSuccess(request);
             }
 
             @Override public void getManagerAppointments(String uid, RepositoryCallback<List<AppointmentRequest>> callback) {

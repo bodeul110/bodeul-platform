@@ -136,7 +136,7 @@ final class CoreApiAppointmentClient {
 
     void getConfirmedMatch(String uid, ManagerMatchOffer offer, RepositoryCallback<AppointmentRequest> callback) {
         authenticatedClient.executeForAccount(uid, (idToken, check) -> {
-            AppointmentRequest result = requestDetail(offer.getId().toString(), idToken, check, BuildConfig.CARE_DETAILS_PREVIEW);
+            AppointmentRequest result = requestDetail(offer.getId().toString(), idToken, check, false);
             if (result.getStatus() != AppointmentStatus.MATCHED) {
                 throw new JSONException("확정된 예약 정보를 다시 확인해 주세요.");
             }
