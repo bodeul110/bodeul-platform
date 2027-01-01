@@ -171,9 +171,10 @@ public class ProfileFigmaTest {
                 assertEquals(View.GONE, a.findViewById(R.id.clientBottomNavigation).getVisibility());
             });
             scenario.onActivity(a -> fail = false);
-            BookingWindow.awaitIdle();
+            onView(withText(R.string.final_profile_retry)).perform(scrollTo());
+            BookingWindow.awaitInputReady(scenario, R.id.buttonStatePanelPrimary);
             capture("retry-before");
-            onView(withText(R.string.final_profile_retry)).perform(scrollTo(), click());
+            onView(withText(R.string.final_profile_retry)).perform(click());
             BookingWindow.awaitIdle();
             capture("retry-after");
             assertEquals(3, loads);
