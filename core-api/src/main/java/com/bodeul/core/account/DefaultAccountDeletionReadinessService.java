@@ -117,6 +117,7 @@ class DefaultAccountDeletionReadinessService implements AccountDeletionReadiness
         final Optional<AccountDeletionImpactRepository.BookingDraftImpact> drafts;
         final AccountDeletionImpactRepository.SessionRecordImpact records;
         final Optional<AccountDeletionImpactRepository.PreviewManagerImpact> holds;
+        final Optional<Long> choices;
         try {
             var repository = impactRepository.orElseThrow();
             impact = repository.inspect(userId);
@@ -124,6 +125,7 @@ class DefaultAccountDeletionReadinessService implements AccountDeletionReadiness
             drafts = repository.inspectBookingDrafts(userId);
             records = repository.inspectSessionRecords(userId);
             holds = repository.inspectPreviewManagerHolds(userId);
+            choices = repository.inspectPreviewChoices(userId);
         } catch (DataAccessException exception) {
             blockerCodes.add(BlockerCode.SOURCE_UNAVAILABLE);
             return new SourceInventory(Source.POSTGRESQL, SourceStatus.ERROR, Map.of());
@@ -145,6 +147,7 @@ class DefaultAccountDeletionReadinessService implements AccountDeletionReadiness
         records.voiceReportDrafts().ifPresent(count -> allCounts.put("voiceReportDrafts", count));
         records.companionFinalChecks().ifPresent(count -> allCounts.put("companionFinalChecks", count));
         records.companionStepNotes().ifPresent(count -> allCounts.put("companionStepNotes", count));
+        choices.ifPresent(count -> allCounts.put("previewMemberChoices", count));
         holds.ifPresent(value -> {
             allCounts.put("previewManagerHolds", value.holdCount());
             allCounts.put("activePreviewManagerHolds", value.activeHoldCount());

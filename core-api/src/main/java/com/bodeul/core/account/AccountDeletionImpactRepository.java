@@ -7,6 +7,10 @@ interface AccountDeletionImpactRepository {
 
     PostgreSqlImpact inspect(UUID userId);
 
+    default Optional<Long> inspectPreviewChoices(UUID userId) {
+        return Optional.empty();
+    }
+
     default Optional<BookingApprovalImpact> inspectBookingApprovals(UUID userId) {
         return Optional.empty();
     }

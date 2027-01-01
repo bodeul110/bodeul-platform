@@ -56,6 +56,25 @@ class MemberEnrollmentTests {
     }
 
     @Test
+    void importsOnlyExplicitPreviewSelectionsAndRequiresAllMandatoryTerms() {
+        var email = "self@example.org";
+        var terms = new java.util.HashMap<String, Object>(Map.of("version", "dev-preview-1",
+                "privacy", true, "sensitive", true, "location", true, "service", true,
+                "optionalCollection", true, "promotions", false));
+        var doc = Map.<String, Object>of("name","회원","role","PATIENT","email",email,
+                "phone","01000000000","signupConsent", terms);
+        assertThat(MemberEnrollmentController.validated("uid", email, doc).choices())
+                .isEqualTo(new MemberEnrollmentController.Choices(true, false));
+        terms.put("promotions", "false");
+        assertThat(MemberEnrollmentController.validated("uid", email, doc)).isNull();
+        terms.put("promotions", true);
+        terms.put("location", false);
+        assertThat(MemberEnrollmentController.validated("uid", email, doc)).isNull();
+        terms.put("version", "local-preview-1");
+        assertThat(MemberEnrollmentController.validated("uid", email, doc).choices()).isNull();
+    }
+
+    @Test
     void requiresMatchingEmailAndNonAdminSignupRole() {
         var email = "self@example.org";
         for (String role : new String[]{"PATIENT", "GUARDIAN", "MANAGER"}) {

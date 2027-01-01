@@ -44,6 +44,7 @@ export BOOKING_TEST_DB_PASSWORD="$PGPASSWORD"
 ./gradlew guardianBookingApprovalPostgresTest --console=plain
 node --test ../functions/postgres-tests/guardian-booking-retention.test.js
 
+psql --dbname "$database" --set ON_ERROR_STOP=1 --file db/rollback/V46__remove_preview_member_choices.sql
 psql --dbname "$database" --set ON_ERROR_STOP=1 --file db/rollback/V45__remove_patient_match_history.sql
 psql --dbname "$database" --set ON_ERROR_STOP=1 --file db/rollback/V44__remove_companion_step_notes.sql
 psql --dbname "$database" --set ON_ERROR_STOP=1 --file db/rollback/V43__remove_approved_guardian_preview.sql

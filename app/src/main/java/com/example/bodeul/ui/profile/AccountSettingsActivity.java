@@ -12,6 +12,7 @@ import androidx.lifecycle.ViewModelProvider;
 import com.example.bodeul.R;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.domain.model.AccountSignInInfo;
+import com.example.bodeul.domain.model.MemberChoices;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
 import com.example.bodeul.ui.manager.ManagerSupportActivity;
@@ -20,6 +21,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 public class AccountSettingsActivity extends SettingsDetailActivity {
     private AccountSettingsBinder binder;
+    private MemberChoicesFlow choices;
     private AccountSignInInfo account;
     private AccountPasswordResetViewModel reset;
     private boolean showingResetNotice;
@@ -47,7 +49,9 @@ public class AccountSettingsActivity extends SettingsDetailActivity {
                         }
                     }
                     @Override public void resetPassword() { confirmPasswordReset(); }
-                    @Override public void consent() {
+                    @Override public void consent(MemberChoices.Field field) {
+                        if (!isCurrent(attempt)) return;
+                        if (choices != null) { choices.toggle(field); return; }
                         explainSupport(R.string.final_settings_optional_terms, R.string.final_settings_consent_unavailable);
                     }
                     @Override public void link(AccountSignInInfo.Provider provider) {
@@ -60,15 +64,23 @@ public class AccountSettingsActivity extends SettingsDetailActivity {
                         }
                     }
                     @Override public void withdraw() {
+                        if (!isCurrent(attempt)) return;
+                        if (choices != null) { choices.toggle(MemberChoices.Field.WITHDRAWAL); return; }
                         explainSupport(R.string.final_settings_withdraw, R.string.final_settings_withdraw_unavailable);
                     }
                 });
+                if (com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW && auth.isFirebaseBacked()) {
+                    choices = new MemberChoicesFlow(AccountSettingsActivity.this, attempt, user.getId(), binder::choices);
+                    choices.load();
+                }
                 renderResetStatus();
             }
             @Override public void onError(String message) { if (isCurrent(attempt)) showError(); }
         });
     }
-    @Override protected void onPrivateStateCleared() { binder = null; account = null; showingResetNotice = false; }
+    @Override protected void onPrivateStateCleared() {
+        binder = null; choices = null; account = null; showingResetNotice = false;
+    }
     private void confirmGoogleChange(AccountSignInInfo info, int attempt) {
         if (reset.status().getValue() != AccountPasswordResetViewModel.Status.IDLE) return;
         dismissDialog();

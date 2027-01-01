@@ -100,6 +100,16 @@ class JdbcAccountDeletionImpactRepository implements AccountDeletionImpactReposi
     }
 
     @Override
+    public Optional<Long> inspectPreviewChoices(UUID userId) {
+        if (!Boolean.TRUE.equals(jdbcTemplate.queryForObject(
+                "select to_regclass('bodeul.preview_member_choices') is not null", new MapSqlParameterSource(),
+                Boolean.class))) return Optional.empty();
+        return Optional.of(jdbcTemplate.queryForObject(
+                "select count(*) from bodeul.preview_member_choices where user_id = :userId",
+                new MapSqlParameterSource("userId", userId), Long.class));
+    }
+
+    @Override
     public Optional<PreviewManagerImpact> inspectPreviewManagerHolds(UUID userId) {
         Boolean ready = jdbcTemplate.queryForObject("""
                 select count(*) = 2 from pg_catalog.pg_attribute

@@ -213,8 +213,12 @@ public class ProfileInfoActivity extends SettingsDetailActivity {
         String title = getString(options[tab]);
         DetailViews.text(body, title, R.style.FinalHomeTitle);
         DetailViews.space(body, 10);
-        DetailViews.muted(DetailViews.text(body, getString(R.string.batch_policy_missing, title),
-                R.style.FinalProfileBody));
+        boolean preview = com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW
+                || com.example.bodeul.BuildConfig.PHONE_SIGNUP_EMULATOR;
+        String description = preview ? getString(R.string.preview_term_detail,
+                getString(tab == 0 ? R.string.preview_privacy_body : R.string.preview_service_body))
+                : getString(R.string.batch_policy_missing, title);
+        DetailViews.muted(DetailViews.text(body, description, R.style.FinalProfileBody));
         DetailViews.space(body, 20);
         DetailViews.action(body, R.string.final_profile_support, () -> startActivity(current.getRole() == UserRole.MANAGER
                 ? ManagerSupportActivity.createIntent(this) : ClientSupportActivity.createIntent(this)));

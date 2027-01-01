@@ -59,7 +59,8 @@ public class LoginActivity extends AppCompatActivity {
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
                 if (result.getResultCode() == RESULT_OK) {
                     this.inputPassword.setText(null);
-                    showAuthMessage(R.string.signup_local_success);
+                    showAuthMessage(BuildConfig.INTEGRATED_PREVIEW
+                            ? R.string.preview_signup_success : R.string.signup_local_success);
                 }
             });
 
@@ -192,7 +193,7 @@ public class LoginActivity extends AppCompatActivity {
         getSupportFragmentManager().setFragmentResultListener(RegistrationTypeSheet.RESULT, this,
                 (key, result) -> {
                     if (!memberEntry || loading || registerMode) return;
-                    if (usePhoneSignup()) {
+                    if (usePhoneSignup() || (BuildConfig.INTEGRATED_PREVIEW && authRepository.isFirebaseBacked())) {
                         MemberRolePicker.Selection start = role ->
                                 phoneSignup.launch(PhoneSignupActivity.intent(this, role));
                         if (result.getBoolean(RegistrationTypeSheet.MANAGER)) start.onSelected(UserRole.MANAGER);

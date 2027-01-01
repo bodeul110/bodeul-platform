@@ -75,6 +75,40 @@ class GuardianBookingTransactionPostgresTests {
     private final Map<String, Integer> listAccountLookups = new HashMap<>();
     private boolean checkingListAccounts;
 
+    @Test
+    void memberChoicesProtectNewerDecisionsAndSeparateTheReviewQueue() {
+        new TransactionTemplate(new DataSourceTransactionManager(owner.getDataSource())).executeWithoutResult(tx -> {
+            tx.setRollbackOnly();
+            owner.execute("set local role bodeul_core_runtime");
+            var enroll = "select bodeul.enroll_preview_member_with_choices('test_choices','PATIENT',"
+                    + "'테스트','choices@example.org','01000000000',true,true)";
+            assertThat(owner.queryForObject(enroll, Boolean.class)).isTrue();
+            UUID account = owner.queryForObject("select id from bodeul.app_users where firebase_uid='test_choices'", UUID.class);
+            var save = "select bodeul.save_preview_member_choice(?,?,?,?)";
+            assertThat(owner.queryForObject(save, Boolean.class, account, 0L, "collection", false)).isFalse();
+            assertThat(owner.queryForObject(save, Boolean.class, account, 1L, "withdrawal", true)).isTrue();
+            assertThat(owner.queryForObject(save, Boolean.class, account, 2L, "promotions", true)).isFalse();
+            assertThat(owner.queryForObject("select has_function_privilege(current_user,"
+                    + "'bodeul.pending_preview_withdrawals()', 'execute')", Boolean.class)).isFalse();
+            assertThat(owner.queryForObject("select has_table_privilege(current_user,"
+                    + "'bodeul.preview_member_choices', 'update')", Boolean.class)).isFalse();
+            owner.execute("set local role bodeul_admin_runtime");
+            assertThat(owner.queryForObject("select user_id from bodeul.pending_preview_withdrawals() where user_id=?",
+                    UUID.class, account)).isEqualTo(account);
+            assertThat(owner.queryForObject("select has_table_privilege(current_user,"
+                    + "'bodeul.preview_member_choices', 'select')", Boolean.class)).isFalse();
+            owner.execute("set local role bodeul_core_runtime");
+            assertThat(owner.queryForObject(save, Boolean.class, account, 2L, "withdrawal", false)).isTrue();
+            assertThat(owner.queryForObject(enroll, Boolean.class)).isTrue();
+            assertThat(owner.queryForObject("""
+                    select revision=3 and not promotions and not optional_collection and withdrawal_requested_at is null
+                    from bodeul.preview_member_choices where user_id=?
+                    """, Boolean.class, account)).isTrue();
+            assertThat(owner.queryForObject(save, Boolean.class, GUARDIAN.id(), 0L, "collection", true)).isTrue();
+            assertThat(owner.queryForObject(save, Boolean.class, GUARDIAN.id(), 1L, "unknown", true)).isFalse();
+        });
+    }
+
     @BeforeEach
     void setUp(TestInfo test) {
         assertThat(System.getenv("BOOKING_TEST_DB_URL"))

@@ -1,0 +1,30 @@
+<resources>
+    <string name="preview_contact_title">동행에 사용할 연락처를\n입력해 주세요</string>
+    <string name="preview_contact_subtitle">개발 환경에서는 연락처만 등록하며, 가입한 이메일로 인증합니다.</string>
+    <string name="preview_signup_success">인증 메일의 링크를 열고 로그인해 주세요. 첫 로그인 후 이름을 입력하면 가입이 완료됩니다.</string>
+    <string name="preview_term_detail">개발 검수용 안내 · 확정 약관이 아닙니다.\n\n%1$s</string>
+    <string name="preview_privacy_body">계정 연결에 이메일과 가입 유형을, 동행 연락에 이름과 전화번호를 사용합니다. 예약·동행 기록은 역할과 동의 범위에 따라 표시됩니다. 검수할 때는 가상 정보만 사용해 주세요.</string>
+    <string name="preview_service_body">환자는 동행을 신청하고 보호자는 환자가 허용한 범위에서 예약과 기록을 확인합니다. 매니저는 승인과 배정이 끝나야 동행을 진행할 수 있습니다. 개발 환경의 결제·환불·정산은 실제 거래가 아닙니다.</string>
+    <string name="preview_sensitive_body">진료 메모·복약 내용·증빙에는 민감한 정보가 포함될 수 있습니다. 가입 때의 선택만으로 보호자에게 기록을 공유하지 않습니다. 실제 진료 기록이나 신분증을 올리지 마세요.</string>
+    <string name="preview_location_body">현재 위치는 기기 권한을 허용한 경우에만 사용할 수 있습니다. 동행 중 위치 공유는 별도로 시작하거나 중단할 수 있으며, 가입해도 자동으로 시작되지 않습니다.</string>
+    <string name="preview_collection_body">선택 정보 수집 여부를 계정 설정에 기록합니다. 검수 단계에서는 별도의 추가 정보를 수집하지 않습니다. 동의하지 않아도 가입과 예약을 이용할 수 있습니다.</string>
+    <string name="preview_promotions_body">혜택 알림을 받을지 선택합니다. 계정 설정과 알림 설정에 함께 반영되며, 예약·동행 알림에는 영향을 주지 않습니다. 검수 중에는 홍보 알림을 발송하지 않습니다.</string>
+    <string name="preview_choice_allow">동의하기</string>
+    <string name="preview_choice_deny">동의 철회</string>
+    <string name="preview_choice_pending">탈퇴 검토 중에는 선택 동의를 변경할 수 없습니다.</string>
+    <string name="preview_choice_state">%1$s, %2$s</string>
+    <string name="preview_choice_yes">동의함</string>
+    <string name="preview_choice_no">동의하지 않음</string>
+    <string name="preview_choice_loading">선택 내역 확인 중</string>
+    <string name="preview_choice_saving">변경사항 저장 중</string>
+    <string name="preview_choice_retry">내역을 불러오지 못했습니다. 다시 시도</string>
+    <string name="preview_choice_failed">변경을 확인하지 못했습니다. 최신 내역을 확인해 주세요.</string>
+    <string name="preview_withdraw_request">탈퇴 검토 신청</string>
+    <string name="preview_withdraw_cancel">탈퇴 신청 취소</string>
+    <string name="preview_withdraw_cancel_confirm">탈퇴 검토 신청을 취소할까요? 선택 동의는 다시 켜지지 않습니다.</string>
+    <string name="preview_withdraw_body">개발 환경에서 탈퇴 검토를 신청합니다. 선택 동의 두 건은 철회되며, 계정과 예약·동행 기록은 삭제되지 않습니다. 검토 중에는 신청을 취소할 수 있습니다.</string>
+    <string name="preview_withdraw_ongoing">진행 중인 예약·동행 또는 보호자 예약 승인이 있습니다. 신청해도 자동으로 취소되지 않습니다.</string>
+    <string name="preview_withdraw_partial">일부 보관 기록은 확인되지 않아 별도 검토가 필요합니다.</string>
+    <string name="preview_withdraw_error">계정의 이용 현황을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.</string>
+    <string name="preview_promotion_setting">보들 혜택 알림 수신 동의 · 검수 중에는 발송되지 않습니다.</string>
+</resources>

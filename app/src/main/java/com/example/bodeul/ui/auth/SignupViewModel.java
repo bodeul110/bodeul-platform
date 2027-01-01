@@ -12,6 +12,7 @@ import android.util.Patterns;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.MutableLiveData;
 
+import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
 import com.example.bodeul.data.SignupImageReader;
 import com.example.bodeul.data.firebase.FirebasePhoneSignup;
@@ -46,7 +47,7 @@ public final class SignupViewModel extends AndroidViewModel {
 
     public SignupViewModel(Application application) {
         super(application);
-        service = FirebasePhoneSignup.local(application);
+        service = BuildConfig.INTEGRATED_PREVIEW ? null : FirebasePhoneSignup.local(application);
     }
 
     String value() {
@@ -84,6 +85,10 @@ public final class SignupViewModel extends AndroidViewModel {
                 return;
             }
             phone = normalized;
+            if (service == null) {
+                show(Step.EMAIL, 0);
+                return;
+            }
         } else if (step.getValue() != Step.CODE) return;
 
         start(Work.SEND);
@@ -110,7 +115,7 @@ public final class SignupViewModel extends AndroidViewModel {
     }
 
     void verify(String code) {
-        if (busy() || step.getValue() != Step.CODE) return;
+        if (service == null || busy() || step.getValue() != Step.CODE) return;
         if (expired() || !SignupForm.validCode(code)) {
             show(Step.CODE, expired() ? R.string.signup_code_expired : R.string.signup_code_error);
             return;
@@ -226,7 +231,7 @@ public final class SignupViewModel extends AndroidViewModel {
             return;
         }
         start(Work.REGISTER);
-        service.register(email, password, role, accepted, result -> {
+        FirebasePhoneSignup.Callback finish = result -> {
             clearImages();
             switch (result) {
                 case CREATED: show(Step.COMPLETE, 0); break;
@@ -234,10 +239,13 @@ public final class SignupViewModel extends AndroidViewModel {
                 case EMAIL_USED: accepted.clear(); show(Step.EMAIL, R.string.signup_email_used); break;
                 default: resetPhone(R.string.signup_error);
             }
-        });
+        };
+        if (service == null) FirebasePhoneSignup.registerPreview(phone, email, password, role, accepted, finish);
+        else service.register(email, password, role, accepted, finish);
     }
 
     private boolean verifiedSession() {
+        if (service == null) return !SignupForm.phone(phone).isEmpty();
         if (SystemClock.elapsedRealtime() < verifiedUntil) return true;
         resetPhone(R.string.signup_verified_expired);
         return false;
@@ -258,7 +266,7 @@ public final class SignupViewModel extends AndroidViewModel {
     }
 
     private void resetPhone(int message) {
-        service.reset();
+        if (service != null) service.reset();
         clearImages();
         accepted.clear();
         email = "";
@@ -269,6 +277,6 @@ public final class SignupViewModel extends AndroidViewModel {
     @Override protected void onCleared() {
         reader.shutdownNow();
         clearImages();
-        service.close();
+        if (service != null) service.close();
     }
 }

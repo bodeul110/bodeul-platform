@@ -147,19 +147,8 @@ public final class FirebasePhoneSignup {
             callback.accept(Result.FAILED);
             return;
         }
-        Map<String, Object> terms = new HashMap<>();
-        for (SignupTerm term : SignupTerm.values()) terms.put(term.key, choices.contains(term));
-        terms.put("version", "local-preview-1");
-        terms.put("recordedAt", FieldValue.serverTimestamp());
-
-        Map<String, Object> profile = new HashMap<>();
-        profile.put("name", "");
-        profile.put("phone", UserProfileSanitizer.normalizePhone(user.getPhoneNumber()));
-        profile.put("email", email);
-        profile.put("role", role.name());
-        profile.put("provider", "EMAIL");
-        profile.put("providerUserId", user.getUid());
-        profile.put("signupConsent", terms);
+        Map<String, Object> profile = signupProfile(user, email, UserProfileSanitizer.normalizePhone(user.getPhoneNumber()),
+                role, choices, "local-preview-1");
 
         // 연결 요청이 시작되면 화면 종료 시의 임시 계정 정리 대상에서 제외한다.
         pending = null;
@@ -185,6 +174,75 @@ public final class FirebasePhoneSignup {
                     callback.accept(error instanceof FirebaseAuthUserCollisionException
                             ? Result.EMAIL_USED : failure(error));
                 });
+    }
+
+    public static void registerPreview(String phone, String email, String password, UserRole role,
+                                       Set<SignupTerm> choices, Callback callback) {
+        if (!BuildConfig.INTEGRATED_PREVIEW || !BuildConfig.DEBUG || !phone.matches("010[0-9]{8}")
+                || !SignupTerm.requiredAccepted(choices)
+                || (role != UserRole.PATIENT && role != UserRole.GUARDIAN && role != UserRole.MANAGER)) {
+            callback.accept(Result.FAILED);
+            return;
+        }
+        FirebaseApp app = FirebaseApp.getInstance();
+        FirebaseAuth client = FirebaseAuth.getInstance(app);
+        if (!"bodeul-dev".equals(app.getOptions().getProjectId()) || client.getCurrentUser() != null) {
+            callback.accept(Result.FAILED);
+            return;
+        }
+        var selected = java.util.EnumSet.copyOf(choices);
+        client.setLanguageCode("ko");
+        client.createUserWithEmailAndPassword(email, password).addOnSuccessListener(created -> {
+            FirebaseUser user = created.getUser();
+            if (user == null || !isCurrent(client, user)) {
+                callback.accept(Result.FAILED);
+                return;
+            }
+            // 연락처는 본인 인증 정보가 아니다. 이메일 인증을 마친 뒤 이름을 따로 입력한다.
+            var profile = signupProfile(user, email, phone, role, selected, "dev-preview-1");
+            FirebaseFirestore.getInstance(app).collection("users").document(user.getUid()).set(profile)
+                    .addOnFailureListener(error -> {
+                        if (isCurrent(client, user)) {
+                            user.delete().addOnCompleteListener(ignored -> {
+                                if (isCurrent(client, user)) client.signOut();
+                                callback.accept(Result.FAILED);
+                            });
+                        } else callback.accept(Result.FAILED);
+                    }).addOnSuccessListener(ignored -> {
+                        if (!isCurrent(client, user)) {
+                            callback.accept(Result.FAILED);
+                            return;
+                        }
+                        user.sendEmailVerification().addOnCompleteListener(mail -> {
+                            if (isCurrent(client, user)) client.signOut();
+                            callback.accept(mail.isSuccessful() ? Result.CREATED : Result.MAIL_FAILED);
+                        });
+                    });
+        }).addOnFailureListener(error -> callback.accept(error instanceof FirebaseAuthUserCollisionException
+                ? Result.EMAIL_USED : failure(error)));
+    }
+
+    private static boolean isCurrent(FirebaseAuth client, FirebaseUser user) {
+        FirebaseUser current = client.getCurrentUser();
+        return current != null && current.getUid().equals(user.getUid());
+    }
+
+    private static Map<String, Object> signupProfile(FirebaseUser user, String email, String phone, UserRole role,
+                                                      Set<SignupTerm> choices, String version) {
+        Map<String, Object> terms = new HashMap<>();
+        for (SignupTerm term : SignupTerm.values()) terms.put(term.key, choices.contains(term));
+        terms.put("version", version);
+        terms.put("recordedAt", FieldValue.serverTimestamp());
+
+        Map<String, Object> profile = new HashMap<>();
+        profile.put("name", "");
+        profile.put("phone", phone);
+        profile.put("email", email);
+        profile.put("role", role.name());
+        profile.put("provider", "EMAIL");
+        profile.put("providerUserId", user.getUid());
+        profile.put("signupConsent", terms);
+        return profile;
     }
 
     private boolean current(FirebaseUser user) {

@@ -10,6 +10,7 @@ import com.example.bodeul.domain.model.User;
 import java.util.function.Function;
 
 public class NotificationSettingsActivity extends SettingsDetailActivity {
+    private MemberChoicesFlow choices;
     private NotificationSettingsRepository notifications;
     private NotificationSettingsBinder binder;
     public static Intent createIntent(Context context) { return new Intent(context, NotificationSettingsActivity.class); }
@@ -24,12 +25,21 @@ public class NotificationSettingsActivity extends SettingsDetailActivity {
             @Override public void arrival() { openSystem(NotificationSettingsRepository::arrivalSettingsIntent); }
             @Override public void chat() { openSystem(NotificationSettingsRepository::chatSettingsIntent); }
             @Override public void system() { openSystem(NotificationSettingsRepository::appSettingsIntent); }
-            @Override public void unavailable(int title) { message(title, R.string.final_settings_notification_pending); }
+            @Override public void unavailable(int title) {
+                if (!isCurrent(attempt)) return;
+                if (choices != null && title == R.string.final_settings_notification_marketing) {
+                    choices.toggle(com.example.bodeul.domain.model.MemberChoices.Field.PROMOTIONS);
+                } else message(title, R.string.final_settings_notification_pending);
+            }
         });
+        if (com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW && auth.isFirebaseBacked()) {
+            choices = new MemberChoicesFlow(this, attempt, user.getId(), binder::choices);
+            choices.load();
+        }
         refreshChannels();
     }
     @Override protected void onResume() { super.onResume(); refreshChannels(); }
-    @Override protected void onPrivateStateCleared() { binder = null; notifications = null; }
+    @Override protected void onPrivateStateCleared() { binder = null; notifications = null; choices = null; }
     private void refreshChannels() {
         if (binder != null && notifications != null && user != null) {
             binder.bindChannels(notifications);
