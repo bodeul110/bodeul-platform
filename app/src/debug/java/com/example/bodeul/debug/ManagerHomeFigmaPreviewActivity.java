@@ -39,6 +39,9 @@ public class ManagerHomeFigmaPreviewActivity extends ManagerActivity {
     public int instructionLoads;
     public Runnable deliverInstructions;
     public int offerLoads;
+    public String filterSex;
+    public Integer filterMinAge;
+    public Integer filterMaxAge;
     public RepositoryCallback<ManagerMatchOffer.Result> pendingClaim;
     public RepositoryCallback<List<ManagerMatchOffer>> pendingOffers;
     private ManagerMatchOffer confirmed;
@@ -69,11 +72,16 @@ public class ManagerHomeFigmaPreviewActivity extends ManagerActivity {
 
     @Override protected void searchMatchHospital(String hospital, KakaoLocalPlaceSearchClient.KeywordCallback callback) {
         hospitalSearches++;
+        if ("추가검증병원9".equals(hospital) && !retrySucceeds) {
+            callback.onError("합성 지역 검색 오류");
+            return;
+        }
         String address = switch (hospital) {
             case "서울대학교병원" -> "서울 종로구 검증로 1";
             case "고려대학교 안암병원" -> "서울 성북구 검증로 2";
             case "강북삼성병원" -> "서울 종로구 검증로 3";
             case "가천대학교병원" -> "인천 남동구 검증로 5";
+            case "추가검증병원9" -> "서울 종로구 검증로 9";
             default -> "";
         };
         callback.onSuccess(address.isEmpty() || "match-map-missing".equals(mode()) ? Collections.emptyList()
@@ -110,12 +118,39 @@ public class ManagerHomeFigmaPreviewActivity extends ManagerActivity {
                     @Override public void onError(String message) { callback.onError(message); }
                 });
             }
+            @Override public boolean isManagerProfileEnabled() {
+                return "match-filters".equals(mode()) || "match-filter-error".equals(mode())
+                        || "match-filter-pages".equals(mode());
+            }
+            @Override public void getMatchOffers(String uid, String sex, Integer minAge, Integer maxAge,
+                                                  RepositoryCallback<List<ManagerMatchOffer>> callback) {
+                filterSex = sex;
+                filterMinAge = minAge;
+                filterMaxAge = maxAge;
+                getMatchOffers(uid, callback);
+            }
             @Override public void getMatchOffers(String uid, RepositoryCallback<List<ManagerMatchOffer>> callback) {
                 offerLoads++;
                 if ("match-denied".equals(mode())) { callback.onError(MESSAGE_MATCH_APPROVAL); return; }
                 if ("match-pending".equals(mode()) && !retrySucceeds) { pendingOffers = callback; return; }
                 if ("match-error".equals(mode()) && !retrySucceeds) { callback.onError("합성 오류"); return; }
+                if ("match-filter-error".equals(mode()) && filterSex != null) { callback.onError("합성 오류"); return; }
                 List<ManagerMatchOffer> items = offers();
+                if ("match-filter-pages".equals(mode()) && filterSex != null) {
+                    items.clear();
+                    for (int i = 1; i <= 9; i++) {
+                        items.add(new ManagerMatchOffer(new UUID(55, i), i, "추가검증병원" + i, today() + " 13:00", ""));
+                    }
+                } else if (isManagerProfileEnabled()) {
+                    // 조건은 서버 역할을 하는 이 합성 저장소에서만 판별한다.
+                    int[] ages = {79, 26, 39, 48, 42, 82};
+                    for (int i = items.size() - 1; i >= 0; i--) {
+                        String sex = i % 2 == 0 ? "FEMALE" : "MALE";
+                        if ((filterSex != null && !filterSex.equals(sex))
+                                || (filterMinAge != null && ages[i] < filterMinAge)
+                                || (filterMaxAge != null && ages[i] > filterMaxAge)) items.remove(i);
+                    }
+                }
                 if (confirmed != null) items.removeIf(item -> item.getId().equals(confirmed.getId()));
                 callback.onSuccess("empty".equals(mode()) ? Collections.emptyList() : items);
             }

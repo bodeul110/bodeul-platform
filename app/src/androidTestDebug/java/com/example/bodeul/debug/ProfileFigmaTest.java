@@ -165,8 +165,13 @@ public class ProfileFigmaTest {
                 assertFalse(a.findViewById(R.id.buttonProfileSettings).isEnabled());
                 assertEquals(View.GONE, a.findViewById(R.id.clientBottomNavigation).getVisibility());
             });
-            fail = false;
+            scenario.onActivity(a -> fail = false);
+            BookingWindow.awaitIdle();
+            capture("retry-before");
             onView(withText(R.string.final_profile_retry)).perform(scrollTo(), click());
+            BookingWindow.awaitIdle();
+            capture("retry-after");
+            assertEquals(3, loads);
             onView(withId(R.id.textClientProfileName)).check(matches(withText("김환자")));
         }
     }
@@ -296,8 +301,10 @@ public class ProfileFigmaTest {
                 onView(withId(R.id.faqTitle)).check(matches(isDisplayed()));
                 assertTarget(FaqActivity.class);
                 assertNull(ProfilePreviewDependencies.lastNavigation.getExtras());
+                BookingWindow.awaitIdle();
                 if (role == UserRole.GUARDIAN) androidx.test.espresso.Espresso.pressBack();
                 else onView(withId(R.id.faqBack)).perform(click());
+                BookingWindow.awaitIdle();
                 onView(withId(R.id.profileMenuFaq)).perform(scrollTo()).check(matches(isDisplayed()));
             }
         }

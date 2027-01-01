@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="public_manager_detail">매니저 상세 보기</string>
+    <string name="public_manager_own">내 매니저 프로필 보기</string>
+    <string name="public_manager_joined">%1$s 가입</string>
+    <string name="public_manager_temperature">%1$.1f °C</string>
+    <string name="public_manager_temperature_label">동행온도</string>
+    <string name="public_manager_temperature_title">동행 온도란?</string>
+    <string name="public_manager_temperature_body">동행온도는 동행 고객으로부터 받은 후기, 동행 수 등을 포함한 여러 활동을 모아 계산한 신뢰 지표예요.</string>
+    <string name="public_manager_temperature_unknown">집계 전</string>
+    <string name="public_manager_temperature_description">동행온도 %1$s, 설명 보기</string>
+    <string name="public_manager_completed">누적 동행</string>
+    <string name="public_manager_count">%1$d회</string>
+    <string name="public_manager_edit">편집</string>
+    <string name="public_manager_intro">내 소개글</string>
+    <string name="public_manager_intro_hint">동행 고객에게 보여 줄 소개글을 입력해 주세요. (최대 150자)</string>
+    <string name="public_manager_intro_empty">아직 등록된 소개글이 없어요.</string>
+    <string name="public_manager_error">매니저 프로필을 불러오지 못했어요.</string>
+    <string name="public_manager_save_error">소개글을 저장하지 못했어요. 연락처나 링크를 제외하고 다시 시도하거나 프로필을 다시 열어 주세요.</string>
+    <string name="public_manager_saved">소개글을 저장했어요.</string>
+    <string name="public_manager_stale">다른 곳에서 소개글을 수정했어요. 작성 중인 글이 필요하면 복사한 뒤 최신 소개글을 불러와 주세요.</string>
+    <string name="public_manager_count_format">%1$d / %2$d자</string>
+    <string name="public_manager_reload">수정 취소하고 최신 소개글 불러오기</string>
+    <color name="public_manager_orange">#FF8914</color>
+    <color name="public_manager_temperature_text">#C75B00</color>
+    <style name="PublicManagerCaption" parent="FinalProfileBody">
+        <item name="android:textSize">12sp</item>
+        <item name="lineHeight">16sp</item>
+    </style>
+</resources>

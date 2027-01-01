@@ -41,6 +41,14 @@ class ManagerMatchRepository {
     List<ManagerMatchService.Offer> list(UUID manager) {
         String offers = previewAvailable()
                 ? "bodeul.manager_match_candidates(?, true)" : "bodeul.manager_match_offers(?)";
+        return queryOffers(offers, manager);
+    }
+
+    List<ManagerMatchService.Offer> filtered(UUID manager, String sex, Integer minAge, Integer maxAge) {
+        return queryOffers("bodeul.filtered_preview_matches(?, ?, ?, ?)", manager, sex, minAge, maxAge);
+    }
+
+    private List<ManagerMatchService.Offer> queryOffers(String offers, Object... parameters) {
         return jdbc.query("""
                 select appointment_id, version, hospital_name, appointment_at, hospital_appointment_at
                 from %s
@@ -51,7 +59,7 @@ class ManagerMatchRepository {
                     rs.getLong("version"), rs.getString("hospital_name"),
                     SEOUL.format(rs.getTimestamp("appointment_at").toInstant()),
                     hospitalTime == null ? null : SEOUL.format(hospitalTime.toInstant()));
-        }, manager);
+        }, parameters);
     }
 
     UUID claim(UUID appointment, UUID manager, long version) {

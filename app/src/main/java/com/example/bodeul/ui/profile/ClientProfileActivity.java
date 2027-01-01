@@ -8,6 +8,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import com.example.bodeul.R;
 import com.example.bodeul.data.AuthRepository;
+import com.example.bodeul.data.ManagerRepository;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.ServiceLocator;
 import com.example.bodeul.domain.model.User;
@@ -27,12 +28,14 @@ public class ClientProfileActivity extends AppCompatActivity {
     private ClientProfileBinder binder;
     private ClientProfileCoordinator coordinator;
     private ProfileActionRouter actions;
+    private final ManagerProfileSheet managerProfile = new ManagerProfileSheet();
     private User user;
     private int generation;
     private BottomNavigationView navigation;
 
     protected boolean isManagerPage() { return false; }
     protected AuthRepository provideAuthRepository() { return ServiceLocator.provideAuthRepository(this); }
+    protected ManagerRepository provideManagerRepository() { return ServiceLocator.provideManagerRepository(this); }
 
     @Override protected void onCreate(@Nullable Bundle state) {
         super.onCreate(state);
@@ -65,12 +68,29 @@ public class ClientProfileActivity extends AppCompatActivity {
         });
         findViewById(R.id.buttonProfileNotifications).setOnClickListener(view -> actions.open(ProfileMenuItem.NOTIFICATIONS, user));
         findViewById(R.id.buttonProfileEdit).setOnClickListener(view -> actions.showAccount(user, true));
-        findViewById(R.id.buttonProfileView).setOnClickListener(view -> actions.showAccount(user, false));
+        if (isManagerPage()) bindManagerProfile();
         findViewById(R.id.buttonProfileWithdraw).setOnClickListener(view -> actions.open(ProfileMenuItem.SETTLEMENT, user));
         findViewById(R.id.buttonProfileGeneral).setOnClickListener(view -> { if (isManagerPage()) actions.explainRole(user); });
         findViewById(R.id.buttonProfileManager).setOnClickListener(view -> { if (!isManagerPage()) actions.explainRole(user); });
         clearPrivateState();
     }
+
+    private void bindManagerProfile() {
+        ManagerRepository repository = provideManagerRepository();
+        View button = findViewById(R.id.buttonProfileView);
+        View.OnClickListener account = v -> actions.showAccount(user, false);
+        if (repository == null || !repository.isManagerProfileEnabled()) {
+            button.setOnClickListener(account);
+            return;
+        }
+        // 공개 프로필과 별개로 이름·이메일 영역에서는 기존 비공개 계정 정보를 볼 수 있다.
+        findViewById(R.id.profileIdentity).setOnClickListener(account);
+        button.setContentDescription(getString(R.string.public_manager_own));
+        button.setOnClickListener(view -> {
+            if (user != null) managerProfile.showOwn(this, repository, user.getId());
+        });
+    }
+
     @Override protected void onStart() { super.onStart(); reload(); }
     @Override protected void onStop() {
         generation++;
@@ -109,6 +129,7 @@ public class ClientProfileActivity extends AppCompatActivity {
         });
     }
     private void clearPrivateState() {
+        managerProfile.dismiss();
         user = null;
         binder.clear();
         findViewById(R.id.clientProfileContentContainer).setVisibility(View.GONE);

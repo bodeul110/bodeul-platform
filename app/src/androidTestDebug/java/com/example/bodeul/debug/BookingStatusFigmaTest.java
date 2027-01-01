@@ -483,6 +483,7 @@ public class BookingStatusFigmaTest {
             onView(withId(R.id.textMatchTime)).check(matches(isDisplayed()));
             scenario.onActivity(a -> fixture.latest().onSuccess(detail(AppointmentStatus.MATCHED, "AUTHORIZED", false)));
             onView(withId(R.id.layoutMatchMapCard)).check(doesNotExist());
+            BookingWindow.awaitIdle();
             onView(withId(R.id.buttonBookingStatusMap)).perform(scrollTo(), click());
             onView(withId(R.id.textMatchHospital)).inRoot(isDialog()).check(matches(withText("합성 검증 병원")));
             scenario.onActivity(a -> fixture.latest().onError("공유가 철회되었습니다."));
@@ -533,8 +534,9 @@ public class BookingStatusFigmaTest {
             });
             onView(withId(R.id.cancelDialogBody)).check(doesNotExist());
             assertEquals(0, fixture.cancelCalls);
+            BookingWindow.awaitIdle();
             onView(withId(R.id.buttonBookingStatusSecondary)).perform(scrollTo(), click());
-            onView(withId(R.id.reviewBookingCancel)).check(matches(not(isEnabled())));
+            onView(withId(R.id.reviewBookingCancel)).inRoot(isDialog()).check(matches(not(isEnabled())));
             onView(withId(R.id.cancelReasonPlan)).perform(scrollTo(), click());
             scenario.onActivity(a -> {
                 fixture.detail.getAppointmentRequest().setServerVersion(25);
@@ -566,8 +568,9 @@ public class BookingStatusFigmaTest {
             scenario.moveToState(Lifecycle.State.CREATED);
             scenario.moveToState(Lifecycle.State.RESUMED);
             onView(withId(R.id.cancelDialogBody)).check(doesNotExist());
+            BookingWindow.awaitIdle();
             onView(withId(R.id.buttonBookingStatusSecondary)).perform(scrollTo(), click());
-            onView(withId(R.id.reviewBookingCancel)).check(matches(not(isEnabled())));
+            onView(withId(R.id.reviewBookingCancel)).inRoot(isDialog()).check(matches(not(isEnabled())));
             onView(withId(R.id.closeCancelReasons)).perform(click());
             assertEquals(0, fixture.cancelCalls);
         }
@@ -601,6 +604,74 @@ public class BookingStatusFigmaTest {
                 assertVisible(a, R.id.buttonBookingStatusEdit, false);
             });
             assertEquals(1, fixture.cancelCalls);
+        }
+    }
+
+    @Test public void publicManagerFromBookingAndReviewKeepsScoresAndHidesPrivateActions() {
+        fixture.profileEnabled = true;
+        fixture.detail = detail(AppointmentStatus.COMPLETED, "AUTHORIZED", false);
+        try (var scenario = launch()) {
+            onView(withId(R.id.buttonBookingManagerDetail)).perform(scrollTo(), click());
+            onView(withId(R.id.publicManagerName)).check(matches(withText("합성 담당 매니저")));
+            onView(withId(R.id.publicManagerJoined)).check(matches(withText("26.05.03 가입")));
+            onView(withId(R.id.publicManagerEdit)).check(matches(not(isDisplayed())));
+            onView(withId(R.id.publicManagerHistory)).check(matches(not(isDisplayed())));
+            onView(withId(R.id.publicManagerBody)).check((view, error) -> assertTextFits(view));
+            capture("public-manager");
+            onView(withId(R.id.publicManagerTemperatureInfo)).perform(click());
+            onView(withText(R.string.public_manager_temperature_title)).check(matches(isDisplayed()));
+            capture("public-temperature");
+            onView(withId(R.id.publicTemperatureConfirm)).perform(click());
+            onView(withId(R.id.closePublicManager)).perform(click());
+            onView(withId(R.id.buttonBookingReview)).perform(scrollTo(), click());
+            giveStars();
+            onView(withId(R.id.reviewManager)).perform(scrollTo(), click());
+            onView(withId(R.id.publicManagerName)).check(matches(withText("합성 담당 매니저")));
+            onView(withId(R.id.closePublicManager)).perform(click());
+            onView(withId(R.id.confirmBookingReview)).check(matches(isEnabled()));
+            assertEquals(2, fixture.profileReads);
+        }
+    }
+
+    @Test public void publicManagerGuardianDoesNotReuseContactAndStopsOnConsentFailure() {
+        fixture.profileEnabled = true;
+        fixture.user = user(UserRole.GUARDIAN);
+        fixture.detail = detail(AppointmentStatus.IN_PROGRESS, "AUTHORIZED", false);
+        try (var scenario = launch()) {
+            onView(withId(R.id.buttonBookingManagerDetail)).perform(scrollTo(), click());
+            onView(withId(R.id.publicManagerName)).check(matches(withText(R.string.booking_status_line_manager)));
+            onView(withId(R.id.publicManagerJoined)).check(matches(not(isDisplayed())));
+            onView(withId(R.id.publicManagerBody)).check((view, error) -> assertFalse(allText(view).contains("합성 담당")));
+            capture("public-guardian");
+            onView(withId(R.id.publicManagerTemperatureInfo)).perform(click());
+            scenario.onActivity(a -> fixture.latest().onError("동의 변경"));
+            onView(withId(R.id.publicTemperatureConfirm)).check(doesNotExist());
+            onView(withId(R.id.publicManagerBody)).check(doesNotExist());
+        }
+    }
+
+    @Test public void publicManagerRetryAndLateResponseAfterCancellationAreSafe() {
+        fixture.profileEnabled = true;
+        try (var scenario = launch()) {
+            scenario.onActivity(a -> {
+                assertVisible(a, R.id.buttonBookingManagerDetail, false);
+                a.findViewById(R.id.buttonBookingManagerDetail).performClick();
+                assertEquals(0, fixture.profileReads);
+                fixture.latest().onSuccess(detail(AppointmentStatus.MATCHED, "AWAITING_DEPOSIT", false));
+                assertVisible(a, R.id.buttonBookingManagerDetail, false);
+                fixture.latest().onSuccess(detail(AppointmentStatus.MATCHED, "AUTHORIZED", false));
+                fixture.delayProfile = true;
+            });
+            onView(withId(R.id.buttonBookingManagerDetail)).perform(scrollTo(), click());
+            scenario.onActivity(a -> fixture.profileResponse.onError("합성 오류"));
+            onView(withId(R.id.retryPublicManager)).perform(click());
+            assertEquals(2, fixture.profileReads);
+            scenario.onActivity(a -> {
+                fixture.latest().onSuccess(detail(AppointmentStatus.CANCELED, "CANCELED", false));
+                fixture.profileResponse.onSuccess(fixture.managerProfile());
+                assertVisible(a, R.id.buttonBookingManagerDetail, false);
+            });
+            onView(withId(R.id.publicManagerBody)).check(doesNotExist());
         }
     }
 
@@ -1069,7 +1140,7 @@ public class BookingStatusFigmaTest {
                 "합성 진료 요약", "합성 진료 기록", "합성 복약 기록", "합성 약", "변경 없음", "식후 복용", MedicationComparisonDecision.MATCHED, "확인", "2028-03-10") : null;
         return new AppointmentRequestDetail(request, user(UserRole.PATIENT), user(UserRole.GUARDIAN), manager, session, report, null);
     }
-    private static void capture(String name) {
+    static void capture(String name) {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         android.os.SystemClock.sleep(400);
         Bitmap bitmap = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
@@ -1086,6 +1157,14 @@ public class BookingStatusFigmaTest {
         User user = user(UserRole.PATIENT);
         AppointmentRequestDetail detail = detail(AppointmentStatus.REQUESTED, "PENDING", false);
         boolean failAuth, failDetail, delayFollowUp, preview;
+        boolean profileEnabled, delayProfile;
+        int profileReads;
+        RepositoryCallback<ManagerPublicProfile> profileResponse;
+        ManagerPublicProfile managerProfile() {
+            boolean guardian = user.getRole() == UserRole.GUARDIAN;
+            return new ManagerPublicProfile(guardian ? "" : "합성 담당", guardian ? "" : "2026-05-03",
+                    "", "도착부터 귀가까지 세심하게 동행하겠습니다.", List.of("병원 동행 매니저"), 36.5, null, 0);
+        }
         int deposits, instructionWrites;
         RepositoryCallback<Void> saved;
         BookingInstructions sent;
@@ -1110,6 +1189,15 @@ public class BookingStatusFigmaTest {
                     switch (method.getName()) {
                         case "isFirebaseBacked": return false;
                         case "isMatchPaymentPreviewEnabled": return preview;
+                        case "isManagerProfileEnabled": return profileEnabled;
+                        case "getManagerProfile": {
+                            assertEquals(user, args[0]);
+                            assertEquals("synthetic-request", args[1]);
+                            profileReads++;
+                            profileResponse = (RepositoryCallback<ManagerPublicProfile>) args[2];
+                            if (!delayProfile) profileResponse.onSuccess(managerProfile());
+                            return null;
+                        }
                         case "updateInstructions": {
                             assertEquals(user, args[0]);
                             assertEquals("synthetic-request", args[1]);

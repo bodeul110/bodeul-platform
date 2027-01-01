@@ -4,12 +4,29 @@ import com.google.firebase.auth.AuthErrorCode;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthException;
 import com.google.firebase.auth.UserRecord;
+import com.google.firebase.auth.UserMetadata;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class FirebaseAccountStatusTests {
+    @Test
+    void joinedDateUsesTheExistingAccountLookupOnlyWhenActiveAndKnown() throws Exception {
+        FirebaseAuth auth = mock(FirebaseAuth.class);
+        UserRecord user = mock(UserRecord.class);
+        var metadata = mock(UserMetadata.class);
+        when(auth.getUser("test-uid")).thenReturn(user);
+        when(user.getUserMetadata()).thenReturn(metadata);
+        when(metadata.getCreationTimestamp()).thenReturn(123456789L, 0L);
+        var status = FirebaseAdminConfiguration.accountStatus(auth);
+        assertThat(status.lookup("test-uid").createdAt()).isEqualTo(java.time.Instant.ofEpochMilli(123456789L));
+        verify(auth).getUser("test-uid");
+        assertThat(status.lookup("test-uid").createdAt()).isNull();
+        when(user.isDisabled()).thenReturn(true);
+        assertThat(status.lookup("test-uid")).isEqualTo(new FirebaseAccountStatus.Account(false, null));
+    }
+
     @Test
     void enabledAndDisabledUsersAreDistinguished() throws Exception {
         FirebaseAuth auth = mock(FirebaseAuth.class);

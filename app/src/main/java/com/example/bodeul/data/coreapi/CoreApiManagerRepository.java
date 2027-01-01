@@ -13,6 +13,7 @@ import com.example.bodeul.data.firebase.FirebaseManagerRepository;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.ManagerSchedule;
 import com.example.bodeul.domain.model.ManagerMatchOffer;
+import com.example.bodeul.domain.model.ManagerPublicProfile;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
 import com.example.bodeul.domain.model.CompanionChatAttachment;
 import com.example.bodeul.domain.model.CompanionLocationAlertStage;
@@ -610,6 +611,40 @@ public final class CoreApiManagerRepository implements ManagerRepository {
     @Override
     public void getMatchOffers(String uid, RepositoryCallback<List<ManagerMatchOffer>> callback) {
         appointmentClient.matches.offers(uid, callback);
+    }
+
+    @Override
+    public boolean isManagerProfileEnabled() {
+        return CoreApiManagerProfileClient.enabled();
+    }
+
+    @Override
+    public void getOwnProfile(String uid, RepositoryCallback<ManagerPublicProfile> callback) {
+        if (!isManagerProfileEnabled()) {
+            ManagerRepository.super.getOwnProfile(uid, callback);
+            return;
+        }
+        appointmentClient.profiles.getOwn(uid, callback);
+    }
+
+    @Override
+    public void saveIntroduction(String uid, String introduction, long version,
+                                 RepositoryCallback<ManagerPublicProfile> callback) {
+        if (!isManagerProfileEnabled()) {
+            ManagerRepository.super.saveIntroduction(uid, introduction, version, callback);
+            return;
+        }
+        appointmentClient.profiles.save(uid, introduction, version, callback);
+    }
+
+    @Override
+    public void getMatchOffers(String uid, String sex, Integer minAge, Integer maxAge,
+                               RepositoryCallback<List<ManagerMatchOffer>> callback) {
+        if (!isManagerProfileEnabled()) {
+            ManagerRepository.super.getMatchOffers(uid, sex, minAge, maxAge, callback);
+            return;
+        }
+        appointmentClient.matches.offers(uid, sex, minAge, maxAge, callback);
     }
 
     @Override

@@ -15,6 +15,7 @@ public final class BatchPreviewActivities {
     static ManagerRepository managers;
     private BatchPreviewActivities() {}
     public static final class Info extends ProfileInfoActivity {
+        @Override protected ManagerRepository provideManagerRepository() { return managers; }
         protected AuthRepository provideAuthRepository() { return ProfilePreviewDependencies.requireAuth(); }
         public void startActivity(Intent i) { ProfilePreviewDependencies.lastNavigation = i; }
     }

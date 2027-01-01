@@ -26,6 +26,7 @@ final class BookingReviewController {
     private final TextView action;
     private final BookingRepository repository;
     private final Runnable reload;
+    private final Runnable managerProfile;
     private BookingReviewSheet sheet;
     private User patient;
     private AppointmentFollowUpRecord record;
@@ -34,7 +35,7 @@ final class BookingReviewController {
     private Bundle pending;
     private boolean openWhenReady;
 
-    BookingReviewController(View root, BookingRepository repository, Runnable reload,
+    BookingReviewController(View root, BookingRepository repository, Runnable reload, Runnable managerProfile,
                             boolean fromHistory, @Nullable Bundle saved) {
         summary = root.findViewById(R.id.bookingReviewSummary);
         heading = root.findViewById(R.id.textReviewSummary);
@@ -42,6 +43,7 @@ final class BookingReviewController {
         action = root.findViewById(R.id.buttonBookingReview);
         this.repository = repository;
         this.reload = reload;
+        this.managerProfile = managerProfile;
         openWhenReady = saved == null && fromHistory;
         pending = saved == null ? null : saved.getBundle(DRAFT);
         action.setOnClickListener(v -> {
@@ -113,6 +115,7 @@ final class BookingReviewController {
         long version = record.getVersion();
         String requestId = record.getRequestId();
         sheet = new BookingReviewSheet(summary.getContext(), name, contact,
+                repository.isManagerProfileEnabled() ? managerProfile : null,
                 draft == null ? initial : draft, new BookingReviewSheet.Listener() {
             @Override public void save(AppointmentReviewStars choice) {
                 BookingReviewSheet active = sheet;

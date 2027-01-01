@@ -55,6 +55,12 @@
                         <TextView android:id="@+id/textBookingStatusManagerContact" style="@style/FinalBookingReviewBody"
                             android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="15dp" android:visibility="gone" />
                     </LinearLayout>
+                    <androidx.appcompat.widget.AppCompatTextView android:id="@+id/buttonBookingManagerDetail"
+                        style="@style/BodeulFinalLink" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_gravity="end" android:paddingStart="12dp" android:paddingEnd="12dp"
+                        android:text="@string/public_manager_detail" android:textColor="@color/final_text_accent_accessible"
+                        app:drawableEndCompat="@drawable/final_settings_arrow_next_gray" android:drawablePadding="6dp"
+                        android:visibility="gone"/>
                     <LinearLayout android:id="@+id/bookingReviewSummary" android:layout_width="match_parent"
                         android:layout_height="wrap_content" android:minHeight="56dp" android:layout_marginTop="8dp"
                         android:paddingHorizontal="15dp" android:paddingVertical="10dp" android:gravity="center_vertical"

@@ -45,6 +45,10 @@ Firestore `appointmentRequests`에 직접 쓰던 예약 기본 흐름을 Spring 
 | `POST` | `/api/appointments/match-payment-preview/with-care-details` | [개발 모의 예약과 추가 정보](../design/booking-care-preview.md)를 함께 생성 | 201 / 400 / 401 / 403 / 409 / 503 |
 | `GET` | `/api/appointments/{id}?includeCareDetails=true` | 개발 검수 예약의 환자 본인·활성 배정 매니저 상세. 추가 정보는 승인된 경우에만 포함 | 200 / 401 / 403 / 404 |
 | `PUT` | `/api/appointments/{id}/care-details` | 본인 모의 예약의 기존 전달사항·사전 질문·위급상황 연락처를 버전과 함께 수정 | 200 / 400 / 401 / 403 / 404 / 409 / 503 |
+| `GET` | `/api/appointments/manager-matches/filtered` | 개발 매칭의 성별·연령대 조건. 응답은 기존 공개 일정과 동일 | 200 / 400 / 401 / 403 / 503 |
+| `GET` | `/api/appointments/{id}/manager-profile` | 해당 예약 환자·공유 동의가 유효한 보호자의 [담당 매니저 조회](../design/manager-profile-and-match-filters.md) | 200 / 401 / 403 / 404 / 503 |
+| `GET` | `/api/appointments/manager-matches/profile` | 승인된 매니저 본인의 소개글·가입일·동행온도·누적 동행 수·버전 조회 | 200 / 401 / 403 / 503 |
+| `POST` | `/api/appointments/manager-matches/profile` | 승인된 매니저 본인의 소개글만 현재 버전과 함께 저장. 충돌 시 재조회 | 200 / 400 / 401 / 403 / 409 / 503 |
 | `POST` | `/api/appointments/{id}/cancel` | 환자 본인의 `REQUESTED`, `MATCHED` 예약 취소. 보호자 쓰기는 거부 | 200 / 403 |
 | `GET` | `/api/appointments/{id}/follow-up` | 후속 기록과 버전. `reviewStars` 세부 점수는 환자 본인에게만 반환 | 200 |
 | `PATCH` | `/api/appointments/{id}/follow-up` | 기존 종합 평가·정산. 세부 별점은 변경하지 않음 | 200 / 409 |

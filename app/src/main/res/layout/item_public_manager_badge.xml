@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.textview.MaterialTextView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/PublicManagerCaption"
+    android:layout_width="wrap_content" android:layout_height="wrap_content"
+    android:background="@drawable/bg_public_badge"
+    android:paddingStart="5dp" android:paddingEnd="5dp" android:paddingTop="4dp" android:paddingBottom="4dp"
+    android:textColor="@color/final_text_accent_accessible" android:textSize="10sp" app:lineHeight="14sp" />

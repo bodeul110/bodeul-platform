@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+    <include layout="@layout/include_public_manager_header" />
+    <ProgressBar android:id="@+id/publicManagerLoading" android:layout_width="48dp" android:layout_height="48dp"
+        android:layout_gravity="center_horizontal" android:layout_marginBottom="50dp"/>
+    <LinearLayout android:id="@+id/publicManagerFailure" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:visibility="gone" android:gravity="center" android:orientation="vertical" android:padding="20dp">
+        <TextView style="@style/FinalProfileBody" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/public_manager_error"/>
+        <androidx.appcompat.widget.AppCompatButton android:id="@+id/retryPublicManager" style="@style/BodeulFinalPrimaryButton"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
+            android:layout_marginTop="15dp" android:text="@string/state_action_retry"/>
+    </LinearLayout>
+    <androidx.core.widget.NestedScrollView android:id="@+id/publicManagerBody"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+            android:paddingStart="15dp" android:paddingEnd="15dp" android:paddingBottom="45dp" android:clipToPadding="false">
+            <LinearLayout android:id="@+id/publicManagerIdentity" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                <ImageView android:layout_width="70dp" android:layout_height="70dp"
+                    android:importantForAccessibility="no" android:background="@drawable/bg_batch_profile_circle"
+                    android:padding="12dp" android:src="@drawable/bodeul_final_profile_avatar"/>
+                <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                    android:layout_marginStart="15dp" android:layout_marginEnd="8dp" android:orientation="vertical">
+                    <com.google.android.material.textview.MaterialTextView android:id="@+id/publicManagerName" style="@style/FinalHomeTitle"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="18sp" app:lineHeight="26sp"/>
+                    <com.google.android.material.textview.MaterialTextView android:id="@+id/publicManagerJoined" style="@style/FinalProfileBody"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp"
+                        android:textSize="13sp" app:lineHeight="18sp" android:textColor="@color/final_text_secondary"/>
+                </LinearLayout>
+                <LinearLayout android:id="@+id/publicManagerEdit" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:background="@drawable/bg_final_profile_pill" android:gravity="center_vertical" android:orientation="horizontal"
+                    android:paddingStart="8dp" android:paddingEnd="10dp" android:paddingTop="7dp" android:paddingBottom="7dp">
+                    <ImageView android:layout_width="16dp" android:layout_height="16dp" android:importantForAccessibility="no"
+                        android:rotation="90" android:src="@drawable/bodeul_public_edit"/>
+                    <com.google.android.material.textview.MaterialTextView style="@style/PublicManagerCaption"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp"
+                        android:text="@string/public_manager_edit"/>
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+                android:layout_marginTop="15dp" android:background="@drawable/bg_public_temperature" android:elevation="3dp">
+                <LinearLayout android:id="@+id/publicManagerTemperatureInfo"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" android:background="?attr/selectableItemBackground"
+                    android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="16dp" android:paddingBottom="16dp">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:gravity="center_vertical" android:orientation="horizontal">
+                        <ImageView android:layout_width="20dp" android:layout_height="20dp" android:scaleType="centerInside"
+                            android:importantForAccessibility="no" android:src="@drawable/bodeul_public_temp"/>
+                        <com.google.android.material.textview.MaterialTextView android:id="@+id/publicManagerTemperature"
+                            style="@style/FinalHomeTitle" android:layout_width="0dp" android:layout_weight="1"
+                            android:layout_height="wrap_content" android:layout_marginStart="2dp" android:minHeight="26dp"
+                            android:gravity="center_vertical" android:textColor="@color/public_manager_temperature_text" app:lineHeight="26sp"/>
+                        <TextView style="@style/PublicManagerCaption" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:textColor="@color/final_text_secondary" android:text="@string/public_manager_temperature_label"/>
+                        <ImageView android:layout_width="16dp" android:layout_height="16dp" android:layout_marginStart="2dp"
+                            android:importantForAccessibility="no" android:src="@drawable/bodeul_public_help"/>
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="7dp" android:layout_marginTop="15dp"
+                        android:orientation="horizontal" android:weightSum="1" android:background="@drawable/bg_final_booking_sheet_handle">
+                        <View android:id="@+id/publicManagerGauge" android:layout_width="0dp" android:layout_height="match_parent"
+                            android:background="@drawable/bg_public_temperature_progress"/>
+                    </LinearLayout>
+                </LinearLayout>
+                <LinearLayout android:id="@+id/publicManagerHistory" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:gravity="center_vertical" android:minHeight="48dp"
+                    android:paddingStart="16dp" android:paddingEnd="16dp" android:background="?attr/selectableItemBackground">
+                    <TextView style="@style/PublicManagerCaption" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="@string/public_manager_completed" android:textColor="@color/final_text_secondary"/>
+                    <TextView android:id="@+id/publicManagerCompleted" style="@style/PublicManagerCaption"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp"/>
+                    <ImageView android:layout_width="14dp" android:layout_height="14dp" android:layout_marginStart="2dp"
+                        android:importantForAccessibility="no" android:rotation="-90" android:src="@drawable/bodeul_public_next"/>
+                </LinearLayout>
+            </LinearLayout>
+            <com.google.android.material.textview.MaterialTextView android:id="@+id/publicManagerIntro" style="@style/FinalProfileBody"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp"/>
+            <com.google.android.material.chip.ChipGroup android:id="@+id/publicManagerBadges"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="15dp"
+                app:chipSpacing="5dp" app:singleLine="false"/>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

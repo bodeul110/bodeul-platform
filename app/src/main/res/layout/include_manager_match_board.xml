@@ -67,12 +67,20 @@
                 android:id="@+id/textMatchFilter" style="@style/MatchLabel"
                 android:layout_width="0dp" android:layout_height="wrap_content"
                 android:layout_weight="1" android:layout_marginStart="8dp"
+                android:maxLines="2" android:ellipsize="end"
                 android:textColor="@color/final_text_accent_accessible" />
             <TextView
                 android:id="@+id/buttonMatchRefresh" style="@style/BodeulFinalLink"
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:text="@string/match_refresh" />
         </LinearLayout>
+        <TextView
+            android:id="@+id/buttonMatchResolveRegions" style="@style/MatchText"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:minHeight="48dp" android:paddingStart="15dp" android:paddingEnd="15dp"
+            android:gravity="center" android:textColor="@color/final_text_accent_accessible"
+            android:background="?attr/selectableItemBackground"
+            android:accessibilityLiveRegion="polite" android:visibility="gone" />
         <ScrollView
             android:id="@+id/scrollMatchCalendar"
             android:layout_width="match_parent" android:layout_height="0dp"

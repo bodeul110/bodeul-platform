@@ -1,5 +1,6 @@
 package com.bodeul.core.auth;
 
+import java.time.Instant;
 import java.util.Objects;
 
 import com.google.auth.oauth2.GoogleCredentials;
@@ -60,17 +61,28 @@ class FirebaseAdminConfiguration {
     }
 
     static FirebaseAccountStatus accountStatus(FirebaseAuth auth) {
-        return uid -> {
-            if (uid == null || uid.isBlank() || uid.length() > 128) {
-                return false;
+        return new FirebaseAccountStatus() {
+            @Override
+            public boolean isActive(String uid) {
+                return lookup(uid).active();
             }
-            try {
-                return !auth.getUser(uid).isDisabled();
-            } catch (FirebaseAuthException exception) {
-                if (exception.getAuthErrorCode() == AuthErrorCode.USER_NOT_FOUND) {
-                    return false;
+
+            @Override
+            public Account lookup(String uid) {
+                if (uid == null || uid.isBlank() || uid.length() > 128) return new Account(false, null);
+                try {
+                    var user = auth.getUser(uid);
+                    if (user.isDisabled()) return new Account(false, null);
+                    // 기존 활성 확인 응답에서 읽는다. DB에 계정을 연결한 날은 가입일이 아니다.
+                    var metadata = user.getUserMetadata();
+                    long created = metadata == null ? 0 : metadata.getCreationTimestamp();
+                    return new Account(true, created > 0 ? Instant.ofEpochMilli(created) : null);
+                } catch (FirebaseAuthException exception) {
+                    if (exception.getAuthErrorCode() == AuthErrorCode.USER_NOT_FOUND) {
+                        return new Account(false, null);
+                    }
+                    throw new FirebaseAccountStatus.UnavailableException();
                 }
-                throw new FirebaseAccountStatus.UnavailableException();
             }
         };
     }

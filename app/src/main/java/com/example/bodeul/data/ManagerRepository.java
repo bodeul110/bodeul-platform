@@ -6,6 +6,7 @@ import android.net.Uri;
 
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.ManagerMatchOffer;
+import com.example.bodeul.domain.model.ManagerPublicProfile;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
 import com.example.bodeul.domain.model.CompanionChatAttachment;
 import com.example.bodeul.domain.model.ManagerDashboard;
@@ -32,6 +33,8 @@ public interface ManagerRepository {
         callback.onError("최종 확인 서버에 연결할 수 없습니다.");
     }
     String MESSAGE_MATCH_APPROVAL = "매니저 자격 승인이 필요합니다.";
+    String MESSAGE_PROFILE_CHANGED = "매니저 소개글이 변경되었습니다.";
+    String MESSAGE_PROFILE_CONNECTION_LOST = "매니저 프로필을 불러오는 중 연결이 끊겼습니다.";
     String MESSAGE_NO_ACTIVE_SESSION = "현재 배정된 동행 일정이 없습니다.";
     String MESSAGE_STALE_GUIDE_STEP = "진행 단계가 변경되어 다시 확인해야 합니다.";
     String MESSAGE_STALE_CHAT_SESSION = "동행 정보가 변경되었습니다. 채팅을 다시 열어 주세요.";
@@ -362,6 +365,28 @@ public interface ManagerRepository {
 
     default void getMatchOffers(String uid, RepositoryCallback<List<ManagerMatchOffer>> callback) {
         callback.onError("이 환경에서는 직접 매칭을 사용할 수 없습니다.");
+    }
+
+    default boolean isManagerProfileEnabled() {
+        return false;
+    }
+
+    default void getOwnProfile(String uid, RepositoryCallback<ManagerPublicProfile> callback) {
+        callback.onError("이 환경에서는 매니저 프로필을 조회할 수 없습니다.");
+    }
+
+    default void saveIntroduction(String uid, String introduction, long version,
+                                  RepositoryCallback<ManagerPublicProfile> callback) {
+        callback.onError("이 환경에서는 자기소개를 저장할 수 없습니다.");
+    }
+
+    default void getMatchOffers(String uid, String sex, Integer minAge, Integer maxAge,
+                                RepositoryCallback<List<ManagerMatchOffer>> callback) {
+        if (sex == null && minAge == null && maxAge == null) {
+            getMatchOffers(uid, callback);
+            return;
+        }
+        callback.onError("이 환경에서는 성별과 나이로 일정을 조회할 수 없습니다.");
     }
 
     default void claimMatch(String uid, ManagerMatchOffer offer, RepositoryCallback<ManagerMatchOffer.Result> callback) {

@@ -61,7 +61,7 @@ class ManagerMatchApiIntegrationTests {
         when(auth.verify("valid")).thenReturn(new FirebaseTokenVerifier.VerifiedToken(UID));
         when(appCheck.verify("app")).thenReturn(new AppCheckTokenVerifier.VerifiedToken("test-app"));
         when(users.findByFirebaseUid(UID)).thenReturn(Optional.of(new AppUser(MANAGER, UID, AppUserRole.MANAGER)));
-        when(accounts.isActive(UID)).thenReturn(true);
+        when(accounts.lookup(UID)).thenReturn(new FirebaseAccountStatus.Account(true, null));
         when(approval.approved(UID)).thenReturn(true);
     }
 
@@ -121,9 +121,9 @@ class ManagerMatchApiIntegrationTests {
         mvc.perform(claim("{\"version\":4}")).andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("matching_forbidden"));
         when(approval.approved(UID)).thenReturn(true);
-        when(accounts.isActive(UID)).thenReturn(false);
+        when(accounts.lookup(UID)).thenReturn(new FirebaseAccountStatus.Account(false, null));
         mvc.perform(claim("{\"version\":4}")).andExpect(status().isForbidden());
-        when(accounts.isActive(UID)).thenThrow(new FirebaseAccountStatus.UnavailableException());
+        when(accounts.lookup(UID)).thenThrow(new FirebaseAccountStatus.UnavailableException());
         mvc.perform(claim("{\"version\":4}")).andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.error").value("matching_unavailable"));
         verify(matches).list(MANAGER);
