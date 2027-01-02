@@ -25,7 +25,9 @@
     <string name="final_profile_sign_out">로그아웃</string>
     <string name="final_profile_sign_out_confirm">현재 계정에서 로그아웃할까요?</string>
     <string name="final_profile_account_details">이름: %1$s\n이메일: %2$s\n연락처: %3$s\n역할: %4$s</string>
-    <string name="final_profile_edit_unavailable">이름 변경 시 본인인증이 필요합니다. 현재 실명 인증 서비스가 연결되지 않아 이름을 변경할 수 없습니다.</string>
+    <string name="final_profile_name_verify">이름 변경 시 본인인증이 필요합니다.</string>
+    <string name="final_profile_name_verify_body">본인인증을 완료하면 인증된 이름으로 자동 변경됩니다.</string>
+    <string name="final_profile_edit_unavailable">지금은 실명 인증을 이용할 수 없어 이름을 변경할 수 없습니다. 문의할 때 신분증이나 인증번호는 보내지 마세요.</string>
     <string name="final_profile_switch_unavailable">현재 계정의 역할은 %1$s입니다. 다른 역할의 계정을 사용하려면 설정에서 로그아웃한 뒤 해당 계정으로 로그인해 주세요.</string>
     <string name="final_profile_settlement_unavailable">정산·출금 서비스가 아직 연결되지 않았습니다. 출금 가능 금액을 조회하거나 출금을 신청할 수 없습니다.</string>
     <string name="final_profile_notification_unavailable">이 기기에서 알림 설정 화면을 열 수 없습니다.</string>

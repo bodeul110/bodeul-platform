@@ -7,6 +7,6 @@
     <string name="support_photo_missing">첨부 사진을 다시 선택하거나 삭제해 주세요.</string>
     <string name="support_photo_error">사진을 열 수 없습니다. 다른 사진을 선택해 주세요.</string>
     <string name="support_photo_send_title">이 사진을 문의와 함께 보낼까요?</string>
-    <string name="support_photo_send_body">개인정보가 없는 예시 이미지인지 확인해 주세요. 축소 사진은 개발용 문의에 함께 저장되며 본인과 관리자가 열람할 수 있습니다. 관리자 웹의 사진 표시는 아직 지원하지 않습니다.</string>
+    <string name="support_photo_send_body">개인정보가 없는 예시 이미지인지 확인해 주세요. 사진은 크기를 줄여 개발용 문의에 저장합니다. 본인과 열람 권한이 있는 관리자가 볼 수 있습니다.</string>
     <string name="support_photo_confirm">동의하고 전송</string>
 </resources>

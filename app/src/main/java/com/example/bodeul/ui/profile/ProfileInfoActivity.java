@@ -41,12 +41,15 @@ public class ProfileInfoActivity extends SettingsDetailActivity {
     private ProfileReadingPage<?> reading;
     private ManagerIntroductionViewModel introduction;
     private PortraitDraft portrait;
+    private android.app.Dialog nameVerification;
     private final ActivityResultLauncher<String> album =
             registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
                 if (introduction != null) introduction.picked(getApplicationContext().getContentResolver(), uri);
                 else if (portrait != null) portrait.picked(uri);
             });
     @Override protected void onPrivateStateCleared() {
+        if (nameVerification != null) nameVerification.dismiss();
+        nameVerification = null;
         if (accountActions != null) accountActions.dismiss();
         if (introduction != null) introduction.status().removeObservers(this);
         if (portrait != null) portrait.changes.removeObservers(this);
@@ -129,8 +132,7 @@ public class ProfileInfoActivity extends SettingsDetailActivity {
         TextView name = content.findViewById(R.id.batchEditName);
         name.setText(current.getName() == null || current.getName().trim().isEmpty()
                 ? getString(R.string.final_profile_unknown) : current.getName());
-        View.OnClickListener explainEdit = v -> message(R.string.batch_edit, R.string.final_profile_edit_unavailable);
-        name.setOnClickListener(explainEdit);
+        bindNameVerification(name);
         View photo = content.findViewById(R.id.batchEditPhoto);
         photo.setClipToOutline(true);
         View submit = content.findViewById(R.id.batchEditAction);
@@ -166,6 +168,45 @@ public class ProfileInfoActivity extends SettingsDetailActivity {
         else bindLink(health, R.string.final_profile_health, R.drawable.bodeul_final_profile_report,
                 () -> startActivity(HealthInfoActivity.createIntent(this)));
     }
+    // 번호 소유 확인만으로 실명을 바꾸지 않는다. 실명 제공자가 없으면 번호도 받지 않는다.
+    void bindNameVerification(TextView name) {
+        int attempt = currentAttempt();
+        name.setOnClickListener(view -> {
+            if (nameVerification != null || !isCurrent(attempt) || user == null) return;
+            var sheet = new android.app.Dialog(this, R.style.Theme_Bodeul_SurfaceWindow);
+            nameVerification = sheet;
+            sheet.setContentView(R.layout.dialog_step_records);
+            sheet.findViewById(R.id.stepRecordBack).setOnClickListener(v -> sheet.dismiss());
+            LinearLayout body = sheet.findViewById(R.id.stepRecordContent);
+            TextView title = DetailViews.text(body, getText(R.string.final_profile_name_verify), R.style.FinalHomeTitle);
+            title.setTextSize(20);
+            androidx.core.view.ViewCompat.setAccessibilityHeading(title, true);
+            DetailViews.space(body, 10);
+            DetailViews.muted(DetailViews.text(body, getText(R.string.final_profile_name_verify_body), R.style.FinalProfileBody));
+            DetailViews.space(body, 30);
+            TextView state = DetailViews.text(body, getText(R.string.final_profile_edit_unavailable), R.style.FinalProfileBody);
+            state.setBackgroundResource(R.drawable.bg_final_guide_input);
+            int inset = DetailViews.dp(this, 15);
+            state.setPadding(inset, inset, inset, inset);
+            DetailViews.space(body, 20);
+            DetailViews.action(body, R.string.final_profile_support, () -> {
+                if (nameVerification != sheet || !isCurrent(attempt) || user == null) return;
+                sheet.dismiss();
+                openSupport(user);
+            });
+            sheet.setOnDismissListener(ignored -> {
+                if (nameVerification == sheet) nameVerification = null;
+            });
+            sheet.show();
+            sheet.getWindow().setLayout(-1, -1);
+        });
+    }
+
+    private void openSupport(User current) {
+        startActivity(current.getRole() == UserRole.MANAGER
+                ? ManagerSupportActivity.createIntent(this) : ClientSupportActivity.createIntent(this));
+    }
+
     void choosePublicPortrait(int attempt) {
         dismissDialog();
         dialog = new MaterialAlertDialogBuilder(this)
@@ -220,7 +261,6 @@ public class ProfileInfoActivity extends SettingsDetailActivity {
                 : getString(R.string.batch_policy_missing, title);
         DetailViews.muted(DetailViews.text(body, description, R.style.FinalProfileBody));
         DetailViews.space(body, 20);
-        DetailViews.action(body, R.string.final_profile_support, () -> startActivity(current.getRole() == UserRole.MANAGER
-                ? ManagerSupportActivity.createIntent(this) : ClientSupportActivity.createIntent(this)));
+        DetailViews.action(body, R.string.final_profile_support, () -> openSupport(current));
     }
 }

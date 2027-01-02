@@ -570,8 +570,10 @@ public class FinalDetailBatchTest {
                 onView(withText(R.string.permission_guide_confirm)).inRoot(isDialog()).perform(click());
             }
             onView(withId(R.id.batchEditName)).check(matches(withText(user.getName()))).perform(click());
+            onView(withText(R.string.final_profile_name_verify)).inRoot(isDialog()).check(matches(isDisplayed()));
             onView(withText(R.string.final_profile_edit_unavailable)).inRoot(isDialog()).check(matches(isDisplayed()));
-            onView(withText(R.string.permission_guide_confirm)).inRoot(isDialog()).perform(click());
+            onView(withId(R.id.stepRecordBack)).inRoot(isDialog()).perform(click());
+            onView(withId(R.id.batchEditName)).check(matches(withText(user.getName())));
             onView(withText(R.string.final_profile_account)).perform(click());
             onView(withText(R.string.final_profile_health)).inRoot(isDialog()).perform(click());
             assertEquals(HealthInfoActivity.class.getName(),ProfilePreviewDependencies.lastNavigation.getComponent().getClassName());
