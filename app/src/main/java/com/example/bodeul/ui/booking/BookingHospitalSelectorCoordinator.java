@@ -9,6 +9,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import com.example.bodeul.data.map.KakaoLocalPlaceSearchClient;
 import com.example.bodeul.data.map.KakaoPlaceCoordinate;
@@ -17,6 +18,8 @@ import com.example.bodeul.data.map.KakaoPlaceCoordinate;
  * 병원 선택 화면에 필요한 저장소 조회와 화면용 목록 조합을 맡는다.
  */
 public final class BookingHospitalSelectorCoordinator {
+    public record SearchResult(List<BookingHospitalOption> options, boolean externalFailed) {}
+
     public interface PlaceSearch {
         boolean isConfigured();
         void search(String query, KakaoLocalPlaceSearchClient.KeywordCallback callback);
@@ -46,17 +49,17 @@ public final class BookingHospitalSelectorCoordinator {
             String query,
             BookingHospitalCatalog catalog,
             PlaceSearch kakaoClient,
-            RepositoryCallback<List<BookingHospitalOption>> callback
+            Consumer<SearchResult> callback
     ) {
         if (query == null || query.trim().isEmpty()) {
-            callback.onSuccess(catalog.filter(query));
+            callback.accept(new SearchResult(catalog.filter(query), false));
             return;
         }
 
         List<BookingHospitalOption> localResults = catalog.filter(query);
 
         if (!kakaoClient.isConfigured()) {
-            callback.onSuccess(localResults);
+            callback.accept(new SearchResult(localResults, false));
             return;
         }
 
@@ -64,7 +67,7 @@ public final class BookingHospitalSelectorCoordinator {
             @Override
             public void onSuccess(List<KakaoPlaceCoordinate> results) {
                 if (results == null || results.isEmpty()) {
-                    callback.onSuccess(localResults);
+                    callback.accept(new SearchResult(localResults, false));
                     return;
                 }
 
@@ -93,12 +96,13 @@ public final class BookingHospitalSelectorCoordinator {
                     }
                 }
 
-                callback.onSuccess(combined);
+                callback.accept(new SearchResult(combined, false));
             }
 
             @Override
             public void onError(String message) {
-                callback.onSuccess(localResults);
+                // 기본 목록은 그대로 선택할 수 있지만 외부 검색 0건과는 구분한다.
+                callback.accept(new SearchResult(localResults, true));
             }
         });
     }

@@ -36,6 +36,9 @@ public class BookingHospitalSelectorActivity extends AppCompatActivity {
     private static final String EXTRA_HOSPITAL_LATITUDE = "hospitalLatitude";
     private static final String EXTRA_HOSPITAL_LONGITUDE = "hospitalLongitude";
     private static final String STATE_QUERY = "hospitalQuery";
+    private static final int SEARCH_DELAY_MS = 300;
+    private final Runnable pendingSearch = this::search;
+    private String runningQuery;
     private BookingHospitalSelectorCoordinator coordinator;
     private BookingHospitalSelectorCoordinator.PlaceSearch placeSearch;
     private BookingHospitalOptionAdapter adapter;
@@ -45,6 +48,7 @@ public class BookingHospitalSelectorActivity extends AppCompatActivity {
     private View empty;
     private View statePanel;
     private View error;
+    private View partialResults;
     private ListView list;
     private boolean loadingCatalog;
     private boolean catalogFailed;
@@ -84,6 +88,8 @@ public class BookingHospitalSelectorActivity extends AppCompatActivity {
         empty = findViewById(R.id.bookingHospitalEmpty);
         statePanel = findViewById(R.id.bookingHospitalSelectorStatePanel);
         error = findViewById(R.id.bookingHospitalError);
+        partialResults = findViewById(R.id.bookingHospitalPartialResults);
+        findViewById(R.id.buttonBookingHospitalRetry).setOnClickListener(v -> retrySearch());
         list = findViewById(R.id.listBookingHospitalOptions);
         adapter = new BookingHospitalOptionAdapter(this, this::openDepartmentSelector, this::openMap);
         list.setAdapter(adapter);
@@ -108,7 +114,14 @@ public class BookingHospitalSelectorActivity extends AppCompatActivity {
         searchInput.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
-                if (!loadingCatalog) search();
+                if (loadingCatalog) return;
+                invalidateSearch();
+                if (query().trim().isEmpty()) {
+                    search();
+                } else {
+                    renderLoading();
+                    searchInput.postDelayed(pendingSearch, SEARCH_DELAY_MS);
+                }
             }
             @Override public void afterTextChanged(Editable s) { }
         });
@@ -141,7 +154,7 @@ public class BookingHospitalSelectorActivity extends AppCompatActivity {
     }
 
     @Override protected void onDestroy() {
-        requestVersion++;
+        invalidateSearch();
         catalogVersion++;
         super.onDestroy();
     }
@@ -188,7 +201,7 @@ public class BookingHospitalSelectorActivity extends AppCompatActivity {
 
     private void loadCatalog() {
         int version = ++catalogVersion;
-        requestVersion++;
+        invalidateSearch();
         loadingCatalog = true;
         catalogFailed = false;
         renderLoading();
@@ -204,10 +217,6 @@ public class BookingHospitalSelectorActivity extends AppCompatActivity {
                 if (!alive() || version != catalogVersion) return;
                 loadingCatalog = false;
                 catalogFailed = true;
-                StatePanelHelper.show(statePanel, StatePanelHelper.Tone.ERROR,
-                        getString(R.string.state_badge_error), getString(R.string.booking_hospital_selector_error_title),
-                        getString(R.string.state_load_error_body), getString(R.string.state_action_retry),
-                        v -> loadCatalog(), null, null);
                 // 가이드 목록 오류가 있어도 외부 병원 검색과 직접 입력은 계속 사용할 수 있다.
                 search();
             }
@@ -215,28 +224,62 @@ public class BookingHospitalSelectorActivity extends AppCompatActivity {
     }
 
     private void renderLoading() {
+        partialResults.setVisibility(View.GONE);
         list.setVisibility(View.GONE);
         empty.setVisibility(View.GONE);
         error.setVisibility(View.GONE);
         progress.setVisibility(View.VISIBLE);
     }
 
+    private void invalidateSearch() {
+        // 새 검색을 실제로 보내기 전에도 이전 검색의 응답을 무시한다.
+        requestVersion++;
+        runningQuery = null;
+        searchInput.removeCallbacks(pendingSearch);
+    }
+
+    private void retrySearch() {
+        hideKeyboard();
+        search();
+    }
+
     private void search() {
+        searchInput.removeCallbacks(pendingSearch);
+        String keyword = query().trim();
+        if (keyword.equals(runningQuery)) return;
         int version = ++requestVersion;
+        runningQuery = keyword;
         renderLoading();
-        coordinator.searchOptions(query().trim(), catalog, placeSearch, new RepositoryCallback<List<BookingHospitalOption>>() {
-            @Override public void onSuccess(List<BookingHospitalOption> result) {
-                if (!alive() || version != requestVersion) return;
-                progress.setVisibility(View.GONE);
-                adapter.submitList(result);
-                list.setContentDescription(getString(R.string.booking_hospital_selector_result_count, result.size()));
-                list.setVisibility(result.isEmpty() ? View.GONE : View.VISIBLE);
-                boolean showCatalogError = result.isEmpty() && catalogFailed && query().trim().isEmpty();
-                error.setVisibility(showCatalogError ? View.VISIBLE : View.GONE);
-                empty.setVisibility(result.isEmpty() && !showCatalogError ? View.VISIBLE : View.GONE);
-            }
-            @Override public void onError(String message) { /* 검색은 가이드 목록으로 대체한다. */ }
+        coordinator.searchOptions(keyword, catalog, placeSearch, result -> {
+            if (!alive() || version != requestVersion) return;
+            runningQuery = null;
+            renderResults(result);
         });
+    }
+
+    private void renderResults(BookingHospitalSelectorCoordinator.SearchResult result) {
+        List<BookingHospitalOption> options = result.options();
+        progress.setVisibility(View.GONE);
+        adapter.submitList(options);
+        list.setContentDescription(getString(R.string.booking_hospital_selector_result_count, options.size()));
+        if (!options.isEmpty()) {
+            list.setVisibility(View.VISIBLE);
+            if (result.externalFailed()) partialResults.setVisibility(View.VISIBLE);
+        } else if (result.externalFailed()) {
+            error.setVisibility(View.VISIBLE);
+            StatePanelHelper.show(statePanel, StatePanelHelper.Tone.ERROR,
+                    getString(R.string.state_badge_error), getString(R.string.hospital_search_unavailable),
+                    getString(R.string.hospital_search_unavailable_body), getString(R.string.hospital_search_retry),
+                    v -> retrySearch(), null, null);
+        } else if (catalogFailed && query().trim().isEmpty()) {
+            error.setVisibility(View.VISIBLE);
+            StatePanelHelper.show(statePanel, StatePanelHelper.Tone.ERROR,
+                    getString(R.string.state_badge_error), getString(R.string.booking_hospital_selector_error_title),
+                    getString(R.string.state_load_error_body), getString(R.string.state_action_retry),
+                    v -> loadCatalog(), null, null);
+        } else {
+            empty.setVisibility(View.VISIBLE);
+        }
     }
 
     private void openDepartmentSelector(BookingHospitalOption option) {

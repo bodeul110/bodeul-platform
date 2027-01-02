@@ -11,7 +11,7 @@
 - 두 서버는 서로를 경유하지 않고 같은 Supabase PostgreSQL에 서로 다른 runtime role로 접근한다.
 - OCI Free Tier 계정 잠금으로 중단된 Spring preview는 Cloud Run으로 교체한다.
 - Cloudflare는 도메인이 생긴 뒤 DNS, WAF, DDoS 방어 계층으로 검토하며 Spring 실행 환경으로 사용하지 않는다.
-- Kakao가 호출 허용 IP를 필수로 요구하지 않는 동안 Cloud Run 기본 동적 outbound를 유지하고 VPC·Cloud NAT를 추가하지 않는다.
+- 개발 Preview는 전용 VPC와 Cloud NAT를 사용한다. 운영은 기본 동적 발신 경로를 유지하고 카카오 키의 호출 허용 IP는 변경하지 않는다.
 
 Cloud Run은 현재 Spring 애플리케이션을 컨테이너로 유지하고, 요청이 없을 때 인스턴스를 0으로 줄일 수 있다. Firebase와 같은 Google Cloud 프로젝트의 서비스 계정 ADC를 사용할 수 있어 장기 서비스 계정 JSON 파일도 필요하지 않다. 단점은 첫 요청의 cold start와 결제 계정 등록이 필요하다는 점이다.
 
@@ -75,7 +75,7 @@ production은 다음 식별자를 사용한다.
 | Request timeout | 60초 | 모바일 첨부 업로드 허용. 외부 API 호출은 애플리케이션 내부 timeout으로 제한 |
 | Port | Cloud Run `PORT`, 기본 8080 | 플랫폼 계약 준수 |
 | 실행 사용자 | distroless `nonroot` | 컨테이너 root 실행 방지 |
-| Kakao outbound | 기본 동적 IP | 호출 허용 IP가 선택 사항인 MVP에서 NAT 상시 비용과 운영 대상을 추가하지 않음 |
+| Preview 인터넷 발신 | Direct VPC egress, 전용 Public NAT, 고정 IP 1개 | 인스턴스 교체에 따른 카카오 연결 편차를 줄이고 실제 발신 경로를 확인 |
 
 컨테이너 파일 시스템은 영속 저장소로 사용하지 않는다. 파일 원본은 Firebase Storage에, 운영 데이터는 PostgreSQL에 둔다.
 
@@ -388,13 +388,13 @@ gcloud run services update bodeul-core-api `
 
 `Core API Preview Deploy` workflow는 다음 순서로 실행한다.
 
-1. `master`와 확인 입력값을 검사한다.
+1. `dev`의 Core API·관련 workflow 변경 시 자동 실행한다. 수동 실행도 `dev`에서만 허용하며 `bodeul-core-api-preview`를 재입력하고 환자 위치 공유 옵션을 확인한다.
 2. Gradle test를 실행한다.
 3. GitHub OIDC와 WIF로 배포 계정에 인증한다.
 4. Java 21 비루트 컨테이너를 빌드해 Artifact Registry에 commit SHA tag로 게시한다.
 5. Secret Manager reference와 runtime 서비스 계정을 연결한다.
-6. 최신 revision에 트래픽 100%를 보낸다.
-7. `/health` 200과 `/api/auth/me` 무인증 401을 검사한다.
+6. 최신 리비전에 트래픽 100%를 보내고 준비 상태, 전용 네트워크·서브넷, 전체 발신 설정을 확인한다.
+7. `/health` 200과 무인증 `GET /api/auth/me`, `GET /api/places/search`, `POST /api/places/visit` 401을 검사한다. 이 검사로 외부 검색 성공까지 판정하지 않는다.
 
 production은 자동 배포하지 않는다. `.github/workflows/core-api-production-deploy.yml`은 GitHub Environment 승인을 거친 수동 `workflow_dispatch`만 허용하고 DB migration과 앱 배포를 분리한다. `master`, 40자 commit SHA, 서비스명, production project·리전·계정·WIF·secret version 형식을 모두 확인한 뒤에만 인증을 시작한다. 기존 production 서비스에 VPC connector나 Direct VPC egress가 연결돼 있으면 현재 `dynamic` 정책과 다르므로 image 빌드 전에 중단한다.
 
@@ -402,16 +402,40 @@ DB migration은 `.github/workflows/core-api-migration.yml`의 `production` targe
 
 초기 production은 1 vCPU, 1 GiB, 최소 인스턴스 0, 최대 인스턴스 2, concurrency 8과 인스턴스당 DB pool 2를 사용한다. 배포 뒤 `/health` 200과 무인증 auth/place search 401을 확인한다. smoke test가 실패하고 직전 정상 revision이 있으면 workflow가 트래픽을 직전 revision 100%로 자동 복구한다. 최초 배포처럼 직전 revision이 없으면 실패 상태를 유지하고 운영자가 원인을 확인한다.
 
-### Kakao 고정 outbound 전환 조건
+### 개발 Preview 고정 발신 경로 (#629)
 
-현재 배포 workflow는 `kakao-egress=dynamic` label을 남기고 VPC 관련 설정을 넣지 않는다. Kakao 호출 허용 IP는 production 키 등록과 별개이며 초기 배포의 필수 조건이 아니다.
+`bodeul-dev`의 `bodeul-core-api-preview`만 대상이다. [Direct VPC egress](https://docs.cloud.google.com/run/docs/configuring/vpc-direct-vpc)로 모든 발신을 VPC로 보내므로 카카오 외에 Supabase 등 다른 인터넷 의존성도 영향을 받는다. 수신 경로, 방화벽 수신 허용, 공유 카카오 키, 서비스 계정 키는 추가하거나 변경하지 않는다.
+
+| 대상 | 설정 |
+| --- | --- |
+| 전용 VPC | `bodeul-preview-egress`, 커스텀 서브넷 모드 |
+| 서브넷 | `asia-northeast1`의 `bodeul-core-preview-tokyo`, /26, 비공개 Google 액세스 사용 |
+| 라우터 / Public NAT | `bodeul-core-preview-router` / `bodeul-core-preview-nat`, 위 서브넷의 기본 IP 범위만 적용 |
+| 외부 주소 | 리전 예약 주소 `bodeul-core-preview-ip` 한 개만 수동 할당. 자동 IP 추가 금지 |
+| Cloud Run | `--vpc-egress=all-traffic`, HTTP 시작 검사 `/health`로 DB 연결 준비 확인 |
+
+[고정 발신 IP 구성](https://docs.cloud.google.com/run/docs/configuring/static-outbound-ip)은 매 배포마다 만들지 않는다. 배포 전에 NAT의 대상 서브넷, 할당 방식 `MANUAL_ONLY`, 예약 주소의 연결 상태를 확인한다. 인스턴스가 0개여도 예약 IP 등 비용이 발생할 수 있다. [NAT 가격표](https://cloud.google.com/nat/pricing)에서 IP·게이트웨이 시간, 처리량 및 인터넷 전송 비용을 함께 확인한다.
+
+1. 배포 후 개발 계정으로 로그인한 통합 검수 앱과 같은 빌드의 테스트 APK에서 아래 검사를 명시적으로 실행한다. 일반 테스트에서는 건너뛴다. 기기 위치를 읽거나 예약을 저장하지 않는다.
+
+   ```powershell
+   adb -d shell am instrument -w -r -e livePlaces bodeul-dev -e class com.example.bodeul.debug.PreviewPlaceFlowTest com.example.bodeul.test/androidx.test.runner.AndroidJUnitRunner
+   ```
+
+2. 서울대학교병원 좌표·진료과 선택, 주변 역 표시, 혜화역 검색·선택 반환과 새 리비전의 인증된 검색·방문 요청 200을 대조한다. 병원 검색은 캐시될 수 있으므로 캐시되지 않는 방문 요청도 확인한다.
+3. 발신 IP 증적이 필요하면 전용 NAT의 변환 로그를 잠시 켜고 성공한 연결의 변환 IP를 예약 주소와 비교한 후 즉시 끈다. 로그 원문·IP·검색어·인증값은 이슈에 남기지 않는다.
+4. 배포나 기본 검사가 실패하면 workflow가 직전 리비전으로 트래픽을 복구한다. 실조회나 다른 의존성에서 새 장애가 나면 아래 복구 절차를 따른다. 영구 철거 시에는 배포 설정을 먼저 되돌리고 활성 리비전과 다른 사용처가 없는지 확인한 뒤 NAT, 라우터, 예약 주소, 서브넷, 전용 VPC 순으로 정리한다. 트래픽 복구만으로 예약 비용은 사라지지 않는다.
+
+### 운영 Kakao 고정 outbound 전환 조건
+
+운영 배포 workflow는 `kakao-egress=dynamic` label을 남기고 VPC 관련 설정을 넣지 않는다. Kakao 호출 허용 IP는 production 키 등록과 별개이며 초기 배포의 필수 조건이 아니다.
 
 고정 outbound는 다음 순서로 별도 변경한다.
 
 1. Kakao 계약·정책 또는 보안 검토에서 호출 허용 IP가 필요한 근거와 비용 승인을 기록한다.
 2. `asia-northeast1`에 Direct VPC egress, Cloud NAT와 reserved external IP를 구성한다.
 3. Cloud Run의 모든 outbound를 VPC로 보내고 실제 출발 IP, Supabase 연결과 Kakao 장소 검색을 확인한다.
-4. 확인된 IP를 Kakao REST 키의 호출 허용 IP에 등록하고 인증된 검색, timeout·429·fallback을 다시 검증한다.
+4. 키를 분리하거나 공유 키의 모든 환경에서 발신 IP를 확인한 뒤에만 허용 IP를 등록하고 인증된 검색, timeout·429·fallback을 다시 검증한다.
 5. rollback할 때는 Kakao 호출 허용 IP를 먼저 해제한 뒤 Cloud Run과 NAT 설정을 되돌린다.
 
 이 전환 PR에서는 production workflow의 동적 outbound 중단 검사를 고정 egress 검증으로 교체하고, Cloud NAT·외부 IP 시간 비용과 처리량 비용을 비용 문서에 추가한다.

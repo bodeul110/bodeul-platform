@@ -75,6 +75,37 @@
             android:src="@drawable/bodeul_final_hospital_clear"
             android:contentDescription="@string/final_hospital_clear" />
     </LinearLayout>
+    <LinearLayout
+        android:id="@+id/bookingHospitalPartialResults"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="15dp"
+        android:layout_marginEnd="15dp"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+        <TextView
+            style="@style/FinalBookingCaption"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:accessibilityLiveRegion="polite"
+            android:text="@string/hospital_search_partial"
+            android:textColor="@color/final_text_secondary" />
+        <TextView
+            android:id="@+id/buttonBookingHospitalRetry"
+            style="@style/BodeulFinalLink"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:focusable="true"
+            android:gravity="center"
+            android:paddingStart="12dp"
+            android:paddingEnd="8dp"
+            android:minHeight="48dp"
+            android:text="@string/hospital_search_retry"
+            android:textColor="@color/final_text_accent_accessible" />
+    </LinearLayout>
     <FrameLayout
         android:id="@+id/bookingHospitalSelectorContent"
         android:layout_width="match_parent"

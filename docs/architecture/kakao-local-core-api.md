@@ -14,6 +14,7 @@ Android APK에 Kakao Local REST API 키를 넣지 않고, 병원·약국 검색�
 - Kakao REST API 키는 Google Secret Manager에서 Cloud Run 환경 변수로 주입한다.
 - preview는 Cloud Run 최대 인스턴스가 1개이므로 서버 메모리에서 결과를 6시간, 최대 1,000개 캐시하고 사용자별 분당 60회로 제한한다.
 - Core API가 실패하면 Android는 Kakao를 직접 호출하지 않고 기존 로컬 병원 목록 또는 기본 지도 안내로 복구한다.
+- 예약 병원 선택은 마지막 입력 300ms 뒤에 검색한다. 키보드 검색은 즉시 실행하고, 검색어가 바뀌면 이전 응답은 반영하지 않는다. 외부 조회가 실패하면 기본 목록이 있는 경우 일부 결과임을, 없으면 검색 장애임을 표시한다. 두 경우 모두 직접 입력과 재시도가 가능하다.
 
 ### 개발용 방문 장소 검색과 공통 연결 처리
 
@@ -110,19 +111,17 @@ X-Firebase-AppCheck: <App Check token>
 
 ### 네트워크 경계
 
-- preview와 초기 production Cloud Run은 기본 동적 outbound IP를 사용한다.
-- Kakao REST API 키의 호출 허용 IP는 비워 두며, 현재 MVP에서는 VPC와 Cloud NAT를 만들지 않는다.
+- 개발 Preview는 [인스턴스별 연결 시간 초과](../design/place-search-connection.md)를 줄이기 위해 Direct VPC egress와 전용 Cloud NAT의 예약 IP 하나를 사용한다. [배포·검증·복구 절차](../operations/core-api-infrastructure-runbook.md)를 따른다.
+- 운영 Cloud Run은 기본 동적 발신 경로를 유지한다. 개발과 운영이 키를 공유하므로 개발 IP만 카카오에 등록하면 운영 요청도 제한된다. 두 환경 모두 호출 허용 IP를 비워 둔다.
 - Kakao 호출 허용 IP는 필수 연결 조건이 아니라 키 유출 피해를 줄이는 선택적 보안 기능이다. 현재는 REST 키를 Android와 GitHub에서 제거하고 Secret Manager로만 주입하며, Firebase 인증·PostgreSQL 역할 인가·사용자별 호출 제한·비밀값 로그 비노출을 먼저 적용했다.
-- 고정 IP를 위해서는 모든 outbound를 VPC로 보내고 Cloud NAT와 외부 IP를 계속 운영해야 한다. Cloud NAT에는 gateway 시간, 외부 IP 시간과 처리량 비용이 발생하므로 호출량이 적고 외부 시스템이 고정 IP를 요구하지 않는 MVP에 선제 도입하지 않는다.
-- 고정 outbound가 필요해지면 Serverless VPC Access connector보다 Cloud Run의 Direct VPC egress를 우선 검토하고, 별도 변경에서 reserved IP와 Cloud NAT를 구성한다.
 
-다음 중 하나가 확인되면 고정 outbound와 Kakao 호출 허용 IP를 다시 검토한다.
+다음 중 하나가 확인되면 운영 고정 발신 경로와 Kakao 호출 허용 IP를 별도로 검토한다.
 
 1. Kakao 계약·정책 또는 production 사용 승인이 호출 허용 IP를 필수로 요구한다.
 2. 보안 검토에서 Secret Manager, 최소 권한, 키 회전과 호출 제한만으로는 키 오용 위험을 수용할 수 없다고 판단한다.
 3. 다른 production 의존성도 고정 outbound를 요구해 VPC와 Cloud NAT의 운영 비용을 함께 분담할 수 있다.
 
-전환할 때는 고정 outbound 리비전의 실제 출발 IP와 Kakao 실호출을 먼저 확인한 뒤 Kakao 콘솔의 호출 허용 IP를 활성화한다. rollback은 Kakao 호출 허용 IP를 먼저 해제한 뒤 VPC·NAT 설정을 되돌려 장소 검색 중단을 피한다.
+호출 허용 IP를 적용하려면 먼저 키를 분리하거나 공유 키를 쓰는 모든 환경의 실제 발신 IP와 카카오 실호출을 확인한다. 복구 시에는 IP 제한을 먼저 해제한 뒤 VPC·NAT 설정을 되돌려 장소 검색 중단을 피한다.
 
 ## 리스크와 전환 조건
 
