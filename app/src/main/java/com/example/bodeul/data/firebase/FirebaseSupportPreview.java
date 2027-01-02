@@ -8,9 +8,10 @@ import com.google.firebase.firestore.FirebaseFirestore;
 
 import java.util.Map;
 
-final class FirebaseSupportPhoto {
+/** 개발 프로젝트의 통합 빌드에서만 사진과 답변 확인 저장을 허용한다. */
+final class FirebaseSupportPreview {
     private static final String FIELD = "previewPhotoJpeg";
-    private FirebaseSupportPhoto() { }
+    private FirebaseSupportPreview() { }
 
     static boolean enabled(FirebaseFirestore firestore) {
         return BuildConfig.DEBUG && BuildConfig.INTEGRATED_PREVIEW

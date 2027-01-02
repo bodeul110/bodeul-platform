@@ -8,6 +8,7 @@ const {
   initializeTestEnvironment,
 } = require("@firebase/rules-unit-testing");
 const {
+  Bytes,
   collection,
   deleteDoc,
   deleteField,
@@ -293,8 +294,86 @@ function storageFor(testEnv, uid) {
   return testEnv.authenticatedContext(uid).storage();
 }
 
+function supportDb(testEnv, uid, aud = "bodeul-dev") {
+  return testEnv.authenticatedContext(uid, {aud}).firestore();
+}
+
+function inquiry(uid, role) {
+  const base = {
+    title: "합성 문의", body: "문의 내용", category: "other", status: "RECEIVED",
+    createdAt: serverTimestamp(), responseText: "", respondedByName: "", respondedAt: 0,
+  };
+  if (role === "MANAGER") return {...base, managerUserId: uid, managerName: "검수 매니저"};
+  return {...base, userId: uid, userName: "검수 사용자", userRole: role, appointmentRequestId: "",
+    responseReadByUser: false, responseReadAt: 0, responseReminderCount: 0, responseReminderSentAt: 0};
+}
+
 function testCases(testEnv) {
   return [
+    {
+      name: "고객센터 문의는 본인 명의로만 접수하고 서버 답변과 개발용 사진 한도를 분리한다",
+      run: async () => {
+        await seedFirestore(testEnv);
+        for (const [uid, role] of [[users.patient, "PATIENT"], [users.guardian, "GUARDIAN"], [users.manager, "MANAGER"]]) {
+          const db = supportDb(testEnv, uid);
+          const group = role === "MANAGER" ? "supportInquiries" : "clientSupportRequests";
+          const key = role === "MANAGER" ? "managerUserId" : "userId";
+          const entry = inquiry(uid, role);
+          const photo = Bytes.fromUint8Array(new Uint8Array(98304));
+          const ref = doc(collection(db, group));
+          await assertSucceeds(setDoc(ref, {...entry, previewPhotoJpeg: photo}));
+          await assertSucceeds(getDocs(query(collection(db, group), where(key, "==", uid))));
+          await assertFails(updateDoc(ref, {status: "ANSWERED", responseText: "답변"}));
+          await assertFails(deleteDoc(ref));
+          const normal = firestoreFor(testEnv, uid);
+          await assertSucceeds(setDoc(doc(collection(normal, group)), entry));
+          await assertFails(setDoc(doc(collection(normal, group)), {...entry, previewPhotoJpeg: photo}));
+          const other = supportDb(testEnv, users.outsider);
+          await assertFails(getDoc(doc(other, group, ref.id)));
+          await assertFails(getDocs(collection(db, group)));
+          const {title, ...missing} = entry;
+          await assertFails(setDoc(doc(collection(db, group)), missing));
+          for (const patch of [
+            {[key]: users.outsider}, {status: "ANSWERED"}, {respondedAt: serverTimestamp()},
+            {responseText: "임의 입력"}, {createdAt: 1}, {userRole: "ADMIN"}, {other: true},
+            {title: ""}, {title: "가".repeat(501)}, {body: "나".repeat(10001)},
+            {responseReminderCount: -1}, {previewPhotoJpeg: "원본 주소"}, {previewPhotoJpeg: Bytes.fromUint8Array(new Uint8Array(98305))},
+          ]) await assertFails(setDoc(doc(collection(db, group)), {...entry, ...patch}));
+        }
+      },
+    },
+    {
+      name: "고객센터 본인 답변은 읽음과 서버 시각만 한 번 표시하고 타인·역할 변경을 거부한다",
+      run: async () => {
+        await seedFirestore(testEnv);
+        const group = "clientSupportRequests";
+        for (const [uid, role] of [[users.patient, "PATIENT"], [users.guardian, "GUARDIAN"]]) {
+          const ref = doc(collection(supportDb(testEnv, uid), group));
+          const read = {responseReadByUser: true, responseReadAt: serverTimestamp()};
+          await assertSucceeds(setDoc(ref, inquiry(uid, role)));
+          await assertFails(updateDoc(ref, read));
+          await testEnv.withSecurityRulesDisabled(async context => {
+            await updateDoc(doc(context.firestore(), group, ref.id), {
+              status: "ANSWERED", responseText: "예시 답변", respondedByName: "검수자", respondedAt: serverTimestamp(),
+              responseReadAt: deleteField(), responseReminderSentAt: deleteField(),
+            });
+          });
+          for (const actor of [users.outsider, users.manager, users.admin, role === "PATIENT" ? users.guardian : users.patient]) {
+            await assertFails(updateDoc(doc(supportDb(testEnv, actor), group, ref.id), read));
+          }
+          await assertFails(updateDoc(doc(firestoreFor(testEnv, uid), group, ref.id), read));
+          await assertFails(updateDoc(doc(testEnv.unauthenticatedContext().firestore(), group, ref.id), read));
+          for (const patch of [
+            {responseReadAt: 42}, {responseReadAt: deleteField()}, {responseReadByUser: false},
+            {body: "교체"}, {title: deleteField()}, {userId: users.outsider}, {userRole: "MANAGER"},
+            {responseText: "교체"}, {status: "RECEIVED"}, {responseReminderCount: 1}, {newField: true},
+          ]) await assertFails(updateDoc(ref, {...read, ...patch}));
+          await assertSucceeds(updateDoc(ref, read));
+          await assertFails(updateDoc(ref, read));
+          await assertFails(updateDoc(ref, {responseReadByUser: false}));
+        }
+      },
+    },
     {
       name: "users 문서는 본인만 읽고 브라우저 ADMIN 접근과 역할 위조를 차단한다",
       run: async () => {

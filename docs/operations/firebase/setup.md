@@ -159,14 +159,16 @@ bodeulSupabaseDebugPublishableKey=개발_Supabase_publishable_key
 
 ### `supportInquiries`
 
+아래는 답변 후 문서 예시다. 신규 문의는 `status=RECEIVED`, 빈 답변과 답변자, `respondedAt=0`으로 시작한다. 시각은 표기 예시이며 실제 생성에는 서버 타임스탬프를 쓴다. [개발 검수 제약](support-inquiry-preview.md)을 참고한다.
+
 ```json
 {
   "managerUserId": "manager-uid",
   "managerName": "김보들",
-  "categoryCode": "PAYMENT",
+  "category": "settlement",
   "title": "정산 문의",
   "body": "출금 신청 가능 시점을 확인하고 싶습니다.",
-  "statusCode": "ANSWERED",
+  "status": "ANSWERED",
   "createdAt": "2026-04-23T09:00:00Z",
   "responseText": "다음 영업일에 확인 가능합니다.",
   "respondedAt": "2026-04-23T11:00:00Z",
@@ -327,14 +329,18 @@ bodeulSupabaseDebugPublishableKey=개발_Supabase_publishable_key
   "status": "RECEIVED",
   "createdAt": "2026-06-19T14:20:00Z",
   "responseText": "",
-  "respondedAt": null,
-  "respondedByName": ""
+  "respondedAt": 0,
+  "respondedByName": "",
+  "responseReadByUser": false,
+  "responseReadAt": 0,
+  "responseReminderCount": 0,
+  "responseReminderSentAt": 0
 }
 ```
 
 - 클라이언트 읽기: 본인(`userId`)만 허용. 관리자 업무는 서버 인가 경유
 - 생성: 환자/보호자 본인만 허용
-- 클라이언트 수정/삭제: 거부. 관리자 업무는 서버 인가 경유
+- 수정: [개발 검수 규칙](support-inquiry-preview.md)에서는 본인 답변의 첫 읽음과 서버 시각만 예외적으로 허용한다. 답변 쓰기와 삭제는 허용하지 않는다.
 
 현재 단계에서는 작업 문서 생성, 큐 처리, 실제 발송 또는 시뮬레이션 기록, 예약 변경 시 정리까지 구현되어 있다.
 

@@ -1,5 +1,10 @@
 rules_version = '2';
 
+// clientSupportRequests·supportInquiries: 자동 문서 ID, 작성자·유형·제목·본문·생성 시각은 불변.
+// 환자·보호자는 userId/userRole/userName/appointmentRequestId, 매니저는 managerUserId/managerName.
+// category/title/body/status/createdAt 및 빈 responseText/respondedByName, respondedAt=0으로 접수.
+// previewPhotoJpeg는 개발 전용 선택 바이트다. 답변과 알림 횟수는 서버가 관리한다.
+// 환자·보호자만 답변 완료 후 responseReadByUser/responseReadAt을 한 번 갱신할 수 있다.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {
@@ -542,13 +547,65 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    function validSupportPhoto(data) {
+      return !('previewPhotoJpeg' in data)
+          || (request.auth.token.aud == 'bodeul-dev'
+              && data.previewPhotoJpeg is bytes
+              && data.previewPhotoJpeg.size() >= 4
+              && data.previewPhotoJpeg.size() <= 98304);
+    }
+
+    function validSupportContent(data) {
+      return data.title is string && data.title.size() > 0 && data.title.size() <= 500
+          && data.body is string && data.body.size() > 0 && data.body.size() <= 10000
+          && data.createdAt is timestamp
+          && validSupportPhoto(data);
+    }
+
+    function newSupportRequest(data) {
+      return data.createdAt == request.time
+          && data.status == 'RECEIVED' && data.responseText == ''
+          && data.respondedByName == '' && data.respondedAt == 0;
+    }
+
+    function validManagerInquiry(data) {
+      return isManager() && isSelf(data.managerUserId)
+          && data.keys().hasOnly(['managerUserId','managerName','category','title','body','status',
+              'createdAt','responseText','respondedByName','respondedAt','previewPhotoJpeg'])
+          && data.managerName is string && data.managerName.size() <= 256
+          && data.category in ['matching','document','settlement','other']
+          && validSupportContent(data) && newSupportRequest(data);
+    }
+
+    function validClientInquiry(data) {
+      return isSelf(data.userId) && data.userRole in ['PATIENT','GUARDIAN']
+          && currentRole() == data.userRole
+          && data.keys().hasOnly(['userId','userRole','userName','appointmentRequestId','category',
+              'title','body','status','createdAt','responseText','respondedByName','respondedAt',
+              'responseReadByUser','responseReadAt','responseReminderCount','responseReminderSentAt','previewPhotoJpeg'])
+          && data.userName is string && data.userName.size() <= 256
+          && data.appointmentRequestId is string && data.appointmentRequestId.size() <= 256
+          && data.category in ['reservation','progress','report','settlement','other']
+          && validSupportContent(data);
+    }
+
+    function clientCanReadAnswer() {
+      let before = resource.data;
+      let after = request.resource.data;
+      return request.auth.token.aud == 'bodeul-dev'
+          && validClientInquiry(after) && isSelf(before.userId)
+          && before.status == 'ANSWERED' && before.responseText is string
+          && before.responseText.size() > 0 && before.responseText.size() <= 10000
+          && before.respondedAt is timestamp && before.responseReadByUser == false
+          && after.diff(before).affectedKeys().hasOnly(['responseReadByUser','responseReadAt'])
+          && after.responseReadByUser == true && after.responseReadAt == request.time;
+    }
+
     match /supportInquiries/{inquiryId} {
       allow read: if isAdmin()
           || (isManager() && resource.data.managerUserId == request.auth.uid);
-      allow create: if isManager()
-          && request.resource.data.managerUserId == request.auth.uid;
-      allow update: if isAdmin();
-      allow delete: if isAdmin();
+      allow create: if signedIn() && validManagerInquiry(request.resource.data);
+      allow update, delete: if false;
     }
 
     match /clientSupportRequests/{supportRequestId} {
@@ -557,11 +614,14 @@ service cloud.firestore {
             signedIn()
             && resource.data.userId == request.auth.uid
           );
-      allow create: if (isPatient() || isGuardian())
-          && request.resource.data.userId == request.auth.uid
-          && request.resource.data.userRole == currentRole();
-      allow update: if isAdmin();
-      allow delete: if isAdmin();
+      allow create: if signedIn() && validClientInquiry(request.resource.data)
+          && newSupportRequest(request.resource.data)
+          && request.resource.data.responseReadByUser == false
+          && request.resource.data.responseReadAt == 0
+          && request.resource.data.responseReminderCount == 0
+          && request.resource.data.responseReminderSentAt == 0;
+      allow update: if signedIn() && clientCanReadAnswer();
+      allow delete: if false;
     }
 
     match /adminSettlementRecords/{appointmentRequestId} {

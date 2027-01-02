@@ -112,6 +112,19 @@ public class SupportViewModelTest {
         h.start();
         assertEquals(2, h.model.visibleTickets().size());
         assertEquals(1, h.readMarks);
+        assertEquals(1, h.seen.size());
+        var seen = h.seen.get(0);
+        assertEquals("answered", seen.id());
+        assertTrue(seen.matches(h.user, client("answered", "owner", UserRole.PATIENT, true)));
+        assertFalse(seen.matches(h.user, client("pending", "owner", UserRole.PATIENT, true)));
+        assertFalse(seen.matches(h.user, client("answered", "other", UserRole.PATIENT, true)));
+        assertFalse(seen.matches(h.user, client("answered", "owner", UserRole.GUARDIAN, true)));
+        assertFalse(seen.matches(h.user, client("answered", "owner", UserRole.PATIENT, false)));
+        assertFalse(new ClientSupportRepository.Response(seen.id(), 299, seen.text())
+                .matches(h.user, client("answered", "owner", UserRole.PATIENT, true)));
+        assertFalse(new ClientSupportRepository.Response(seen.id(), 300, "교체 전")
+                .matches(h.user, client("answered", "owner", UserRole.PATIENT, true)));
+        assertFalse(seen.toString().contains(seen.text()));
     }
 
     @Test public void managerRowsAreOwnerScopedAndDoNotUseClientReadMark() {
@@ -437,6 +450,7 @@ public class SupportViewModelTest {
         User user;
         boolean failRead, failContext, deferRead, deferAuth, deferContext, photos;
         int reads, writes, readMarks;
+        List<ClientSupportRepository.Response> seen;
         Object[] payload;
         RepositoryCallback<User> authCallback;
         RepositoryCallback<AppointmentRequestDetail> context;
@@ -470,7 +484,8 @@ public class SupportViewModelTest {
                 } else if (m.getName().startsWith("submit")) {
                     writes++; payload = a; save = (RepositoryCallback<Object>) a[a.length - 1];
                 } else if (m.getName().equals("markClientSupportResponsesRead")) {
-                    readMarks++; ((RepositoryCallback<Void>) a[1]).onSuccess(null);
+                    seen = (List<ClientSupportRepository.Response>) a[1];
+                    readMarks++; ((RepositoryCallback<Void>) a[2]).onSuccess(null);
                 } else if (m.getReturnType() == boolean.class) return false;
                 return null;
             });

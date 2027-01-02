@@ -62,15 +62,12 @@ public final class MockClientSupportRepository implements ClientSupportRepositor
     }
 
     @Override
-    public void markClientSupportResponsesRead(
-            User currentUser,
-            RepositoryCallback<Void> callback
-    ) {
-        if (!supportsRole(currentUser)) {
-            callback.onError("?섏옄 ?먮뒗 蹂댄샇??怨꾩젙?쇰줈 ?ㅼ떆 ?뺤씤??二쇱꽭??");
+    public void markClientSupportResponsesRead(User user, List<Response> visible, RepositoryCallback<Void> callback) {
+        if (!supportsRole(user)) {
+            callback.onError("환자 또는 보호자 계정으로 다시 확인해 주세요.");
             return;
         }
-        supportStore.markClientSupportResponsesRead(currentUser.getId());
+        supportStore.markClientSupportResponsesRead(user, visible);
         callback.onSuccess(null);
     }
 

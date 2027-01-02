@@ -13,11 +13,13 @@ import com.example.bodeul.domain.model.SupportPhoto;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
 import com.example.bodeul.util.SafeEnumParser;
+import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.Timestamp;
+import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.WriteBatch;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -59,7 +61,7 @@ public final class FirebaseClientSupportRepository implements ClientSupportRepos
         submitClientSupportRequest(currentUser, appointmentRequestId, category, title, body, null, callback);
     }
 
-    @Override public boolean supportsClientPhoto() { return FirebaseSupportPhoto.enabled(firestore); }
+    @Override public boolean supportsClientPhoto() { return FirebaseSupportPreview.enabled(firestore); }
 
     @Override public void submitClientSupportRequest(User currentUser, String appointmentRequestId,
             ClientSupportCategory category, String title, String body, SupportPhoto photo,
@@ -70,7 +72,7 @@ public final class FirebaseClientSupportRepository implements ClientSupportRepos
         }
 
         Map<String, Object> document = new HashMap<>();
-        if (!FirebaseSupportPhoto.attach(firestore, document, photo)) {
+        if (!FirebaseSupportPreview.attach(firestore, document, photo)) {
             callback.onError("현재 문의 사진을 첨부할 수 없습니다.");
             return;
         }
@@ -102,44 +104,44 @@ public final class FirebaseClientSupportRepository implements ClientSupportRepos
     }
 
     @Override
-    public void markClientSupportResponsesRead(
-            User currentUser,
-            RepositoryCallback<Void> callback
-    ) {
-        if (!supportsRole(currentUser)) {
+    public void markClientSupportResponsesRead(User user, List<Response> visible, RepositoryCallback<Void> callback) {
+        if (!supportsRole(user)) {
             callback.onError("환자 또는 보호자 계정으로 다시 확인해 주세요.");
             return;
         }
+        if (visible.isEmpty() || !FirebaseSupportPreview.enabled(firestore)) {
+            callback.onSuccess(null);
+            return;
+        }
+        markPage(user, new ArrayList<>(visible), 0, false, callback);
+    }
 
-        firestore.collection("clientSupportRequests")
-                .whereEqualTo("userId", currentUser.getId())
-                .get()
-                .addOnSuccessListener(querySnapshot -> {
-                    List<DocumentSnapshot> unreadAnsweredDocuments = new ArrayList<>();
-                    for (DocumentSnapshot documentSnapshot : querySnapshot.getDocuments()) {
-                        ClientSupportRequest request = toClientSupportRequest(documentSnapshot);
-                        if (request != null && request.hasUnreadResponse()) {
-                            unreadAnsweredDocuments.add(documentSnapshot);
-                        }
-                    }
-
-                    if (unreadAnsweredDocuments.isEmpty()) {
-                        callback.onSuccess(null);
-                        return;
-                    }
-
-                    WriteBatch batch = firestore.batch();
-                    for (DocumentSnapshot documentSnapshot : unreadAnsweredDocuments) {
-                        batch.update(documentSnapshot.getReference(), "responseReadByUser", true);
-                        batch.update(documentSnapshot.getReference(), "responseReadAt", FieldValue.serverTimestamp());
-                    }
-                    batch.commit()
-                            .addOnSuccessListener(unused -> callback.onSuccess(null))
-                            .addOnFailureListener(exception ->
-                                    callback.onError("문의 답변 확인 상태를 저장하지 못했습니다."));
-                })
-                .addOnFailureListener(exception ->
-                        callback.onError("문의 답변 상태를 확인하지 못했습니다."));
+    private void markPage(User owner, List<Response> visible, int first, boolean failed,
+                          RepositoryCallback<Void> callback) {
+        // 삭제되거나 구형인 답변이 이웃한 문의까지 막지 않도록 트랜잭션은 따로, 동시 조회는 8건만 한다.
+        int end = Math.min(first + 8, visible.size());
+        List<Task<?>> checks = new ArrayList<>();
+        for (int index = first; index < end; index++) {
+            Response seen = visible.get(index);
+            if (!seen.id().matches("[a-zA-Z0-9_-]{1,128}")) continue;
+            DocumentReference ref = firestore.collection("clientSupportRequests").document(seen.id());
+            checks.add(firestore.runTransaction(transaction -> {
+                DocumentSnapshot row = transaction.get(ref);
+                if (row.exists() && owner.getRole().name().equals(row.get("userRole"))
+                        && row.get("createdAt") instanceof Timestamp && row.get("respondedAt") instanceof Timestamp
+                        && Boolean.FALSE.equals(row.get("responseReadByUser"))
+                        && seen.matches(owner, toClientSupportRequest(row))) {
+                    transaction.update(ref, "responseReadByUser", true, "responseReadAt", FieldValue.serverTimestamp());
+                }
+                return null;
+            }));
+        }
+        Tasks.whenAll(checks).addOnCompleteListener(done -> {
+            boolean anyFailed = failed || !done.isSuccessful();
+            if (end < visible.size()) markPage(owner, visible, end, anyFailed, callback);
+            else if (anyFailed) callback.onError("일부 문의 답변의 확인 상태를 저장하지 못했습니다.");
+            else callback.onSuccess(null);
+        });
     }
 
     @Override
@@ -171,7 +173,7 @@ public final class FirebaseClientSupportRepository implements ClientSupportRepos
                 resolveTimestampMillis(documentSnapshot.get("responseReadAt")),
                 toInt(documentSnapshot.getLong("responseReminderCount")),
                 resolveTimestampMillis(documentSnapshot.get("responseReminderSentAt")),
-                FirebaseSupportPhoto.read(firestore, documentSnapshot)
+                FirebaseSupportPreview.read(firestore, documentSnapshot)
         );
     }
 

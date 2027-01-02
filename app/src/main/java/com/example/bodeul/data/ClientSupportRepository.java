@@ -25,8 +25,20 @@ public interface ClientSupportRepository {
             RepositoryCallback<List<ClientSupportRequest>> callback
     );
 
+    /** 목록을 불러온 뒤 새 답변이 도착하면 그 답변은 읽지 않은 상태로 둔다. */
+    record Response(String id, long answeredAt, String text) {
+        public boolean matches(User owner, ClientSupportRequest current) {
+            return current != null && owner != null && owner.getId().equals(current.getUserId())
+                    && owner.getRole() == current.getUserRole() && id.equals(current.getId())
+                    && answeredAt > 0 && answeredAt == current.getRespondedAtMillis()
+                    && current.hasUnreadResponse() && text.equals(current.getResponseText());
+        }
+
+        @Override public String toString() { return "문의 답변 확인"; }
+    }
+
     void markClientSupportResponsesRead(
-            User currentUser,
+            User currentUser, List<Response> visible,
             RepositoryCallback<Void> callback
     );
 

@@ -77,7 +77,7 @@ public class SupportFigmaTest {
             } else if (m.getName().startsWith("submit")) {
                 writes++; payload = a; save = (RepositoryCallback<Object>) a[a.length - 1];
             } else if (m.getName().equals("markClientSupportResponsesRead")) {
-                marks++; ((RepositoryCallback<Void>) a[1]).onSuccess(null);
+                marks++; ((RepositoryCallback<Void>) a[2]).onSuccess(null);
             } else if (m.getReturnType() == boolean.class) return false;
             else throw new AssertionError("허용하지 않은 문의 호출: " + m.getName());
             return null;

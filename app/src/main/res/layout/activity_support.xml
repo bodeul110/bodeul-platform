@@ -62,11 +62,11 @@
                         android:layout_height="wrap_content" android:layout_marginTop="30dp" android:labelFor="@id/supportBody" android:text="@string/final_support_content"/>
                     <androidx.appcompat.widget.AppCompatEditText android:id="@+id/supportTitle" style="@style/FinalSupportInput"
                         android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"
-                        android:hint="@string/final_support_title_hint" android:inputType="textCapSentences" android:imeOptions="actionNext"
+                        android:maxLength="500" android:hint="@string/final_support_title_hint" android:inputType="textCapSentences" android:imeOptions="actionNext"
                         android:saveEnabled="false" android:importantForAutofill="no"/>
                     <androidx.appcompat.widget.AppCompatEditText android:id="@+id/supportBody" style="@style/FinalSupportInput"
                         android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:minHeight="150dp"
-                        android:gravity="top|start" android:hint="@string/final_support_body_hint" android:inputType="textCapSentences|textMultiLine"
+                        android:maxLength="10000" android:gravity="top|start" android:hint="@string/final_support_body_hint" android:inputType="textCapSentences|textMultiLine"
                         android:singleLine="false" android:scrollHorizontally="false"
                         android:saveEnabled="false" android:importantForAutofill="no"/>
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
