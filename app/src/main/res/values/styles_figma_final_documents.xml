@@ -15,8 +15,8 @@
         <item name="cornerSizeBottomRight">0dp</item>
     </style>
     <style name="FinalDocumentTitle" parent="FinalHomeTitle">
-        <item name="android:textSize">20sp</item>
-        <item name="lineHeight">26sp</item>
+        <item name="android:textSize">@dimen/final_page_title_size</item>
+        <item name="lineHeight">@dimen/final_title_line_height</item>
     </style>
     <style name="FinalDocumentCaption" parent="FinalHomeCaption">
         <item name="android:textColor">@color/final_text_secondary</item>

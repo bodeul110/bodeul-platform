@@ -26,8 +26,8 @@
         <item name="android:focusable">true</item>
     </style>
     <style name="FinalBookingCompletionTitle" parent="FinalBookingTitle">
-        <item name="android:textSize">25sp</item>
-        <item name="lineHeight">32sp</item>
+        <item name="android:textSize">@dimen/final_large_title_size</item>
+        <item name="lineHeight">@dimen/final_large_title_line_height</item>
         <item name="android:minHeight">32sp</item>
         <item name="android:gravity">center</item>
     </style>
