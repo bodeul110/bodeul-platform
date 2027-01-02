@@ -13,6 +13,11 @@ final class CompanionSessionException extends RuntimeException {
         this.error = error;
     }
 
+    static CompanionSessionException routeVideoUnavailable() {
+        return new CompanionSessionException(HttpStatus.SERVICE_UNAVAILABLE,
+                "route_video_unavailable", "영상을 불러올 수 없습니다. 글 또는 지도로 길을 확인해 주세요.");
+    }
+
     static CompanionSessionException stepNotesUnavailable() {
         return new CompanionSessionException(HttpStatus.SERVICE_UNAVAILABLE,
                 "step_notes_unavailable", "단계별 기록 저장을 준비 중입니다. 잠시 후 다시 시도해 주세요.");

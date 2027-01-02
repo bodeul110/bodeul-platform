@@ -60,6 +60,7 @@ public class FirebaseAppCheckFilter extends OncePerRequestFilter {
         boolean required = path.contains("/voice-report-drafts")
                 || path.equals("/api/account/preview-choices")
                 || path.contains("/patient-location")
+                || path.contains("/route-video")
                 || path.startsWith("/api/companion-sessions/chat-activity")
                 || path.startsWith("/api/places/visit")
                 || (path.startsWith("/api/appointments/") && (path.endsWith("/instructions")
