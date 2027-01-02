@@ -28,6 +28,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.example.bodeul.R;
+import com.example.bodeul.data.RepositoryCallback;
+import com.example.bodeul.data.guide.RouteVideoDelivery;
+import com.example.bodeul.data.guide.HospitalRouteVideoSource.Clip;
+import com.example.bodeul.data.guide.HospitalRouteVideoSource.Segment;
 import com.example.bodeul.ui.manager.ManagerGuideViewModel;
 
 import org.junit.After;
@@ -81,6 +85,7 @@ public class ManagerGuideVideoTest {
     }
 
     @After public void cleanup() {
+        ManagerGuidePreviewActivity.testDelivery = null;
         for (File file : created) assertTrue(file.delete());
     }
 
@@ -191,6 +196,99 @@ public class ManagerGuideVideoTest {
             onView(withId(R.id.guideVideoFallback)).perform(scrollTo(), click());
             onView(withId(R.id.textGuideVideoGuidanceTitle)).check(matches(isDisplayed()));
             onView(withId(R.id.buttonAdvanceGuide)).check(matches(isEnabled()));
+            assertStep(scenario, "HOSPITAL_ROUTE");
+        }
+    }
+
+    private final class Network implements RouteVideoDelivery, RouteVideoDelivery.Album {
+        int lookups;
+        int requests;
+        boolean failIndex;
+        boolean waitForPermission;
+        BooleanSupplier live;
+        RepositoryCallback<Clip> pending;
+        final File file;
+
+        Network() throws IOException {
+            file = File.createTempFile("guide-test-", ".mp4", context.getCacheDir());
+            created.add(file);
+            try (var in = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("guide-test-pattern.mp4");
+                    var out = new FileOutputStream(file)) {
+                byte[] bytes = new byte[8192];
+                for (int n; (n = in.read(bytes)) != -1;) out.write(bytes, 0, n);
+            }
+        }
+        @Override public void lookup(Request request, RepositoryCallback<Album> callback) {
+            lookups++;
+            assertEquals("00000000-0000-4000-8000-000000000628", request.session());
+            assertEquals("sample", request.id());
+            assertEquals("v1", request.version());
+            if (failIndex) callback.onError("검수 종료");
+            else callback.onSuccess(this);
+        }
+        @Override public String fingerprint() { return "test-pattern"; }
+        @Override public void request(Segment segment, BooleanSupplier active, java.util.function.IntConsumer progress,
+                RepositoryCallback<Clip> callback) {
+            assertEquals(Segment.CLINIC, segment);
+            requests++;
+            progress.accept(40);
+            if (waitForPermission) {
+                live = active;
+                pending = callback;
+            } else if (requests == 1) callback.onError("전송 중단");
+            else callback.onSuccess(clip());
+        }
+        Clip clip() {
+            return new Clip(Segment.CLINIC, file, file.length(), file.lastModified(), 17L);
+        }
+    }
+
+    @Test public void remoteClipRetriesOnlyOnTapAndKeepsTheArrivalStep() throws IOException {
+        var network = new Network();
+        ManagerGuidePreviewActivity.testDelivery = network;
+        try (var scenario = launch()) {
+            WindowSettled.await();
+            assertEquals(0, network.requests);
+            card(R.string.guide_video_segment_clinic);
+            onView(withId(R.id.guideVideoNetworkStatus)).check(matches(withText(R.string.guide_video_network_error)));
+            assertEquals(1, network.requests);
+            onView(withId(R.id.guideVideoNetworkRetry)).perform(scrollTo(), click());
+            waitForPlayback();
+            assertEquals(2, network.lookups);
+            assertEquals(2, network.requests);
+            onView(withId(R.id.guideVideoClose)).perform(click());
+            assertStep(scenario, "HOSPITAL_ROUTE");
+        }
+    }
+
+    @Test public void lateRemoteClipIsIgnoredAfterPermissionLoss() throws IOException {
+        var network = new Network();
+        network.waitForPermission = true;
+        ManagerGuidePreviewActivity.testDelivery = network;
+        try (var scenario = launch()) {
+            WindowSettled.await();
+            card(R.string.guide_video_segment_clinic);
+            assertTrue(network.live.getAsBoolean());
+            revokeAccess(scenario);
+            assertFalse(network.live.getAsBoolean());
+            scenario.onActivity(a -> network.pending.onSuccess(network.clip()));
+            onView(withId(R.id.guideVideoSurface)).check(doesNotExist());
+            onView(withId(R.id.guideVideoList)).check(matches(not(isDisplayed())));
+        }
+    }
+
+    @Test public void registeredButUnavailableRouteNeverShowsBundledClips() throws IOException {
+        var network = new Network();
+        network.failIndex = true;
+        ManagerGuidePreviewActivity.testDelivery = network;
+        try (var scenario = launch()) {
+            WindowSettled.await();
+            onView(withId(R.id.guideVideoList)).check(matches(not(isDisplayed())));
+            onView(withId(R.id.guideVideoNetworkRetry)).check(matches(withEffectiveVisibility(Visibility.VISIBLE)));
+            assertEquals(0, network.requests);
+            onView(withId(R.id.buttonAdvanceGuide)).perform(click());
+            onView(withId(R.id.guideArrivalConfirm)).check(matches(isDisplayed()));
+            pressBack();
             assertStep(scenario, "HOSPITAL_ROUTE");
         }
     }

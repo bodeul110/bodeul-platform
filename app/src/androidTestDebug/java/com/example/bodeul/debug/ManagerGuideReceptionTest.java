@@ -41,6 +41,57 @@ public class ManagerGuideReceptionTest {
                 InstrumentationRegistry.getInstrumentation().getTargetContext(), "RECEPTION_QUEUE"));
     }
 
+    private void photo(ActivityScenario<ManagerGuidePreviewActivity> scenario) {
+        scenario.onActivity(a -> a.nextTicketPhoto = com.google.android.gms.tasks.Tasks.forResult(
+                android.graphics.Bitmap.createBitmap(320, 140, android.graphics.Bitmap.Config.ARGB_8888)));
+        onView(withId(R.id.buttonGuideTicketPhoto)).perform(scrollTo(), click());
+        onView(withText(R.string.guide_ticket_photo_select)).perform(click());
+        WindowSettled.await();
+    }
+
+    @Test public void photoFallbackNeverChangesInputsUntilReviewedOrSendsToGuardian() {
+        org.junit.Assume.assumeTrue(com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW);
+        try (var scenario = launch()) {
+            fill();
+            AtomicReference<String> original = new AtomicReference<>();
+            scenario.onActivity(a -> original.set(session(a).getGuardianUpdate()));
+            photo(scenario);
+            onView(withId(R.id.ticketPhotoQueue)).perform(scrollTo(), replaceText("225"));
+            onView(withId(R.id.ticketPhotoWait)).perform(scrollTo(), replaceText("0"));
+            closeSoftKeyboard();
+            onView(withId(R.id.ticketPhotoApply)).perform(scrollTo(), click());
+            closeSoftKeyboard();
+            onView(withId(R.id.ticketPhotoWait)).check(matches(
+                    androidx.test.espresso.matcher.ViewMatchers.hasErrorText(InstrumentationRegistry.getInstrumentation()
+                            .getTargetContext().getString(R.string.guide_reception_wait_required))));
+            scenario.onActivity(a -> assertEquals("A-12", ((EditText) a.findViewById(
+                    R.id.inputGuideReceptionQueue)).getText().toString()));
+            onView(withId(R.id.ticketPhotoWait)).perform(scrollTo(), replaceText("25"));
+            closeSoftKeyboard();
+            onView(withId(R.id.ticketPhotoApply)).perform(scrollTo(), click());
+            WindowSettled.await();
+            onView(withId(R.id.inputGuideReceptionQueue)).check(matches(withText("225")));
+            onView(withId(R.id.inputGuideReceptionWaitMinutes)).check(matches(withText("25")));
+            scenario.onActivity(a -> assertEquals(original.get(), session(a).getGuardianUpdate()));
+        }
+    }
+
+    @Test public void photoFromPreviousStepCannotReplaceTheManualQueue() {
+        org.junit.Assume.assumeTrue(com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW);
+        try (var scenario = launch()) {
+            fill();
+            photo(scenario);
+            onView(withId(R.id.ticketPhotoQueue)).perform(scrollTo(), replaceText("125"));
+            onView(withId(R.id.ticketPhotoWait)).perform(scrollTo(), replaceText("30"));
+            closeSoftKeyboard();
+            scenario.onActivity(a -> session(a).setCurrentStepCode("VITALS_CHECK"));
+            onView(withId(R.id.ticketPhotoApply)).perform(scrollTo(), click());
+            WindowSettled.await();
+            onView(withId(R.id.inputGuideReceptionQueue)).check(matches(withText("A-12")));
+            onView(withId(R.id.inputGuideReceptionWaitMinutes)).check(matches(withText("35")));
+        }
+    }
+
     private CompanionSession session(ManagerGuidePreviewActivity activity) {
         return new ViewModelProvider(activity).get(ManagerGuideViewModel.class)
                 .getUiState().getValue().dashboard.getSession();

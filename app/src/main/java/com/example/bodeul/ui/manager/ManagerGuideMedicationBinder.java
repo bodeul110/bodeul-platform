@@ -51,7 +51,9 @@ final class ManagerGuideMedicationBinder {
     private String boundPharmacyNote = "";
     private String boundGuidanceNote = "";
 
-    ManagerGuideMedicationBinder(View root) {
+    private final ManagerPrescriptionReview review;
+
+    ManagerGuideMedicationBinder(View root, java.util.function.Supplier<String> manager) {
         content = root.findViewById(R.id.managerGuideMedicationContent);
         defaultToolbar = root.findViewById(R.id.guideDefaultToolbar);
         scrollContent = root.findViewById(R.id.guideScrollContent);
@@ -80,6 +82,8 @@ final class ManagerGuideMedicationBinder {
         toggleGuidance = root.findViewById(R.id.buttonGuideMedicationToggleGuidance);
         advance = root.findViewById(R.id.buttonAdvanceGuide);
         footerHint = root.findViewById(R.id.textGuideMedicationFooterHint);
+        review = new ManagerPrescriptionReview(root, guidanceNote, manager,
+                new com.example.bodeul.data.coreapi.CoreApiEvidenceReader(root.getContext())::load);
     }
 
     void bind(
@@ -91,6 +95,7 @@ final class ManagerGuideMedicationBinder {
                 model.getPresentationStepCode());
         content.setVisibility(medicationStep ? View.VISIBLE : View.GONE);
         footerHint.setVisibility(medicationStep ? View.VISIBLE : View.GONE);
+        review.bind(medicationStep ? dashboard : null);
         if (!medicationStep) {
             boundSessionId = "";
             boundPharmacyNote = "";
@@ -125,7 +130,10 @@ final class ManagerGuideMedicationBinder {
         advance.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
     }
 
+    void dismissReview() { review.dismiss(); }
+
     void hideForState() {
+        review.bind(null);
         content.setVisibility(View.GONE);
         footerHint.setVisibility(View.GONE);
         defaultToolbar.setVisibility(View.VISIBLE);
@@ -134,6 +142,7 @@ final class ManagerGuideMedicationBinder {
     }
 
     void setInputsEnabled(boolean enabled) {
+        review.setEnabled(enabled);
         pharmacyNote.setEnabled(enabled);
         guidanceNote.setEnabled(enabled);
         savePharmacyNote.setEnabled(enabled);

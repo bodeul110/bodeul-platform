@@ -92,8 +92,10 @@ final class ManagerGuideVideoGuidancePolicy {
         var session = dashboard.getSession();
         var guide = dashboard.getHospitalGuide();
         StringBuilder key = new StringBuilder();
-        append(key, session.getManagerUserId(), session.getId(), session.getAppointmentRequestId(),
-                guide.getId(), guide.getRevision(), step.getCode(), step.getOrder());
+        append(key, session.getManagerUserId(), session.getId(), session.getRealtimeSessionId(),
+                session.getAppointmentRequestId(),
+                guide.getId(), guide.getRevision(), step.getCode(), step.getOrder(),
+                step.getVideoAssetId(), step.getVideoAssetVersion());
         for (Clip clip : clips) {
             append(key, clip.segment(), clip.size(), clip.modified(), clip.checksum());
         }

@@ -54,6 +54,14 @@ public final class ManagerGuidePreviewActivity extends ManagerGuideActivity {
     @Nullable
     private ManagerGuidePreviewDependencies dependencies;
 
+    @Nullable com.google.android.gms.tasks.Task<android.graphics.Bitmap> nextTicketPhoto;
+    @Override protected com.google.android.gms.tasks.Task<android.graphics.Bitmap> readTicketPhoto(boolean camera) {
+        if (nextTicketPhoto == null) return super.readTicketPhoto(camera);
+        var photo = nextTicketPhoto;
+        nextTicketPhoto = null;
+        return photo;
+    }
+
     @Nullable com.google.android.gms.tasks.Task<String> nextTicket;
 
     @Override protected com.google.android.gms.tasks.Task<String> scanReceptionTicket() {
@@ -63,7 +71,14 @@ public final class ManagerGuidePreviewActivity extends ManagerGuideActivity {
         return ticket;
     }
 
-    static Intent createIntent(Context context, String stepCode) {
+    static com.example.bodeul.data.guide.RouteVideoDelivery testDelivery;
+
+    @Override
+    protected com.example.bodeul.data.guide.RouteVideoDelivery provideRouteVideoDelivery() {
+        return testDelivery;
+    }
+
+    public static Intent createIntent(Context context, String stepCode) {
         return createIntent(context, stepCode, false);
     }
 

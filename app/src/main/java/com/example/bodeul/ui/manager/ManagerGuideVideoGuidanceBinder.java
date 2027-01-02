@@ -23,6 +23,8 @@ import com.example.bodeul.ui.common.HospitalThumbnail;
 import com.example.bodeul.data.guide.HospitalRouteVideoSource;
 import com.example.bodeul.data.guide.HospitalRouteVideoSource.Clip;
 import com.example.bodeul.domain.model.ManagerDashboard;
+import com.example.bodeul.data.guide.HospitalRouteVideoSource.Segment;
+import com.example.bodeul.data.guide.RouteVideoDelivery;
 
 import java.util.Collections;
 import java.util.Arrays;
@@ -43,13 +45,17 @@ final class ManagerGuideVideoGuidanceBinder implements DefaultLifecycleObserver 
     private final TextView title, body;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Bundle playback;
+    private final ManagerRouteDownload download;
+    private static final String CONTENT = "route.content";
     private List<Clip> clips = Collections.emptyList();
     private ManagerGuideVideoPlayer player;
     private boolean details, resumed, securedForPosters;
     private boolean preparingClips;
     private Runnable refreshAfterPreparation;
 
-    ManagerGuideVideoGuidanceBinder(AppCompatActivity owner, Bundle saved) {
+    ManagerGuideVideoGuidanceBinder(AppCompatActivity owner, Bundle saved, RouteVideoDelivery service) {
+        download = service == null ? null : new ManagerRouteDownload(owner, service,
+                this::remoteReady, this::playVerified);
         this.owner = owner;
         Bundle previous = saved == null ? null : saved.getBundle(STATE);
         playback = previous == null ? new Bundle() : new Bundle(previous);
@@ -88,6 +94,29 @@ final class ManagerGuideVideoGuidanceBinder implements DefaultLifecycleObserver 
             showDetails(details);
         } : null;
         boolean authorized = ManagerGuideVideoGuidancePolicy.canReview(dashboard, step);
+        if (download != null && authorized && step.hasCompleteVideoGuidanceMetadata()) {
+            refreshAfterPreparation = null;
+            byte[] version = ManagerGuideVideoGuidancePolicy.resumeKey(dashboard, step, Collections.emptyList());
+            if (!Arrays.equals(version, playback.getByteArray(KEY))) {
+                closePlayer(false);
+                playback.clear();
+                download.clear();
+                playback.putByteArray(KEY, version);
+            }
+            clips = Collections.emptyList();
+            // 이관된 동행의 화면 식별자와 Core API의 세션 UUID는 다를 수 있다.
+            download.bind(new RouteVideoDelivery.Request(session.getRealtimeSessionId(), step.getVideoAssetId(),
+                    step.getVideoAssetVersion()));
+            container.setVisibility(View.VISIBLE);
+            title.setText(R.string.guide_video_directions);
+            body.setText(step.getVideoFallbackText());
+            return;
+        }
+        if (download != null && download.bound()) {
+            closePlayer(false);
+            playback.clear();
+            download.clear();
+        }
         List<Clip> next = !preparingClips && authorized
                 ? HospitalRouteVideoSource.find(owner, step) : Collections.emptyList();
         // 준비 중인 빈 목록으로 저장된 영상 버전을 덮어쓰면 재생 위치를 잃는다.
@@ -146,7 +175,8 @@ final class ManagerGuideVideoGuidanceBinder implements DefaultLifecycleObserver 
 
     void showDetails(boolean visible) {
         details = visible;
-        protectPosters(visible && !clips.isEmpty());
+        protectPosters(visible && (!clips.isEmpty() || (download != null && download.bound())));
+        if (download != null) download.visible(visible && resumed);
         if (!visible) closePlayer(false);
         else restorePlayer();
     }
@@ -163,8 +193,26 @@ final class ManagerGuideVideoGuidanceBinder implements DefaultLifecycleObserver 
         }
     }
 
+    private void remoteReady(String fingerprint) {
+        if (!fingerprint.equals(playback.getString(CONTENT))) {
+            closePlayer(false);
+            playback.remove(Segment.CLINIC.name());
+            playback.remove(Segment.ENTRANCE.name());
+            playback.remove(INDEX);
+            playback.putString(CONTENT, fingerprint);
+        }
+        layout.scrollToPositionWithOffset(Math.max(0, Math.min(playback.getInt(INDEX), Segment.values().length - 1)), 0);
+        restorePlayer();
+    }
+
     private void restorePlayer() {
         if (!details || !resumed || player != null || !playback.containsKey(OPEN)) return;
+        if (download != null && download.bound()) {
+            for (Segment segment : Segment.values()) {
+                if (segment.name().equals(playback.getString(OPEN))) download.load(segment, false);
+            }
+            return;
+        }
         for (Clip clip : clips) {
             if (clip.segment().name().equals(playback.getString(OPEN))) {
                 open(clip, false);
@@ -176,6 +224,11 @@ final class ManagerGuideVideoGuidanceBinder implements DefaultLifecycleObserver 
     private void open(Clip clip, boolean start) {
         if (!details || !resumed || player != null || !clips.contains(clip)
                 || owner.isFinishing() || owner.isDestroyed()) return;
+        playVerified(clip, start);
+    }
+
+    private void playVerified(Clip clip, boolean start) {
+        if (!details || !resumed || player != null || owner.isFinishing() || owner.isDestroyed()) return;
         if (!clip.available()) {
             playback.clear();
             showDirections();
@@ -183,7 +236,7 @@ final class ManagerGuideVideoGuidanceBinder implements DefaultLifecycleObserver 
         }
         String segment = clip.segment().name();
         playback.putString(OPEN, segment);
-        playback.putInt(INDEX, clips.indexOf(clip));
+        playback.putInt(INDEX, clips.isEmpty() ? clip.segment().ordinal() : clips.indexOf(clip));
         ManagerGuideVideoPlayer dialog = new ManagerGuideVideoPlayer(owner, clip,
                 playback.getInt(segment), this::showDirections);
         player = dialog;
@@ -224,6 +277,7 @@ final class ManagerGuideVideoGuidanceBinder implements DefaultLifecycleObserver 
         refreshAfterPreparation = null;
         details = false;
         closePlayer(loading);
+        if (download != null) download.clear();
         if (!loading) playback.clear();
         clips = Collections.emptyList();
         list.setAdapter(null);
@@ -243,6 +297,7 @@ final class ManagerGuideVideoGuidanceBinder implements DefaultLifecycleObserver 
 
     @Override public void onResume(@NonNull LifecycleOwner owner) {
         resumed = true;
+        if (download != null) download.visible(details);
         restorePlayer();
     }
 
@@ -253,6 +308,7 @@ final class ManagerGuideVideoGuidanceBinder implements DefaultLifecycleObserver 
 
     @Override public void onStop(@NonNull LifecycleOwner owner) {
         closePlayer(true);
+        if (download != null) download.visible(false);
     }
 
     @Override public void onDestroy(@NonNull LifecycleOwner owner) {

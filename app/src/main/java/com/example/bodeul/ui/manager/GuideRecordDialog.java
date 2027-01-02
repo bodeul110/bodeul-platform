@@ -125,12 +125,11 @@ public final class GuideRecordDialog {
             }
             case 8 -> {
                 attachments(CompanionSessionArtifactUploadPolicy.PRESCRIPTION_IMAGE, R.string.step_records_prescription);
-                entry(R.string.step_records_previous_medication, request.getMedicationSummary());
-                entry(R.string.step_records_medication, session.getMedicationNote());
-                if (notes.getReceivedAtMillis() > 0) {
-                    entry(R.string.step_records_received, SessionRecordText.receivedTime(notes.getReceivedAtMillis()));
-                }
-                entry(R.string.step_records_pharmacy, join(notes.get("PHARMACY_ROUTE"), session.getPharmacySummary()));
+                MedicationRecordCards cards = new MedicationRecordCards(body);
+                cards.previous(request.getMedicationSummary());
+                cards.confirmed(session.getMedicationNote());
+                cards.receipt(notes.get("PHARMACY_ROUTE"), notes.getReceivedAtMillis());
+                entry(R.string.step_records_pharmacy, session.getPharmacySummary());
             }
             case 9 -> entry(R.string.step_records_condition, SessionRecordText.condition(context, notes.getFinalCondition()));
             case 10 -> entry(R.string.final_guide_journal, session.getManagerJournal());

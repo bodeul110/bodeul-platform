@@ -31,7 +31,14 @@
             style="@style/FinalGuideHelper"
             android:text="@string/guide_medication_prescription_empty"
             android:gravity="start" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/buttonGuideReadPrescription"
+            style="@style/FinalGuideSecondaryButton"
+            android:layout_marginTop="10dp"
+            android:text="@string/guide_prescription_photo"
+            android:visibility="gone" />
         <TextView
+            android:id="@+id/guidePrescriptionDisclosure"
             style="@style/FinalGuideHelper"
             android:text="@string/guide_medication_prescription_disclaimer"
             android:gravity="start" />

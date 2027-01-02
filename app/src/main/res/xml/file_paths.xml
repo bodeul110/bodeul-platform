@@ -6,4 +6,7 @@
     <cache-path
         name="qualification_capture"
         path="qualification-capture/" />
+    <cache-path
+        name="ticket_capture"
+        path="ticket-capture/" />
 </paths>
