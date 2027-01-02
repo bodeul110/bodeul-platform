@@ -8,6 +8,7 @@ const {
   resolveLegacyLocationRecipientUserIds,
 } = require("./guardian-delivery-policy");
 const {isLegacyManagerLocationEnabled} = require("./location-feature-policy");
+const {clientSupportNotificationBody} = require("./client-support-notification");
 
 const CLIENT_SUPPORT_NOTIFICATION_OPTIONS = {
   region: "asia-northeast3",
@@ -57,14 +58,11 @@ const notifyClientSupportAnswered = onDocumentWritten(
       }
 
       const title = "문의 답변이 도착했습니다";
-      const categoryLabel = resolveClientSupportCategoryLabel(afterData.category);
-      const requestTitle = sanitizeText(afterData.title) || "문의";
-      const body = `${categoryLabel} · ${requestTitle}`;
       const deliverySummary = await sendClientSupportNotification({
         supportRequestId: sanitizeText(event.params?.supportRequestId),
         supportData: afterData,
         title,
-        body,
+        body: clientSupportNotificationBody(afterData),
       });
 
       logger.info("이용자 문의 답변 알림을 보냈습니다.", {
@@ -441,13 +439,11 @@ async function processClientSupportAnswerReminders() {
     }
 
     summary.dueRequests++;
-    const categoryLabel = resolveClientSupportCategoryLabel(supportData.category);
-    const requestTitle = sanitizeText(supportData.title) || "문의";
     const deliverySummary = await sendClientSupportNotification({
       supportRequestId: supportDocument.id,
       supportData,
       title: "문의 답변을 아직 확인하지 않았습니다",
-      body: `${categoryLabel} · ${requestTitle}`,
+      body: clientSupportNotificationBody(supportData),
     });
 
     summary.invalidTokenCount += deliverySummary.invalidTokenCount;
@@ -944,23 +940,6 @@ function buildClientSupportDeliverySummary({
     sent,
     skippedReason,
   };
-}
-
-function resolveClientSupportCategoryLabel(category) {
-  const normalized = sanitizeText(category);
-  if (normalized === "PAYMENT") {
-    return "결제 문의";
-  }
-  if (normalized === "REPORT") {
-    return "리포트 문의";
-  }
-  if (normalized === "ACCOUNT") {
-    return "계정 문의";
-  }
-  if (normalized === "EMERGENCY") {
-    return "긴급 문의";
-  }
-  return "예약 문의";
 }
 
 function resolveFirestoreTimestampMillis(value) {

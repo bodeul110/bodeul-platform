@@ -350,6 +350,7 @@ function testCases(testEnv) {
         for (const [uid, role] of [[users.patient, "PATIENT"], [users.guardian, "GUARDIAN"]]) {
           const ref = doc(collection(supportDb(testEnv, uid), group));
           const read = {responseReadByUser: true, responseReadAt: serverTimestamp()};
+          await assertFails(setDoc(ref, {...inquiry(uid, role), updatedAt: serverTimestamp()}));
           await assertSucceeds(setDoc(ref, inquiry(uid, role)));
           await assertFails(updateDoc(ref, read));
           await testEnv.withSecurityRulesDisabled(async context => {
@@ -371,6 +372,20 @@ function testCases(testEnv) {
           await assertSucceeds(updateDoc(ref, read));
           await assertFails(updateDoc(ref, read));
           await assertFails(updateDoc(ref, {responseReadByUser: false}));
+
+          const reminded = doc(collection(supportDb(testEnv, uid), group));
+          await assertSucceeds(setDoc(reminded, inquiry(uid, role)));
+          await testEnv.withSecurityRulesDisabled(async context => {
+            await updateDoc(doc(context.firestore(), group, reminded.id), {
+              status: "ANSWERED", responseText: "재알림 답변", respondedAt: serverTimestamp(),
+              responseReadAt: deleteField(), responseReminderCount: 1,
+              responseReminderSentAt: serverTimestamp(), updatedAt: serverTimestamp(),
+            });
+          });
+          await assertFails(updateDoc(reminded, {...read, updatedAt: deleteField()}));
+          await assertFails(updateDoc(reminded, {...read, updatedAt: serverTimestamp()}));
+          await assertSucceeds(updateDoc(reminded, read));
+          await assertFails(updateDoc(reminded, read));
         }
       },
     },

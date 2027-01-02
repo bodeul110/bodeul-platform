@@ -12,6 +12,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
 
 import com.example.bodeul.R;
+import com.example.bodeul.firebase.ClientSupportPushContract;
 
 /** Figma 브랜드 시작 화면을 보여준 뒤 기존 인증 진입 흐름으로 연결한다. */
 @SuppressLint("CustomSplashScreen")
@@ -38,7 +39,7 @@ public final class SplashActivity extends AppCompatActivity {
                 launchResolutionTimeout,
                 SplashTimingPolicy.MAX_LAUNCH_RESOLUTION_WAIT_MILLIS
         );
-        entryFlowCoordinator.resolveLaunchIntent(intent -> {
+        entryFlowCoordinator.resolveLaunchIntent(ClientSupportPushContract.launchRequestId(getIntent()), intent -> {
             if (isFinishing() || isDestroyed()) {
                 return;
             }

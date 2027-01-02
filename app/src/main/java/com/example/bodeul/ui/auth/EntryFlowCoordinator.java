@@ -4,11 +4,14 @@ import android.content.Context;
 import android.content.Intent;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.example.bodeul.data.AuthRepository;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.ServiceLocator;
 import com.example.bodeul.domain.model.User;
+import com.example.bodeul.domain.model.UserRole;
+import com.example.bodeul.firebase.ClientSupportPushContract;
 
 /**
  * 앱 첫 실행 시 어떤 화면으로 보낼지 결정하는 진입 흐름 조정자다.
@@ -44,12 +47,19 @@ public final class EntryFlowCoordinator {
     }
 
     public void resolveLaunchIntent(@NonNull Callback callback) {
+        resolveLaunchIntent(null, callback);
+    }
+
+    void resolveLaunchIntent(@Nullable String supportId, @NonNull Callback callback) {
         authRepository.getCurrentUser(new RepositoryCallback<User>() {
             @Override
             public void onSuccess(User result) {
-                callback.onResolved(wrapWithPermissionGuide(
-                        AuthFlowRouter.createPostAuthIntent(appContext, result)
-                ));
+                Intent target = AuthFlowRouter.createPostAuthIntent(appContext, result);
+                if (supportId != null && (result.getRole() == UserRole.PATIENT || result.getRole() == UserRole.GUARDIAN)
+                        && !AuthFlowRouter.requiresProfileCompletion(result)) {
+                    target.putExtra(ClientSupportPushContract.EXTRA_SUPPORT_REQUEST_ID, supportId);
+                }
+                callback.onResolved(wrapWithPermissionGuide(target));
             }
 
             @Override
