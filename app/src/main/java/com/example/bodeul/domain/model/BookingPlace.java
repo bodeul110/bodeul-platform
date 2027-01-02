@@ -26,13 +26,22 @@ public final class BookingPlace {
         this.address = address == null ? "" : address.trim();
         this.latitude = latitude;
         this.longitude = longitude;
+        distanceMeters = meters(hospital.getHospitalLatitude(), hospital.getHospitalLongitude(), latitude, longitude);
+        selectable = distanceMeters <= radiusMeters;
+    }
+
+    public int walkingMinutes() {
+        // 직선거리에서 분당 60m 기준으로 환산한 값이며 보행 경로가 아니다.
+        return Math.max(1, (distanceMeters + 59) / 60);
+    }
+
+    public static int meters(double lat, double lon, double latitude, double longitude) {
         double y = Math.toRadians(latitude);
-        double center = Math.toRadians(hospital.getHospitalLatitude());
-        double dLon = Math.toRadians(longitude - hospital.getHospitalLongitude());
+        double center = Math.toRadians(lat);
+        double dLon = Math.toRadians(longitude - lon);
         double a = Math.pow(Math.sin((y - center) / 2), 2)
                 + Math.cos(y) * Math.cos(center) * Math.pow(Math.sin(dLon / 2), 2);
-        distanceMeters = (int) Math.ceil(12_742_000 * Math.asin(Math.sqrt(Math.min(1, a))));
-        selectable = distanceMeters <= radiusMeters;
+        return (int) Math.ceil(12_742_000 * Math.asin(Math.sqrt(Math.min(1, a))));
     }
 
     public String label() {

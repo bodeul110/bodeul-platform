@@ -43,6 +43,7 @@ public final class CompanionChatBinder {
         void onOpenAttachment(CompanionChatAttachment attachment);
     }
 
+    private final ChatMilestoneOrder order = new ChatMilestoneOrder();
     private final Context context;
     private final LayoutInflater inflater;
     private final TextView textTitle;
@@ -51,6 +52,7 @@ public final class CompanionChatBinder {
     private android.graphics.Bitmap portrait;
     private final TextView textEmptyBody;
     private final LinearLayout messageContainer;
+    private final java.util.function.IntConsumer openMilestone;
     private final View pendingAttachmentContainer;
     private final LinearLayout pendingAttachmentItemsContainer;
     private final PendingAttachmentThumbnailBinder pendingAttachmentThumbnailBinder;
@@ -63,7 +65,8 @@ public final class CompanionChatBinder {
             View root,
             PendingAttachmentThumbnailBinder pendingAttachmentThumbnailBinder,
             MessageAttachmentThumbnailBinder messageAttachmentThumbnailBinder,
-            MessageAttachmentActionListener messageAttachmentActionListener
+            MessageAttachmentActionListener messageAttachmentActionListener,
+            java.util.function.IntConsumer openMilestone
     ) {
         this.context = context;
         this.inflater = inflater;
@@ -77,6 +80,7 @@ public final class CompanionChatBinder {
         this.pendingAttachmentThumbnailBinder = pendingAttachmentThumbnailBinder;
         this.messageAttachmentThumbnailBinder = messageAttachmentThumbnailBinder;
         this.messageAttachmentActionListener = messageAttachmentActionListener;
+        this.openMilestone = openMilestone;
     }
 
     public void bindScreen(CompanionChatScreenModel screenModel) {
@@ -86,7 +90,11 @@ public final class CompanionChatBinder {
         avatar.setText(initial(screenModel.getTitle()));
         avatar.setVisibility(View.VISIBLE);
         textEmptyBody.setText(screenModel.getEmptyBody());
-        bindMessages(screenModel.getMessages());
+        ChatMilestones milestones = screenModel.milestones;
+        messageContainer.removeAllViews();
+        notice(milestones.intro());
+        bindMessages(screenModel);
+        notice(milestones.outro());
     }
 
     public void clearScreen() {
@@ -96,6 +104,7 @@ public final class CompanionChatBinder {
         avatar.setText("");
         avatar.setVisibility(View.GONE);
         bindPortrait("");
+        order.clear();
         messageContainer.removeAllViews();
     }
 
@@ -105,6 +114,8 @@ public final class CompanionChatBinder {
         for (int i = 0; i < messageContainer.getChildCount(); i++) {
             View sender = messageContainer.getChildAt(i).findViewById(R.id.textCompanionChatSenderAvatar);
             if (sender != null && Boolean.TRUE.equals(sender.getTag())) draw(sender, 0);
+            View manager = messageContainer.getChildAt(i).findViewById(R.id.stepChatAvatar);
+            if (manager != null && Boolean.TRUE.equals(manager.getTag())) draw(manager, 0);
         }
     }
 
@@ -172,10 +183,52 @@ public final class CompanionChatBinder {
         }
     }
 
-    private void bindMessages(List<CompanionChatMessageItemModel> items) {
-        messageContainer.removeAllViews();
-        textEmptyBody.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
-        for (int index = 0; index < items.size(); index++) {
+    private void notice(String text) {
+        if (text.isEmpty()) return;
+        TextView note = com.example.bodeul.ui.common.DetailViews.text(messageContainer, text,
+                R.style.BodeulFinalChatText);
+        note.setGravity(Gravity.CENTER);
+        note.setTextSize(12);
+        note.setTextColor(ContextCompat.getColor(context, R.color.final_text_accent_accessible));
+        note.setPadding(0, dp(20), 0, dp(15));
+    }
+
+    private void milestone(CompanionChatScreenModel screen, ChatMilestones.Card card) {
+        View row = inflater.inflate(R.layout.item_chat_milestone, messageContainer, false);
+        TextView icon = row.findViewById(R.id.stepChatAvatar);
+        icon.setText(screen.isManager() ? context.getString(R.string.companion_chat_role_manager).substring(0, 1)
+                : initial(screen.getTitle()));
+        icon.setTag(!screen.isManager());
+        if (!screen.isManager()) draw(icon, 0);
+        TextView title = row.findViewById(R.id.stepChatHeading);
+        title.setText(card.title());
+        androidx.core.view.ViewCompat.setAccessibilityHeading(title, true);
+        ((TextView) row.findViewById(R.id.stepChatDescription)).setText(card.description());
+        TextView action = row.findViewById(R.id.stepChatConfirm);
+        action.setText(card.group() == ChatMilestones.FINAL
+                ? R.string.chat_milestone_open_report : R.string.chat_milestone_check);
+        action.setContentDescription(card.title() + ", " + action.getText());
+        action.setOnClickListener(v -> {
+            if (row.getParent() == messageContainer) openMilestone.accept(card.group());
+        });
+        View panel = row.findViewById(R.id.stepChatCard);
+        if (context.getResources().getConfiguration().fontScale > 1.15f) {
+            panel.getLayoutParams().width = ViewGroup.LayoutParams.MATCH_PARENT;
+        }
+        messageContainer.addView(row);
+    }
+
+    private void bindMessages(CompanionChatScreenModel screen) {
+        List<CompanionChatMessageItemModel> items = screen.getMessages();
+        List<ChatMilestones.Card> cards = screen.milestones.steps();
+        int[] positions = order.positions(screen.milestones, items);
+        int nextCard = 0;
+        textEmptyBody.setVisibility(items.isEmpty() && cards.isEmpty() ? View.VISIBLE : View.GONE);
+        for (int index = 0; index <= items.size(); index++) {
+            while (nextCard < cards.size() && positions[nextCard] == index) {
+                milestone(screen, cards.get(nextCard++));
+            }
+            if (index == items.size()) break;
             CompanionChatMessageItemModel item = items.get(index);
             View itemView = inflater.inflate(R.layout.item_companion_chat_message, messageContainer, false);
             ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) itemView.getLayoutParams();

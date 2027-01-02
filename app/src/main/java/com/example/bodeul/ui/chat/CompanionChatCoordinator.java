@@ -9,6 +9,8 @@ import com.example.bodeul.domain.model.AppointmentRequestDetail;
 import com.example.bodeul.domain.model.CompanionChatAttachment;
 import com.example.bodeul.domain.model.CompanionChatMessage;
 import com.example.bodeul.domain.model.CompanionSession;
+import com.example.bodeul.domain.model.HospitalGuide;
+import com.example.bodeul.domain.model.SessionReport;
 import com.example.bodeul.domain.model.ManagerDashboard;
 import com.example.bodeul.domain.model.SessionStatus;
 import com.example.bodeul.domain.model.User;
@@ -42,7 +44,7 @@ public final class CompanionChatCoordinator {
                 detail.getPatient(),
                 detail.getGuardian(),
                 detail.getManager(),
-                detail.getSession(),
+                detail.getSession(), detail.getHospitalGuide(), detail.getSessionReport(),
                 isFirebaseBacked
         );
     }
@@ -58,7 +60,7 @@ public final class CompanionChatCoordinator {
                 dashboard.getPatient(),
                 dashboard.getGuardian(),
                 dashboard.getManager(),
-                dashboard.getSession(),
+                dashboard.getSession(), dashboard.getHospitalGuide(), null,
                 isFirebaseBacked
         );
     }
@@ -69,7 +71,7 @@ public final class CompanionChatCoordinator {
             User patient,
             User guardian,
             User manager,
-            CompanionSession session,
+            CompanionSession session, HospitalGuide guide, SessionReport report,
             boolean isFirebaseBacked
     ) {
         String patientName = patient != null && !TextUtils.isEmpty(patient.getName())
@@ -79,17 +81,18 @@ public final class CompanionChatCoordinator {
                 ? manager.getName()
                 : context.getString(R.string.companion_chat_role_manager);
 
+        String other = currentUser.getRole() == UserRole.MANAGER
+                ? namedRole(patientName, UserRole.PATIENT)
+                : namedRole(manager == null ? "" : manager.getName(), UserRole.MANAGER);
         return new CompanionChatScreenModel(
                 request.getId(),
                 currentUser.getId() + ":" + request.getId() + ":" + session.getId(),
                 currentUser.getRole() == UserRole.MANAGER,
-                session.getStatus() != SessionStatus.CARE_ENDED
+                session.getCareEndedAtMillis() == 0L && session.getStatus() != SessionStatus.CARE_ENDED
                         && session.getStatus() != SessionStatus.COMPLETED
                         && session.getStatus() != SessionStatus.CANCELED,
                 EnvironmentModeBadgeHelper.resolveUserFacingLabel(context, isFirebaseBacked),
-                currentUser.getRole() == UserRole.MANAGER
-                        ? namedRole(patientName, UserRole.PATIENT)
-                        : namedRole(manager == null ? "" : manager.getName(), UserRole.MANAGER),
+                other,
                 context.getString(
                         currentUser.getRole() == UserRole.MANAGER
                                 ? R.string.companion_chat_subtitle_manager
@@ -108,6 +111,8 @@ public final class CompanionChatCoordinator {
                 context.getString(R.string.companion_chat_empty_body),
                 context.getString(R.string.final_chat_hint),
                 context.getString(R.string.companion_chat_send),
+                ChatMilestones.create(context, other, request, session, guide, report,
+                        currentUser.getRole() == UserRole.MANAGER),
                 toMessageItems(currentUser, request, patient, guardian, manager, session)
         );
     }
@@ -144,6 +149,7 @@ public final class CompanionChatCoordinator {
                 );
             }
             items.add(new CompanionChatMessageItemModel(
+                    message.getSentAtMillis(),
                     dateFormat.format(new Date(message.getSentAtMillis())).equals(previousDate)
                             ? "" : dateFormat.format(new Date(message.getSentAtMillis())),
                     senderLabel(message.getSenderRole(), patient, guardian, manager),

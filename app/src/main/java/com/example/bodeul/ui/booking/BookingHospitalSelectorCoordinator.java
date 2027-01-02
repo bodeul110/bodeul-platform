@@ -87,7 +87,7 @@ public final class BookingHospitalSelectorCoordinator {
                         }
                     }
 
-                    combined.add(new BookingHospitalOption(name, departments, kakao.getLatitude(), kakao.getLongitude()));
+                    combined.add(new BookingHospitalOption(name, departments, kakao.getLatitude(), kakao.getLongitude(), kakao.getAddress()));
                 }
 
                 for (BookingHospitalOption local : localResults) {

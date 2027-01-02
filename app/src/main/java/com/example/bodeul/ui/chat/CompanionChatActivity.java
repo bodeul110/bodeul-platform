@@ -167,7 +167,8 @@ public class CompanionChatActivity extends AppCompatActivity {
                 root,
                 this::bindPendingAttachmentThumbnail,
                 this::bindMessageAttachmentThumbnail,
-                this::openMessageAttachment
+                this::openMessageAttachment,
+                this::openMilestone
         );
 
         findViewById(R.id.buttonBackCompanionChat).setOnClickListener(view -> finish());
@@ -232,6 +233,9 @@ public class CompanionChatActivity extends AppCompatActivity {
             bindProfile(hasScreen && !state.screenModel.isManager() ? viewModel.profileTarget() : null);
         }
         findViewById(R.id.scrollCompanionChatState).setVisibility(hasScreen ? View.GONE : View.VISIBLE);
+        ((TextView) findViewById(R.id.buttonCompanionChatProgress)).setText(
+                hasScreen && currentScreen.milestones.finalReady()
+                        ? R.string.chat_milestone_go_report : R.string.final_chat_progress);
         findViewById(R.id.buttonCompanionChatProgress).setEnabled(hasScreen && !state.isLoading);
         findViewById(R.id.buttonCompanionChatDetails).setEnabled(hasScreen && !state.isLoading);
         boolean writable = hasScreen && state.screenModel.isWritable();
@@ -335,8 +339,22 @@ public class CompanionChatActivity extends AppCompatActivity {
     protected CompanionChatAttachmentPreviewResolver provideAttachmentPreviewResolver() { return ServiceLocator.provideCompanionChatAttachmentPreviewResolver(this); }
     protected CompanionRealtimeSubscriber provideRealtimeSubscriber() { return new SupabaseCompanionRealtimeSubscriber(this); }
 
+    private void openMilestone(int group) {
+        if (currentScreen == null || !findViewById(R.id.buttonCompanionChatProgress).isEnabled()) return;
+        if (group == ChatMilestones.FINAL) {
+            if (currentScreen.milestones.finalReady()) startActivity(
+                    com.example.bodeul.ui.report.FinalReportActivity.createIntent(this, currentScreen.getRequestId()));
+            return;
+        }
+        startActivity(ChatRecordActivity.intent(this, currentScreen, group));
+    }
+
     private void openProgress() {
         if (currentScreen == null) return;
+        if (currentScreen.milestones.finalReady()) {
+            openMilestone(ChatMilestones.FINAL);
+            return;
+        }
         if (currentScreen.isManager()) startActivity(ManagerGuideActivity.forAppointment(this, currentScreen.getRequestId()));
         else startActivity(ClientProgressActivity.createIntent(this, currentScreen.getRequestId()));
     }

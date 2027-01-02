@@ -21,6 +21,8 @@ import com.example.bodeul.data.ServiceLocator;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
 import com.example.bodeul.ui.common.DetailViews;
+import com.example.bodeul.data.RepositoryCallback;
+import com.example.bodeul.data.coreapi.CoreApiAndroidRelease;
 import com.example.bodeul.ui.health.HealthInfoActivity;
 import com.example.bodeul.ui.manager.ManagerSupportActivity;
 import com.example.bodeul.ui.support.ClientSupportActivity;
@@ -29,6 +31,7 @@ import com.example.bodeul.ui.support.ClientSupportActivity;
 public class ProfileInfoActivity extends SettingsDetailActivity {
     public enum Page {
         GUIDEBOOK(R.string.final_home_book), VERSION(R.string.batch_version), NOTICE(R.string.final_profile_notice),
+        REPORTS(R.string.final_profile_report),
         TERMS(R.string.final_profile_terms), EDIT(R.string.batch_edit);
         final int title;
         Page(int title) { this.title = title; }
@@ -91,6 +94,11 @@ public class ProfileInfoActivity extends SettingsDetailActivity {
     }
     @Override protected void showUser(User current, int attempt) {
         if (page == null) return;
+        if (page == Page.REPORTS) {
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+            new ManagerReportsPage(this, attempt).load(provideManagerRepository());
+            return;
+        }
         if (introduction != null) {
             if (current.getRole() != UserRole.MANAGER || !current.getId().equals(getIntent().getStringExtra(MANAGER_ACCOUNT))) {
                 showError();
@@ -111,11 +119,7 @@ public class ProfileInfoActivity extends SettingsDetailActivity {
             return;
         }
         if (page == Page.VERSION) {
-            content.setGravity(Gravity.CENTER);
-            DetailViews.image(content, R.drawable.bodeul_final_version_mark, 60);
-            TextView label = DetailViews.text(content, getString(R.string.batch_installed_version, BuildConfig.VERSION_NAME),
-                    R.style.FinalSettingsLabel);
-            label.setGravity(Gravity.CENTER);
+            showVersion(current, attempt);
             return;
         }
         int[] options = TERMS;
@@ -127,6 +131,57 @@ public class ProfileInfoActivity extends SettingsDetailActivity {
         content.addView(body, -1, -2);
         renderPage(body, options, current);
     }
+    protected void checkVersion(String uid, RepositoryCallback<CoreApiAndroidRelease.Release> callback) {
+        if (BuildConfig.INTEGRATED_PREVIEW && auth.isFirebaseBacked()) CoreApiAndroidRelease.load(this, uid, callback);
+        else callback.onSuccess(null);
+    }
+
+    private void showVersion(User current, int attempt) {
+        LinearLayout center = new LinearLayout(this);
+        center.setOrientation(LinearLayout.VERTICAL);
+        center.setGravity(Gravity.CENTER);
+        content.addView(center, new LinearLayout.LayoutParams(-1, -2, 1));
+        DetailViews.image(center, R.drawable.bodeul_final_version_mark, 60);
+        TextView label = DetailViews.text(center, getString(R.string.batch_installed_version, BuildConfig.VERSION_NAME),
+                R.style.FinalSettingsLabel);
+        label.setTextSize(13);
+        label.setGravity(Gravity.CENTER);
+        checkVersion(current.getId(), new RepositoryCallback<>() {
+            @Override public void onSuccess(CoreApiAndroidRelease.Release release) {
+                if (!isCurrent(attempt) || release == null || !release.newerThan(BuildConfig.VERSION_CODE)) return;
+                label.setText(getString(R.string.finish_version_older, BuildConfig.VERSION_NAME));
+                DetailViews.action(content, R.string.finish_update, () -> {
+                    if (isCurrent(attempt)) openUpdate(release.channel());
+                });
+            }
+
+            @Override public void onError(String ignored) {
+                if (!isCurrent(attempt)) return;
+                DetailViews.space(center, 16);
+                var notice = DetailViews.text(center, getString(R.string.finish_version_unavailable), R.style.FinalProfileBody);
+                DetailViews.muted(notice);
+                notice.setGravity(Gravity.CENTER);
+                DetailViews.action(content, R.string.final_profile_retry, ProfileInfoActivity.this::reload);
+            }
+        });
+    }
+
+    private void openUpdate(CoreApiAndroidRelease.Channel channel) {
+        if (channel == CoreApiAndroidRelease.Channel.TEAM) {
+            message(R.string.batch_version, R.string.finish_team_update);
+            return;
+        }
+        String link = channel == CoreApiAndroidRelease.Channel.PLAY
+                ? "https://play.google.com/store/apps/details?id=" + getPackageName()
+                : "https://appdistribution.firebase.google.com/testerapps/";
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link))
+                    .addCategory(Intent.CATEGORY_BROWSABLE));
+        } catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
+            message(R.string.batch_version, R.string.finish_update_no_app);
+        }
+    }
+
     private void showProfile(User current) {
         getLayoutInflater().inflate(R.layout.content_final_profile_edit, content, true);
         TextView name = content.findViewById(R.id.batchEditName);

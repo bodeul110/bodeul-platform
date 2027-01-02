@@ -63,7 +63,7 @@ public final class PatientLocationRepository {
                     throw conflict;
                 }
             }
-            return new State(data.getBoolean("sharing"), data.optString("shareId", ""),
+            return new State(data.getBoolean("sharing"), data.isNull("shareId") ? "" : data.getString("shareId"),
                     data.isNull("latitude") ? null : data.getDouble("latitude"),
                     data.isNull("longitude") ? null : data.getDouble("longitude"),
                     CoreApiCompanionSessionClient.parseInstantMillis(data.optString("capturedAt", "")),

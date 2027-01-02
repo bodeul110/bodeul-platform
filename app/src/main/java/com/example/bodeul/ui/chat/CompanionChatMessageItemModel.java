@@ -7,6 +7,7 @@ import java.util.List;
 public final class CompanionChatMessageItemModel {
     private final String senderLabel;
     private final String dateLabel;
+    private final long sentAtMillis;
     private final String body;
     private final String sentAtLabel;
     private final boolean mine;
@@ -14,6 +15,7 @@ public final class CompanionChatMessageItemModel {
     private final List<CompanionChatAttachmentItemModel> attachments;
 
     public CompanionChatMessageItemModel(
+            long sentAtMillis,
             String dateLabel,
             String senderLabel,
             String body,
@@ -22,6 +24,7 @@ public final class CompanionChatMessageItemModel {
             boolean fromManager,
             List<CompanionChatAttachmentItemModel> attachments
     ) {
+        this.sentAtMillis = sentAtMillis;
         this.dateLabel = dateLabel;
         this.senderLabel = senderLabel;
         this.body = body;
@@ -36,6 +39,8 @@ public final class CompanionChatMessageItemModel {
     public String getSenderLabel() {
         return senderLabel;
     }
+
+    long sentAtMillis() { return sentAtMillis; }
 
     public String getDateLabel() { return dateLabel; }
 

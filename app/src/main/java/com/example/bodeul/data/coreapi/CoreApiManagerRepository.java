@@ -19,6 +19,7 @@ import com.example.bodeul.domain.model.ManagerSchedule;
 import com.example.bodeul.domain.model.ManagerMatchOffer;
 import com.example.bodeul.domain.model.ManagerPublicProfile;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
+import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.domain.model.CompanionChatAttachment;
 import com.example.bodeul.domain.model.CompanionLocationAlertStage;
 import com.example.bodeul.domain.model.CompanionSession;
@@ -786,25 +787,32 @@ public final class CoreApiManagerRepository implements ManagerRepository {
             String managerUserId,
             RepositoryCallback<List<AppointmentRequestDetail>> callback
     ) {
-        sessionClient.getSessions(new RepositoryCallback<List<CoreApiCompanionSessionClient.SessionSnapshot>>() {
-                    @Override
-                    public void onSuccess(
-                            List<CoreApiCompanionSessionClient.SessionSnapshot> sessions
-                    ) {
-                        List<CoreApiCompanionSessionClient.SessionSnapshot> completed = new ArrayList<>();
-                        for (CoreApiCompanionSessionClient.SessionSnapshot session : sessions) {
-                            if (session.getStatus() == SessionStatus.COMPLETED) {
-                                completed.add(session);
-                            }
-                        }
-                        loadHistory(completed, 0, new ArrayList<>(), callback);
-                    }
+        new CoreApiAuthenticatedClient(context).executeForAccount(managerUserId, (token, check) -> {
+            var sessions = sessionClient.requestSessions(token, check);
+            sessions.removeIf(s -> s.getStatus() != SessionStatus.COMPLETED);
+            if (sessions.isEmpty()) return Collections.emptyList();
 
-                    @Override
-                    public void onError(String message) {
-                        callback.onError(message);
-                    }
-                });
+            // 두 목록을 같은 계정으로 읽는다. 예약 목록의 상한을 넘는 과거 건만 별도로 조회한다.
+            Map<String, AppointmentRequest> appointments = new HashMap<>();
+            for (AppointmentRequest row : appointmentClient.requestAppointments(token, check)) {
+                appointments.put(appointmentClient.getKnownCoreId(row.getId()), row);
+            }
+            List<AppointmentRequestDetail> completed = new ArrayList<>();
+            for (var snapshot : sessions) {
+                String id = snapshot.getCoreAppointmentId();
+                AppointmentRequest row = appointments.get(id);
+                if (row == null) {
+                    row = appointmentClient.requestAppointment(id, token, check);
+                }
+                if (row.getStatus() != AppointmentStatus.COMPLETED
+                        || !snapshot.getManagerUserId().equals(row.getManagerUserId())
+                        || !id.equals(appointmentClient.getKnownCoreId(row.getId()))) continue;
+                completed.add(toHistoryDetail(row, snapshot.merge(null, row.getId()), null, snapshot));
+            }
+            completed.sort((a, b) -> b.getAppointmentRequest().getAppointmentAt()
+                    .compareTo(a.getAppointmentRequest().getAppointmentAt()));
+            return completed;
+        }, callback, "완료한 동행 목록을 불러오지 못했습니다.", "매니저 동행 이력");
     }
 
     @Override
@@ -1125,41 +1133,6 @@ public final class CoreApiManagerRepository implements ManagerRepository {
                                         callback.onError(message);
                                     }
                                 });
-                    }
-
-                    @Override
-                    public void onError(String message) {
-                        callback.onError(message);
-                    }
-                });
-    }
-
-    private void loadHistory(
-            List<CoreApiCompanionSessionClient.SessionSnapshot> sessions,
-            int index,
-            List<AppointmentRequestDetail> output,
-            RepositoryCallback<List<AppointmentRequestDetail>> callback
-    ) {
-        if (index >= sessions.size()) {
-            output.sort((left, right) -> right.getAppointmentRequest()
-                    .getAppointmentAt()
-                    .compareTo(left.getAppointmentRequest().getAppointmentAt()));
-            callback.onSuccess(output);
-            return;
-        }
-        CoreApiCompanionSessionClient.SessionSnapshot sessionSnapshot = sessions.get(index);
-        appointmentClient.getAppointment(
-                sessionSnapshot.getCoreAppointmentId(),
-                new RepositoryCallback<AppointmentRequest>() {
-                    @Override
-                    public void onSuccess(AppointmentRequest appointment) {
-                        CompanionSession session = sessionSnapshot.merge(null, appointment.getId());
-                        output.add(toHistoryDetail(
-                                appointment,
-                                session,
-                                null,
-                                sessionSnapshot));
-                        loadHistory(sessions, index + 1, output, callback);
                     }
 
                     @Override

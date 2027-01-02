@@ -301,5 +301,6 @@ final class BookingCareForm {
         sheet.setOnDismissListener(unused -> notice = null);
         notice = sheet;
         sheet.show();
+        BookingSelectorSheet.expand(sheet);
     }
 }

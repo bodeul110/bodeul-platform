@@ -10,6 +10,12 @@ import android.widget.Toast;
 import androidx.fragment.app.FragmentManager;
 import com.example.bodeul.R;
 import com.example.bodeul.data.RepositoryCallback;
+import com.example.bodeul.data.PharmacyHours;
+import com.example.bodeul.data.MemberViewPreferences;
+import com.example.bodeul.ui.common.HospitalThumbnail;
+import com.example.bodeul.data.StationExitLookup;
+import java.util.ArrayList;
+import java.util.Comparator;
 import com.example.bodeul.data.VisitPlaceSearch;
 import com.example.bodeul.domain.model.BookingHospitalSelection;
 import com.example.bodeul.domain.model.BookingPlace;
@@ -29,6 +35,8 @@ public final class VisitPlacePanel {
     private final VisitPlaceSearch.Kind kind;
     private final Consumer<BookingPlace> choose;
     private int generation;
+    private StationExitLookup lookup;
+    private List<BookingPlace> stations;
 
     public VisitPlacePanel(View root, FragmentManager manager, VisitPlaceSearch search, BookingHospitalSelection hospital,
             VisitPlaceSearch.Kind kind, Consumer<BookingPlace> choose) {
@@ -43,8 +51,21 @@ public final class VisitPlacePanel {
         this.choose = choose;
     }
 
+    static void bindHospital(View root, BookingHospitalSelection hospital, int subtitle) {
+        HospitalThumbnail.bind(root.findViewById(R.id.visitHospitalPhoto), hospital.getHospitalName());
+        String address = new MemberViewPreferences(root.getContext()).address(hospital.getHospitalName(),
+                hospital.getHospitalLatitude(), hospital.getHospitalLongitude());
+        ((TextView) root.findViewById(subtitle)).setText(address.isEmpty() ? hospital.getDepartmentName() : address);
+    }
+
     public void clear() {
         generation++;
+        if (lookup != null) lookup.cancel();
+        lookup = null;
+        stations = null;
+        panel.findViewById(R.id.visitWalkNote).setVisibility(View.GONE);
+        panel.findViewById(R.id.visitOpeningSource).setVisibility(View.GONE);
+        panel.findViewById(R.id.visitExitActions).setVisibility(View.GONE);
         panel.setVisibility(View.GONE);
         retry.setVisibility(View.GONE);
         retry.setOnClickListener(null);
@@ -72,7 +93,12 @@ public final class VisitPlacePanel {
                 }
                 if (kind == VisitPlaceSearch.Kind.STATION) status.setText(R.string.visit_nearby_station);
                 else status.setVisibility(View.GONE);
-                for (BookingPlace place : result) addRow(place);
+                List<BookingPlace> candidates = new ArrayList<>(result);
+                if (kind != VisitPlaceSearch.Kind.MEETING) {
+                    candidates.sort(Comparator.comparingInt(p -> p.distanceMeters));
+                }
+                if (kind == VisitPlaceSearch.Kind.STATION) stations = candidates;
+                showRows(candidates);
             }
 
             @Override public void onError(String message) {
@@ -91,6 +117,76 @@ public final class VisitPlacePanel {
         return R.string.visit_search_empty;
     }
 
+    private void showRows(List<BookingPlace> options) {
+        rows.removeAllViews();
+        for (BookingPlace place : options) addRow(place);
+        panel.findViewById(R.id.visitWalkNote).setVisibility(options.isEmpty() ? View.GONE : View.VISIBLE);
+        if (kind == VisitPlaceSearch.Kind.PHARMACY) {
+            int ticket = generation;
+            PharmacyHours.load(panel.getContext(), hours -> {
+                if (ticket != generation) return;
+                for (int i = 0; i < options.size(); i++) {
+                    bindHours(rows.getChildAt(i), options.get(i), hours);
+                }
+            });
+        }
+    }
+
+    private void bindHours(View row, BookingPlace place, PharmacyHours hours) {
+        PharmacyHours.Window window = hours.at(place, System.currentTimeMillis());
+        if (window == null) return;
+        TextView detail = row.findViewById(R.id.visitPharmacyHours);
+        String day = detail.getResources().getStringArray(R.array.visit_weekdays)[window.weekday()];
+        String label = detail.getContext().getString(window.within()
+                ? R.string.visit_hours_open : R.string.visit_hours_not_open);
+        String schedule = detail.getContext().getString(R.string.visit_hours_schedule, label, day, window.interval());
+        if (!window.holiday().isEmpty()) schedule += "\n" + detail.getContext().getString(
+                R.string.visit_hours_holiday, window.holiday());
+        detail.setText(schedule);
+        View pick = row.findViewById(R.id.visitPlacePick);
+        pick.setContentDescription(pick.getContentDescription() + ", " + schedule);
+        panel.findViewById(R.id.visitOpeningSource).setVisibility(View.VISIBLE);
+    }
+
+    private void loadExits(BookingPlace station, int start) {
+        if (lookup != null) lookup.cancel();
+        lookup = new StationExitLookup();
+        int ticket = ++generation;
+        showRows(java.util.Collections.emptyList());
+        status.setText(R.string.visit_search_loading);
+        panel.findViewById(R.id.visitExitActions).setVisibility(View.VISIBLE);
+        retry.setVisibility(View.GONE);
+        View next = panel.findViewById(R.id.visitExitNext);
+        next.setVisibility(View.GONE);
+        View previous = panel.findViewById(R.id.visitExitPrevious);
+        previous.setVisibility(start > 1 ? View.VISIBLE : View.GONE);
+        previous.setOnClickListener(v -> loadExits(station, start - StationExitLookup.PAGE));
+        panel.findViewById(R.id.visitExitBack).setOnClickListener(v -> {
+            generation++;
+            if (lookup != null) lookup.cancel();
+            lookup = null;
+            panel.findViewById(R.id.visitExitActions).setVisibility(View.GONE);
+            retry.setVisibility(View.GONE);
+            status.setText(R.string.visit_nearby_station);
+            if (stations != null) showRows(stations);
+        });
+        lookup.fetch(search, hospital, station, start, result -> {
+            if (ticket != generation) return;
+            showRows(result.exits());
+            if (result.partial()) {
+                status.setText(R.string.visit_exit_partial);
+                retry.setVisibility(View.VISIBLE);
+                retry.setOnClickListener(v -> loadExits(station, start));
+            } else if (result.exits().isEmpty()) status.setText(R.string.visit_exit_empty);
+            else status.setText(status.getContext().getString(R.string.visit_exit_number,
+                    StationExitLookup.stationName(station.name), start, start + StationExitLookup.PAGE - 1));
+            if (start + StationExitLookup.PAGE <= StationExitLookup.LAST_EXIT) {
+                next.setVisibility(View.VISIBLE);
+                next.setOnClickListener(v -> loadExits(station, start + StationExitLookup.PAGE));
+            }
+        });
+    }
+
     private void addRow(BookingPlace place) {
         View row = LayoutInflater.from(rows.getContext()).inflate(R.layout.item_visit_place, rows, false);
         TextView name = row.findViewById(R.id.visitPlaceName);
@@ -98,12 +194,32 @@ public final class VisitPlacePanel {
         TextView address = row.findViewById(R.id.visitPlaceAddress);
         address.setText(place.address);
         address.setVisibility(place.address.isEmpty() || place.name.equals(place.address) ? View.GONE : View.VISIBLE);
+        if (kind == VisitPlaceSearch.Kind.STATION && lookup == null
+                && !StationExitLookup.stationName(place.name).isEmpty()) {
+            View exits = row.findViewById(R.id.visitStationExits);
+            exits.setVisibility(View.VISIBLE);
+            exits.setOnClickListener(v -> loadExits(place, 1));
+        }
+        if (kind != VisitPlaceSearch.Kind.MEETING && rows.getChildCount() == 0 && place.selectable) {
+            row.findViewById(R.id.visitPlaceRecommendation).setVisibility(View.VISIBLE);
+        }
         String distance = name.getContext().getString(R.string.visit_distance, place.distanceMeters);
+        String walking = name.getContext().getString(R.string.visit_walking, place.walkingMinutes());
+        ((TextView) row.findViewById(R.id.visitWalkingTime)).setText(walking);
+        if (name.getResources().getConfiguration().screenWidthDp < 390
+                || name.getResources().getConfiguration().fontScale > 1.05f || place.distanceMeters >= 1000) {
+            ((LinearLayout) row.findViewById(R.id.visitDistanceGroup)).setOrientation(LinearLayout.VERTICAL);
+        }
         ((TextView) row.findViewById(R.id.visitPlaceDistance)).setText(distance);
         View pick = row.findViewById(R.id.visitPlacePick);
-        pick.setContentDescription(pick.getContext().getString(R.string.visit_pick, place.label(), distance));
+        pick.setContentDescription(pick.getContext().getString(R.string.visit_pick, place.label(), distance + ", " + walking));
         boolean pharmacy = kind == VisitPlaceSearch.Kind.PHARMACY;
-        if (pharmacy) row.findViewById(R.id.visitPlaceChoice).setVisibility(View.VISIBLE);
+        if (pharmacy) {
+            row.findViewById(R.id.visitPlaceChoice).setVisibility(View.VISIBLE);
+            TextView hours = row.findViewById(R.id.visitPharmacyHours);
+            hours.setVisibility(View.VISIBLE);
+            hours.setText(R.string.visit_hours_unavailable);
+        }
         pick.setOnClickListener(v -> {
             if (!place.selectable) {
                 Toast.makeText(v.getContext(), R.string.visit_search_far, Toast.LENGTH_SHORT).show();

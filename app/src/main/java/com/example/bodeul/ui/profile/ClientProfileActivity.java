@@ -18,6 +18,8 @@ import com.example.bodeul.domain.model.User;
 import com.example.bodeul.ui.auth.AuthFlowRouter;
 import com.example.bodeul.ui.auth.ProfileCompletionActivity;
 import com.example.bodeul.ui.auth.RoleSelectionActivity;
+import com.example.bodeul.ui.auth.LoginActivity;
+import com.example.bodeul.domain.model.UserRole;
 import com.example.bodeul.ui.chat.ChatRoomsActivity;
 import com.example.bodeul.ui.home.ClientHomeInsets;
 import com.example.bodeul.ui.manager.ManagerActivity;
@@ -74,7 +76,19 @@ public class ClientProfileActivity extends AppCompatActivity {
         if (isManagerPage()) bindManagerProfile();
         findViewById(R.id.buttonProfileWithdraw).setOnClickListener(view -> actions.open(ProfileMenuItem.SETTLEMENT, user));
         findViewById(R.id.buttonProfileGeneral).setOnClickListener(view -> { if (isManagerPage()) actions.explainRole(user); });
-        findViewById(R.id.buttonProfileManager).setOnClickListener(view -> { if (!isManagerPage()) actions.explainRole(user); });
+        findViewById(R.id.buttonProfileManager).setOnClickListener(view -> {
+            if (isManagerPage() || user == null) return;
+            int attempt = generation;
+            actions.offerManagerSignup(() -> {
+                if (user == null || attempt != generation) return;
+                generation++;
+                clearPrivateState();
+                auth.signOut();
+                startActivity(LoginActivity.createIntent(this, UserRole.MANAGER)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+                finish();
+            });
+        });
         clearPrivateState();
     }
 

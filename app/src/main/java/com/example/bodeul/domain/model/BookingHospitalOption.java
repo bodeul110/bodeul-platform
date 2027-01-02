@@ -12,12 +12,19 @@ public final class BookingHospitalOption {
     private final List<String> departmentNames;
     private final double latitude;
     private final double longitude;
+    private final String address;
 
     public BookingHospitalOption(String hospitalName, List<String> departmentNames) {
         this(hospitalName, departmentNames, 0.0, 0.0);
     }
 
     public BookingHospitalOption(String hospitalName, List<String> departmentNames, double latitude, double longitude) {
+        this(hospitalName, departmentNames, latitude, longitude, "");
+    }
+
+    public BookingHospitalOption(String hospitalName, List<String> departmentNames, double latitude,
+                                 double longitude, String address) {
+        this.address = normalize(address);
         this.hospitalName = normalize(hospitalName);
         this.departmentNames = Collections.unmodifiableList(new ArrayList<>(departmentNames));
         this.latitude = latitude;
@@ -38,6 +45,12 @@ public final class BookingHospitalOption {
 
     public double getLongitude() {
         return longitude;
+    }
+
+    public String getAddress() { return address; }
+
+    public boolean hasCoordinates() {
+        return latitude >= 33 && latitude <= 39 && longitude >= 124 && longitude <= 132;
     }
 
     public int getDepartmentCount() {

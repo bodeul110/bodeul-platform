@@ -1365,6 +1365,7 @@ public class BookingStatusFigmaTest {
                         if (failAuth) callback.onError("합성 인증 실패"); else callback.onSuccess(user);
                         return null;
                     }
+                    if (method.getName().equals("isFirebaseBacked")) return false;
                     throw new AssertionError("예상하지 못한 인증 호출: " + method.getName());
                 });
         final BookingRepository booking = (BookingRepository) Proxy.newProxyInstance(BookingRepository.class.getClassLoader(), new Class<?>[]{BookingRepository.class},

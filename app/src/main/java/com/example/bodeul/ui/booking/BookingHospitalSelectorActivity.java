@@ -1,9 +1,7 @@
 package com.example.bodeul.ui.booking;
 
-import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -21,6 +19,9 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import com.example.bodeul.R;
 import com.example.bodeul.data.BookingRepository;
+import com.example.bodeul.data.MemberViewPreferences;
+import com.example.bodeul.data.map.KakaoPlaceCoordinate;
+import java.util.ArrayList;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.ServiceLocator;
 import com.example.bodeul.data.map.KakaoLocalPlaceSearchClient;
@@ -54,6 +55,9 @@ public class BookingHospitalSelectorActivity extends AppCompatActivity {
     private boolean catalogFailed;
     private int requestVersion;
     private int catalogVersion;
+    private MemberViewPreferences preferences;
+    private HospitalResultsMap hospitalMap;
+    private final List<BookingHospitalOption> mapped = new ArrayList<>();
 
     public static Intent createIntent(Context context, BookingHospitalSelection selection) {
         Intent intent = new Intent(context, BookingHospitalSelectorActivity.class);
@@ -93,6 +97,12 @@ public class BookingHospitalSelectorActivity extends AppCompatActivity {
         list = findViewById(R.id.listBookingHospitalOptions);
         adapter = new BookingHospitalOptionAdapter(this, this::openDepartmentSelector, this::openMap);
         list.setAdapter(adapter);
+        preferences = new MemberViewPreferences(this);
+        findViewById(R.id.hospitalClearRecent).setOnClickListener(v -> {
+            if (useMemberHistory()) preferences.clearRecent();
+            search();
+        });
+        findViewById(R.id.hospitalShowMap).setOnClickListener(v -> showPins(null));
         list.setOnItemClickListener((parent, view, position, id) -> openDepartmentSelector(adapter.getItem(position)));
         findViewById(R.id.buttonBackBookingHospitalSelector).setOnClickListener(v -> finish());
         findViewById(R.id.buttonClearBookingHospital).setOnClickListener(v -> searchInput.setText(""));
@@ -111,9 +121,12 @@ public class BookingHospitalSelectorActivity extends AppCompatActivity {
 
         searchInput.setText(savedInstanceState == null
                 ? getIntent().getStringExtra(EXTRA_INITIAL_HOSPITAL) : savedInstanceState.getString(STATE_QUERY, ""));
+        View clear = findViewById(R.id.buttonClearBookingHospital);
+        clear.setVisibility(searchInput.length() == 0 ? View.GONE : View.VISIBLE);
         searchInput.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                clear.setVisibility(s.length() == 0 ? View.GONE : View.VISIBLE);
                 if (loadingCatalog) return;
                 invalidateSearch();
                 if (query().trim().isEmpty()) {
@@ -134,6 +147,10 @@ public class BookingHospitalSelectorActivity extends AppCompatActivity {
         loadCatalog();
     }
 
+    protected boolean useMemberHistory() { return preferences.active(this); }
+
+    protected boolean useNativeMap() { return true; }
+
     protected BookingRepository provideBookingRepository() {
         return ServiceLocator.provideBookingRepository(this);
     }
@@ -143,7 +160,7 @@ public class BookingHospitalSelectorActivity extends AppCompatActivity {
         return new BookingHospitalSelectorCoordinator.PlaceSearch() {
             @Override public boolean isConfigured() { return client.isConfigured(); }
             @Override public void search(String query, KakaoLocalPlaceSearchClient.KeywordCallback callback) {
-                client.searchKeyword(query, callback);
+                client.searchHospitalWithAddress(query, callback);
             }
         };
     }
@@ -153,7 +170,21 @@ public class BookingHospitalSelectorActivity extends AppCompatActivity {
         super.onSaveInstanceState(outState);
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        if (preferences != null && !preferences.active(this)) {
+            if (hospitalMap != null) hospitalMap.close();
+            if (findViewById(R.id.hospitalRecentHeader).getVisibility() == View.VISIBLE) search();
+        } else if (hospitalMap != null) hospitalMap.resume();
+    }
+
+    @Override protected void onPause() {
+        if (hospitalMap != null) hospitalMap.pause();
+        super.onPause();
+    }
+
     @Override protected void onDestroy() {
+        if (hospitalMap != null) hospitalMap.close();
         invalidateSearch();
         catalogVersion++;
         super.onDestroy();
@@ -224,6 +255,9 @@ public class BookingHospitalSelectorActivity extends AppCompatActivity {
     }
 
     private void renderLoading() {
+        findViewById(R.id.hospitalRecentHeader).setVisibility(View.GONE);
+        findViewById(R.id.hospitalShowMap).setVisibility(View.GONE);
+        mapped.clear();
         partialResults.setVisibility(View.GONE);
         list.setVisibility(View.GONE);
         empty.setVisibility(View.GONE);
@@ -260,6 +294,24 @@ public class BookingHospitalSelectorActivity extends AppCompatActivity {
     private void renderResults(BookingHospitalSelectorCoordinator.SearchResult result) {
         List<BookingHospitalOption> options = result.options();
         progress.setVisibility(View.GONE);
+        int recentCount = 0;
+        if (!catalogFailed && query().trim().isEmpty() && useMemberHistory()) {
+            List<BookingHospitalOption> recent = preferences.recent(options);
+            if (!recent.isEmpty()) {
+                findViewById(R.id.hospitalRecentHeader).setVisibility(View.VISIBLE);
+                recentCount = recent.size();
+                recent.addAll(remainingCatalog(options, recent));
+                options = recent;
+            }
+        }
+        adapter.setRecentCount(recentCount);
+        View content = findViewById(R.id.bookingHospitalSelectorContent);
+        var margins = (android.view.ViewGroup.MarginLayoutParams) content.getLayoutParams();
+        margins.topMargin =
+                Math.round((recentCount > 0 ? 4 : 20) * getResources().getDisplayMetrics().density);
+        content.setLayoutParams(margins);
+        for (BookingHospitalOption option : options) if (option.hasCoordinates()) mapped.add(option);
+        findViewById(R.id.hospitalShowMap).setVisibility(mapped.isEmpty() ? View.GONE : View.VISIBLE);
         adapter.submitList(options);
         list.setContentDescription(getString(R.string.booking_hospital_selector_result_count, options.size()));
         if (!options.isEmpty()) {
@@ -282,6 +334,17 @@ public class BookingHospitalSelectorActivity extends AppCompatActivity {
         }
     }
 
+    private List<BookingHospitalOption> remainingCatalog(List<BookingHospitalOption> options,
+                                                         List<BookingHospitalOption> recent) {
+        List<BookingHospitalOption> other = new ArrayList<>();
+        for (BookingHospitalOption option : options) {
+            if (recent.stream().noneMatch(r -> r.getHospitalName().equals(option.getHospitalName()))) {
+                other.add(option);
+            }
+        }
+        return other;
+    }
+
     private void openDepartmentSelector(BookingHospitalOption option) {
         hideKeyboard();
         if (getSupportFragmentManager().findFragmentByTag(BookingDepartmentSheet.TAG) != null) return;
@@ -291,6 +354,16 @@ public class BookingHospitalSelectorActivity extends AppCompatActivity {
     }
 
     protected void finishWithSelection(BookingHospitalSelection selection) {
+        if (useMemberHistory()) {
+            for (BookingHospitalOption option : mapped) {
+                if (option.getHospitalName().equals(selection.getHospitalName())
+                        && option.getLatitude() == selection.getHospitalLatitude()
+                        && option.getLongitude() == selection.getHospitalLongitude()) {
+                    preferences.remember(option);
+                    break;
+                }
+            }
+        }
         Intent result = new Intent();
         putSelection(result, selection);
         setResult(RESULT_OK, result);
@@ -298,14 +371,45 @@ public class BookingHospitalSelectorActivity extends AppCompatActivity {
     }
 
     protected void openMap(BookingHospitalOption option) {
-        String query = option.getHospitalName();
-        if (option.getLatitude() != 0 && option.getLongitude() != 0) {
-            query = option.getLatitude() + "," + option.getLongitude() + "(" + query + ")";
+        if (option.hasCoordinates()) {
+            showPins(option);
+            return;
         }
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(query))));
-        } catch (ActivityNotFoundException exception) {
-            Toast.makeText(this, R.string.final_hospital_map_unavailable, Toast.LENGTH_SHORT).show();
+        hideKeyboard();
+        int ticket = ++requestVersion;
+        placeSearch.search(option.getHospitalName(), new KakaoLocalPlaceSearchClient.KeywordCallback() {
+            @Override public void onSuccess(List<KakaoPlaceCoordinate> results) {
+                if (!alive() || ticket != requestVersion || !hasWindowFocus()) return;
+                KakaoPlaceCoordinate point = MatchHospitalMap.exact(option.getHospitalName(), results);
+                if (point == null) {
+                    onError("");
+                    return;
+                }
+                BookingHospitalOption located = new BookingHospitalOption(option.getHospitalName(),
+                        option.getDepartmentNames(), point.getLatitude(), point.getLongitude(), point.getAddress());
+                if (located.hasCoordinates()) showPins(located);
+                else onError("");
+            }
+
+            @Override public void onError(String ignored) {
+                if (alive() && ticket == requestVersion) {
+                    Toast.makeText(BookingHospitalSelectorActivity.this, R.string.hospital_map_no_point,
+                            Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+    }
+
+    private void showPins(@Nullable BookingHospitalOption initial) {
+        hideKeyboard();
+        if (hospitalMap != null) hospitalMap.close();
+        List<BookingHospitalOption> points = new ArrayList<>(mapped);
+        if (initial != null && !points.contains(initial)) {
+            points.add(initial);
+            mapped.add(initial);
         }
+        if (points.isEmpty()) return;
+        hospitalMap = new HospitalResultsMap(this, points, this::openDepartmentSelector);
+        hospitalMap.show(initial, useNativeMap());
     }
 }

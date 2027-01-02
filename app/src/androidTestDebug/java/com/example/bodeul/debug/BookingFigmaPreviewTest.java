@@ -13,6 +13,7 @@ import android.graphics.Color;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.TextView;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.view.ViewCompat;
@@ -82,8 +83,9 @@ public class BookingFigmaPreviewTest {
             onView(withId(R.id.buttonBookingMobilityWheelchair)).perform(scrollTo(), click());
             onView(withId(R.id.careNoticeTitle)).check(matches(withText(R.string.booking_mobility_notice_title)));
             onView(withId(R.id.careInquire)).check(matches(isClickable()));
-            capture("mobility-notice");
-            onView(withId(R.id.careConfirm)).perform(scrollTo(), click());
+            assertProtectedText(R.id.careNoticeTitle, R.id.careNoticeBody, R.id.careConfirm, R.id.careInquire);
+            onView(withId(R.id.careConfirm)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+                    .perform(scrollTo()).check(matches(isCompletelyDisplayed())).perform(click());
             WindowSettled.await();
             scenario.onActivity(a -> assertEquals(BookingMobilitySupport.WHEELCHAIR, form(a).getHealthProfileSelection().getMobilitySupport()));
             onView(withId(R.id.buttonBookingNext)).perform(click());
@@ -461,7 +463,7 @@ public class BookingFigmaPreviewTest {
                 }
                 assertDialogButtonContrast(android.R.id.button1);
                 assertDialogButtonContrast(android.R.id.button2);
-                capture("cancel-dialog-" + status.name().toLowerCase(java.util.Locale.ROOT));
+                assertProtectedText(R.id.cancelDialogTitle, R.id.cancelDialogBody);
                 onView(withId(android.R.id.button2)).perform(click());
                 scenario.onActivity(activity -> assertEquals(status,
                         ((BookingDashboard) field(activity, "currentDashboard")).getLatestRequest().getStatus()));
@@ -590,6 +592,22 @@ public class BookingFigmaPreviewTest {
     }
     private static void set(BookingActivity activity, int id, String value) { ((TextView) activity.findViewById(id)).setText(value); }
     private static String text(BookingActivity activity, int id) { return ((TextView) activity.findViewById(id)).getText().toString(); }
+    // 보호된 대화상자는 기기마다 캡처가 비거나 거절되므로 실제 창과 텍스트를 검사한다.
+    private static void assertProtectedText(int... ids) {
+        WindowSettled.await();
+        for (int id : ids) {
+            onView(withId(id)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+                    .check((view, missing) -> {
+                        if (missing != null) throw missing;
+                        WindowManager.LayoutParams window = (WindowManager.LayoutParams) view.getRootView().getLayoutParams();
+                        assertTrue("대화상자 캡처 보호", (window.flags & WindowManager.LayoutParams.FLAG_SECURE) != 0);
+                        assertTrue("안내 문구 표시", view.isShown() && view instanceof TextView text
+                                && text.length() > 0 && text.getLayout() != null);
+                        assertTextFits(view);
+                    });
+        }
+    }
+
     private static void assertDialogButtonContrast(int buttonId) {
         onView(withId(buttonId)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
                 .check(matches(isCompletelyDisplayed()))

@@ -119,7 +119,7 @@
     <string name="booking_form_edit_section">병원 동행 요청 수정</string>
     <string name="booking_form_edit_badge">수정 중</string>
     <string name="booking_form_edit_helper">%1$s · %2$s 요청을 수정 중입니다. 접수 대기 상태에서만 변경할 수 있으며 저장하면 기존 요청 정보가 바로 갱신됩니다.</string>
-    <string name="booking_hospital_selector_search_hint">병원명 또는 진료과를 검색해 주세요</string>
+    <string name="booking_hospital_selector_search_hint">방문하실 병원을 검색해주세요.</string>
     <string name="booking_hospital_selector_region_all">서울특별시 전체</string>
     <string name="booking_hospital_selector_region_all_query">서울</string>
     <string name="booking_hospital_selector_region_jongno">서울 종로구</string>

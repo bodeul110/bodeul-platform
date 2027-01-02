@@ -359,10 +359,10 @@ public class BookingHospitalFigmaTest {
     @Test public void mapActionDoesNotSelectHospitalAndRegionShortcutsStillSearch() {
         try (BookingResultScenario<BookingHospitalFigmaPreviewActivity> scenario = launch("", "")) {
             onView(withContentDescription("검증 병원 지도 보기")).perform(click());
-            scenario.onActivity(a -> {
-                assertEquals(Intent.ACTION_VIEW, a.mapIntent.getAction());
-                assertEquals("geo:0,0?q=37.5,127.1(검증 병원)", android.net.Uri.decode(a.mapIntent.getDataString()));
-            });
+            WindowSettled.await();
+            onView(withId(R.id.hospitalMapName)).inRoot(isDialog()).check(matches(withText("검증 병원")));
+            onView(withId(R.id.hospitalMapList)).inRoot(isDialog()).perform(click());
+            WindowSettled.await();
             onView(withId(R.id.buttonBookingHospitalOptions)).perform(click());
             onView(withText(R.string.booking_hospital_selector_region_jongno)).perform(click());
             onView(withId(R.id.searchBookingHospital)).check(matches(withText(R.string.booking_hospital_selector_region_jongno_query)));

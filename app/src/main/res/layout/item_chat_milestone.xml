@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginTop="20dp" android:orientation="horizontal">
+    <TextView android:id="@+id/stepChatAvatar" style="@style/BodeulFinalChatText"
+        android:layout_width="28dp" android:layout_height="28dp" android:layout_marginEnd="10dp"
+        android:importantForAccessibility="no" android:gravity="center" android:textSize="11sp"
+        android:background="@drawable/bg_final_chat_avatar" />
+    <com.google.android.material.card.MaterialCardView android:id="@+id/stepChatCard"
+        android:layout_width="250dp" android:layout_height="wrap_content"
+        app:cardBackgroundColor="@color/final_surface" app:strokeColor="@color/final_brand_primary"
+        app:strokeWidth="1dp" app:cardElevation="0dp" app:cardCornerRadius="15dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical">
+            <TextView android:id="@+id/stepChatHeading" style="@style/FinalBookingLabel"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:minHeight="46dp" android:gravity="center_vertical"
+                android:background="@color/final_selected_surface"
+                android:paddingStart="15dp" android:paddingEnd="15dp" android:paddingTop="10dp"
+                android:paddingBottom="10dp" android:textSize="15sp" app:lineHeight="20sp" />
+            <TextView android:id="@+id/stepChatDescription" style="@style/BodeulFinalChatText"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textColor="@color/final_text_secondary" android:paddingStart="15dp"
+                android:paddingEnd="15dp" android:paddingTop="10dp" android:textSize="13sp" app:lineHeight="18sp" />
+            <androidx.appcompat.widget.AppCompatButton android:id="@+id/stepChatConfirm"
+                style="@style/BodeulFinalPrimaryButton" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_margin="15dp"
+                android:minHeight="@dimen/final_touch_target" android:textSize="13sp" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+</LinearLayout>

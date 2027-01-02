@@ -18,6 +18,7 @@ public final class HospitalThumbnail {
 
     public static int resource(String hospital) {
         return switch (hospital == null ? "" : hospital.replace(" ", "")) {
+            case "서울아산병원" -> R.drawable.bodeul_hospital_asan;
             case "서울대학교병원" -> R.drawable.bodeul_final_history_hospital;
             case "고려대학교안암병원" -> R.drawable.bodeul_final_match_anam;
             case "강북성심병원" -> R.drawable.bodeul_final_match_gangbuk;

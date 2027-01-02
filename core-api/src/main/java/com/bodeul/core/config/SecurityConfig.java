@@ -57,6 +57,7 @@ public class SecurityConfig {
                                 "/api/auth/me",
                                 "/api/account/deletion-readiness",
                                 "/api/account/preview-choices",
+                                "/api/account/preview-android-release",
                                 "/api/places/**",
                                 "/api/appointments/**",
                                 "/api/companion-sessions/**").authenticated()

@@ -140,17 +140,19 @@ public class ProfileFigmaTest {
                 assertTextFits(a.findViewById(android.R.id.content));
                 a.findViewById(R.id.profileMenuDocuments).performClick(); assertTarget(ManagerDocumentRegistrationActivity.class);
                 a.findViewById(R.id.profileMenuMatching).performClick(); assertTarget(ManagerHistoryActivity.class);
-                a.findViewById(R.id.profileMenuReport).performClick(); assertTarget(ManagerHistoryActivity.class);
+                a.findViewById(R.id.profileMenuReport).performClick(); assertTarget(ProfileInfoActivity.class);
+                assertEquals("REPORTS", ProfilePreviewDependencies.lastNavigation.getStringExtra("profile_info_page"));
             });
             capture("manager");
             onView(withId(R.id.profileMenuVersion)).perform(scrollTo()).check(matches(isCompletelyDisplayed()));
             capture("manager-bottom");
         }
     }
-    @Test public void otherRoleButtonOnlyExplainsAndKeepsSelection() {
+    @Test public void cancelManagerSignupKeepsSelection() {
         try (ActivityScenario<ProfileFigmaPreviewActivity> scenario = home(false)) {
             onView(withId(R.id.buttonProfileManager)).perform(click());
-            onView(withText(R.string.permission_guide_confirm)).perform(click());
+            onView(withText(R.string.finish_join_title)).check(matches(isDisplayed()));
+            onView(withId(R.id.choiceCancel)).perform(click());
             scenario.onActivity(a -> {
                 assertTrue(a.findViewById(R.id.buttonProfileGeneral).isSelected());
                 assertFalse(a.findViewById(R.id.buttonProfileManager).isSelected());
@@ -159,6 +161,18 @@ public class ProfileFigmaTest {
             assertEquals(0, signsOut);
         }
     }
+    @Test public void confirmManagerSignupReturnsToLoginWithoutChangingRole() {
+        try (ActivityScenario<ProfileFigmaPreviewActivity> scenario = home(false)) {
+            onView(withId(R.id.buttonProfileManager)).perform(click());
+            User previous = user;
+            onView(withId(R.id.choiceConfirm)).perform(click());
+            assertEquals(1, signsOut);
+            assertNull(user);
+            assertEquals(UserRole.PATIENT, previous.getRole());
+            assertTarget(com.example.bodeul.ui.auth.LoginActivity.class);
+        }
+    }
+
     @Test public void authFailureClearsIdentityAndRetryRestoresIt() {
         try (ActivityScenario<ProfileFigmaPreviewActivity> scenario = home(false)) {
             scenario.moveToState(Lifecycle.State.CREATED);

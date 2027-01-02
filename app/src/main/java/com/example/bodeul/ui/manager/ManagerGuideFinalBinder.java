@@ -149,7 +149,7 @@ final class ManagerGuideFinalBinder {
                         : active ? R.string.final_guide_active : R.string.final_guide_upcoming)));
         header.setOnClickListener(v -> {
             if (active) openDetails();
-            else if (done && item.group > 0) GuideRecordDialog.show(v, item.group,
+            else if (done && item.group > 0) GuideRecordDialog.showManagerRecord(v, item.group,
                     dashboard.getAppointmentRequest(), dashboard.getSession(), String.join("\n\n", item.descriptions));
             else if (done) new AlertDialog.Builder(context)
                     .setTitle(title)

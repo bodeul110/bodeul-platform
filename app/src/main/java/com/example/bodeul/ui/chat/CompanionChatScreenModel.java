@@ -7,6 +7,7 @@ public final class CompanionChatScreenModel {
     private final String ownerKey;
     private final boolean manager;
     private final boolean writable;
+    final ChatMilestones milestones;
     private final String modeLabel;
     private final String title;
     private final String subtitle;
@@ -34,6 +35,7 @@ public final class CompanionChatScreenModel {
             String emptyBody,
             String inputHint,
             String sendButtonLabel,
+            ChatMilestones milestones,
             List<CompanionChatMessageItemModel> messages
     ) {
         this.requestId = requestId;
@@ -50,6 +52,7 @@ public final class CompanionChatScreenModel {
         this.emptyBody = emptyBody;
         this.inputHint = inputHint;
         this.sendButtonLabel = sendButtonLabel;
+        this.milestones = milestones;
         this.messages = messages;
     }
 

@@ -109,6 +109,7 @@ final class BookingPharmacyBinder {
         View root = DialogContent.inflate(host.getLayoutInflater(), R.layout.sheet_visit_pharmacy);
         sheet.setContentView(root);
         ((TextView) root.findViewById(R.id.visitPharmacyHospital)).setText(hospital.getHospitalName());
+        VisitPlacePanel.bindHospital(root, hospital, R.id.visitPharmacyHospitalAddress);
         root.findViewById(R.id.visitPharmacyBack).setOnClickListener(v -> close());
         View confirm = root.findViewById(R.id.visitPharmacyConfirm);
         VisitPlacePanel panel = new VisitPlacePanel(root, host.getSupportFragmentManager(), search, hospital,

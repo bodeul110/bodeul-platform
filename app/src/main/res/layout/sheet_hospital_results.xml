@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/bg_match_sheet" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:paddingStart="15dp" android:paddingEnd="6dp" android:minHeight="60dp"
+        android:gravity="center_vertical" android:orientation="horizontal">
+        <TextView style="@style/MatchHeader" android:text="@string/final_hospital_map" />
+        <ImageButton android:id="@+id/buttonMatchClose" style="@style/MatchIcon"
+            android:src="@drawable/bodeul_final_hospital_close" android:contentDescription="@string/match_close" />
+    </LinearLayout>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <FrameLayout android:id="@+id/hospitalMapSurface"
+            android:layout_width="match_parent" android:layout_height="match_parent" />
+        <TextView android:id="@+id/hospitalMapStatus" style="@style/FinalBookingBody"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="top"
+            android:padding="16dp" android:gravity="center" android:accessibilityLiveRegion="polite"
+            android:text="@string/visit_map_loading" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_horizontal" android:layout_gravity="bottom" android:orientation="vertical"
+            android:padding="15dp">
+            <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+                <TextView android:id="@+id/hospitalMapList" style="@style/PlaceModeButton"
+                    android:layout_gravity="center" android:text="@string/hospital_show_list"
+                    app:drawableStartCompat="@drawable/bodeul_map_list" />
+                <ImageButton android:id="@+id/hospitalMapCenter" android:layout_gravity="end|center_vertical"
+                    android:layout_width="48dp" android:layout_height="48dp" android:elevation="4dp"
+                    android:background="@drawable/bg_final_hospital_map" android:src="@drawable/bodeul_map_recenter"
+                    android:contentDescription="@string/hospital_recenter" />
+            </FrameLayout>
+            <ScrollView android:id="@+id/hospitalSelectedCard" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="15dp"
+                android:background="@drawable/bg_final_location_summary" android:visibility="gone">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" android:padding="15dp">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:orientation="horizontal" android:gravity="center_vertical">
+                        <ImageView android:id="@+id/hospitalMapImage" android:layout_width="60dp" android:layout_height="60dp"
+                            android:layout_marginEnd="15dp" android:background="@drawable/bg_final_hospital_thumbnail"
+                            android:importantForAccessibility="no" />
+                        <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                            android:layout_height="wrap_content" android:orientation="vertical">
+                            <TextView android:id="@+id/hospitalMapName" style="@style/FinalBookingLabel"
+                                android:layout_width="match_parent" android:layout_height="wrap_content"
+                                android:accessibilityLiveRegion="polite"/>
+                            <TextView android:id="@+id/hospitalMapAddress" style="@style/FinalBookingCaption"
+                                android:layout_width="match_parent" android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp" android:textColor="@color/final_text_secondary" />
+                        </LinearLayout>
+                    </LinearLayout>
+                    <androidx.appcompat.widget.AppCompatButton android:id="@+id/hospitalMapChoose"
+                        style="@style/BodeulFinalPrimaryButton" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:layout_marginTop="16dp"
+                        android:minHeight="48dp" android:text="@string/hospital_choose_pin" />
+                </LinearLayout>
+            </ScrollView>
+        </LinearLayout>
+    </FrameLayout>
+</LinearLayout>

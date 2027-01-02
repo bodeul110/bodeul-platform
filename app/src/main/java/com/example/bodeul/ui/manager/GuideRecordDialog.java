@@ -18,10 +18,12 @@ import com.example.bodeul.data.CompanionSessionArtifactUploadPolicy;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.CompanionSession;
 import com.example.bodeul.domain.model.SessionStepNotes;
+import com.example.bodeul.domain.model.UserRole;
 import com.example.bodeul.ui.common.DetailViews;
 
 /** 같은 동행 목록에서 완료한 단계를 다시 열어도 저장·진행 버튼은 생성하지 않는다. */
 public final class GuideRecordDialog {
+    private enum Mode { CLIENT, MANAGER, FILES_ONLY }
     private final Context context;
     private final LinearLayout body;
     private final CompanionSession session;
@@ -36,7 +38,13 @@ public final class GuideRecordDialog {
 
     public static void show(View source, int group, AppointmentRequest request,
                             CompanionSession session, String fallback) {
-        open(source, group, request, session, fallback, false);
+        if (group < 1 || group > 9) return;
+        open(source, group, request, session, fallback, Mode.CLIENT);
+    }
+
+    static void showManagerRecord(View source, int group, AppointmentRequest request,
+                                  CompanionSession session, String fallback) {
+        open(source, group, request, session, fallback, Mode.MANAGER);
     }
 
     static void bindFileLink(TextView link, int group, AppointmentRequest request, CompanionSession session) {
@@ -45,7 +53,7 @@ public final class GuideRecordDialog {
         boolean available = request != null && session != null && !session.getArtifacts(kind).isEmpty()
                 && !android.text.TextUtils.isEmpty(session.getRealtimeSessionId()) && session.getAppointmentRequestId() != null
                 && session.getAppointmentRequestId().equals(request.getId());
-        link.setOnClickListener(available ? v -> open(v, group, request, session, "", true) : null);
+        link.setOnClickListener(available ? v -> open(v, group, request, session, "", Mode.FILES_ONLY) : null);
         link.setClickable(available);
         link.setFocusable(available);
         link.setMinHeight(available ? Math.round(48 * link.getResources().getDisplayMetrics().density) : 0);
@@ -59,7 +67,8 @@ public final class GuideRecordDialog {
     }
 
     private static void open(View source, int group, AppointmentRequest request,
-                             CompanionSession session, String fallback, boolean filesOnly) {
+                             CompanionSession session, String fallback, Mode mode) {
+        boolean filesOnly = mode == Mode.FILES_ONLY;
         var owner = ViewTreeLifecycleOwner.get(source);
         if (owner == null || !owner.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)
                 || session == null || request == null || request.getId() == null
@@ -77,7 +86,7 @@ public final class GuideRecordDialog {
             records.attachments(group == 7 ? CompanionSessionArtifactUploadPolicy.PAYMENT_EVIDENCE
                     : CompanionSessionArtifactUploadPolicy.PRESCRIPTION_IMAGE, fileTitle);
         } else {
-            records.bind(group, request, fallback);
+            records.bind(group, request, fallback, null, mode == Mode.MANAGER);
         }
         LifecycleEventObserver observer = (host, event) -> {
             if (event == Lifecycle.Event.ON_STOP || event == Lifecycle.Event.ON_DESTROY) dialog.dismiss();
@@ -88,13 +97,23 @@ public final class GuideRecordDialog {
         dialog.getWindow().setLayout(-1, -1);
     }
 
-    private void bind(int group, AppointmentRequest request, String fallback) {
+    public static void bindReadOnly(LinearLayout body, int group, AppointmentRequest request,
+                                    CompanionSession session, UserRole viewer) {
+        if (group < 1 || group > 9 || request == null || session == null || request.getId() == null
+                || !request.getId().equals(session.getAppointmentRequestId())) return;
+        new GuideRecordDialog(body, session).bind(group, request, "", new StepRecordCards(body), viewer == UserRole.MANAGER);
+    }
+
+    private void bind(int group, AppointmentRequest request, String fallback, StepRecordCards cards, boolean allowPrivateNotes) {
         int heading = switch (group) {
+            case 1 -> cards == null ? GuideDisplayGroups.title(group) : R.string.record_met;
+            case 2 -> cards == null ? GuideDisplayGroups.title(group) : R.string.record_destination_arrived;
             case 3 -> R.string.step_records_wait;
             case 4 -> R.string.step_records_health;
             case 6 -> R.string.step_records_answers;
             case 7 -> R.string.step_records_payment;
-            case 8 -> R.string.step_records_medication;
+            case 8 -> cards == null ? R.string.step_records_medication : R.string.record_prescription_title;
+            case 9 -> cards == null ? GuideDisplayGroups.title(group) : R.string.record_returned;
             default -> GuideDisplayGroups.title(group);
         };
         TextView header = DetailViews.text(body, context.getText(heading), R.style.FinalGuideHeading);
@@ -103,18 +122,36 @@ public final class GuideRecordDialog {
         int before = body.getChildCount();
         switch (group) {
             case 1 -> {
-                entry(R.string.step_records_patient, request.getPatientName());
-                entry(R.string.step_records_meeting, request.getMeetingPlace());
+                if (cards != null) cards.meeting(request, false);
+                else {
+                    entry(R.string.step_records_patient, request.getPatientName());
+                    entry(R.string.step_records_meeting, request.getMeetingPlace());
+                }
             }
-            case 2 -> entry(R.string.step_records_destination, join(request.getHospitalName(), request.getDepartmentName()));
-            case 3 -> entry(R.string.step_records_wait,
-                    join(notes.get("RECEPTION_QUEUE"), notes.get("LEGACY_CORE_RECEPTION")));
-            case 4 -> vitals(notes.get("VITALS_CHECK"));
-            case 5 -> questions(request);
+            case 2 -> {
+                if (cards != null) cards.hospital(request);
+                else entry(R.string.step_records_destination, join(request.getHospitalName(), request.getDepartmentName()));
+            }
+            case 3 -> {
+                String waiting = join(notes.get("RECEPTION_QUEUE"), notes.get("LEGACY_CORE_RECEPTION"));
+                if (cards == null || !cards.reception(waiting)) entry(R.string.step_records_wait, waiting);
+            }
+            case 4 -> {
+                String values = notes.get("VITALS_CHECK");
+                if (cards == null || !cards.vitals(values)) vitals(values);
+            }
+            case 5 -> {
+                if (cards != null) {
+                    cards.patient(request);
+                    entry(R.string.record_visit_instructions, request.getSpecialNotes());
+                    entry(R.string.step_records_previous_medication, request.getMedicationSummary());
+                }
+                questions(request);
+            }
             case 6 -> {
                 entry(R.string.step_records_patient, request.getPatientName());
                 entry(R.string.step_records_destination, join(request.getHospitalName(), request.getDepartmentName()));
-                entry(R.string.step_records_private, join(notes.get("CONSULTATION_SUPPORT"),
+                if (allowPrivateNotes) entry(R.string.step_records_private, join(notes.get("CONSULTATION_SUPPORT"),
                         notes.get("LEGACY_CORE_CONSULTATION")));
                 questions(request);
                 entry(R.string.step_records_answers, notes.get("CONSULTATION_SUMMARY"));
@@ -125,14 +162,20 @@ public final class GuideRecordDialog {
             }
             case 8 -> {
                 attachments(CompanionSessionArtifactUploadPolicy.PRESCRIPTION_IMAGE, R.string.step_records_prescription);
-                MedicationRecordCards cards = new MedicationRecordCards(body);
-                cards.previous(request.getMedicationSummary());
-                cards.confirmed(session.getMedicationNote());
-                cards.receipt(notes.get("PHARMACY_ROUTE"), notes.getReceivedAtMillis());
+                MedicationRecordCards medication = new MedicationRecordCards(body);
+                medication.previous(request.getMedicationSummary());
+                medication.confirmed(session.getMedicationNote());
+                medication.receipt(notes.get("PHARMACY_ROUTE"), notes.getReceivedAtMillis());
                 entry(R.string.step_records_pharmacy, session.getPharmacySummary());
             }
-            case 9 -> entry(R.string.step_records_condition, SessionRecordText.condition(context, notes.getFinalCondition()));
-            case 10 -> entry(R.string.final_guide_journal, session.getManagerJournal());
+            case 9 -> {
+                if (cards != null) cards.meeting(request, true);
+                else entry(R.string.step_records_meeting, request.getMeetingPlace());
+                entry(R.string.step_records_condition, SessionRecordText.condition(context, notes.getFinalCondition()));
+            }
+            case 10 -> {
+                if (allowPrivateNotes) entry(R.string.final_guide_journal, session.getManagerJournal());
+            }
         }
         if (before == body.getChildCount()) {
             String message = fallback == null || fallback.isEmpty() ? context.getString(R.string.step_records_empty) : fallback;

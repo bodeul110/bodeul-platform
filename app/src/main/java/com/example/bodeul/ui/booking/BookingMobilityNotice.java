@@ -52,4 +52,9 @@ public final class BookingMobilityNotice extends BottomSheetDialogFragment {
         });
         return sheet;
     }
+
+    @Override public void onStart() {
+        super.onStart();
+        BookingSelectorSheet.expand((BottomSheetDialog) requireDialog());
+    }
 }

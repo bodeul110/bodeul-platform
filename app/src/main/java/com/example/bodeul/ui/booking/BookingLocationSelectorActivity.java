@@ -69,7 +69,7 @@ public class BookingLocationSelectorActivity extends AppCompatActivity {
         View header = getLayoutInflater().inflate(R.layout.header_booking_location_selector, list, false);
         list.addHeaderView(header, null, false);
         ((TextView) header.findViewById(R.id.textBookingLocationTitle)).setText(hospital.getHospitalName());
-        ((TextView) header.findViewById(R.id.textBookingLocationBody)).setText(hospital.getDepartmentName());
+        VisitPlacePanel.bindHospital(header, hospital, R.id.textBookingLocationBody);
         TextView manual = header.findViewById(R.id.buttonBookingLocationManual);
         manual.setPaintFlags(manual.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
         if (getResources().getConfiguration().fontScale > 1.3f) {

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hospital_catalog_label">등록 병원</string>
+    <string name="hospital_recent">최근 검색 내역</string>
+    <string name="hospital_clear_recent">내역 지우기</string>
+    <string name="hospital_show_list">목록</string>
+    <string name="hospital_recenter">검색한 병원 다시 보기</string>
+    <string name="hospital_choose_pin">이 위치로 선택</string>
+    <string name="hospital_map_no_point">위치를 한 곳으로 확인할 수 없어요. 목록에서 병원명과 주소를 확인해 주세요.</string>
+    <style name="PlaceModeButton" parent="BodeulFinalLink">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:drawablePadding">5dp</item>
+        <item name="android:background">@drawable/bg_final_hospital_map</item>
+        <item name="android:paddingStart">15dp</item>
+        <item name="android:paddingEnd">15dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@android:color/black</item>
+        <item name="android:elevation">5dp</item>
+    </style>
+    <style name="PlaceSmallAction" parent="BodeulFinalLink">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:textColor">@color/final_text_accent_accessible</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+    <style name="PlaceInformation" parent="FinalBookingCaption">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">5dp</item>
+        <item name="android:paddingStart">6dp</item>
+        <item name="android:paddingEnd">6dp</item>
+        <item name="android:paddingTop">3dp</item>
+        <item name="android:paddingBottom">3dp</item>
+        <item name="android:background">@drawable/bg_final_hospital_search</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/final_text_secondary</item>
+    </style>
+</resources>
