@@ -144,9 +144,14 @@ class PreviewManagerService implements ChatPortraits {
     private static ManagerProfile profile(FirebaseAccountStatus.Account account, PreviewManagerRepository.Summary row) {
         String joined = account.createdAt() == null ? null
                 : account.createdAt().atZone(ZoneId.of("Asia/Seoul")).toLocalDate().toString();
-        // 심사 승인으로 확인된 직무만 표시하고 사진·자격 서류의 원본 주소는 사용하지 않는다.
+        // 원본·파일명·임의의 자격 문자열은 내보내지 않는다.
+        var badges = new java.util.ArrayList<String>();
+        badges.add("병원 동행 매니저");
+        if (row.badgeKinds().contains("CARE")) badges.add("요양보호사 자격증");
+        if (row.badgeKinds().contains("PRIVATE")) badges.add("간병사 자격증 (민간자격)");
+        if (row.badgeKinds().contains("DEMENTIA")) badges.add("치매교육 수료증");
         return new ManagerProfile(row.displayName(), joined, row.introduction(), null,
-                List.of("병원 동행 매니저"), row.completedCount(), row.temperature(), row.version(), row.portrait());
+                List.copyOf(badges), row.completedCount(), row.temperature(), row.version(), row.portrait());
     }
 
     private static String validateIntro(String raw) {

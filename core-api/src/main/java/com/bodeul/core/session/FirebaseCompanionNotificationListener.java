@@ -120,9 +120,9 @@ class FirebaseCompanionNotificationListener implements AppointmentInboxRefresh.S
         }
         String title = "보들 동행 알림";
         String body = "귀가 알림이 도착했습니다.";
+        // notification을 함께 보내면 백그라운드에서 앱의 동행 알림 채널·잠금 설정을 거치지 않는다.
         var message = MulticastMessage.builder().putData("type", "companion_arrival")
                 .putData("title", title).putData("body", body)
-                .setNotification(Notification.builder().setTitle(title).setBody(body).build())
                 .setAndroidConfig(HIGH_PRIORITY);
         deliver(event.sessionId(), List.of(event.guardianId()), message, "귀가 알림");
     }

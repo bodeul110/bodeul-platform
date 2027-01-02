@@ -60,6 +60,32 @@ class JdbcCompanionRealtimeRepository implements CompanionRealtimeRepository, Ch
     }
 
     @Override
+    public boolean hasLeftChat(UUID sessionId, UUID userId) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
+                select exists (select 1 from bodeul.companion_chat_read_receipts
+                  where companion_session_id = :id and user_id = :viewer and left_at is not null)
+                """, java.util.Map.of("id", sessionId, "viewer", userId), Boolean.class));
+    }
+
+    @Override
+    public boolean leaveCompletedChat(UUID sessionId, UUID userId) {
+        var params = java.util.Map.of("id", sessionId, "viewer", userId);
+        int written = jdbcTemplate.update("""
+                insert into bodeul.companion_chat_read_receipts as r
+                    (companion_session_id, user_id, last_read_at, left_at)
+                select s.id, :viewer, now(), now()
+                  from bodeul.companion_sessions s
+                  join bodeul.appointment_requests a on a.id = s.appointment_request_id
+                 where s.id = :id and a.patient_user_id = :viewer
+                   and s.current_status = 'COMPLETED' and a.status = 'COMPLETED'
+                on conflict (companion_session_id, user_id) do update
+                   set left_at = excluded.left_at, updated_at = now()
+                 where r.left_at is null
+                """, params);
+        return written == 1 || hasLeftChat(sessionId, userId);
+    }
+
+    @Override
     public List<ChatActivitySource.Room> listChatActivity(UUID userId, AppUserRole role, boolean includePreview) {
         String column = switch (role) {
             case PATIENT -> "patient_user_id";
@@ -102,6 +128,7 @@ class JdbcCompanionRealtimeRepository implements CompanionRealtimeRepository, Ch
                     order by sent_at desc, id desc limit 1
                 ) latest on true
                 where a.status in ('MATCHED','IN_PROGRESS','COMPLETED') and s.current_status <> 'CANCELED'
+                  and r.left_at is null
                   and (not :manager or s.manager_user_id = a.manager_user_id)
                 """.formatted(column);
         // 기존 앱은 한 건만 확인하고 새 앱도 99+ 표시에 필요한 범위까지만 센다.
@@ -279,7 +306,8 @@ class JdbcCompanionRealtimeRepository implements CompanionRealtimeRepository, Ch
                             set last_read_message_id = excluded.last_read_message_id,
                                 last_read_at = excluded.last_read_at,
                                 updated_at = now()
-                            where companion_chat_read_receipts.last_read_message_id is null
+                            where companion_chat_read_receipts.left_at is null
+                              and (companion_chat_read_receipts.last_read_message_id is null
                                or exists (
                                    select 1
                                    from target_message target
@@ -287,7 +315,7 @@ class JdbcCompanionRealtimeRepository implements CompanionRealtimeRepository, Ch
                                      on previous.companion_session_id = :sessionId
                                     and previous.id = companion_chat_read_receipts.last_read_message_id
                                    where (target.sent_at, target.id) >= (previous.sent_at, previous.id)
-                               )
+                               ))
                             returning companion_session_id, user_id, last_read_message_id, last_read_at
                         )
                         select companion_session_id, user_id, last_read_message_id, last_read_at
@@ -297,6 +325,7 @@ class JdbcCompanionRealtimeRepository implements CompanionRealtimeRepository, Ch
                         from bodeul.companion_chat_read_receipts
                         where companion_session_id = :sessionId
                           and user_id = :userId
+                          and left_at is null
                           and exists (select 1 from target_message)
                           and not exists (select 1 from upserted)
                         limit 1

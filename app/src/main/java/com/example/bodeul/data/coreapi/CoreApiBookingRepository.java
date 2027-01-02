@@ -29,6 +29,8 @@ import com.example.bodeul.domain.model.CompanionSession;
 import com.example.bodeul.domain.model.HospitalGuide;
 import com.example.bodeul.domain.model.HospitalGuideFallbackFactory;
 import com.example.bodeul.domain.model.ManagerPublicProfile;
+import com.example.bodeul.domain.model.PreviewSettlement.Bank;
+import com.example.bodeul.domain.model.PreviewSettlement.Wallet;
 import com.example.bodeul.domain.model.SessionReport;
 import com.example.bodeul.domain.model.SessionStatus;
 import com.example.bodeul.domain.model.User;
@@ -119,6 +121,11 @@ public final class CoreApiBookingRepository implements BookingRepository {
     @Override
     public void getChatActivity(User user, RepositoryCallback<Map<String, ChatRoomUpdate>> callback) {
         sessionClient.getChatActivity(user.getId(), callback);
+    }
+
+    @Override
+    public void leaveCompletedChat(User user, String sessionId, RepositoryCallback<Boolean> callback) {
+        sessionClient.leaveCompletedChat(user.getId(), sessionId, callback);
     }
 
     @Override
@@ -282,6 +289,29 @@ public final class CoreApiBookingRepository implements BookingRepository {
             return;
         }
         appointmentClient.createAppointment(currentUser.getId(), bookingRequestDraft, isMatchPaymentPreviewEnabled(), callback);
+    }
+
+    private boolean payoutEnabled(User manager) {
+        return isMatchPaymentPreviewEnabled() && CoreApiManagerProfileClient.enabled()
+                && manager != null && manager.getRole() == UserRole.MANAGER;
+    }
+
+    @Override
+    public void getPreviewWallet(User manager, RepositoryCallback<Wallet> callback) {
+        if (!payoutEnabled(manager)) {
+            BookingRepository.super.getPreviewWallet(manager, callback);
+            return;
+        }
+        appointmentClient.payouts.read(manager.getId(), callback);
+    }
+
+    @Override
+    public void savePreviewWallet(User manager, Wallet expected, Bank bank, long amount, RepositoryCallback<Wallet> callback) {
+        if (!payoutEnabled(manager)) {
+            BookingRepository.super.savePreviewWallet(manager, expected, bank, amount, callback);
+            return;
+        }
+        appointmentClient.payouts.save(manager.getId(), expected, bank, amount, callback);
     }
 
     @Override

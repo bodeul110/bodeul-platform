@@ -10,6 +10,7 @@ import static org.hamcrest.Matchers.not;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import com.example.bodeul.data.ManagerSignupDrafts;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.view.View;
@@ -37,6 +38,7 @@ import org.junit.runner.RunWith;
 /** 실제 등록·관리 화면의 파일 계약과 화면 재생성을 합성 저장소로 검증한다. */
 @RunWith(AndroidJUnit4.class)
 public class ManagerDocumentsFigmaTest {
+    private boolean publishBadge;
     private final EnumMap<QualificationSamples.Kind, QualificationReview> reviews =
             new EnumMap<>(QualificationSamples.Kind.class);
     private User user;
@@ -81,7 +83,8 @@ public class ManagerDocumentsFigmaTest {
                     reviews.put(kind, new QualificationReview(kind, a[3] == null
                             ? QualificationReview.Status.REMOVED : QualificationReview.Status.PENDING,
                             version + 1, (Bitmap) a[3], "2026-12-31T00:00:00Z"));
-                    ((RepositoryCallback<List<QualificationReview>>) a[4]).onSuccess(new ArrayList<>(reviews.values()));
+                    publishBadge = (boolean) a[4];
+                    ((RepositoryCallback<List<QualificationReview>>) a[5]).onSuccess(new ArrayList<>(reviews.values()));
                     return null;
                 case "getManagerDocumentOverview":
                     reads++;
@@ -121,6 +124,46 @@ public class ManagerDocumentsFigmaTest {
         ManagerDocumentsFigmaPreviewActivity.repository = null;
         ManagerDocumentsFigmaPreviewActivity.uploader = null;
         ManagerDocumentsFigmaPreviewActivity.resolver = null;
+    }
+
+    @Test public void signupProofNeedsSameAccountAndSaveBeforeAnyUpload() throws Exception {
+        Assume.assumeTrue(com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW);
+        String uid = user.getId();
+        Bitmap proof = Bitmap.createBitmap(1000, 500, Bitmap.Config.ARGB_8888);
+        proof.eraseColor(android.graphics.Color.BLUE);
+        var kind = ManagerSignupDrafts.Kind.PROOF;
+        assertTrue(ManagerSignupDrafts.save(context(), uid, proof, proof));
+        try (var scenario = launch(false)) {
+            assertFalse(ManagerSignupDrafts.available(context(), uid + "-other", kind));
+            assertEquals(768, ManagerSignupDrafts.read(context(), uid, kind).getWidth());
+            chooseSource(false, R.id.signupDraftProof);
+            waitForRead(scenario);
+            awaitSheet();
+            onView(withText(R.string.signup_proof_reuse_hint)).inRoot(isDialog()).perform(scrollTo());
+            assertEquals(0, uploads);
+            onView(withId(R.id.qualificationPreviewClose)).inRoot(isDialog()).perform(scrollTo(), click());
+            assertEquals(0, uploads);
+            assertTrue(ManagerSignupDrafts.available(context(), uid, kind));
+            chooseSource(false, R.id.signupDraftProof);
+            waitForRead(scenario);
+            savePreview();
+            assertEquals(1, uploads);
+            assertEquals(ManagerDocumentFileType.LICENSE, uploadedType);
+            byte[] sample = readImage(uploadedUri);
+            var uploaded = android.graphics.BitmapFactory.decodeByteArray(sample, 0, sample.length);
+            assertEquals(768, uploaded.getWidth());
+            assertEquals(android.graphics.Color.BLUE, uploaded.getPixel(20, 20));
+            scenario.onActivity(a -> upload.onSuccess(file(ManagerDocumentFileType.LICENSE)));
+            onView(withId(R.id.buttonManagerDocumentRequest)).check(matches(isEnabled()));
+            long deadline = android.os.SystemClock.elapsedRealtime() + 4000;
+            while (ManagerSignupDrafts.available(context(), uid, kind)
+                    && android.os.SystemClock.elapsedRealtime() < deadline) android.os.SystemClock.sleep(40);
+            assertFalse(ManagerSignupDrafts.available(context(), uid, kind));
+            assertTrue(ManagerSignupDrafts.available(context(), uid, ManagerSignupDrafts.Kind.PORTRAIT));
+            assertEquals(0, submissions);
+        } finally {
+            for (var item : ManagerSignupDrafts.Kind.values()) ManagerSignupDrafts.remove(context(), uid, item);
+        }
     }
 
     @Test public void registrationShowsOnlySupportedQualificationAndDisabledSubmit() {
@@ -166,10 +209,15 @@ public class ManagerDocumentsFigmaTest {
             var submitButton = org.hamcrest.Matchers.allOf(withId(R.id.optionalReviewSend),
                     isDescendantOfA(withId(R.id.optionalCare)));
             onView(submitButton).perform(scrollTo(), click());
-            onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click());
+            awaitSheet();
+            onView(withId(R.id.qualificationPublish)).inRoot(isDialog()).perform(scrollTo(), click());
+            onView(withId(R.id.qualificationPreviewClose)).inRoot(isDialog()).perform(scrollTo(), click());
             assertTrue(reviews.isEmpty());
             onView(submitButton).perform(scrollTo(), click());
-            onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+            awaitSheet();
+            onView(withId(R.id.qualificationPublish)).inRoot(isDialog()).check(matches(isNotChecked()));
+            savePreview();
+            assertFalse(publishBadge);
             assertEquals(QualificationReview.Status.PENDING, reviews.get(kind).status());
             onView(withSubstring(context().getString(R.string.optional_review_pending))).check(matches(isDisplayed()));
             scenario.moveToState(Lifecycle.State.CREATED);
@@ -178,7 +226,10 @@ public class ManagerDocumentsFigmaTest {
             scenario.moveToState(Lifecycle.State.RESUMED);
             onView(withSubstring(context().getString(R.string.optional_review_rejected))).perform(scrollTo());
             clickReviewAction(scenario, R.id.optionalReviewSend);
-            onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+            awaitSheet();
+            onView(withId(R.id.qualificationPublish)).inRoot(isDialog()).perform(scrollTo(), click());
+            savePreview();
+            assertTrue(publishBadge);
             assertEquals(3, reviews.get(kind).version());
             scenario.moveToState(Lifecycle.State.CREATED);
             reviews.put(kind, new QualificationReview(kind, QualificationReview.Status.APPROVED,
@@ -186,7 +237,11 @@ public class ManagerDocumentsFigmaTest {
             scenario.moveToState(Lifecycle.State.RESUMED);
             onView(withSubstring(context().getString(R.string.optional_review_approved))).perform(scrollTo());
             clickReviewAction(scenario, R.id.optionalReviewView);
-            onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+            awaitSheet();
+            onView(withId(R.id.qualificationReviewWithdraw)).inRoot(isDialog()).perform(scrollTo(), click());
+            assertEquals(QualificationReview.Status.APPROVED, reviews.get(kind).status());
+            onView(withId(R.id.finalActionAccept)).inRoot(isDialog()).perform(scrollTo(), click());
+            assertFalse(publishBadge);
             assertEquals(QualificationReview.Status.REMOVED, reviews.get(kind).status());
             assertEquals(5, reviews.get(kind).version());
             assertNull(reviews.get(kind).image());
@@ -208,6 +263,39 @@ public class ManagerDocumentsFigmaTest {
         awaitSheet();
     }
 
+    @Test public void signupOptionalSampleIsScopedAndNeedsLocalConfirmation() throws Exception {
+        Assume.assumeTrue(com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW);
+        reviewEnabled = false;
+        String uid = "test-" + UUID.randomUUID();
+        user = new User(uid, UserRole.MANAGER, "검수", "test@example.test", "01000000000");
+        var original = Bitmap.createBitmap(600, 320, Bitmap.Config.ARGB_8888);
+        var care = QualificationSamples.Kind.CARE;
+        var saved = ManagerSignupDrafts.Kind.optional(care);
+        assertTrue(ManagerSignupDrafts.save(context(), uid, original, original,
+                java.util.Collections.singletonMap(care, original)));
+        try (var scenario = launch(false)) {
+            assertFalse(ManagerSignupDrafts.available(context(), uid + "-wrong", saved));
+            assertFalse(ManagerSignupDrafts.available(context(), uid, ManagerSignupDrafts.Kind.PRIVATE));
+            assertEquals(QualificationSamples.MAX_EDGE, ManagerSignupDrafts.read(context(), uid, saved).getWidth());
+            for (boolean apply : new boolean[]{false, true}) {
+                awaitOptional(scenario, R.id.optionalCare, false);
+                onView(org.hamcrest.Matchers.allOf(withId(R.id.optionalSignupDraft), isDescendantOfA(withId(R.id.optionalCare))))
+                        .perform(scrollTo(), click());
+                awaitSheet();
+                onView(withText(apply ? R.string.optional_proof_apply : android.R.string.cancel))
+                        .inRoot(isDialog()).perform(scrollTo(), click());
+                awaitOptional(scenario, R.id.optionalCare, apply);
+                assertEquals(!apply, ManagerSignupDrafts.available(context(), uid, saved));
+                assertTrue(ManagerSignupDrafts.available(context(), uid, ManagerSignupDrafts.Kind.PROOF));
+            }
+            assertEquals(0, uploads + drafts + submissions);
+        } finally {
+            for (var item : ManagerSignupDrafts.Kind.values()) ManagerSignupDrafts.remove(context(), uid, item);
+            QualificationSamples.forOwner(uid).set(context(), care, null);
+            QualificationSamples.clear();
+        }
+    }
+
     @Test public void optionalSamplesCanBeRestoredAndDiscardedWithoutSubmitting() throws Exception {
         Assume.assumeTrue(com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW);
         reviewEnabled = false;
@@ -224,14 +312,14 @@ public class ManagerDocumentsFigmaTest {
             try (var scenario = launch(false)) {
                 for (int slot : slots) {
                     openOptional(scenario, slot, false);
-                    onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+                    onView(withId(R.id.qualificationPreviewSave)).inRoot(isDialog()).perform(scrollTo(), click());
                     scenario.onActivity(a -> {
                         assertNotEquals(-1, a.optionalPickerCode);
                         assertTrue(a.getActivityResultRegistry().dispatchResult(a.optionalPickerCode,
                                 android.app.Activity.RESULT_OK, new Intent().setData(sampleUri())));
                     });
                     awaitSheet();
-                    onView(withText(R.string.optional_proof_apply)).inRoot(isDialog()).perform(click());
+                    onView(withText(R.string.optional_proof_apply)).inRoot(isDialog()).perform(scrollTo(), click());
                     awaitOptional(scenario, slot, true);
                     scenario.onActivity(a -> {
                         View row = a.findViewById(slot);
@@ -245,7 +333,7 @@ public class ManagerDocumentsFigmaTest {
             try (var scenario = launch(true)) {
                 for (int slot : slots) {
                     openOptional(scenario, slot, true);
-                    onView(withText(R.string.optional_proof_remove)).inRoot(isDialog()).perform(click());
+                    onView(withText(R.string.optional_proof_remove)).inRoot(isDialog()).perform(scrollTo(), click());
                     awaitOptional(scenario, slot, false);
                 }
             }

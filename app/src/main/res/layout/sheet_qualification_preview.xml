@@ -13,12 +13,27 @@
         </FrameLayout>
         <com.google.android.material.textview.MaterialTextView android:id="@+id/qualificationPreviewTitle"
             style="@style/FinalDocumentTitle" android:layout_width="match_parent" android:layout_height="wrap_content" />
-        <com.google.android.material.textview.MaterialTextView style="@style/FinalDocumentCaption"
+        <com.google.android.material.textview.MaterialTextView android:id="@+id/qualificationPreviewHint" style="@style/FinalDocumentCaption"
             android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"
             android:text="@string/qualification_preview_save_hint" />
         <ImageView android:id="@+id/qualificationPreviewImage" android:layout_width="match_parent"
             android:layout_height="240dp" android:layout_marginTop="15dp" android:scaleType="fitCenter"
             android:background="@drawable/bg_final_settings_group" android:contentDescription="@string/final_documents_preview" />
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/qualificationPublish"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:visibility="gone" android:minHeight="48dp" android:layout_marginTop="10dp"
+            android:fontFamily="@font/pretendard_semibold" android:textSize="14sp"
+            android:saveEnabled="false" android:text="@string/optional_review_publish" />
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/qualificationPublishScope" style="@style/FinalDocumentCaption"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:visibility="gone" android:text="@string/optional_review_scope" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/qualificationReviewWithdraw"
+            style="@style/FinalHistorySecondaryButton" android:layout_gravity="center_horizontal"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="36dp" android:visibility="gone" android:minHeight="48dp"
+            android:text="@string/optional_review_remove" />
         <androidx.appcompat.widget.AppCompatButton android:id="@+id/qualificationPreviewReplace"
             style="@style/SignupImageSource" android:gravity="center" android:text="@string/final_documents_replace" />
         <com.google.android.material.button.MaterialButton android:id="@+id/qualificationPreviewSave"

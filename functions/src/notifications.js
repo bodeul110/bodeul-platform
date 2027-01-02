@@ -901,6 +901,8 @@ async function sendClientSupportNotification({
     },
     android: {
       priority: "high",
+      // 실행 중인 앱과 백그라운드 FCM이 같은 문의 알림 채널을 사용한다.
+      notification: {channelId: "clientSupportUpdates", visibility: "private"},
     },
   });
 

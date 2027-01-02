@@ -190,6 +190,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_manager_guide);
+        KoreanDocumentReader.prepare(this);
         legacyManagerLocationEnabled = isLegacyManagerLocationEnabled();
         restorePendingArtifactSelection(savedInstanceState);
 

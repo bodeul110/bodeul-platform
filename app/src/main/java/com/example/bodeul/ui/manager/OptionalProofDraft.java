@@ -7,6 +7,7 @@ import android.os.Handler;
 import android.os.Looper;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.MutableLiveData;
+import com.example.bodeul.data.ManagerSignupDrafts;
 import com.example.bodeul.data.QualificationSamples;
 import com.example.bodeul.data.QualificationSamples.Kind;
 import com.example.bodeul.data.SignupImageReader;
@@ -20,6 +21,7 @@ public final class OptionalProofDraft extends AndroidViewModel {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     QualificationSamples store;
+    private String owner;
     Kind slot;
     Bitmap pending;
     boolean failed;
@@ -34,6 +36,7 @@ public final class OptionalProofDraft extends AndroidViewModel {
         if (store != next) {
             clearSelection();
             store = next;
+            owner = uid;
             persist(null, null);
         }
     }
@@ -42,12 +45,18 @@ public final class OptionalProofDraft extends AndroidViewModel {
         clearSelection();
         int request = sequence;
         QualificationSamples expected = store;
+        String uid = owner;
         busy = true;
         storageError = false;
         worker.execute(() -> {
             try {
                 if (key == null) expected.load(getApplication());
-                else expected.set(getApplication(), key, image);
+                else {
+                    expected.set(getApplication(), key, image);
+                    if (image != null && expected.get(key) == image) {
+                        ManagerSignupDrafts.remove(getApplication(), uid, ManagerSignupDrafts.Kind.optional(key));
+                    }
+                }
                 main.post(() -> finish(request, true));
             } catch (IOException | java.security.GeneralSecurityException | RuntimeException failed) {
                 main.post(() -> finish(request, false));
@@ -67,6 +76,16 @@ public final class OptionalProofDraft extends AndroidViewModel {
         slot = key;
     }
 
+    boolean signupAvailable(Kind key) {
+        return owner != null && ManagerSignupDrafts.available(getApplication(), owner, ManagerSignupDrafts.Kind.optional(key));
+    }
+
+    void useSignup(Kind key) {
+        choose(key);
+        String uid = owner;
+        loadSample(() -> ManagerSignupDrafts.read(getApplication(), uid, ManagerSignupDrafts.Kind.optional(key)));
+    }
+
     void picked(Uri uri) {
         if (slot == null) return;
         if (uri == null) {
@@ -74,10 +93,16 @@ public final class OptionalProofDraft extends AndroidViewModel {
             changes.setValue(false);
             return;
         }
+        loadSample(() -> SignupImageReader.read(getApplication().getContentResolver(), uri));
+    }
+
+    private interface Source { Bitmap read() throws IOException; }
+
+    private void loadSample(Source sample) {
         int request = ++sequence;
         worker.execute(() -> {
             try {
-                var source = SignupImageReader.read(getApplication().getContentResolver(), uri);
+                var source = sample.read();
                 float scale = Math.min(1f, (float) QualificationSamples.MAX_EDGE / Math.max(source.getWidth(), source.getHeight()));
                 var thumb = Bitmap.createScaledBitmap(source, Math.max(1, Math.round(source.getWidth() * scale)),
                         Math.max(1, Math.round(source.getHeight() * scale)), true);
@@ -89,12 +114,16 @@ public final class OptionalProofDraft extends AndroidViewModel {
             } catch (IOException | RuntimeException invalid) {
                 main.post(() -> {
                     if (sequence != request) return;
-                    clearSelection();
-                    failed = true;
-                    changes.setValue(false);
+                    pickFailed();
                 });
             }
         });
+    }
+
+    void pickFailed() {
+        clearSelection();
+        failed = true;
+        changes.setValue(false);
     }
 
     void clearSelection() {

@@ -17,7 +17,7 @@
     <string name="optional_review_replace">교체 요청</string>
     <string name="optional_review_remove">제출 철회</string>
     <string name="optional_review_confirm">가상 이미지의 축소본을 개발 서버에 제출할까요? 실제 서류는 보내지 마세요. 교체 시 다시 검토를 받습니다.</string>
-    <string name="optional_review_delete">개발 서버의 제출본과 검수 상태를 철회할까요? 기기에 보관한 사본은 별도로 삭제할 수 있습니다.</string>
+    <string name="optional_review_delete">제출본과 검수 상태가 삭제되고 공개한 자격명도 사라집니다. 기기 사본은 남습니다.</string>
     <string name="optional_review_local_remove">기기 사본 삭제</string>
     <string name="optional_review_failure">처리 결과를 확인할 수 없습니다. 검수 상태를 다시 확인해 주세요.</string>
     <string name="optional_review_state">%1$s · %2$s</string>
@@ -31,4 +31,7 @@
     <string name="optional_proof_remove">삭제</string>
     <string name="optional_proof_change">다시 첨부</string>
     <string name="optional_proof_apply">적용</string>
+    <string name="optional_review_publish">승인 후 자격명 표시 (선택)</string>
+    <string name="optional_review_scope">배정부터 동행 종료 전까지 환자와 예약 정보 공유에 동의한 보호자에게 자격명만 표시합니다. 서류 이미지는 공개하지 않습니다.</string>
+    <string name="optional_review_remove_title">제출을 철회할까요?</string>
 </resources>

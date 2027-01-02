@@ -47,6 +47,7 @@ public class CompanionChatFigmaTest {
     private User patient, manager, guardian, user;
     private AppointmentRequest request;
     private CompanionSession session;
+    private int exits;
     private boolean failLoad, delayLoad, failSend, delaySend;
     private boolean profilesEnabled, delayProfile;
     private String portrait = "";
@@ -107,6 +108,14 @@ public class CompanionChatFigmaTest {
                 return null;
             }
             if (m.equals("markCompanionChatRead")) { marked++; return null; }
+            if (m.equals("leaveCompletedChat")) {
+                assertSame(patient, a[0]);
+                assertEquals("session", a[1]);
+                exits++;
+                session.setChatLeft(true);
+                CompanionChatFigmaTest.<Boolean>callback(a).onSuccess(true);
+                return null;
+            }
             if (m.equals("sendCompanionChatMessage")) {
                 sentRequest = (String) a[1]; sentSession = (String) a[2];
                 RepositoryCallback<AppointmentRequestDetail> callback = callback(a);
@@ -587,6 +596,51 @@ public class CompanionChatFigmaTest {
             BookingWindow.awaitInputReady(scenario, R.id.buttonBackCompanionChat);
             onView(withId(R.id.buttonBackCompanionChat)).perform(click());
             awaitState(scenario, Lifecycle.State.DESTROYED);
+        }
+    }
+
+    private void openExit() {
+        onView(withId(R.id.buttonCompanionChatMore)).perform(click());
+        WindowSettled.await();
+        onView(withText(R.string.final_chat_leave)).perform(click());
+        WindowSettled.await();
+    }
+
+    @Test public void activeChatCannotLeaveAndCompletedChatCanCancelOrLeaveOnce() {
+        try (var screen = launch()) {
+            openExit();
+            onView(withId(R.id.finalActionPrompt)).check(matches(withText(R.string.final_chat_leave_blocked)));
+            onView(withId(R.id.finalActionAccept)).perform(click());
+            assertEquals(0, exits);
+        }
+        session.setStatus(SessionStatus.COMPLETED);
+        request.setStatus(AppointmentStatus.COMPLETED);
+        try (var screen = launch()) {
+            openExit();
+            onView(withId(R.id.finalActionPrompt)).check(matches(withText(R.string.final_chat_leave_prompt)));
+            onView(withId(R.id.finalActionCancel)).perform(click());
+            WindowSettled.await();
+            assertEquals(0, exits);
+            openExit();
+            onView(withId(R.id.finalActionAccept)).perform(click());
+            awaitState(screen, Lifecycle.State.DESTROYED);
+            assertEquals(1, exits);
+        }
+        try (var reopened = launch()) {
+            reopened.onActivity(a -> assertEquals(View.GONE, a.findViewById(R.id.companionChatContentContainer).getVisibility()));
+            assertEquals(1, exits);
+            assertEquals(2, session.getChatMessages().size());
+        }
+    }
+
+    @Test public void changedAccountCannotAcceptAnOldChatExitPrompt() {
+        session.setStatus(SessionStatus.COMPLETED);
+        request.setStatus(AppointmentStatus.COMPLETED);
+        try (var screen = launch()) {
+            openExit();
+            screen.onActivity(a -> user = guardian);
+            onView(withId(R.id.finalActionAccept)).perform(click());
+            assertEquals(0, exits);
         }
     }
 

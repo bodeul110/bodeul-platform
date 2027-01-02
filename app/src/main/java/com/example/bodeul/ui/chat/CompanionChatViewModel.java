@@ -41,7 +41,7 @@ import java.util.function.Consumer;
 public class CompanionChatViewModel extends ViewModel {
     private static final long GUARDIAN_POLL_INTERVAL_MILLIS = 15_000L;
 
-    public enum StatePanelType { NONE, PERMISSION, AUTH, EMPTY, LOAD_ERROR }
+    public enum StatePanelType { NONE, PERMISSION, AUTH, EMPTY, LOAD_ERROR, LEFT }
 
     public static class UiState {
         public final boolean isLoading;
@@ -79,6 +79,7 @@ public class CompanionChatViewModel extends ViewModel {
     @Nullable private ProfileTarget profileTarget;
     @Nullable private String requestId;
     private String currentSessionId = "";
+    private String completedSessionId;
     private String subscribedSessionId = "";
     private boolean initialized;
     private boolean active;
@@ -137,6 +138,7 @@ public class CompanionChatViewModel extends ViewModel {
         if (!active || sending) return;
         int expected = ++generation;
         currentUser = null;
+        completedSessionId = null;
         if (!keepProfile) profileTarget = null;
         currentSessionId = "";
         stopUpdates();
@@ -193,7 +195,18 @@ public class CompanionChatViewModel extends ViewModel {
                     panel(StatePanelType.EMPTY, null);
                     return;
                 }
-                currentSessionId = result.getSession().getId();
+                CompanionSession session = result.getSession();
+                if (session.hasLeftChat()) {
+                    panel(StatePanelType.EMPTY, null);
+                    return;
+                }
+                completedSessionId = user.getRole() == UserRole.PATIENT
+                        && session.getStatus() == SessionStatus.COMPLETED
+                        && result.getAppointmentRequest().getStatus() == AppointmentStatus.COMPLETED
+                        && matchesBooking(result.getAppointmentRequest().getId())
+                        && matchesBooking(session.getAppointmentRequestId())
+                        ? session.getRealtimeSessionId() : null;
+                currentSessionId = session.getId();
                 profileTarget = profileTargetFor(user, result.getAppointmentRequest(), result.getSession());
                 publish(coordinator.createForBooking(user, result, bookingRepository.isFirebaseBacked()));
                 ensureUpdates(result.getSession());
@@ -302,6 +315,46 @@ public class CompanionChatViewModel extends ViewModel {
             @Override public void onError(String message) {
                 if (accept(expected)) panel(ManagerRepository.MESSAGE_NO_ACTIVE_SESSION.equals(message)
                         ? StatePanelType.EMPTY : StatePanelType.LOAD_ERROR, message);
+            }
+        });
+    }
+
+    boolean canLeaveChat() {
+        UiState state = uiState.getValue();
+        return active && !sending && !TextUtils.isEmpty(completedSessionId)
+                && state != null && !state.isLoading && state.screenModel != null;
+    }
+
+    void leaveChat(String expectedOwner) {
+        if (!canLeaveChat() || !expectedOwner.equals(uiState.getValue().screenModel.getOwnerKey())) return;
+        int expected = ++generation;
+        String id = completedSessionId;
+        User owner = currentUser;
+        stopUpdates();
+        completedSessionId = null;
+        currentUser = null;
+        profileTarget = null;
+        uiState.setValue(UiState.loading());
+        authRepository.getCurrentUser(new RepositoryCallback<>() {
+            @Override public void onSuccess(User user) {
+                if (!accept(expected)) return;
+                if (user == null || user.getRole() != UserRole.PATIENT || !owner.getId().equals(user.getId())) {
+                    panel(StatePanelType.PERMISSION, null);
+                    return;
+                }
+                bookingRepository.leaveCompletedChat(user, id, new RepositoryCallback<>() {
+                    @Override public void onSuccess(Boolean left) {
+                        if (!accept(expected)) return;
+                        if (Boolean.TRUE.equals(left)) panel(StatePanelType.LEFT, null);
+                        else reload();
+                    }
+                    @Override public void onError(String message) {
+                        if (accept(expected)) panel(StatePanelType.LOAD_ERROR, message);
+                    }
+                });
+            }
+            @Override public void onError(String message) {
+                if (accept(expected)) panel(StatePanelType.AUTH, null);
             }
         });
     }
@@ -420,6 +473,7 @@ public class CompanionChatViewModel extends ViewModel {
     }
 
     private void panel(StatePanelType type, @Nullable String error) {
+        completedSessionId = null;
         currentSessionId = "";
         profileTarget = null;
         stopUpdates();

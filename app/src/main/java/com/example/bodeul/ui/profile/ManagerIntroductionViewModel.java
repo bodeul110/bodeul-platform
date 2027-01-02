@@ -8,6 +8,7 @@ import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import com.example.bodeul.data.ManagerPortrait;
+import com.example.bodeul.data.ManagerSignupDrafts;
 import com.example.bodeul.data.SignupImageReader;
 import java.io.IOException;
 import java.util.concurrent.Executors;
@@ -63,14 +64,25 @@ public final class ManagerIntroductionViewModel extends ViewModel {
     void picked(ContentResolver resolver, Uri uri) {
         String account = picker;
         picker = null;
-        if (uri == null || account == null || !account.equals(owner)
+        if (uri != null) readPhoto(account, () -> SignupImageReader.read(resolver, uri));
+    }
+
+    void loadSignupPhoto(android.content.Context context, String uid) {
+        if (!uid.equals(owner)) return;
+        readPhoto(uid, () -> ManagerSignupDrafts.read(context, uid, ManagerSignupDrafts.Kind.PORTRAIT));
+    }
+
+    private interface PhotoSource { android.graphics.Bitmap read() throws IOException; }
+
+    private void readPhoto(String account, PhotoSource source) {
+        if (account == null || !account.equals(owner)
                 || (status.getValue() != Status.READY && status.getValue() != Status.FAILED)) return;
         int request = ++generation;
         status.setValue(Status.READING);
         Handler main = new Handler(Looper.getMainLooper());
         worker.execute(() -> {
             try {
-                String pixels = ManagerPortrait.encode(SignupImageReader.read(resolver, uri));
+                String pixels = ManagerPortrait.encode(source.read());
                 main.post(() -> { if (request == generation) replace(pixels); });
             } catch (IOException | RuntimeException failed) {
                 main.post(() -> {
@@ -82,7 +94,7 @@ public final class ManagerIntroductionViewModel extends ViewModel {
         });
     }
 
-    void submit(ManagerRepository repository) {
+    void submit(ManagerRepository repository, android.app.Application application) {
         if (owner == null || (status.getValue() != Status.READY && status.getValue() != Status.FAILED)) return;
         int attempt = ++generation;
         status.setValue(Status.SAVING);
@@ -92,6 +104,10 @@ public final class ManagerIntroductionViewModel extends ViewModel {
                 if (result == null || result.version() <= version) {
                     onError(null);
                     return;
+                }
+                if (photoChanged()) {
+                    String uid = owner;
+                    worker.execute(() -> ManagerSignupDrafts.remove(application, uid, ManagerSignupDrafts.Kind.PORTRAIT));
                 }
                 discard(Status.SAVED);
             }
@@ -120,5 +136,5 @@ public final class ManagerIntroductionViewModel extends ViewModel {
         status.setValue(next);
     }
 
-    @Override protected void onCleared() { clear(); worker.shutdownNow(); }
+    @Override protected void onCleared() { clear(); worker.shutdown(); }
 }

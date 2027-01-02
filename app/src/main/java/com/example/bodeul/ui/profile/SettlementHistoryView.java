@@ -35,11 +35,13 @@ final class SettlementHistoryView {
     private final LinearLayout root;
     private final TreeMap<String, List<Income>> months = new TreeMap<>();
     private final Wallet wallet;
+    private final Wallet legacy;
 
-    SettlementHistoryView(LinearLayout root, PreviewSettlement settlement, Wallet wallet) {
+    SettlementHistoryView(LinearLayout root, PreviewSettlement settlement, Wallet wallet, Wallet legacy) {
         this.root = root;
         this.context = root.getContext();
         this.wallet = wallet;
+        this.legacy = legacy;
         for (Income item : settlement.incomes()) {
             String month = item.meeting().substring(0, 7);
             months.computeIfAbsent(month, k -> new ArrayList<>()).add(item);
@@ -138,28 +140,52 @@ final class SettlementHistoryView {
         }
     }
 
+    private record Event(long at, int title, Withdrawal item) {}
+
     private void withdrawals(LinearLayout list) {
         DetailViews.space(list, 16);
         if (wallet.history().isEmpty()) {
             caption(list, context.getString(R.string.settlement_preview_no_withdrawals)).setGravity(Gravity.CENTER);
-            return;
         }
+        List<Event> events = new ArrayList<>();
+        for (Withdrawal item : wallet.history()) {
+            if (item.confirmedAt() != 0) {
+                events.add(new Event(item.confirmedAt(), R.string.settlement_preview_done, item));
+            }
+            events.add(new Event(item.time(), item.confirmedAt() == 0
+                    ? R.string.settlement_preview_pending : R.string.settlement_preview_request, item));
+        }
+        showEvents(list, events);
+        if (legacy == null) {
+            caption(list, context.getString(R.string.settlement_preview_legacy_error));
+        } else if (!legacy.history().isEmpty()) {
+            DetailViews.space(list, 24);
+            caption(list, context.getString(R.string.settlement_preview_legacy));
+            events.clear();
+            for (Withdrawal item : legacy.history()) {
+                events.add(new Event(item.time(), R.string.settlement_preview_legacy_entry, item));
+            }
+            showEvents(list, events);
+        }
+    }
+
+    // 신청과 확인은 다른 달일 수 있지만 잔액에서는 한 건만 차감한다.
+    private void showEvents(LinearLayout list, List<Event> events) {
+        events.sort((a, b) -> Long.compare(b.at(), a.at()));
         SimpleDateFormat date = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.KOREA);
         date.setTimeZone(TimeZone.getTimeZone("Asia/Seoul"));
+        String[] banks = context.getResources().getStringArray(R.array.settlement_preview_banks);
         String last = "";
-        for (Withdrawal item : wallet.history()) {
-            String time = date.format(new Date(item.time()));
+        for (Event event : events) {
+            String time = date.format(new Date(event.at()));
             String month = time.substring(0, 7);
             if (!month.equals(last)) {
                 caption(list, monthName(month));
                 DetailViews.line(list);
                 last = month;
             }
-            String bank = context.getResources().getStringArray(R.array.settlement_preview_banks)[item.bank().ordinal()];
-            String detail = time + " · " + bank;
-            // 신청과 즉시 완료는 한 건의 모의 거래에 대한 두 표시다. 차감은 한 번만 한다.
-            row(list, R.string.settlement_preview_done, detail, item.amount());
-            row(list, R.string.settlement_preview_request, detail, item.amount());
+            String detail = time + " · " + banks[event.item().bank().ordinal()];
+            row(list, event.title(), detail, event.item().amount());
         }
     }
 

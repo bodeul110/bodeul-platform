@@ -13,6 +13,7 @@ import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.MutableLiveData;
 
 import com.example.bodeul.data.ManagerDocumentUploadPolicy;
+import com.example.bodeul.data.ManagerSignupDrafts;
 import com.example.bodeul.data.SignupImageReader;
 import com.example.bodeul.ui.manager.ManagerDocumentRegistrationViewModel.PendingDocumentSelection;
 
@@ -32,8 +33,10 @@ public final class QualificationDraft extends AndroidViewModel {
         final Uri uri;
         final Bitmap image;
         private final File snapshot;
+        final boolean signup;
 
-        Preview(PendingDocumentSelection selection, Uri uri, Bitmap image, File snapshot) {
+        Preview(PendingDocumentSelection selection, Uri uri, Bitmap image, File snapshot, boolean signup) {
+            this.signup = signup;
             this.selection = selection;
             this.uri = uri;
             this.image = image;
@@ -82,7 +85,15 @@ public final class QualificationDraft extends AndroidViewModel {
         capture = null;
     }
 
+    void readSignup(PendingDocumentSelection selection) {
+        start(selection, null);
+    }
+
     void read(PendingDocumentSelection selection, Uri uri) {
+        if (uri != null) start(selection, uri);
+    }
+
+    private void start(PendingDocumentSelection selection, Uri uri) {
         int request = ++generation;
         File original = capture;
         capture = null;
@@ -90,7 +101,7 @@ public final class QualificationDraft extends AndroidViewModel {
         reading.setValue(true);
         reader.execute(() -> {
             try {
-                Preview next = preparePreview(selection, uri);
+                Preview next = uri == null ? fromSignup(selection) : preparePreview(selection, uri);
                 remove(original);
                 main.post(() -> {
                     if (request != generation) {
@@ -111,6 +122,26 @@ public final class QualificationDraft extends AndroidViewModel {
                 });
             }
         });
+    }
+
+    private Preview fromSignup(PendingDocumentSelection selection) throws IOException {
+        Bitmap image = ManagerSignupDrafts.read(getApplication(), selection.getManagerUserId(), ManagerSignupDrafts.Kind.PROOF);
+        if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("서류 저장 공간 없음");
+        File snapshot = File.createTempFile("proof-", ".png", directory);
+        try {
+            try (FileOutputStream out = new FileOutputStream(snapshot)) {
+                if (!image.compress(Bitmap.CompressFormat.PNG, 100, out)) throw new IOException("서류 변환 실패");
+            }
+            Uri uri = FileProvider.getUriForFile(getApplication(), authority, snapshot);
+            return new Preview(selection, uri, image, snapshot, true);
+        } catch (IOException | RuntimeException error) {
+            remove(snapshot);
+            throw error;
+        }
+    }
+
+    void uploaded(String uid) {
+        reader.execute(() -> ManagerSignupDrafts.remove(getApplication(), uid, ManagerSignupDrafts.Kind.PROOF));
     }
 
     // 외부 URI는 선택 후에도 바뀔 수 있으므로 한 번 읽은 바이트로 미리보기와 제출을 모두 처리한다.
@@ -146,7 +177,7 @@ public final class QualificationDraft extends AndroidViewModel {
             Uri local = FileProvider.getUriForFile(getApplication(), authority, snapshot);
             Bitmap image = SignupImageReader.read(resolver, local);
             ready = true;
-            return new Preview(selection, local, image, snapshot);
+            return new Preview(selection, local, image, snapshot, false);
         } finally {
             if (!ready) remove(snapshot);
         }

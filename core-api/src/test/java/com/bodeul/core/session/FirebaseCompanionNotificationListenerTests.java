@@ -6,7 +6,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.bodeul.core.auth.AppUserRepository;
+import com.google.firebase.messaging.MulticastMessage;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -64,6 +66,20 @@ class FirebaseCompanionNotificationListenerTests {
         flags.add(com.bodeul.core.consent.AdultPatientGuardianSharingPolicy.InformationScope.LOCATION);
         listener.onArrival(event);
         assertThat(repo.findByIdCount).isEqualTo(1);
+    }
+
+    @Test
+    void arrivalLetsAndroidUseTheSamePrivateChannelInTheBackground() {
+        var repo = new CountingAppUserRepository();
+        var listener = new FirebaseCompanionNotificationListener(repo, "bodeul-test", new CompanionSessionProperties(),
+                (guardian, appointment, patient, linked, scope) -> true);
+        var payload = Mockito.mock(MulticastMessage.Builder.class, Mockito.RETURNS_SELF);
+        try (var messages = Mockito.mockStatic(MulticastMessage.class)) {
+            messages.when(MulticastMessage::builder).thenReturn(payload);
+            listener.onArrival(new CompanionArrivalRequestedEvent(SESSION_ID, APPOINTMENT_ID, UUID.randomUUID(), RECIPIENT_ID));
+        }
+        Mockito.verify(payload).putData("type", "companion_arrival");
+        Mockito.verify(payload, Mockito.never()).setNotification(Mockito.any());
     }
 
     private FirebaseCompanionNotificationListener listener(

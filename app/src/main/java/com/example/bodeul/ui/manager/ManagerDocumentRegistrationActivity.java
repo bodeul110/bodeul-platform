@@ -26,6 +26,7 @@ import com.example.bodeul.MainActivity;
 import com.example.bodeul.R;
 import com.example.bodeul.data.AuthRepository;
 import com.example.bodeul.data.ManagerDocumentPreviewResolver;
+import com.example.bodeul.data.ManagerSignupDrafts;
 import com.example.bodeul.data.ManagerDocumentStorageUploader;
 import com.example.bodeul.data.ManagerDocumentUploadPolicy;
 import com.example.bodeul.data.ManagerRepository;
@@ -301,11 +302,17 @@ public class ManagerDocumentRegistrationActivity extends AppCompatActivity
 
     private void showSources(String owner, ManagerDocumentFileType type) {
         if (sourceSheet != null || confirming) return;
-        sourceSheet = QualificationSheets.sources(this, view -> {
+        boolean signupDraft = ManagerSignupDrafts.available(this, owner, ManagerSignupDrafts.Kind.PROOF);
+        sourceSheet = QualificationSheets.sources(this, signupDraft, view -> {
             if (!screenReady || operationInFlight || currentUser == null || !owner.equals(currentUser.getId())) return;
             viewModel.setPendingDocumentSelection(owner, type);
             try {
-                if (view.getId() == R.id.signupCamera) {
+                if (view.getId() == R.id.signupDraftProof) {
+                    var selection = viewModel.consumePendingDocumentSelection();
+                    if (selection == null || !signupDraft) return;
+                    dismissPreview();
+                    draft.readSignup(selection);
+                } else if (view.getId() == R.id.signupCamera) {
                     launchCamera(draft.prepareCamera());
                 } else if (view.getId() == R.id.signupGallery) {
                     launchGallery();
@@ -378,6 +385,10 @@ public class ManagerDocumentRegistrationActivity extends AppCompatActivity
                         if (draft.preview.getValue() == item) draft.discard();
                         previewSheet = null;
                     });
+            if (item.signup) {
+                ((android.widget.TextView) previewSheet.findViewById(R.id.qualificationPreviewHint))
+                        .setText(R.string.signup_proof_reuse_hint);
+            }
             previewSheet.show();
         });
     }
@@ -643,6 +654,7 @@ public class ManagerDocumentRegistrationActivity extends AppCompatActivity
 
         if (consumedEvent.getType()
                 == ManagerDocumentRegistrationViewModel.EventType.UPLOAD_SAVED) {
+            draft.uploaded(currentUser.getId());
             applyLatestProfile(consumedEvent.getLatestProfile());
             ManagerDocumentFileType fileType = consumedEvent.getFileType();
             if (fileType != null) {

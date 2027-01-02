@@ -220,6 +220,11 @@ class DefaultCompanionAttachmentServiceTests {
         private RuntimeException validationFailure;
 
         @Override
+        public void leaveChat(AppUserRepository.AppUser user, UUID sessionId) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public RealtimeSnapshotView getSnapshot(AppUserRepository.AppUser appUser, UUID sessionId) {
             throw new UnsupportedOperationException();
         }

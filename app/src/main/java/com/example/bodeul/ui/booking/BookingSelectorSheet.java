@@ -42,8 +42,23 @@ abstract class BookingSelectorSheet extends BottomSheetDialogFragment {
         sheet.setClipToOutline(true);
         int maxHeight = metrics.heightPixels - Math.round(topGapDp * metrics.density);
         int height = Math.round(preferredHeight * metrics.density * Math.max(1f, dialog.getContext().getResources().getConfiguration().fontScale));
-        sheet.getLayoutParams().height = Math.min(maxHeight, height);
-        sheet.requestLayout();
+        View wheels = sheet.findViewById(R.id.bookingTimeRoot);
+        // 시간 휠은 Material이 나중에 반영하는 하단 시스템 바 여백만큼 내용 높이를 확보한다.
+        Runnable resize = () -> {
+            int target = Math.min(maxHeight, height + (wheels == null ? 0 : sheet.getPaddingBottom()));
+            if (sheet.getLayoutParams().height != target) {
+                sheet.getLayoutParams().height = target;
+                sheet.requestLayout();
+            }
+        };
+        resize.run();
+        if (wheels != null) {
+            wheels.setOnApplyWindowInsetsListener((view, insets) -> {
+                view.post(resize);
+                return insets;
+            });
+            wheels.requestApplyInsets();
+        }
         expand(dialog);
     }
 

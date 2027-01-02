@@ -504,6 +504,11 @@ public class BookingStatusActivity extends AppCompatActivity {
 
     private void confirmCancelRequest() {
         if (!detailObservationActive || loading || refreshFailed || currentDetail == null) return;
+        if (currentUser == null || !BookingCancellation.available(currentUser.getRole(), currentDetail.getAppointmentRequest())) {
+            Toast.makeText(this, R.string.booking_cancel_changed, Toast.LENGTH_LONG).show();
+            reloadDetail();
+            return;
+        }
         cancellation.open(this, currentUser, currentDetail.getAppointmentRequest(), this::performCancelRequest);
     }
 

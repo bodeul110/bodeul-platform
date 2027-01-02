@@ -90,9 +90,14 @@ public final class PreviewCardWallet {
         return true;
     }
 
-    public void remove(Card card) {
+    public boolean remove(Card card) {
         List<Card> current = cards();
-        if (current.remove(card)) persist(current);
+        // 창을 연 뒤 다른 화면에서 기본 카드를 변경했을 수 있다.
+        int index = current.indexOf(card);
+        if (index <= 0) return false;
+        current.remove(index);
+        persist(current);
+        return true;
     }
 
     private void persist(List<Card> cards) {

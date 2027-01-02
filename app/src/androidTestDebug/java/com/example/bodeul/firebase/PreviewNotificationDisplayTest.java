@@ -15,6 +15,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.example.bodeul.BuildConfig;
 import com.example.bodeul.domain.model.AppointmentAlertWindow;
+import com.google.firebase.messaging.RemoteMessage;
 
 import org.junit.Assume;
 import org.junit.Test;
@@ -31,6 +32,7 @@ public final class PreviewNotificationDisplayTest {
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         assertNotNull(manager);
         assertTrue("설정에서 보들 알림 허용이 필요합니다.", manager.areNotificationsEnabled());
+        assertNotNull("앱 시작 시 문의 채널이 준비되어야 합니다.", manager.getNotificationChannel("clientSupportUpdates"));
         var chat = new CompanionChatPushPayload("qa-chat-only", "", "", "", "보들 검수", "채팅 표시 확인");
         var support = new ClientSupportPushPayload("qa-help-only", "", "보들 검수", "문의 답변 표시 확인");
         var expected = new LinkedHashMap<Integer, String>();
@@ -46,9 +48,20 @@ public final class PreviewNotificationDisplayTest {
         }
         try {
             HomeAppointmentAlerts.display(context, new AppointmentAlertWindow.Plan(true, true, true, Long.MAX_VALUE));
-            CompanionArrivalNotifier.show(context);
-            CompanionChatPushNotifier.showMessageNotification(context, chat);
-            ClientSupportPushNotifier.showAnsweredNotification(context, support);
+            // 실제 FCM을 발송하지 않고 수신 분기부터 Android 알림 채널까지 확인한다.
+            BodeulFirebaseMessagingService receiver = new BodeulFirebaseMessagingService() {
+                { attachBaseContext(context); }
+            };
+            receiver.onMessageReceived(new RemoteMessage.Builder("qa@local")
+                    .addData("type", "companion_arrival").build());
+            receiver.onMessageReceived(new RemoteMessage.Builder("qa@local")
+                    .addData("type", "companion_chat_message")
+                    .addData("appointmentRequestId", chat.getAppointmentRequestId())
+                    .addData("title", chat.getTitle())
+                    .addData("body", chat.getBody()).build());
+            receiver.onMessageReceived(new RemoteMessage.Builder("qa@local")
+                    .addData("type", "client_support_answered")
+                    .addData("supportRequestId", support.getSupportRequestId()).build());
             var missing = new LinkedHashMap<>(expected);
             long until = SystemClock.elapsedRealtime() + 5000;
             do {
@@ -57,6 +70,9 @@ public final class PreviewNotificationDisplayTest {
                     if (channel == null || entry.getTag() != null) continue;
                     Notification notification = entry.getNotification();
                     assertEquals(channel, notification.getChannelId());
+                    if (entry.getId() == CompanionArrivalNotifier.CHANNEL_ID.hashCode() || entry.getId() == support.toNotificationId()) {
+                        assertEquals(Notification.VISIBILITY_PRIVATE, notification.visibility);
+                    }
                     assertNotNull(notification.contentIntent);
                     assertNotNull(notification.extras.getCharSequence(Notification.EXTRA_TEXT));
                     missing.remove(entry.getId());

@@ -75,6 +75,16 @@ final class CoreApiCompanionSessionClient {
                 callback, "채팅 읽음 정보를 불러오지 못했습니다.", "채팅 목록 API");
     }
 
+    void leaveCompletedChat(String uid, String sessionId, RepositoryCallback<Boolean> callback) {
+        authenticatedClient.executeForAccount(uid, (token, check) -> {
+            UUID id = UUID.fromString(sessionId);
+            JSONObject response = authenticatedClient.requestJson("PUT",
+                    "/api/companion-sessions/" + id + "/chat-exit", new JSONObject(), token, check);
+            if (!Boolean.TRUE.equals(response.opt("chatLeft"))) throw new JSONException("나가기 결과 오류");
+            return true;
+        }, callback, "채팅방을 나가지 못했습니다. 다시 확인해 주세요.", "채팅방 나가기");
+    }
+
     static Map<String, ChatRoomUpdate> parseChatActivity(JSONObject response) throws JSONException {
         JSONArray rooms = response.getJSONArray("rooms");
         if (rooms.length() > 100) throw new JSONException("채팅 목록 범위 오류");
@@ -1054,7 +1064,14 @@ final class CoreApiCompanionSessionClient {
                         parseInstantMillis(optText(location, "capturedAt"))));
             }
         }
-        return new RealtimeSnapshot(realtimeTopic, messages, receipts, locations);
+        if (item.has("chatLeft") && !(item.opt("chatLeft") instanceof Boolean)) {
+            throw new JSONException("채팅방 상태 오류");
+        }
+        boolean left = item.optBoolean("chatLeft", false);
+        if (left && (!messages.isEmpty() || !receipts.isEmpty() || !realtimeTopic.isEmpty())) {
+            throw new JSONException("나간 채팅방에 대화가 포함돼 있습니다.");
+        }
+        return new RealtimeSnapshot(realtimeTopic, messages, receipts, locations, left);
     }
 
     private boolean isLocalAttachment(CompanionChatAttachment attachment) {
@@ -1390,6 +1407,7 @@ final class CoreApiCompanionSessionClient {
     }
 
     static final class RealtimeSnapshot {
+        private final boolean chatLeft;
         private final String realtimeTopic;
         private final List<CompanionChatMessage> messages;
         private final List<ReadReceiptSnapshot> readReceipts;
@@ -1399,8 +1417,10 @@ final class CoreApiCompanionSessionClient {
                 String realtimeTopic,
                 List<CompanionChatMessage> messages,
                 List<ReadReceiptSnapshot> readReceipts,
-                List<CompanionLocationHistoryEntry> locations
+                List<CompanionLocationHistoryEntry> locations,
+                boolean chatLeft
         ) {
+            this.chatLeft = chatLeft;
             this.realtimeTopic = realtimeTopic;
             this.messages = messages;
             this.readReceipts = readReceipts;
@@ -1416,6 +1436,7 @@ final class CoreApiCompanionSessionClient {
         }
 
         void applyTo(CompanionSession session) {
+            session.setChatLeft(chatLeft);
             session.replaceChatMessages(messages);
             List<CompanionLocationHistoryEntry> summarizedLocations = new ArrayList<>();
             for (CompanionLocationHistoryEntry location : locations) {

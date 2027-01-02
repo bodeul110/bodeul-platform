@@ -49,12 +49,22 @@ public final class PhoneSignupActivity extends AppCompatActivity {
             finish();
             return;
         }
+        if (role == UserRole.MANAGER) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         setContentView(R.layout.activity_phone_signup);
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.signupRoot), (view, insets) -> {
             Insets safe = insets.getInsets(WindowInsetsCompat.Type.systemBars()
                     | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
             view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+            // 직전 입력란의 지연된 키보드 요청이 사진·서류 단계로 넘어오지 않게 한다.
+            if (insets.isVisible(WindowInsetsCompat.Type.ime())
+                    && (rendered == Step.PORTRAIT || rendered == Step.QUALIFICATION)) {
+                view.post(() -> {
+                    if (!isFinishing() && !isDestroyed() && (rendered == Step.PORTRAIT || rendered == Step.QUALIFICATION)) {
+                        WindowCompat.getInsetsController(getWindow(), view).hide(WindowInsetsCompat.Type.ime());
+                    }
+                });
+            }
             return insets;
         });
         model = new ViewModelProvider(this).get(SignupViewModel.class);

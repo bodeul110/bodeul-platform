@@ -301,6 +301,7 @@ public class BookingScheduleLocationFigmaTest {
             });
             capture("schedule");
             onView(withId(R.id.buttonBookingAppointmentCustomTime)).perform(scrollTo(), click());
+            awaitWindowTransition();
             onView(withId(R.id.bookingTimeRoot)).check((v,e) -> {if(e!=null)throw e;assertTextFits(v);});
             onView(withId(R.id.bookingTimeWheels)).perform(scrollTo()).check(matches(isCompletelyDisplayed()));
             onView(withId(R.id.buttonConfirmBookingTime)).check(matches(isCompletelyDisplayed()));

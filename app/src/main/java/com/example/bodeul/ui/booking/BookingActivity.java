@@ -643,6 +643,11 @@ public class BookingActivity extends AppCompatActivity {
             showGuardianMutationBlockedDialog();
             return;
         }
+        if (!BookingCancellation.available(currentUser.getRole(), request)) {
+            Toast.makeText(this, R.string.booking_cancel_changed, Toast.LENGTH_LONG).show();
+            reloadDashboard();
+            return;
+        }
         cancellation.open(this, currentUser, request, this::performCancelRequest);
     }
 

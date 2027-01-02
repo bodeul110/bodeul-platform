@@ -7,13 +7,12 @@ import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
 import com.example.bodeul.data.AuthRepository;
 import com.example.bodeul.data.BookingRepository;
-import com.example.bodeul.data.PreviewSettlementStore;
+import com.example.bodeul.domain.model.PreviewSettlement.Withdrawal;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.debug.BatchPreviewActivities.Settlement;
 import com.example.bodeul.domain.model.AppointmentRequest;
@@ -33,9 +32,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.*;
@@ -51,6 +48,7 @@ import static org.junit.Assume.assumeTrue;
 public class ManagerSettlementPreviewTest {
     private volatile User user;
     private volatile boolean completed;
+    private final ConcurrentHashMap<String, Wallet> wallets = new ConcurrentHashMap<>();
 
     private static User manager() {
         return new User("qa-wallet-" + UUID.randomUUID(), UserRole.MANAGER,
@@ -70,6 +68,28 @@ public class ManagerSettlementPreviewTest {
                 });
         BatchPreviewActivities.bookings = (BookingRepository) Proxy.newProxyInstance(BookingRepository.class.getClassLoader(),
                 new Class[]{BookingRepository.class}, (p, method, args) -> {
+                    if ("getPreviewWallet".equals(method.getName())) {
+                        assertEquals(user.getId(), ((User) args[0]).getId());
+                        ((RepositoryCallback<Wallet>) args[1]).onSuccess(wallets.getOrDefault(user.getId(), Wallet.empty()));
+                        return null;
+                    }
+                    if ("savePreviewWallet".equals(method.getName())) {
+                        assertEquals(user.getId(), ((User) args[0]).getId());
+                        Wallet before = wallets.getOrDefault(user.getId(), Wallet.empty());
+                        RepositoryCallback<Wallet> callback = (RepositoryCallback<Wallet>) args[4];
+                        if (!before.equals(args[1])) {
+                            callback.onError("버전 변경");
+                            return null;
+                        }
+                        Bank bank = (Bank) args[2];
+                        long amount = (long) args[3];
+                        Wallet after = amount == 0 ? before.select(bank)
+                                : new Wallet(before.revision() + 1, bank,
+                                    List.of(new Withdrawal(1800000000000L, amount, bank, 0)));
+                        wallets.put(user.getId(), after);
+                        callback.onSuccess(after);
+                        return null;
+                    }
                     assertEquals("getMyAppointmentRequests", method.getName());
                     assertEquals(user.getId(), ((User) args[0]).getId());
                     var booking = new AppointmentRequest("qa", "patient", "", "", "", "2027-01-02 12:00", "", "",
@@ -101,17 +121,26 @@ public class ManagerSettlementPreviewTest {
             waitForText(screen, "25,000원");
             onView(withText(R.string.settlement_preview_completed)).inRoot(isDialog()).check(matches(isDisplayed()));
             onView(withText(R.string.permission_guide_confirm)).inRoot(isDialog()).perform(click());
-            onView(withText(R.string.settlement_preview_done)).perform(scrollTo()).check(matches(isDisplayed()));
+            WindowSettled.await();
+            onView(withText(R.string.settlement_preview_pending)).perform(scrollTo()).check(matches(isDisplayed()));
+            onView(withText(R.string.settlement_preview_done)).check(doesNotExist());
             screen.recreate();
             waitForText(screen, "25,000원");
+            onView(withText(R.string.settlement_preview_history)).perform(scrollTo(), click());
+            onView(withText(R.string.settlement_preview_pending)).perform(scrollTo()).check(matches(isDisplayed()));
             user = manager();
             screen.recreate();
             waitForText(screen, "40,000원");
             withdrawButton().check(matches(not(isEnabled())));
             onView(withText("25,000원")).check(doesNotExist());
             user = first;
+            wallets.put(user.getId(), new Wallet(3, Bank.BLUE,
+                    List.of(new Withdrawal(1800000000000L, 15000, Bank.BLUE, 1802678400000L))));
             screen.recreate();
             waitForText(screen, "25,000원");
+            onView(withText(R.string.settlement_preview_history)).perform(scrollTo(), click());
+            onView(withText(R.string.settlement_preview_done)).perform(scrollTo()).check(matches(isDisplayed()));
+            onView(withText(R.string.settlement_preview_pending)).check(doesNotExist());
         }
     }
 
@@ -132,18 +161,18 @@ public class ManagerSettlementPreviewTest {
         }
     }
 
-    @Test public void staleWalletCannotCommitTwice() throws Exception {
-        var store = new PreviewSettlementStore(InstrumentationRegistry.getInstrumentation().getTargetContext());
-        CountDownLatch done = new CountDownLatch(2);
-        AtomicInteger saved = new AtomicInteger();
-        RepositoryCallback<Wallet> callback = new RepositoryCallback<Wallet>() {
-            @Override public void onSuccess(Wallet result) { saved.incrementAndGet(); done.countDown(); }
-            @Override public void onError(String message) { done.countDown(); }
-        };
-        store.update(user.getId(), Wallet.empty(), old -> old.select(Bank.BLUE), callback);
-        store.update(user.getId(), Wallet.empty(), old -> old.select(Bank.GREEN), callback);
-        assertTrue(done.await(5, TimeUnit.SECONDS));
-        assertEquals(1, saved.get());
+    @Test public void staleWalletCannotCommitTwice() {
+        try (ActivityScenario<Settlement> screen = ActivityScenario.launch(Settlement.class)) {
+            registerBank(screen);
+            withdrawButton().perform(click());
+            onView(withId(R.id.previewSettlementAmount)).perform(replaceText("1000"), closeSoftKeyboard());
+            withdrawButton().perform(click());
+            Wallet changed = wallets.get(user.getId()).select(Bank.GREEN);
+            wallets.put(user.getId(), changed);
+            onView(withText(R.string.permission_guide_confirm)).inRoot(isDialog()).perform(click());
+            onView(withText(R.string.settlement_preview_error)).check(matches(isDisplayed()));
+            assertEquals(changed, wallets.get(user.getId()));
+        }
     }
 
     private static androidx.test.espresso.ViewInteraction withdrawButton() {

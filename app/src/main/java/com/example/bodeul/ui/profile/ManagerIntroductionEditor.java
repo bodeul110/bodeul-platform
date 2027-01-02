@@ -12,6 +12,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.example.bodeul.R;
 import com.example.bodeul.data.ManagerRepository;
+import com.example.bodeul.data.ManagerSignupDrafts;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.domain.model.ManagerPublicProfile;
 import com.example.bodeul.ui.common.DetailViews;
@@ -66,6 +67,13 @@ final class ManagerIntroductionEditor {
         View reload = page.content.findViewById(R.id.managerIntroReload);
         View photo = page.content.findViewById(R.id.managerIntroPortrait);
         View editPhoto = page.content.findViewById(R.id.managerIntroEditPortrait);
+        View signupPhoto = page.content.findViewById(R.id.managerIntroSignupPortrait);
+        if (ManagerSignupDrafts.available(page, uid, ManagerSignupDrafts.Kind.PORTRAIT)) {
+            signupPhoto.setVisibility(View.VISIBLE);
+            signupPhoto.setOnClickListener(v -> {
+                if (page.isCurrent(attempt)) page.chooseSignupPortrait(attempt, uid);
+            });
+        }
         if (com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW) {
             editPhoto.setVisibility(View.VISIBLE);
             View.OnClickListener select = v -> {
@@ -104,7 +112,7 @@ final class ManagerIntroductionEditor {
         });
         ViewCompat.requestApplyInsets(page.content);
         save.setOnClickListener(v -> {
-            if (page.isCurrent(attempt) && save.isEnabled()) draft.submit(repository);
+            if (page.isCurrent(attempt) && save.isEnabled()) draft.submit(repository, page.getApplication());
         });
         draft.status().observe(page, status -> {
             if (!page.isCurrent(attempt)) return;
@@ -122,6 +130,7 @@ final class ManagerIntroductionEditor {
             boolean busy = saving || stale || status == ManagerIntroductionViewModel.Status.READING;
             photo.setEnabled(!busy);
             editPhoto.setEnabled(!busy);
+            signupPhoto.setEnabled(!busy);
             com.example.bodeul.data.ManagerPortrait.bind(page.content.findViewById(R.id.managerIntroPortrait), draft.photo(), 18);
             if (draft.photoError) {
                 draft.photoError = false;

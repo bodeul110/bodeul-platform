@@ -103,9 +103,12 @@ public class ChatRoomsActivity extends SettingsDetailActivity {
             }
             @Override public void onError(String ignored) {
                 if (!isCurrent(attempt)) return;
-                // 보호자에게는 채팅 공유까지 확인된 방만 보여 준다.
-                if (current.getRole() == UserRole.GUARDIAN) failed(attempt);
-                else renderRooms(current, attempt, result, false);
+                // 공유·나가기 여부를 확인할 수 없으면 예약 목록만으로 종료된 방을 복원하지 않는다.
+                if (current.getRole() == UserRole.GUARDIAN) { failed(attempt); return; }
+                List<ChatRoomDirectory.Room> active = new java.util.ArrayList<>(result);
+                active.removeIf(room -> room.status == com.example.bodeul.domain.model.AppointmentStatus.COMPLETED);
+                if (active.isEmpty()) failed(attempt);
+                else renderRooms(current, attempt, active, false);
             }
         });
     }

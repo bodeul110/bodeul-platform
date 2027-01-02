@@ -896,6 +896,26 @@ class DefaultAppointmentServiceTests {
     }
 
     @Test
+    void bothPatientCancellationRoutesCloseAtSeoulMidnightTwoCalendarDaysBeforeMeeting() {
+        appointmentRepository.current = Optional.of(existingAppointment("MATCHED", 1));
+        var midnight = new DefaultAppointmentService(appointmentRepository, profileRepository,
+                (user, appointment, patient, guardian, scope) -> true,
+                Clock.fixed(Instant.parse("2026-12-17T15:00:00Z"), ZoneOffset.UTC));
+        assertThatThrownBy(() -> midnight.cancelAppointment(patient(), APPOINTMENT_ID, 1))
+                .isInstanceOf(AppointmentException.class);
+        assertThatThrownBy(() -> midnight.cancelWithReason(patient(), APPOINTMENT_ID,
+                new CancellationRequest(1, "OTHER", "기한 이후"))).isInstanceOf(AppointmentException.class);
+        assertThat(appointmentRepository.sessionCanceled).isFalse();
+        assertThat(appointmentRepository.cancellation).isNull();
+        var previous = new DefaultAppointmentService(appointmentRepository, profileRepository,
+                (user, appointment, patient, guardian, scope) -> true,
+                Clock.fixed(Instant.parse("2026-12-17T14:59:59Z"), ZoneOffset.UTC));
+        assertThat(previous.cancelAppointment(patient(), APPOINTMENT_ID, 1).status()).isEqualTo("CANCELED");
+        appointmentRepository.current = Optional.of(existingAppointment("REQUESTED", 2));
+        assertThat(midnight.cancelAppointment(patient(), APPOINTMENT_ID, 2).status()).isEqualTo("CANCELED");
+    }
+
+    @Test
     void matchedAppointmentCancellationAlsoCancelsTheActiveSession() {
         appointmentRepository.current = Optional.of(existingAppointment("MATCHED", 1));
 

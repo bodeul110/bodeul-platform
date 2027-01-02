@@ -1,6 +1,7 @@
 package com.bodeul.core.appointment;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.UUID;
@@ -16,7 +17,10 @@ import org.springframework.transaction.annotation.Transactional;
 @ConditionalOnProperty(name = {PreviewPaymentService.PROPERTY, PreviewCareDetailsService.PROPERTY}, havingValue = "true")
 class PreviewManagerRepository {
     record Summary(String displayName, String introduction, Integer completedCount, BigDecimal temperature,
-                   Long version, byte[] portrait) {
+                   Long version, byte[] portrait, List<String> badgeKinds) {
+        Summary(String name, String intro, Integer count, BigDecimal temperature, Long version, byte[] portrait) {
+            this(name, intro, count, temperature, version, portrait, List.of());
+        }
         Summary(String name, String intro, Integer count, BigDecimal temperature, Long version) {
             this(name, intro, count, temperature, version, null);
         }
@@ -44,8 +48,15 @@ class PreviewManagerRepository {
     }
 
     Summary read(UUID actor, UUID appointment, UUID manager) {
-        // V41 적용 전 또는 롤백 후에는 원래 소개와 배지만 반환한다.
-        String sql = portraitsAvailable() ? """
+        // 구버전은 새 공개 항목을 추측하지 않는다. 사진·배지 모두 같은 SQL 시점의 동의만 인정한다.
+        boolean badges = Boolean.TRUE.equals(jdbc.queryForObject(
+                "select to_regprocedure('bodeul.read_preview_badged_profile(uuid,uuid,uuid)') is not null",
+                Boolean.class));
+        String sql = badges ? """
+                select p.*, bodeul.read_preview_manager_portrait(a.u,a.r,a.m,false) portrait
+                from (values (?::uuid,?::uuid,?::uuid)) as a(u,r,m)
+                cross join lateral bodeul.read_preview_badged_profile(a.u,a.r,a.m) p
+                """ : portraitsAvailable() ? """
                 select p.*, bodeul.read_preview_manager_portrait(a.u,a.r,a.m,false) portrait
                 from (values (?::uuid,?::uuid,?::uuid)) as a(u,r,m)
                 cross join lateral bodeul.read_preview_manager_profile(a.u,a.r,a.m) p
@@ -53,7 +64,8 @@ class PreviewManagerRepository {
         return jdbc.query(sql, (rs, n) ->
                 new Summary(rs.getString("display_name"), rs.getString("introduction"),
                         rs.getObject("completed_count", Integer.class), rs.getBigDecimal("temperature"),
-                        rs.getObject("version", Long.class), rs.getBytes("portrait")),
+                        rs.getObject("version", Long.class), rs.getBytes("portrait"),
+                        badges ? List.of((String[]) rs.getArray("badge_kinds").getArray()) : List.of()),
                         actor, appointment, manager)
                 .stream().findFirst().orElseThrow(AppointmentException::permissionDenied);
     }

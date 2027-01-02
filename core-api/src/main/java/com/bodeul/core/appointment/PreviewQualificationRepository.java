@@ -34,9 +34,14 @@ class PreviewQualificationRepository {
     }
 
     @Transactional
-    public List<Item> write(UUID actor, String kind, long version, byte[] pixels) {
+    public List<Item> write(UUID actor, String kind, long version, byte[] pixels, boolean publishOnApproval) {
         requireAvailable();
-        if (!Boolean.TRUE.equals(jdbc.queryForObject("select bodeul.write_preview_qualification(?,?,?,?)",
+        if (publishOnApproval && !Boolean.TRUE.equals(jdbc.queryForObject(
+                "select to_regprocedure('bodeul.submit_preview_badge(uuid,text,bigint,bytea)') is not null",
+                Boolean.class))) throw AppointmentException.qualificationUnavailable();
+        String sql = publishOnApproval ? "select bodeul.submit_preview_badge(?,?,?,?)"
+                : "select bodeul.write_preview_qualification(?,?,?,?)";
+        if (!Boolean.TRUE.equals(jdbc.queryForObject(sql,
                 Boolean.class, actor, kind, version, pixels))) {
             throw AppointmentException.qualificationConflict();
         }

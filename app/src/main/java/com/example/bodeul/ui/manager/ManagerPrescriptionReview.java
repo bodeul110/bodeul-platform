@@ -160,22 +160,21 @@ final class ManagerPrescriptionReview {
                     return;
                 }
                 image.setImageBitmap(data.bitmap());
+                EditText field = edit(body, sheet);
                 if (!KoreanDocumentReader.available()) {
                     status.setText(R.string.guide_prescription_manual_entry);
-                    edit(body, sheet, null);
                     return;
                 }
-                status.setText(R.string.guide_photo_reading);
-                KoreanDocumentReader.read(data.bitmap(), PrescriptionLines::extract).addOnCompleteListener(task -> {
-                    if (dialog != sheet || !valid()) {
-                        sheet.dismiss();
+                new DocumentSuggestion<>(status, R.string.guide_prescription_manual_entry,
+                        () -> dialog == sheet && valid(),
+                        () -> KoreanDocumentReader.read(data.bitmap(), PrescriptionLines::extract), lines -> {
+                    if (lines == null || lines.isEmpty()) {
+                        status.setText(R.string.guide_prescription_manual);
                         return;
                     }
-                    List<String> lines = task.isSuccessful() ? task.getResult() : null;
-                    status.setText(lines == null || lines.isEmpty()
-                            ? R.string.guide_prescription_manual : R.string.guide_prescription_check);
-                    edit(body, sheet, lines);
-                });
+                    status.setText(R.string.guide_prescription_check);
+                    field.setText(android.text.TextUtils.join("\n", lines));
+                }, field);
             }
 
             @Override public void onError(String message) {
@@ -184,7 +183,7 @@ final class ManagerPrescriptionReview {
         });
     }
 
-    private void edit(LinearLayout body, Dialog sheet, List<String> lines) {
+    private EditText edit(LinearLayout body, Dialog sheet) {
         var context = body.getContext();
         var cards = new MedicationRecordCards(body);
         DetailViews.space(body, 18);
@@ -208,7 +207,6 @@ final class ManagerPrescriptionReview {
         edit.setBackgroundResource(R.drawable.bg_final_guide_input);
         int p = DetailViews.dp(context, 12);
         edit.setPadding(p, p, p, p);
-        if (lines != null) edit.setText(android.text.TextUtils.join("\n", lines));
         body.addView(edit, -1, -2);
         DetailViews.space(body, 16);
         var notes = dashboard.getSession().getStepNotes();
@@ -238,5 +236,6 @@ final class ManagerPrescriptionReview {
             });
         });
         confirm.setId(R.id.prescriptionReviewApply);
+        return edit;
     }
 }

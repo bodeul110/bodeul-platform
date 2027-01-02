@@ -7,6 +7,11 @@
     <string name="final_chat_refresh">새로고침</string>
     <string name="final_chat_info">동행 정보</string>
     <string name="final_chat_home">홈으로</string>
+    <string name="final_chat_leave">채팅 나가기</string>
+    <string name="final_chat_leave_blocked">진행중인 상태에서는 채팅방을 나갈 수 없어요.\n동행이 완료된 후 채팅방 나가기를 이용해 주세요.</string>
+    <string name="final_chat_leave_prompt">채팅방을 나가시겠어요?\n채팅방을 나가면 다시 되돌릴 수 없습니다.</string>
+    <string name="final_chat_leave_accept">나가기</string>
+    <string name="final_action_confirm">확인</string>
     <string name="final_chat_hint">메시지를 입력해주세요.</string>
     <string name="final_chat_closed">종료된 동행입니다. 이전 대화만 볼 수 있어요.</string>
 </resources>

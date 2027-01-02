@@ -99,7 +99,7 @@ public final class BookingStatusCoordinator {
                 request.getStatus() == AppointmentStatus.REQUESTED && !BookingMutationPolicy.canEdit(currentUser.getRole(), request)
                         ? null : buildPrimaryAction(currentUser, request.getStatus()),
                 currentUser.getRole() == UserRole.GUARDIAN && request.getStatus() == AppointmentStatus.COMPLETED
-                        && detail.getSessionReport() == null ? null : buildSecondaryAction(currentUser, request.getStatus())
+                        && detail.getSessionReport() == null ? null : buildSecondaryAction(currentUser, request)
         );
     }
 
@@ -585,10 +585,11 @@ public final class BookingStatusCoordinator {
     }
 
     @Nullable
-    private BookingStatusActionModel buildSecondaryAction(User currentUser, AppointmentStatus status) {
-        switch (status) {
+    private BookingStatusActionModel buildSecondaryAction(User currentUser, AppointmentRequest request) {
+        switch (request.getStatus()) {
             case REQUESTED:
             case MATCHED:
+                if (!com.example.bodeul.domain.model.BookingCancellation.available(currentUser.getRole(), request)) return null;
                 BookingStatusActionModel cancelAction = new BookingStatusActionModel(
                         BookingStatusActionType.CANCEL,
                         context.getString(R.string.booking_status_action_cancel)

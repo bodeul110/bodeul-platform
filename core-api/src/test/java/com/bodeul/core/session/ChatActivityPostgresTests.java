@@ -122,6 +122,25 @@ class ChatActivityPostgresTests {
             var capped = service.list(patient, true).getFirst();
             assertThat(capped.unreadCount()).isEqualTo(100);
             assertThat(capped.preview()).isEqualTo("첫줄 " + "가".repeat(61));
+            assertThat(repo.leaveCompletedChat(session, patient.id())).isFalse();
+            sql.execute("reset role");
+            sql.update("update bodeul.appointment_requests set status='COMPLETED' where id=?", appointment);
+            sql.update("update bodeul.companion_sessions set current_status='COMPLETED', completed_at=now() where id=?", session);
+            sql.execute("set local role bodeul_core_runtime");
+            assertThat(repo.leaveCompletedChat(session, manager.id())).isFalse();
+            assertThat(repo.leaveCompletedChat(session, guardian.id())).isFalse();
+            assertThat(repo.leaveCompletedChat(session, patient.id())).isTrue();
+            assertThat(repo.leaveCompletedChat(session, patient.id())).isTrue();
+            assertThat(repo.hasLeftChat(session, manager.id())).isFalse();
+            assertThat(repo.upsertReadReceipt(session, patient.id(), next)).isEmpty();
+            assertThat(service.list(patient, true)).isEmpty();
+            assertThat(sql.queryForObject("select count(*) from bodeul.companion_chat_messages where companion_session_id=?",
+                    Integer.class, session)).isEqualTo(108);
+            sql.execute("reset role");
+            sql.update("delete from bodeul.companion_chat_read_receipts where companion_session_id=?", session);
+            sql.execute("set local role bodeul_core_runtime");
+            assertThat(repo.leaveCompletedChat(session, patient.id())).isTrue();
+            assertThat(service.list(patient, false)).isEmpty();
         });
     }
 }

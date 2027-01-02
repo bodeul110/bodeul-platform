@@ -9,6 +9,7 @@ import com.example.bodeul.R;
 import com.example.bodeul.data.PreviewCardWallet;
 import com.example.bodeul.data.PreviewCardWallet.Card;
 import com.example.bodeul.ui.common.DetailViews;
+import com.example.bodeul.ui.common.FinalActionDialog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.List;
@@ -61,16 +62,15 @@ final class PreviewCardRows {
         String[] labels = {screen.getString(R.string.preview_card_edit), screen.getString(R.string.preview_card_remove),
                 screen.getString(R.string.preview_card_default_set)};
         screen.dialog = new MaterialAlertDialogBuilder(screen).setTitle(wallet.label(card))
-                .setItems(primary ? java.util.Arrays.copyOf(labels, 2) : labels, (dialog, index) -> {
+                .setItems(primary ? java.util.Arrays.copyOf(labels, 1) : labels, (dialog, index) -> {
                     if (index == 0) screen.startActivity(PreviewCardActivity.intent(screen, card));
                     else if (index == 1) {
-                        screen.dialog = new MaterialAlertDialogBuilder(screen)
-                                .setMessage(screen.getString(R.string.preview_card_remove_confirm, wallet.label(card)))
-                                .setNegativeButton(android.R.string.cancel, null)
-                                .setPositiveButton(R.string.preview_card_remove, (ignored, action) -> {
-                                    wallet.remove(card);
+                        screen.dialog = FinalActionDialog.show(screen, R.string.preview_card_remove,
+                                R.string.preview_card_remove_confirm, R.string.preview_card_remove_action, () -> {
+                                    boolean removed = wallet.remove(card);
                                     screen.reload();
-                                }).show();
+                                    if (!removed) screen.message(R.string.preview_card_remove, R.string.preview_card_stale);
+                                });
                     } else {
                         wallet.save(card, card, true);
                         screen.reload();

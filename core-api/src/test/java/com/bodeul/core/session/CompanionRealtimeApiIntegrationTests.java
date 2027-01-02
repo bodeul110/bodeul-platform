@@ -213,6 +213,13 @@ class CompanionRealtimeApiIntegrationTests {
         }
 
         @Override
+        public void leaveChat(AppUserRepository.AppUser user, UUID sessionId) {
+            failIfNeeded();
+            lastUser = user;
+            lastSessionId = sessionId;
+        }
+
+        @Override
         public RealtimeSnapshotView getSnapshot(
                 AppUserRepository.AppUser appUser,
                 UUID sessionId) {
@@ -223,7 +230,7 @@ class CompanionRealtimeApiIntegrationTests {
                     "companion-session:" + sessionId,
                     List.of(),
                     List.of(),
-                    List.of());
+                    List.of(), false);
         }
 
         @Override

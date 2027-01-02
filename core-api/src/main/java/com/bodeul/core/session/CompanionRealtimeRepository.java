@@ -7,6 +7,10 @@ import java.util.UUID;
 
 interface CompanionRealtimeRepository {
 
+    boolean hasLeftChat(UUID sessionId, UUID userId);
+
+    boolean leaveCompletedChat(UUID sessionId, UUID userId);
+
     List<ChatMessageRecord> findRecentMessages(UUID sessionId, int limit);
 
     List<ReadReceiptRecord> findReadReceipts(UUID sessionId);

@@ -67,11 +67,12 @@ class DefaultCompanionRealtimeService implements CompanionRealtimeService {
         SessionRecord session = requireParticipantSession(appUser, sessionId);
         requireRetainedRealtimeReader(appUser, session);
         Set<InformationScope> allowedScopes = allowedScopes(appUser, session);
-        boolean chatAllowed = allowedScopes.contains(InformationScope.CHAT);
+        boolean left = hasLeftChat(appUser, session);
+        boolean chatAllowed = !left && allowedScopes.contains(InformationScope.CHAT);
         boolean attachmentAllowed = allowedScopes.contains(InformationScope.ATTACHMENT);
         boolean locationAllowed = legacyManagerLocationEnabled
                 && allowedScopes.contains(InformationScope.LOCATION);
-        if (!chatAllowed && !locationAllowed) {
+        if (!left && !chatAllowed && !locationAllowed) {
             throw CompanionSessionException.permissionDenied();
         }
         List<LocationView> locations = !locationAllowed || isRealtimeWriteClosed(session)
@@ -81,7 +82,7 @@ class DefaultCompanionRealtimeService implements CompanionRealtimeService {
                         .map(this::toView)
                         .toList();
         return new RealtimeSnapshotView(
-                consentAccess.canReceiveCombinedRealtimeTopic(
+                !left && consentAccess.canReceiveCombinedRealtimeTopic(
                         appUser,
                         session.appointmentRequestId(),
                         session.patientUserId(),
@@ -96,7 +97,25 @@ class DefaultCompanionRealtimeService implements CompanionRealtimeService {
                         .stream()
                         .map(receipt -> toView(receipt, participantRole(receipt.userId(), session)))
                         .toList() : List.of(),
-                locations);
+                locations, left);
+    }
+
+    @Override
+    @Transactional
+    public void leaveChat(AppUserRepository.AppUser appUser, UUID sessionId) {
+        SessionRecord session = requireParticipantSession(appUser, sessionId);
+        // 완료 후 나가기를 위해 다른 역할의 종료된 대화 열람 권한을 넓히지 않는다.
+        if (appUser.role() != AppUserRole.PATIENT) throw CompanionSessionException.permissionDenied();
+        requireScope(appUser, session, InformationScope.CHAT);
+        if (!"COMPLETED".equals(session.currentStatus())
+                || !realtimeRepository.leaveCompletedChat(sessionId, appUser.id())) {
+            throw CompanionSessionException.stateConflict();
+        }
+    }
+
+    private boolean hasLeftChat(AppUserRepository.AppUser user, SessionRecord session) {
+        return user.role() == AppUserRole.PATIENT && "COMPLETED".equals(session.currentStatus())
+                && realtimeRepository.hasLeftChat(session.id(), user.id());
     }
 
     @Override
@@ -155,6 +174,7 @@ class DefaultCompanionRealtimeService implements CompanionRealtimeService {
             UUID attachmentId) {
         SessionRecord session = requireParticipantSession(appUser, sessionId);
         requireRetainedRealtimeReader(appUser, session);
+        if (hasLeftChat(appUser, session)) throw CompanionSessionException.permissionDenied();
         requireScope(appUser, session, InformationScope.CHAT);
         requireScope(appUser, session, InformationScope.ATTACHMENT);
         if (attachmentId == null) {
@@ -173,6 +193,7 @@ class DefaultCompanionRealtimeService implements CompanionRealtimeService {
             UUID lastReadMessageId) {
         SessionRecord session = requireParticipantSession(appUser, sessionId);
         requireRetainedRealtimeReader(appUser, session);
+        if (hasLeftChat(appUser, session)) throw CompanionSessionException.permissionDenied();
         requireScope(appUser, session, InformationScope.CHAT);
         if (lastReadMessageId == null) {
             throw CompanionSessionException.invalidRequest("마지막으로 읽은 메시지 ID가 필요합니다.");

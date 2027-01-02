@@ -26,6 +26,7 @@ import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
 import com.example.bodeul.data.BookingRepository;
 import com.example.bodeul.data.PreviewSettlementStore;
+import com.example.bodeul.ui.common.FinalActionDialog;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.ServiceLocator;
 import com.example.bodeul.domain.model.AppointmentRequest;
@@ -49,6 +50,7 @@ public class ManagerSettlementActivity extends SettingsDetailActivity {
     private LinearLayout footer;
     private TextView title;
     private Wallet wallet;
+    private Wallet legacy;
     private PreviewSettlement settlement;
     private boolean history;
     private boolean busy;
@@ -90,6 +92,7 @@ public class ManagerSettlementActivity extends SettingsDetailActivity {
 
     @Override protected void onPrivateStateCleared() {
         wallet = null;
+        legacy = null;
         settlement = null;
         chosen = null;
         busy = false;
@@ -104,13 +107,20 @@ public class ManagerSettlementActivity extends SettingsDetailActivity {
             finish();
             return;
         }
-        requestIncome(current, attempt, income -> store.load(current.getId(), new RepositoryCallback<Wallet>() {
+        requestIncome(current, attempt, income -> bookings().getPreviewWallet(current, new RepositoryCallback<Wallet>() {
             @Override public void onSuccess(Wallet saved) {
                 if (!isCurrent(attempt)) return;
                 wallet = saved;
                 settlement = income;
-                ready();
-                home();
+                store.load(current.getId(), new RepositoryCallback<>() {
+                    @Override public void onSuccess(Wallet archive) {
+                        if (!isCurrent(attempt)) return;
+                        legacy = archive;
+                        ready();
+                        home();
+                    }
+                    @Override public void onError(String ignored) { onSuccess(null); }
+                });
             }
             @Override public void onError(String ignored) { failed(attempt); }
         }));
@@ -211,7 +221,7 @@ public class ManagerSettlementActivity extends SettingsDetailActivity {
         DetailViews.space(content, 10);
         caption(content, getString(known ? R.string.settlement_preview_info
                 : settlement.truncated() ? R.string.settlement_preview_partial : R.string.settlement_preview_mismatch));
-        new SettlementHistoryView(content, settlement, wallet).bind(history, next -> history = next);
+        new SettlementHistoryView(content, settlement, wallet, legacy).bind(history, next -> history = next);
         action(R.string.settlement_preview_request, this::withdraw).setEnabled(known && settlement.canWithdraw(wallet, 1_000));
     }
 
@@ -340,7 +350,7 @@ public class ManagerSettlementActivity extends SettingsDetailActivity {
                 .setPositiveButton(R.string.permission_guide_confirm, (d, w) -> submit(null, amount)).show();
     }
 
-    // 확인창 이후에도 동일한 계정·수익 내역·기기 지갑 버전일 때만 기록한다.
+    // 확인창 이후에도 동일한 계정·수익 내역·서버 지갑 버전일 때만 기록한다.
     private void submit(Bank bank, long amount) {
         if (busy || wallet == null || (bank == null && !settlement.canWithdraw(wallet, amount))) return;
         busy = true;
@@ -363,8 +373,7 @@ public class ManagerSettlementActivity extends SettingsDetailActivity {
                         failed(attempt);
                         return;
                     }
-                    store.update(uid, expected, saved -> bank == null
-                            ? fresh.withdraw(saved, amount, System.currentTimeMillis()) : saved.select(bank),
+                    bookings().savePreviewWallet(current, expected, bank == null ? expected.bank() : bank, amount,
                             new RepositoryCallback<Wallet>() {
                                 @Override public void onSuccess(Wallet result) {
                                     if (!isCurrent(attempt)) return;
@@ -385,8 +394,7 @@ public class ManagerSettlementActivity extends SettingsDetailActivity {
     }
 
     private void complete() {
-        dialog = new MaterialAlertDialogBuilder(this).setIcon(R.drawable.bodeul_final_completion_check)
-                .setTitle(R.string.settlement_preview_completed).setMessage(R.string.settlement_preview_success)
-                .setPositiveButton(R.string.permission_guide_confirm, null).show();
+        dialog = FinalActionDialog.show(this, R.string.settlement_preview_completed, R.string.settlement_preview_success,
+                R.string.permission_guide_confirm, null, R.drawable.bodeul_final_completion_check);
     }
 }

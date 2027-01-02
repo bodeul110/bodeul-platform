@@ -196,6 +196,68 @@ public class BookingFigmaPreviewTest {
         }
     }
 
+    private static void manualPharmacy(String zip) {
+        onView(withId(R.id.visitPharmacyChoose)).perform(scrollTo(), click());
+        onView(withId(R.id.visitPharmacyManual)).perform(scrollTo(), click());
+        onView(withId(R.id.visitManualPostcode)).perform(replaceText(zip));
+        onView(withId(R.id.visitManualAddress)).perform(replaceText("예시로 10, 1층"));
+        onView(withId(R.id.visitManualName)).perform(replaceText("가상 약국"), closeSoftKeyboard());
+    }
+
+    @Test public void pharmacyManualEntryKeepsLeadingZeroAndReplacesOnlyItsOwnLine() {
+        String note = "방문 약국: 직접 쓴 안내";
+        try (var scenario = launch()) {
+            openHealth(scenario, note);
+            manualPharmacy("1234");
+            onView(withId(R.id.visitManualNext)).check(matches(org.hamcrest.Matchers.not(isEnabled())));
+            onView(withId(R.id.visitManualPostcode)).perform(replaceText("01234"), closeSoftKeyboard());
+            onView(withId(R.id.visitManualNext)).perform(click());
+            scenario.recreate();
+            scenario.onActivity(a -> assertEquals(note + "\n방문 약국: 가상 약국 ([01234] 예시로 10, 1층)",
+                    form(a).buildDraft().getSpecialNotes()));
+            BookingWindow.dismissRestoredKeyboard(scenario, R.id.visitPharmacyChoose);
+            onView(withId(R.id.visitPharmacyChoose)).perform(scrollTo(), click());
+            onView(withText("예시 약국")).perform(scrollTo(), click());
+            onView(withId(R.id.visitPharmacyConfirm)).perform(click());
+            scenario.onActivity(a -> assertEquals(note + "\n방문 약국: 예시 약국 (예시로 12)",
+                    form(a).buildDraft().getSpecialNotes()));
+        }
+    }
+
+    @Test public void pharmacyCannotTruncateTheAddressWhenNotesStartWithSpaces() {
+        String raw = new String(new char[60]).replace((char) 0, ' ')
+                + new String(new char[1930]).replace((char) 0, '나');
+        try (var scenario = launch()) {
+            openHealth(scenario, raw);
+            scenario.onActivity(a -> {
+                android.widget.EditText field = a.findViewById(R.id.inputBookingSpecialNotes);
+                // 보호자 예약과 같은 길이 필터에서 공백을 포함한 실제 입력 길이를 검사한다.
+                field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(2000)});
+                assertEquals(raw, field.getText().toString());
+            });
+            manualPharmacy("01234");
+            onView(withId(R.id.visitManualNext)).perform(click());
+            onView(withId(R.id.visitManualError)).check(matches(isDisplayed()));
+            scenario.onActivity(a -> {
+                android.widget.EditText field = a.findViewById(R.id.inputBookingSpecialNotes);
+                assertEquals(raw, field.getText().toString());
+            });
+        }
+    }
+
+    @Test public void pharmacyManualTooLongAndBackKeepOriginalRequest() {
+        String note = new String(new char[1990]).replace((char) 0, '나');
+        try (var scenario = launch()) {
+            openHealth(scenario, note);
+            manualPharmacy("12345");
+            onView(withId(R.id.visitManualNext)).perform(click());
+            onView(withId(R.id.visitManualError)).check(matches(isDisplayed()));
+            onView(withId(R.id.visitManualBack)).perform(click());
+            onView(withId(R.id.visitPharmacyBack)).perform(click());
+            scenario.onActivity(a -> assertEquals(note, form(a).buildDraft().getSpecialNotes()));
+        }
+    }
+
     @Test public void pharmacyTracksTheHospitalNotTheDepartmentOrTypedNotes() {
         String note = "방문 약국: 직접 작성한 문의";
         try (var scenario = launch()) {

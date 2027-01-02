@@ -168,6 +168,7 @@ public class FinalDetailBatchTest {
         failRooms = true;
         try (ActivityScenario<BatchPreviewActivities.Rooms> s = ActivityScenario.launch(BatchPreviewActivities.Rooms.class)) {
             onView(withText("가람병원")).check(matches(isDisplayed()));
+            onView(withText("새봄병원")).check(doesNotExist());
             onView(withText(R.string.batch_chat_unread)).perform(click());
             onView(withText(R.string.batch_chat_unread_unavailable)).check(matches(isDisplayed()));
             onView(withText(R.string.batch_chat_unread_empty)).check(doesNotExist());
@@ -347,9 +348,25 @@ public class FinalDetailBatchTest {
                 assertEquals(second, wallet.cards().get(0));
                 wallet.record("booking", second);
                 onView(withContentDescription(menu)).perform(scrollTo(), click());
+                onView(withText(R.string.preview_card_remove)).inRoot(isDialog()).check(androidx.test.espresso.assertion.ViewAssertions.doesNotExist());
+                androidx.test.espresso.Espresso.pressBack();
+                WindowSettled.await();
+                assertFalse(wallet.remove(second));
+                var other = wallet.cards().get(1);
+                String otherMenu = context().getString(R.string.preview_card_more, wallet.label(other));
+                onView(withContentDescription(otherMenu)).perform(scrollTo(), click());
                 onView(withText(R.string.preview_card_remove)).inRoot(isDialog()).perform(click());
-                onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+                assertTrue(wallet.save(other, other, true));
+                onView(withId(R.id.finalActionAccept)).inRoot(isDialog()).perform(click());
+                assertEquals(2, wallet.cards().size());
+                onView(withText(R.string.preview_card_stale)).inRoot(isDialog()).check(matches(isDisplayed()));
+                androidx.test.espresso.Espresso.pressBack();
+                WindowSettled.await();
+                onView(withContentDescription(menu)).perform(scrollTo(), click());
+                onView(withText(R.string.preview_card_remove)).inRoot(isDialog()).perform(click());
+                onView(withId(R.id.finalActionAccept)).inRoot(isDialog()).perform(click());
                 assertEquals(1, wallet.cards().size());
+                assertFalse(wallet.remove(other));
                 wallet.record("booking", wallet.cards().get(0));
                 assertEquals(wallet.label(second), wallet.receipt("booking"));
                 assertNull(PreviewCardWallet.open(context(), account("other", UserRole.PATIENT)).receipt("booking"));

@@ -40,6 +40,7 @@ import org.junit.runner.RunWith;
 
 import java.lang.reflect.Proxy;
 import java.util.List;
+import com.example.bodeul.data.ManagerSignupDrafts;
 
 /** 합성 계정으로 본인 진입, 소개글 저장, 계정 전환을 확인한다. */
 @RunWith(AndroidJUnit4.class)
@@ -106,6 +107,7 @@ public class ManagerPublicProfileFigmaTest {
             onView(withId(android.R.id.message)).check(matches(withText(
                     org.hamcrest.Matchers.containsString("test@example.invalid"))));
             onView(withId(android.R.id.button1)).perform(click());
+            BookingWindow.awaitInputReady(scenario, R.id.buttonProfileView);
             onView(withId(R.id.buttonProfileView)).perform(click());
             onView(withId(R.id.publicManagerFailure)).check(matches(isDisplayed()));
             readError = null;
@@ -120,6 +122,7 @@ public class ManagerPublicProfileFigmaTest {
             onView(withId(R.id.publicManagerTemperatureInfo)).perform(click());
             onView(withText(R.string.public_manager_temperature_title)).check(matches(isDisplayed()));
             onView(withId(R.id.publicTemperatureConfirm)).check(matches(withText("확인"))).perform(click());
+            BookingWindow.awaitIdle();
             onView(withId(R.id.publicManagerHistory)).perform(click());
             assertEquals(ManagerHistoryActivity.class.getName(), target().getComponent().getClassName());
             assertEquals(com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW ? 3 : 2, reads);
@@ -173,6 +176,43 @@ public class ManagerPublicProfileFigmaTest {
         }
     }
 
+    @Test public void signupPortraitIsOnlyPublishedAfterSavingAndDoesNotConsumeTheProof() throws Exception {
+        org.junit.Assume.assumeTrue(com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW);
+        var context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().getTargetContext();
+        var sample = android.graphics.Bitmap.createBitmap(220, 320, android.graphics.Bitmap.Config.ARGB_8888);
+        sample.eraseColor(android.graphics.Color.RED);
+        var kind = ManagerSignupDrafts.Kind.PORTRAIT;
+        assertTrue(ManagerSignupDrafts.save(context, "self", sample, sample));
+        try (var editor = edit()) {
+            var image = ManagerSignupDrafts.read(context, "self", kind);
+            assertEquals(192, image.getHeight());
+            onView(withId(R.id.managerIntroSignupPortrait)).perform(scrollTo(), click());
+            onView(withText(R.string.optional_proof_apply)).perform(click());
+            long deadline = android.os.SystemClock.elapsedRealtime() + 5000;
+            var ready = new java.util.concurrent.atomic.AtomicBoolean();
+            while (!ready.get() && android.os.SystemClock.elapsedRealtime() < deadline) {
+                editor.onActivity(a -> ready.set(a.findViewById(R.id.managerIntroPortrait).getPaddingLeft() == 0));
+                if (!ready.get()) android.os.SystemClock.sleep(40);
+            }
+            assertTrue(ready.get());
+            assertEquals(0, writes);
+            editor.recreate();
+            onView(withId(R.id.managerIntroSave)).perform(scrollTo(), click());
+            assertEquals(1, writes);
+            assertEquals(profile.introduction(), saved);
+            assertEquals(com.example.bodeul.data.ManagerPortrait.encode(image), savedPortrait);
+            editor.onActivity(a -> saveResult.onSuccess(new ManagerPublicProfile(profile.name(), profile.joinedAt(), "",
+                    saved, profile.badges(), profile.temperature(), profile.completedCount(), profile.version() + 1, savedPortrait)));
+            deadline = android.os.SystemClock.elapsedRealtime() + 4000;
+            while (ManagerSignupDrafts.available(context, "self", kind)
+                    && android.os.SystemClock.elapsedRealtime() < deadline) android.os.SystemClock.sleep(40);
+            assertFalse(ManagerSignupDrafts.available(context, "self", kind));
+            assertTrue(ManagerSignupDrafts.available(context, "self", ManagerSignupDrafts.Kind.PROOF));
+        } finally {
+            for (var item : ManagerSignupDrafts.Kind.values()) ManagerSignupDrafts.remove(context, "self", item);
+        }
+    }
+
     @Test public void resettingPortraitWaitsForExplicitSaveAndKeepsIntroduction() {
         org.junit.Assume.assumeTrue(com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW);
         var bitmap = android.graphics.Bitmap.createBitmap(100, 120, android.graphics.Bitmap.Config.ARGB_8888);
@@ -183,10 +223,15 @@ public class ManagerPublicProfileFigmaTest {
         try (var editor = edit()) {
             editor.onActivity(a -> assertEquals(0, a.findViewById(R.id.managerIntroPortrait).getPaddingLeft()));
             onView(withId(R.id.managerIntroEditPortrait)).perform(scrollTo(), click());
-            onView(withText(R.string.portrait_reset)).perform(click());
+            onView(withText(R.string.public_portrait_choose)).perform(scrollTo())
+                    .check(matches(androidx.test.espresso.matcher.ViewMatchers.isCompletelyDisplayed()));
+            onView(withText(R.string.portrait_reset)).perform(scrollTo())
+                    .check(matches(androidx.test.espresso.matcher.ViewMatchers.isCompletelyDisplayed()))
+                    .perform(click());
             assertEquals(0, writes);
             editor.recreate();
             editor.onActivity(a -> assertTrue(a.findViewById(R.id.managerIntroPortrait).getPaddingLeft() > 0));
+            BookingWindow.dismissRestoredKeyboard(editor, R.id.managerIntroSave);
             onView(withId(R.id.managerIntroSave)).perform(scrollTo(), click());
             assertEquals(1, writes);
             assertEquals(profile.introduction(), saved);
@@ -220,6 +265,7 @@ public class ManagerPublicProfileFigmaTest {
             onView(withId(R.id.managerIntroInput)).check(matches(withText("변경 예정 소개")));
             onView(withId(R.id.managerIntroSave)).check(matches(not(isEnabled())));
             editor.onActivity(a -> saveResult.onError("합성 통신 오류"));
+            BookingWindow.dismissRestoredKeyboard(editor, R.id.managerIntroReload);
             onView(withId(R.id.managerIntroReload)).perform(scrollTo(), click());
             onView(withId(R.id.managerIntroInput)).check(matches(withText(profile.introduction())));
             onView(withId(R.id.managerIntroSave)).check(matches(not(isEnabled())));

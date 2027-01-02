@@ -15,7 +15,7 @@ import com.example.bodeul.data.QualificationReview.Status;
 import com.example.bodeul.data.QualificationSamples.Kind;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.ui.common.DetailViews;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.example.bodeul.ui.common.FinalActionDialog;
 import java.util.EnumMap;
 import java.util.List;
 
@@ -156,20 +156,58 @@ final class QualificationReviewPanel {
         int expected = generation;
         long version = saved == null ? 0 : saved.version();
         TextView title = rows.get(kind).findViewById(R.id.optionalProofLabel);
-        ImageView image = new ImageView(page);
+        var sheet = QualificationSheets.sheet(page, R.layout.sheet_qualification_preview);
+        sheet.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        TextView heading = sheet.findViewById(R.id.qualificationPreviewTitle);
+        heading.setText(title.getText());
+        heading.setGravity(android.view.Gravity.CENTER);
+        androidx.core.view.ViewCompat.setAccessibilityHeading(heading, true);
+        TextView hint = sheet.findViewById(R.id.qualificationPreviewHint);
+        TextView state = rows.get(kind).findViewById(R.id.optionalReviewStatus);
+        hint.setText(viewing ? state.getText() : page.getText(R.string.optional_review_confirm));
+        hint.setGravity(android.view.Gravity.CENTER);
+        if (viewing && saved.status() == Status.APPROVED) {
+            hint.setTextColor(androidx.core.content.ContextCompat.getColor(page, R.color.final_text_accent_accessible));
+        }
+        ImageView image = sheet.findViewById(R.id.qualificationPreviewImage);
+        image.getLayoutParams().height = DetailViews.dp(page, 150);
         image.setImageBitmap(viewing ? saved.image() : sample);
-        image.setAdjustViewBounds(true);
-        image.setMaxHeight(DetailViews.dp(page, 190));
-        var sheet = new MaterialAlertDialogBuilder(page).setTitle(title.getText())
-                .setView(image).setNegativeButton(android.R.string.cancel, null)
-                .setMessage(viewing ? R.string.optional_review_delete : R.string.optional_review_confirm)
-                .setPositiveButton(viewing ? R.string.optional_review_remove : R.string.optional_review_send, (d, w) -> {
-                    if (!enabled || expected != generation || (!viewing && sample != draft.store.get(kind))) return;
-                    repository.submitQualificationReview(owner, kind, version, sample, request(true));
-                }).create();
+        sheet.findViewById(R.id.qualificationPreviewClose).setOnClickListener(v -> sheet.cancel());
+        android.widget.CompoundButton publish = sheet.findViewById(R.id.qualificationPublish);
+        publish.setVisibility(viewing ? View.GONE : View.VISIBLE);
+        sheet.findViewById(R.id.qualificationPublishScope).setVisibility(viewing ? View.GONE : View.VISIBLE);
+        View replace = sheet.findViewById(R.id.qualificationPreviewReplace);
+        replace.setVisibility(viewing && saved.status() == Status.REJECTED ? View.VISIBLE : View.GONE);
+        replace.setOnClickListener(v -> {
+            sheet.dismiss();
+            if (enabled && expected == generation) rows.get(kind).findViewById(R.id.optionalProofSelect).performClick();
+        });
+        TextView submit = sheet.findViewById(R.id.qualificationPreviewSave);
+        submit.setVisibility(viewing ? View.GONE : View.VISIBLE);
+        submit.setText(R.string.optional_review_send);
+        submit.setOnClickListener(v -> {
+            if (!sheet.isShowing() || !enabled || loading || expected != generation || sample != draft.store.get(kind)) return;
+            sheet.dismiss();
+            repository.submitQualificationReview(owner, kind, version, sample, publish.isChecked(), request(true));
+        });
+        View remove = sheet.findViewById(R.id.qualificationReviewWithdraw);
+        remove.setVisibility(viewing ? View.VISIBLE : View.GONE);
+        remove.setOnClickListener(v -> {
+            if (!sheet.isShowing() || !enabled || expected != generation) return;
+            sheet.dismiss();
+            dialog = FinalActionDialog.show(page, R.string.optional_review_remove_title, R.string.optional_review_delete,
+                    R.string.optional_review_remove, () -> {
+                        if (enabled && expected == generation && !loading) {
+                            repository.submitQualificationReview(owner, kind, version, null, false, request(true));
+                        }
+                    });
+            dialog.setOnDismissListener(d -> { if (dialog == d) dialog = null; });
+        });
         dialog = sheet;
-        sheet.setOnDismissListener(d -> { if (dialog == sheet) dialog = null; });
-        if (sheet.getWindow() != null) sheet.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        sheet.setOnDismissListener(d -> {
+            image.setImageDrawable(null);
+            if (dialog == sheet) dialog = null;
+        });
         sheet.show();
     }
 }

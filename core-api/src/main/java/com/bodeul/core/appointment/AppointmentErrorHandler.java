@@ -21,6 +21,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
     PreviewCareDetailsController.class,
     PreviewManagerController.class,
     PreviewQualificationController.class,
+        PreviewPayoutController.class,
     GuardianBookingController.class
 })
 @Profile({"database", "appointment-test", "guardian-booking-test", "manager-match-test", "notification-test"})

@@ -15,7 +15,7 @@ public class BookingCancellationTest {
     private final User patient = new User("qa", UserRole.PATIENT, "검증", "", "");
 
     private static AppointmentRequest row(String id) {
-        AppointmentRequest row = new AppointmentRequest(id, "qa", "", "테스트 병원", "", "", "", "",
+        AppointmentRequest row = new AppointmentRequest(id, "qa", "", "테스트 병원", "", "2099-03-01 10:00", "", "",
                 AppointmentStatus.REQUESTED, "");
         row.setServerVersion(17);
         return row;
