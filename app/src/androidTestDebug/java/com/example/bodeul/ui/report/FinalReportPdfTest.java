@@ -53,6 +53,29 @@ public class FinalReportPdfTest {
         assertNull(changed);
     }
 
+    @Test public void distinctApplicationOpensOnlyTheSharedSyntheticPdfReadOnly() throws Exception {
+        var instrumentation = InstrumentationRegistry.getInstrumentation();
+        Intent send = share(FinalReportPdf.render(context, content("합성 리포트", "테스트 화면입니다.")));
+        send.setClassName(instrumentation.getContext().getPackageName(), SyntheticPdfReaderActivity.class.getName());
+        var received = new java.util.concurrent.atomic.AtomicReference<androidx.activity.result.ActivityResult>();
+        var done = new java.util.concurrent.CountDownLatch(1);
+        try (var caller = androidx.test.core.app.ActivityScenario.launch(
+                com.example.bodeul.debug.BookingFigmaPreviewActivity.class)) {
+            caller.onActivity(a -> a.getActivityResultRegistry().register("pdf-reader",
+                    new androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(), result -> {
+                        received.set(result);
+                        done.countDown();
+                    }).launch(send));
+            assertTrue("다른 앱이 응답하지 않았습니다.", done.await(15, java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals(android.app.Activity.RESULT_OK, received.get().getResultCode());
+            Intent result = received.get().getData();
+            assertNotNull(result);
+            assertTrue(result.getIntExtra("pages", 0) > 0);
+            assertTrue(result.getIntExtra("reader", -1) > 0);
+            assertNotEquals(android.os.Process.myUid(), result.getIntExtra("reader", -1));
+        }
+    }
+
     @Test public void confirmedReportIsReadableAndSharedReadOnly() throws Exception {
         byte[] pdf = FinalReportPdf.render(context, content("검사 결과를 확인했습니다.", "귀가를 도왔습니다."));
         Intent send = share(pdf);

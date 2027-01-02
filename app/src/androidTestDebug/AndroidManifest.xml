@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- 계측 APK에서만 별도 UID로 합성 PDF를 읽는다. 암시적 공유 대상에는 노출하지 않는다. -->
+        <activity
+            android:name="com.example.bodeul.ui.report.SyntheticPdfReaderActivity"
+            android:exported="true"
+            android:excludeFromRecents="true" />
+    </application>
+</manifest>
