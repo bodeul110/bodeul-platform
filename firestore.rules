@@ -582,7 +582,10 @@ service cloud.firestore {
           && currentRole() == data.userRole
           && data.keys().hasOnly(['userId','userRole','userName','appointmentRequestId','category',
               'title','body','status','createdAt','responseText','respondedByName','respondedAt',
-              'responseReadByUser','responseReadAt','responseReminderCount','responseReminderSentAt','previewPhotoJpeg'])
+              'responseReadByUser','responseReadAt','responseReminderCount','responseReminderSentAt','previewPhotoJpeg','updatedAt'])
+          // 재알림 함수가 남긴 시각만 보존한다. 이용자가 추가하거나 변경할 수 없다.
+          && (!('updatedAt' in data) || (resource != null && data.updatedAt is timestamp
+              && data.updatedAt == resource.data.updatedAt))
           && data.userName is string && data.userName.size() <= 256
           && data.appointmentRequestId is string && data.appointmentRequestId.size() <= 256
           && data.category in ['reservation','progress','report','settlement','other']

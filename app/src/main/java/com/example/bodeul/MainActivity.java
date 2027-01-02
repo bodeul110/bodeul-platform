@@ -34,6 +34,7 @@ import com.example.bodeul.ui.navigation.ClientBottomNavigationTab;
 import com.example.bodeul.ui.navigation.ClientBottomNavigationVisibility;
 import com.example.bodeul.ui.report.GuardianReportActivity;
 import com.example.bodeul.ui.notifications.AppointmentInboxActivity;
+import com.example.bodeul.firebase.ClientSupportPushContract;
 import com.example.bodeul.firebase.HomeAppointmentAlerts;
 import com.example.bodeul.ui.support.ClientSupportActivity;
 import com.example.bodeul.util.EnvironmentModeBadgeHelper;
@@ -56,6 +57,7 @@ public class MainActivity extends AppCompatActivity {
     private ClientHomeDashboard currentDashboard;
     private int loadGeneration;
     private boolean continuingVisit;
+    private String pendingSupportId;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -63,6 +65,10 @@ public class MainActivity extends AppCompatActivity {
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_client_home_figma);
 
+        pendingSupportId = savedInstanceState == null
+                ? getIntent().getStringExtra(ClientSupportPushContract.EXTRA_SUPPORT_REQUEST_ID)
+                : savedInstanceState.getString(ClientSupportPushContract.EXTRA_SUPPORT_REQUEST_ID);
+        getIntent().removeExtra(ClientSupportPushContract.EXTRA_SUPPORT_REQUEST_ID);
         authRepository = provideAuthRepository();
         clientHomeCoordinator = new ClientHomeCoordinator(
                 this,
@@ -135,6 +141,12 @@ public class MainActivity extends AppCompatActivity {
         reloadHome();
     }
 
+    @Override
+    protected void onSaveInstanceState(@androidx.annotation.NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(ClientSupportPushContract.EXTRA_SUPPORT_REQUEST_ID, pendingSupportId);
+    }
+
     protected AuthRepository provideAuthRepository() {
         return ServiceLocator.provideAuthRepository(this);
     }
@@ -180,7 +192,20 @@ public class MainActivity extends AppCompatActivity {
                     return;
                 }
                 bottomNavigation.setVisibility(View.VISIBLE);
-                loadDashboard(result, generation);
+                if (pendingSupportId == null) {
+                    loadDashboard(result, generation);
+                    return;
+                }
+                String supportId = pendingSupportId;
+                clientHomeCoordinator.confirmSupportAnswer(result, supportId, allowed -> {
+                    if (generation != loadGeneration || isFinishing() || isDestroyed()) return;
+                    pendingSupportId = null;
+                    if (allowed) {
+                        startActivity(ClientSupportActivity.createIntent(MainActivity.this, null, supportId));
+                    } else {
+                        loadDashboard(result, generation);
+                    }
+                });
             }
 
             @Override

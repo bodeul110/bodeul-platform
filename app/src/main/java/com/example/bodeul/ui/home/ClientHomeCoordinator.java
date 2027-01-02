@@ -13,6 +13,7 @@ import com.example.bodeul.domain.model.AppointmentFollowUpRecord;
 import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.AppointmentStatus;
 import com.example.bodeul.domain.model.ClientSupportRequest;
+import com.example.bodeul.domain.model.ClientSupportStatus;
 import com.example.bodeul.domain.model.GuardianReportDashboard;
 import com.example.bodeul.domain.model.GuardianReportEntry;
 import com.example.bodeul.domain.model.User;
@@ -24,6 +25,7 @@ import com.example.bodeul.ui.support.ClientSupportAttentionBannerFactory;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * 환자/보호자 홈에 필요한 여러 저장소 호출을 조합하는 코디네이터다.
@@ -54,6 +56,30 @@ public final class ClientHomeCoordinator {
 
     public boolean isFirebaseBacked() {
         return bookingRepository.isFirebaseBacked();
+    }
+
+    /** 알림으로 진입할 때는 예약 조회 결과와 무관하게 현재 계정의 답변을 먼저 확인한다. */
+    public void confirmSupportAnswer(User user, String requestId, Consumer<Boolean> callback) {
+        clientSupportRepository.getClientSupportRequests(user, new RepositoryCallback<>() {
+            @Override public void onSuccess(List<ClientSupportRequest> requests) {
+                callback.accept(hasAnswer(user, requestId, requests));
+            }
+
+            @Override public void onError(String message) {
+                callback.accept(false);
+            }
+        });
+    }
+
+    static boolean hasAnswer(User user, String id, @Nullable List<ClientSupportRequest> requests) {
+        if (requests == null || id == null || id.isEmpty() || user.getId() == null || user.getId().isEmpty()
+                || (user.getRole() != UserRole.PATIENT && user.getRole() != UserRole.GUARDIAN)) return false;
+        for (ClientSupportRequest request : requests) {
+            if (request != null && request.getId().equals(id) && user.getId().equals(request.getUserId())
+                    && user.getRole() == request.getUserRole() && request.getStatus() == ClientSupportStatus.ANSWERED
+                    && !request.getResponseText().trim().isEmpty()) return true;
+        }
+        return false;
     }
 
     public void loadDashboard(User currentUser, RepositoryCallback<ClientHomeDashboard> callback) {

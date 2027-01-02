@@ -154,6 +154,29 @@ public class SupportViewModelTest {
         h.start();
         assertEquals(SupportViewModel.Mode.LIST, h.model.mode());
         assertEquals(R.string.final_support_not_found, h.model.consumeNotice());
+        assertEquals(0, h.readMarks);
+    }
+
+    @Test public void answerNotificationReadsOnlyTheOpenedAnswer() {
+        Harness h = new Harness(false);
+        h.clientRows.add(client("other-answer", "owner", UserRole.PATIENT, true));
+        h.model = h.create("", "answered");
+        h.start();
+        assertEquals(1, h.readMarks);
+        assertEquals(1, h.seen.size());
+        assertEquals("answered", h.seen.get(0).id());
+        h.model.filter(SupportViewModel.Filter.WAITING);
+        h.model.list(false);
+        assertEquals(1, h.readMarks);
+        h.model.filter(SupportViewModel.Filter.ANSWERED);
+        assertEquals(2, h.readMarks);
+        assertEquals(1, h.seen.size());
+        assertEquals("other-answer", h.seen.get(0).id());
+        h.model.open("other-answer");
+        assertEquals(2, h.readMarks);
+        h.model.refresh();
+        assertEquals(3, h.readMarks);
+        assertEquals("other-answer", h.seen.get(0).id());
     }
 
     @Test public void ownedDeepLinkAndPushOpenDetail() {

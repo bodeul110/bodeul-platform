@@ -15,8 +15,10 @@ import com.example.bodeul.domain.model.SupportPhoto;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /** 문의 초안·조회·전송을 화면 재생성과 분리하고 이전 계정의 지연 응답을 차단한다. */
 public final class SupportViewModel extends ViewModel {
@@ -29,6 +31,7 @@ public final class SupportViewModel extends ViewModel {
     private final SavedStateHandle saved;
     final MutableLiveData<Integer> changes = new MutableLiveData<>(0);
     private List<SupportTicket> tickets = Collections.emptyList();
+    private final Set<String> attemptedReads = new HashSet<>();
     private User user;
     private int generation, operation;
     private boolean active, loading, submitting, ready, recovery;
@@ -157,6 +160,7 @@ public final class SupportViewModel extends ViewModel {
                     @Override public void onSuccess(List<SupportTicket> result) {
                         if (!current(token)) return;
                         tickets = result;
+                        attemptedReads.clear();
                         loading = false;
                         ready = true;
                         if (recovery) {
@@ -165,11 +169,17 @@ public final class SupportViewModel extends ViewModel {
                             saved.set("mode", Mode.LIST.name());
                             notice = R.string.final_support_check_submission;
                         }
-                        if (mode() == Mode.DETAIL && selectedTicket() == null) {
-                            saved.set("mode", Mode.LIST.name());
-                            notice = R.string.final_support_not_found;
+                        if (mode() == Mode.DETAIL) {
+                            SupportTicket opened = selectedTicket();
+                            if (opened == null) {
+                                saved.set("mode", Mode.LIST.name());
+                                notice = R.string.final_support_not_found;
+                            } else {
+                                markVisibleAnswers(Collections.singletonList(opened));
+                            }
+                        } else if (mode() == Mode.LIST) {
+                            markVisibleAnswers(visibleTickets());
                         }
-                        source.markRead(user, result);
                         changed();
                     }
                     @Override public void onError(String message) { if (current(token)) fail(Gate.ERROR); }
@@ -212,18 +222,36 @@ public final class SupportViewModel extends ViewModel {
         if (submitting || !isReady() || !source.hasCategory(value)) return;
         saved.set("category", value); changed();
     }
-    public void filter(Filter value) { saved.set("filter", value.name()); changed(); }
+    // 같은 조회 결과에서 중복 요청을 피하고, 다시 조회할 때는 미확인 답변을 재시도한다.
+    private void markVisibleAnswers(List<SupportTicket> visible) {
+        if (!isReady()) return;
+        List<SupportTicket> unread = new ArrayList<>();
+        for (SupportTicket ticket : visible) {
+            if (ticket.unread && attemptedReads.add(ticket.id)) unread.add(ticket);
+        }
+        if (!unread.isEmpty()) source.markRead(user, unread);
+    }
+
+    public void filter(Filter value) {
+        saved.set("filter", value.name());
+        if (mode() == Mode.LIST) markVisibleAnswers(visibleTickets());
+        changed();
+    }
     public void compose() { if (isReady() && !submitting) { saved.set("mode", Mode.COMPOSE.name()); changed(); } }
     public void open(String id) {
         if (!isReady() || submitting) return;
         saved.set("selected", id);
-        if (selectedTicket() == null) return;
-        saved.set("mode", Mode.DETAIL.name()); changed();
+        SupportTicket opened = selectedTicket();
+        if (opened == null) return;
+        saved.set("mode", Mode.DETAIL.name());
+        markVisibleAnswers(Collections.singletonList(opened));
+        changed();
     }
     public void list(boolean discard) {
         if (submitting) return;
         if (discard) clearDraft();
         saved.set("mode", Mode.LIST.name());
+        markVisibleAnswers(visibleTickets());
         changed();
     }
     public void onPush(String id) {
