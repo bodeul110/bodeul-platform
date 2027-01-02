@@ -8,6 +8,7 @@ import static androidx.test.espresso.action.ViewActions.*;
 import static androidx.test.espresso.matcher.ViewMatchers.*;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static org.hamcrest.CoreMatchers.allOf;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Context;
@@ -430,14 +431,21 @@ public class SettingsDetailFigmaTest {
 
     private void verifyProviderChange(AccountSignInInfo.Provider option, int position) {
         availableProvider = option;
+        int label = switch (option) {
+            case GOOGLE -> R.string.final_settings_provider_google;
+            case APPLE -> R.string.final_settings_provider_apple;
+            case KAKAO -> R.string.final_settings_provider_kakao;
+            default -> throw new AssertionError("검사할 연결 수단이 아닙니다.");
+        };
         try (ActivityScenario<AccountSettingsPreviewActivity> scenario = accountScreen()) {
             for (boolean linked : new boolean[]{false, true}) {
                 scenario.onActivity(a -> {
                     View row = ((LinearLayout) a.findViewById(R.id.accountProviderRows)).getChildAt(position);
                     assertEquals(a.getString(linked ? R.string.google_link_disconnect : R.string.google_link_start),
                             text(row.findViewById(R.id.providerRowState)));
-                    row.performClick();
                 });
+                onView(allOf(withParent(withId(R.id.accountProviderRows)), hasDescendant(withText(label))))
+                        .perform(scrollTo(), click());
                 if (!linked && option == AccountSignInInfo.Provider.APPLE) {
                     onView(withText(R.string.account_link_agree)).inRoot(isDialog()).check(matches(isDisplayed()));
                 }
@@ -500,11 +508,16 @@ public class SettingsDetailFigmaTest {
         Choices choices = new Choices();
         ProfilePreviewDependencies.choices = choices;
         try (var scenario = notificationScreen()) {
-            scenario.onActivity(a -> ((LinearLayout) a.findViewById(R.id.settingsDetailContent))
-                    .getChildAt(4).findViewById(R.id.notificationSettingSwitch).performClick());
+            String label = context().getString(R.string.final_settings_notification_marketing);
+            String off = context().getString(R.string.preview_choice_state, label,
+                    context().getString(R.string.final_settings_notification_off));
+            String on = context().getString(R.string.preview_choice_state, label,
+                    context().getString(R.string.final_settings_notification_on));
+            onView(withContentDescription(off)).perform(scrollTo(), click());
             waitForChoiceDialog();
-            onView(withId(android.R.id.button1)).inRoot(isDialog()).check(matches(isEnabled())).perform(click());
-            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            onView(withId(android.R.id.button1)).inRoot(isDialog())
+                    .check(matches(withText(R.string.preview_choice_allow))).check(matches(isEnabled())).perform(click());
+            onView(withContentDescription(on)).check(matches(isDisplayed()));
             assertTrue(choices.snapshot.promotions());
         }
         try (var scenario = accountScreen()) {
