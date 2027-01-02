@@ -1,6 +1,8 @@
 -- 실제 기록이 남아 있으면 원본을 보존한 뒤 별도 검토한다.
 begin;
-lock table bodeul.companion_step_notes in access exclusive mode;
+-- 보관 작업·단계 완료도 기록 테이블보다 먼저 잠근다. 작업 중이면 기다리지 않고 중단한다.
+lock table bodeul.retention_job_runs, bodeul.companion_sessions, bodeul.companion_step_notes
+    in access exclusive mode nowait;
 do $$ begin
     if exists (select from bodeul.companion_step_notes) then
         raise exception '단계별 동행 기록이 남아 있어 롤백할 수 없습니다.';
