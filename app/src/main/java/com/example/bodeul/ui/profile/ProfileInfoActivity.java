@@ -21,6 +21,7 @@ import com.example.bodeul.data.ServiceLocator;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
 import com.example.bodeul.ui.common.DetailViews;
+import com.example.bodeul.ui.common.DialogContent;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.coreapi.CoreApiAndroidRelease;
 import com.example.bodeul.ui.health.HealthInfoActivity;
@@ -262,43 +263,60 @@ public class ProfileInfoActivity extends SettingsDetailActivity {
                 ? ManagerSupportActivity.createIntent(this) : ClientSupportActivity.createIntent(this));
     }
 
-    void choosePublicPortrait(int attempt) {
+    void chooseSignupPortrait(int attempt, String uid) {
         dismissDialog();
         dialog = new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.public_portrait_edit).setMessage(R.string.public_portrait_scope)
+                .setTitle(R.string.signup_portrait_reuse).setMessage(R.string.public_portrait_scope)
                 .setNegativeButton(android.R.string.cancel, null)
-                .setNeutralButton(R.string.portrait_reset, (d, w) -> {
-                    if (isCurrent(attempt)) introduction.replace("");
-                })
-                .setPositiveButton(R.string.public_portrait_choose, (d, w) -> {
-                    if (!isCurrent(attempt)) return;
-                    introduction.choose();
-                    try { album.launch("image/*"); }
-                    catch (android.content.ActivityNotFoundException unavailable) {
-                        introduction.picked(getContentResolver(), null);
-                        message(R.string.batch_edit_photo, R.string.portrait_failure);
-                    }
+                .setPositiveButton(R.string.optional_proof_apply, (d, w) -> {
+                    if (isCurrent(attempt)) introduction.loadSignupPhoto(getApplicationContext(), uid);
                 }).show();
     }
 
-    private void choosePortrait(int attempt) {
-        dismissDialog();
-        dialog = new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.batch_edit_photo).setMessage(R.string.portrait_scope)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setNeutralButton(R.string.portrait_reset, (d, w) -> {
-                    if (isCurrent(attempt)) portrait.replace(null);
-                })
-                .setPositiveButton(R.string.portrait_choose, (d, w) -> {
-                    if (!isCurrent(attempt)) return;
-                    portrait.picking();
-                    try { album.launch("image/*"); }
-                    catch (android.content.ActivityNotFoundException unavailable) {
-                        portrait.picked(null);
-                        message(R.string.batch_edit_photo, R.string.portrait_failure);
-                    }
-                }).show();
+    void choosePublicPortrait(int attempt) {
+        showPortraitChoices(attempt, true);
     }
+
+    private void choosePortrait(int attempt) {
+        showPortraitChoices(attempt, false);
+    }
+
+    private void showPortraitChoices(int attempt, boolean shared) {
+        dismissDialog();
+        // 좁은 화면과 확대 글자에서도 선택과 초기화를 각각 온전히 표시한다.
+        View content = DialogContent.inflate(getLayoutInflater(), R.layout.dialog_portrait_choices);
+        TextView scope = content.findViewById(R.id.portraitChoiceScope);
+        scope.setText(shared ? R.string.public_portrait_scope : R.string.portrait_scope);
+        TextView select = content.findViewById(R.id.portraitChoiceSelect);
+        select.setText(shared ? R.string.public_portrait_choose : R.string.portrait_choose);
+        var choices = new MaterialAlertDialogBuilder(this)
+                .setTitle(shared ? R.string.public_portrait_edit : R.string.batch_edit_photo)
+                .setView(content)
+                .setNegativeButton(android.R.string.cancel, null)
+                .create();
+        content.findViewById(R.id.portraitChoiceReset).setOnClickListener(v -> {
+            if (dialog != choices || !isCurrent(attempt)) return;
+            dismissDialog();
+            if (shared) introduction.replace("");
+            else portrait.replace(null);
+        });
+        select.setOnClickListener(v -> {
+            if (dialog != choices || !isCurrent(attempt)) return;
+            dismissDialog();
+            if (shared) introduction.choose();
+            else portrait.picking();
+            try {
+                album.launch("image/*");
+            } catch (android.content.ActivityNotFoundException unavailable) {
+                if (shared) introduction.picked(getContentResolver(), null);
+                else portrait.picked(null);
+                message(R.string.batch_edit_photo, R.string.portrait_failure);
+            }
+        });
+        dialog = choices;
+        choices.show();
+    }
+
     private static void bindLink(View row, int title, int icon, Runnable action) {
         ((TextView) row.findViewById(R.id.textProfileMenuLabel)).setText(title);
         ((ImageView) row.findViewById(R.id.imageProfileMenuIcon)).setImageResource(icon);

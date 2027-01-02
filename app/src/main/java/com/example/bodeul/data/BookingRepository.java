@@ -14,6 +14,8 @@ import com.example.bodeul.domain.model.BookingRequestDraft;
 import com.example.bodeul.domain.model.ChatRoomUpdate;
 import com.example.bodeul.domain.model.CompanionChatAttachment;
 import com.example.bodeul.domain.model.ManagerPublicProfile;
+import com.example.bodeul.domain.model.PreviewSettlement.Bank;
+import com.example.bodeul.domain.model.PreviewSettlement.Wallet;
 import com.example.bodeul.domain.model.User;
 
 import java.util.List;
@@ -47,6 +49,10 @@ public interface BookingRepository {
         callback.onError("채팅 읽음 정보를 조회할 수 없습니다.");
     }
 
+    default void leaveCompletedChat(User user, String sessionId, RepositoryCallback<Boolean> callback) {
+        callback.onError("이 환경에서는 채팅방을 나갈 수 없습니다.");
+    }
+
     default void getAppointmentNotices(User user, RepositoryCallback<List<AppointmentNotice>> callback) {
         getSignedInNotices(user.getId(), callback);
     }
@@ -72,6 +78,14 @@ public interface BookingRepository {
             BookingRequestDraft bookingRequestDraft,
             RepositoryCallback<AppointmentRequest> callback
     );
+
+    default void getPreviewWallet(User manager, RepositoryCallback<Wallet> callback) {
+        callback.onError("개발용 정산을 확인할 수 없습니다.");
+    }
+
+    default void savePreviewWallet(User manager, Wallet expected, Bank bank, long amount, RepositoryCallback<Wallet> callback) {
+        callback.onError("개발용 정산을 변경할 수 없습니다.");
+    }
 
     default boolean isMatchPaymentPreviewEnabled() {
         return false;

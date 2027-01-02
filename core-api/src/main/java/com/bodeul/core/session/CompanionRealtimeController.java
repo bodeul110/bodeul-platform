@@ -38,6 +38,15 @@ class CompanionRealtimeController {
         this.attachmentService = attachmentService;
     }
 
+    @PutMapping("/chat-exit")
+    ResponseEntity<ChatExit> leaveChat(@AuthenticationPrincipal AppUserRepository.AppUser user,
+                                      @PathVariable UUID sessionId) {
+        realtimeService.leaveChat(user, sessionId);
+        return noStore(new ChatExit(true));
+    }
+
+    record ChatExit(boolean chatLeft) {}
+
     @GetMapping("/realtime")
     ResponseEntity<CompanionRealtimeService.RealtimeSnapshotView> getSnapshot(
             @AuthenticationPrincipal AppUserRepository.AppUser appUser,

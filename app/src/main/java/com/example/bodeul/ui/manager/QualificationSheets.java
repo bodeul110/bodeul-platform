@@ -16,7 +16,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialog;
 final class QualificationSheets {
     private QualificationSheets() {}
 
-    private static BottomSheetDialog sheet(Activity host, int layout) {
+    static BottomSheetDialog sheet(Activity host, int layout) {
         BottomSheetDialog dialog = new BottomSheetDialog(host, R.style.FinalDocumentSheetTheme);
         dialog.setContentView(layout);
         dialog.getBehavior().setShouldRemoveExpandedCorners(false);
@@ -25,9 +25,10 @@ final class QualificationSheets {
         return dialog;
     }
 
-    static BottomSheetDialog sources(Activity host, View.OnClickListener pick) {
+    static BottomSheetDialog sources(Activity host, boolean signupDraft, View.OnClickListener pick) {
         BottomSheetDialog dialog = sheet(host, R.layout.sheet_signup_image_source);
-        for (int id : new int[]{R.id.signupFiles, R.id.signupGallery, R.id.signupCamera}) {
+        dialog.findViewById(R.id.signupDraftProof).setVisibility(signupDraft ? View.VISIBLE : View.GONE);
+        for (int id : new int[]{R.id.signupDraftProof, R.id.signupFiles, R.id.signupGallery, R.id.signupCamera}) {
             dialog.findViewById(id).setOnClickListener(view -> {
                 if (!dialog.isShowing()) return;
                 dialog.dismiss();

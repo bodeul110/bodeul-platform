@@ -171,7 +171,8 @@ public class BookingStatusFigmaTest {
             onView(withId(R.id.inputInstructionsQuestion1)).perform(replaceText("취소할 질문"), closeSoftKeyboard());
             onView(withId(R.id.cancelInstructionsQuestions)).perform(scrollTo(), click());
             onView(withId(R.id.editInstructionsEmergency)).perform(scrollTo(), click());
-            onView(withId(R.id.inputInstructionsEmergency)).perform(replaceText("123456789"), closeSoftKeyboard());
+            WindowSettled.await();
+            onView(withId(R.id.inputInstructionsEmergency)).perform(scrollTo(), replaceText("123456789"), closeSoftKeyboard());
             onView(withId(R.id.applyInstructionsEmergency)).perform(scrollTo(), click());
             assertNull(fixture.sent);
             onView(withId(R.id.inputInstructionsEmergency)).perform(scrollTo(), replaceText("010-0000-0001"), closeSoftKeyboard());
@@ -559,6 +560,20 @@ public class BookingStatusFigmaTest {
         onView(withId(R.id.reviewBookingCancel)).perform(click());
     }
 
+    @Test public void matchedMeetingOnSecondDayHidesCancelButKeepsPrimaryAndPendingCancellation() {
+        String meeting = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul")).plusDays(2) + " 23:59";
+        fixture.detail = detailAt(AppointmentStatus.MATCHED, "DEPOSIT_CONFIRMED", false, false, meeting);
+        try (var scenario = launch()) {
+            scenario.onActivity(a -> {
+                assertVisible(a, R.id.buttonBookingStatusSecondary, false);
+                assertVisible(a, R.id.buttonBookingStatusPrimary, true);
+                fixture.detail = detailAt(AppointmentStatus.REQUESTED, "PREVIEW_MATCHING", false, false, meeting);
+                fixture.latest().onSuccess(fixture.detail);
+                assertVisible(a, R.id.buttonBookingStatusSecondary, true);
+            });
+        }
+    }
+
     @Test public void cancelDialogKeepDoesNotWrite() {
         try (ActivityScenario<BookingStatusPreviewActivity> scenario = launch()) {
             onView(withId(R.id.buttonBookingStatusSecondary)).perform(scrollTo(), click());
@@ -742,6 +757,34 @@ public class BookingStatusFigmaTest {
                 assertContains(lines, a.getString(R.string.preview_refund_title));
                 assertContains(lines, a.getString(R.string.preview_refund_value, "40,000원"));
             });
+        }
+    }
+
+    @Test public void paidTransferStaysPaidThroughReleaseAndSecondAcceptance() {
+        String paid = "PREVIEW_DEPOSIT_SIMULATED";
+        fixture.preview = true;
+        fixture.detail = detail(AppointmentStatus.MATCHED, paid, false);
+        try (var scenario = launch()) {
+            var released = detail(AppointmentStatus.REQUESTED, paid, false, true);
+            var request = detail(AppointmentStatus.MATCHED, paid, false).getAppointmentRequest();
+            request.assignManager("MANAGER-B");
+            User second = new User("MANAGER-B", UserRole.MANAGER, "새 담당", "", "");
+            var assigned = new AppointmentRequestDetail(request, user(UserRole.PATIENT), user(UserRole.GUARDIAN),
+                    second, null, null, null);
+            for (var state : new AppointmentRequestDetail[]{released, assigned}) {
+                scenario.onActivity(a -> {
+                    fixture.detail = state;
+                    fixture.latest().onSuccess(state);
+                });
+                scenario.onActivity(a -> {
+                    assertEquals(state == released ? "매칭중" : "진행전", text(a, R.id.textBookingStatusHeroBadge));
+                    assertVisible(a, R.id.buttonBookingStatusPreviewDeposit, false);
+                    assertVisible(a, R.id.buttonBookingStatusBankTransferPayment, false);
+                    assertContains(a.findViewById(R.id.bookingStatusPaymentContainer), "모의 입금 확인 완료");
+                    assertFalse(allText(a.findViewById(R.id.bookingStatusRoot)).contains("합성 담당"));
+                    assertEquals(0, fixture.deposits);
+                });
+            }
         }
     }
 
@@ -1306,9 +1349,13 @@ public class BookingStatusFigmaTest {
         return detail(status, payment, longText, false);
     }
     private static AppointmentRequestDetail detail(AppointmentStatus status, String payment, boolean longText, boolean editable) {
+        return detailAt(status, payment, longText, editable, editable ? "2098-03-01 10:17" : "2028-02-29 10:17");
+    }
+    private static AppointmentRequestDetail detailAt(AppointmentStatus status, String payment, boolean longText,
+                                                      boolean editable, String meeting) {
         AppointmentRequest request = new AppointmentRequest("synthetic-request", "PATIENT", "GUARDIAN",
                 longText ? "합성 검증용 이름이 긴 대학병원 본관 재활의학센터" : "합성 검증 병원", "내과", 37.5, 127.1,
-                editable ? "2098-03-01 10:17" : "2028-02-29 10:17", longText ? LONG_NOTE : "병원 정문 안내 데스크", longText ? LONG_NOTE : "합성 전달사항",
+                meeting, longText ? LONG_NOTE : "병원 정문 안내 데스크", longText ? LONG_NOTE : "합성 전달사항",
                 status, editable ? "" : "MANAGER", "합성 환자", "01000000000", "synthetic@example.invalid", "합성 보호자", "01000000001", "guardian@example.invalid",
                 "합성 건강 정보", "합성 복약 정보", "INDEPENDENT", "ONE_WAY", "ANY", "BANK_TRANSFER", "NONE",
                 40000, 0, 0, 40000, payment, "synthetic-approval", "2028-02-28 11:30", "합성 검증");

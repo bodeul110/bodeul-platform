@@ -27,6 +27,7 @@ final class BookingPharmacyBinder {
     private BookingHospitalSelection hospital;
     private VisitPlaceSearch search;
     private BottomSheetDialog dialog;
+    private BottomSheetDialog manual;
     private String selected = "";
 
     BookingPharmacyBinder(AppCompatActivity host) {
@@ -56,11 +57,13 @@ final class BookingPharmacyBinder {
         close();
         this.hospital = hospital;
         this.search = search;
-        group.setVisibility(search != null && BookingPlace.hasCenter(hospital) ? View.VISIBLE : View.GONE);
+        group.setVisibility(hospital != null && hospital.isComplete() ? View.VISIBLE : View.GONE);
         render();
     }
 
     void close() {
+        if (manual != null) manual.dismiss();
+        manual = null;
         if (dialog != null) dialog.dismiss();
         dialog = null;
     }
@@ -88,22 +91,46 @@ final class BookingPharmacyBinder {
         return last.startsWith(prefix) ? last.substring(prefix.length()).trim() : "";
     }
 
-    private boolean replace(@Nullable BookingPlace place) {
+    private boolean replace(@Nullable String label) {
         String text = notes.getText().toString();
         if (hasSelection() && selected.equals(lastLine(text))) {
             text = text.substring(0, Math.max(0, text.lastIndexOf('\n')));
         }
-        if (place != null) {
-            text += (text.isEmpty() ? "" : "\n") + prefix + place.label();
-            if (text.trim().length() > 2000) return false;
+        if (label != null) {
+            text += (text.isEmpty() ? "" : "\n") + prefix + label;
+            // 보호자 입력란의 길이 필터는 양끝 공백도 세므로 잘리기 전에 거절한다.
+            if (text.length() > 2000) return false;
         }
-        selected = place == null ? "" : place.label();
+        selected = label == null ? "" : label;
         notes.setText(text);
         return true;
     }
 
+    private void manualEntry() {
+        if (manual != null || !notes.isEnabled()) return;
+        BottomSheetDialog sheet = new BottomSheetDialog(host);
+        manual = sheet;
+        View root = DialogContent.inflate(host.getLayoutInflater(), R.layout.sheet_visit_pharmacy_manual);
+        sheet.setContentView(root);
+        root.findViewById(R.id.visitManualBack).setOnClickListener(v -> sheet.dismiss());
+        new BookingPharmacyManual(root, label -> {
+            if (manual != sheet || !notes.isEnabled() || !replace(label)) return false;
+            close();
+            return true;
+        });
+        sheet.setOnDismissListener(ignored -> {
+            if (manual == sheet) manual = null;
+        });
+        sheet.show();
+        BookingSelectorSheet.configure(sheet, 800, 12);
+    }
+
     private void open() {
-        if (search == null || dialog != null || !notes.isEnabled() || !BookingPlace.hasCenter(hospital)) return;
+        if (dialog != null || manual != null || !notes.isEnabled() || hospital == null || !hospital.isComplete()) return;
+        if (search == null || !BookingPlace.hasCenter(hospital)) {
+            manualEntry();
+            return;
+        }
         BottomSheetDialog sheet = new BottomSheetDialog(host);
         dialog = sheet;
         View root = DialogContent.inflate(host.getLayoutInflater(), R.layout.sheet_visit_pharmacy);
@@ -111,13 +138,14 @@ final class BookingPharmacyBinder {
         ((TextView) root.findViewById(R.id.visitPharmacyHospital)).setText(hospital.getHospitalName());
         VisitPlacePanel.bindHospital(root, hospital, R.id.visitPharmacyHospitalAddress);
         root.findViewById(R.id.visitPharmacyBack).setOnClickListener(v -> close());
+        root.findViewById(R.id.visitPharmacyManual).setOnClickListener(v -> manualEntry());
         View confirm = root.findViewById(R.id.visitPharmacyConfirm);
         VisitPlacePanel panel = new VisitPlacePanel(root, host.getSupportFragmentManager(), search, hospital,
                 VisitPlaceSearch.Kind.PHARMACY, place -> {
                     confirm.setEnabled(true);
                     confirm.setOnClickListener(v -> {
                         if (dialog != sheet || !notes.isEnabled()) return;
-                        if (replace(place)) close();
+                        if (replace(place.label())) close();
                         else {
                             TextView status = root.findViewById(R.id.visitPlaceStatus);
                             status.setText(R.string.visit_pharmacy_too_long);

@@ -11,7 +11,13 @@ import java.util.Set;
 public final class PreviewSettlement {
     public enum Bank { BLUE, GREEN, ORANGE, PURPLE }
     public record Income(String meeting, boolean card, int amount) {}
-    public record Withdrawal(long time, long amount, Bank bank) {}
+    public record Withdrawal(long time, long amount, Bank bank, long confirmedAt) {
+        public Withdrawal {
+            if (time <= 0 || bank == null || !validAmount(amount) || (confirmedAt != 0 && confirmedAt < time)) {
+                throw new IllegalArgumentException();
+            }
+        }
+    }
     public record Wallet(long revision, Bank bank, List<Withdrawal> history) {
         public Wallet {
             if (revision < history.size()) throw new IllegalArgumentException();
@@ -28,7 +34,6 @@ public final class PreviewSettlement {
         public long withdrawn() {
             long sum = 0;
             for (Withdrawal w : history) {
-                if (w.time <= 0 || w.bank == null || !validAmount(w.amount)) throw new IllegalArgumentException();
                 sum = Math.addExact(sum, w.amount);
             }
             return sum;
@@ -60,7 +65,7 @@ public final class PreviewSettlement {
     public Wallet withdraw(Wallet wallet, long amount, long now) {
         if (!canWithdraw(wallet, amount) || now <= 0) throw new IllegalArgumentException();
         List<Withdrawal> history = new ArrayList<>(wallet.history);
-        history.add(0, new Withdrawal(now, amount, wallet.bank));
+        history.add(0, new Withdrawal(now, amount, wallet.bank, 0));
         return new Wallet(wallet.revision + 1, wallet.bank, history);
     }
 

@@ -12,9 +12,9 @@
     <string name="settlement_preview_save">가상 계좌 등록</string>
     <string name="settlement_preview_number">계좌번호</string>
     <string name="settlement_preview_fake">모의 출금 전용입니다. 실제 계좌는 등록할 수 없습니다.</string>
-    <string name="settlement_preview_info">완료한 동행의 모의 결제 금액 기준입니다. 실제 송금 없이 이 기기에만 기록됩니다.</string>
+    <string name="settlement_preview_info">완료한 동행의 모의 결제 금액 기준입니다. 관리자 확인 전 신청액도 잔액에서 제외됩니다. 실제 송금은 없습니다.</string>
     <string name="settlement_preview_partial">최근 예약 100건만 조회되어 출금 가능액을 확인할 수 없습니다.</string>
-    <string name="settlement_preview_mismatch">기기의 모의 출금액이 조회한 수익금보다 많습니다. 내역을 다시 확인해 주세요.</string>
+    <string name="settlement_preview_mismatch">모의 출금 신청액이 조회한 수익금보다 많습니다. 내역을 다시 확인해 주세요.</string>
     <string name="settlement_preview_error">모의 정산 내역을 확인하지 못했습니다. 새로고침 후 다시 확인해 주세요.</string>
     <string name="settlement_preview_chart">수익 그래프</string>
     <string name="settlement_preview_unit">(만원)</string>
@@ -28,9 +28,13 @@
     <string name="settlement_preview_month">%1$s년 %2$s월</string>
     <string name="settlement_preview_count">%1$s (%2$d건)</string>
     <string name="settlement_preview_request">모의 출금 신청</string>
+    <string name="settlement_preview_pending">모의 출금 신청 · 확인 대기</string>
+    <string name="settlement_preview_legacy">이 기기의 이전 연습 내역 · 잔액에 미포함</string>
+    <string name="settlement_preview_legacy_entry">이전 모의 출금</string>
+    <string name="settlement_preview_legacy_error">이 기기의 이전 연습 내역을 확인하지 못했습니다.</string>
     <string name="settlement_preview_done">모의 출금 완료</string>
     <string name="settlement_preview_apply">출금하실 금액을 입력해 주세요.</string>
-    <string name="settlement_preview_no_transfer">가상 계좌에 즉시 반영되며 실제로 송금되지 않습니다.</string>
+    <string name="settlement_preview_no_transfer">신청 후 관리자 확인을 거쳐 완료됩니다. 실제 송금은 없습니다.</string>
     <string name="settlement_preview_amount">1,000원 단위로 입력</string>
     <string name="settlement_preview_unit_won">원</string>
     <string name="settlement_preview_over">출금 가능 수익금 이내로 입력해 주세요.</string>
@@ -38,7 +42,7 @@
     <string name="settlement_preview_all">전액</string>
     <string name="settlement_preview_confirm">%1$s에 %2$s을 모의 출금할까요?</string>
     <string name="settlement_preview_completed">모의 출금 신청 완료</string>
-    <string name="settlement_preview_success">출금 내역에 반영했습니다. 실제로 송금된 금액은 없습니다.</string>
+    <string name="settlement_preview_success">관리자 확인 후 출금 완료로 표시됩니다.\n모의 출금으로 실제 송금은 없습니다.</string>
     <string-array name="settlement_preview_banks">
         <item>보들 가상은행</item>
         <item>새봄 가상은행</item>

@@ -359,6 +359,10 @@ class DefaultAppointmentService implements AppointmentService {
             throw AppointmentException.versionConflict();
         }
 
+        if ("MATCHED".equals(existing.status()) && !existing.appointmentAt().atZone(SEOUL).toLocalDate()
+                .isAfter(java.time.LocalDate.now(clock.withZone(SEOUL)).plusDays(2))) {
+            throw AppointmentException.stateConflict();
+        }
         AppointmentRecord canceled = appointmentRepository.cancel(appointmentId, version)
                 .orElseThrow(AppointmentException::versionConflict);
         if ("MATCHED".equals(existing.status())

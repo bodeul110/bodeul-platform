@@ -43,6 +43,7 @@ final class CoreApiAppointmentClient {
     private final CoreApiAuthenticatedClient authenticatedClient;
     final CoreApiManagerMatchClient matches;
     final CoreApiManagerProfileClient profiles;
+    final CoreApiPayoutClient payouts;
     private final String previewUnavailableMessage;
     private final String priceServerUnavailableMessage;
     private final String scheduleServerUnavailableMessage;
@@ -53,6 +54,7 @@ final class CoreApiAppointmentClient {
         authenticatedClient = new CoreApiAuthenticatedClient(context);
         matches = new CoreApiManagerMatchClient(authenticatedClient);
         profiles = new CoreApiManagerProfileClient(authenticatedClient);
+        payouts = new CoreApiPayoutClient(authenticatedClient);
         previewUnavailableMessage = context.getString(R.string.match_payment_unavailable);
         priceServerUnavailableMessage = context.getString(R.string.booking_price_server_unavailable);
         scheduleServerUnavailableMessage = context.getString(R.string.booking_schedule_server_unavailable);

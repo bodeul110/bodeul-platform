@@ -865,9 +865,9 @@ class GuardianBookingTransactionPostgresTests {
         ManagerMatchRepository repository;
         ManagerMatchService matches;
         PreviewPaymentService payments;
-        // 실행 시각이 한국 시간 밤 11시여도 만남(09시)과 진료(10시)는 같은 날이어야 한다.
-        private final Instant start = Instant.now().plus(Duration.ofDays(3))
-                .truncatedTo(java.time.temporal.ChronoUnit.DAYS);
+        // 한국 시간 자정부터 오전 9시 사이에도 취소 가능한 D-3의 만남 09시·진료 10시로 고정한다.
+        private final java.time.ZoneId seoul = java.time.ZoneId.of("Asia/Seoul");
+        private final Instant start = java.time.LocalDate.now(seoul).plusDays(3).atTime(9, 0).atZone(seoul).toInstant();
         int amount;
         UUID previewGuide;
 
@@ -1016,6 +1016,26 @@ class GuardianBookingTransactionPostgresTests {
                     .containsEntry("activePreviewManagerHolds", active);
         }
 
+        @Test
+        void matchedBookingOnSecondDayCannotBeCanceledThroughServiceOrWriteQuery() throws Exception {
+            Instant meeting = java.time.LocalDate.now(seoul).plusDays(2).atTime(14, 0).atZone(seoul).toInstant();
+            var draft = GuardianBookingTestFixtures.draft(meeting, meeting.plus(Duration.ofHours(1)), "검증 병원", "CARD");
+            var request = new AppointmentService.CreateAppointmentCommand(UUID.randomUUID(), draft,
+                    command.pricePolicyVersion(), amount, true);
+            var id = payments.create(PATIENT, request).id();
+            try (var fixture = actors(id)) {
+                var first = new AppUser(fixture.first, fixture.first.toString(), AppUserRole.MANAGER);
+                matches.claim(first, id, 0);
+                assertThatThrownBy(() -> appointments.cancelAppointment(PATIENT, id, 1))
+                        .isInstanceOf(AppointmentException.class);
+                assertThat(context.getBean(AppointmentRepository.class).cancel(id, 1)).isEmpty();
+                var stillMatched = appointments.getAppointment(PATIENT, id);
+                assertThat(stillMatched.status()).isEqualTo("MATCHED");
+                assertThat(stillMatched.version()).isOne();
+                assertThat(stillMatched.managerUserId()).isEqualTo(first.id());
+            }
+        }
+
         @ParameterizedTest
         @CsvSource({"CARD,1,PREVIEW_CARD_SIMULATED", "BANK_TRANSFER,2,PREVIEW_DEPOSIT_SIMULATED"})
         void releasedBookingKeepsPaymentAndRestrictsCareAndCancellationNotes(
@@ -1138,6 +1158,13 @@ class GuardianBookingTransactionPostgresTests {
             try (var fixture = actors(id)) {
                 var manager = new AppUser(fixture.first, fixture.first.toString(), AppUserRole.MANAGER);
                 var other = new AppUser(fixture.second, fixture.second.toString(), AppUserRole.MANAGER);
+                // 실심사와 별개인 격리 검증용 표본. 검토·승인 절차는 preview_qualification_reviews.sql에서 검사한다.
+                owner.update("""
+                        insert into bodeul.preview_qualification_reviews
+                            (manager_user_id,kind,status,version,pixels,badge_submission_version)
+                        values (?, 'DEMENTIA','APPROVED',2,?,1), (?, 'PRIVATE','APPROVED',2,?,null)
+                        """, manager.id(), new byte[32768], manager.id(), new byte[32768]);
+                assertThat(profiles.own(manager).badges()).containsExactly("병원 동행 매니저", "치매교육 수료증");
                 assertThat(profiles.own(manager).version()).isZero();
                 assertThat(profiles.own(manager).temperature()).isEqualByComparingTo("36.5");
                 byte[] pixels = new byte[6272];
@@ -1162,6 +1189,7 @@ class GuardianBookingTransactionPostgresTests {
                 var shown = profiles.assigned(PATIENT, id);
                 assertThat(shown.introduction()).isEqualTo("소개입니다.");
                 assertThat(shown.portrait()).isEqualTo(pixels);
+                assertThat(shown.badges()).containsExactly("병원 동행 매니저", "치매교육 수료증");
                 assertThat(profiles.allowedPortraits(PATIENT, assignment).get(id)).isEqualTo(pixels);
                 assertThat(profiles.allowedPortraits(PATIENT, Map.of(id, other.id()))).isEmpty();
                 assertThat(profiles.allowedPortraits(GUARDIAN, assignment)).isEmpty();
@@ -1173,6 +1201,7 @@ class GuardianBookingTransactionPostgresTests {
                 awaitDatabaseGrantTime();
                 assertThat(profiles.assigned(GUARDIAN, id).displayName()).isEmpty();
                 assertThat(profiles.assigned(GUARDIAN, id).portrait()).isEqualTo(pixels);
+                assertThat(profiles.assigned(GUARDIAN, id).badges()).isEqualTo(shown.badges());
                 assertThat(profiles.allowedPortraits(GUARDIAN, assignment)).isEmpty();
                 GuardianBookingPostgresConfiguration.shareChat(context, PATIENT, id);
                 awaitDatabaseGrantTime();
@@ -1189,6 +1218,7 @@ class GuardianBookingTransactionPostgresTests {
                         """, session);
                 assertThat(profiles.own(manager).completedCount()).isOne();
                 assertThat(profiles.assigned(PATIENT, id).portrait()).isNull();
+                assertThat(profiles.assigned(PATIENT, id).badges()).containsExactly("병원 동행 매니저");
                 assertThat(profiles.allowedPortraits(PATIENT, assignment)).isEmpty();
                 assertThat(profiles.own(manager).temperature()).isEqualByComparingTo("36.6");
                 appointments.updateAppointmentFollowUp(PATIENT, id,

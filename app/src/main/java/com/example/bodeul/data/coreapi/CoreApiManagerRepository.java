@@ -665,12 +665,13 @@ public final class CoreApiManagerRepository implements ManagerRepository {
 
     @Override
     public void submitQualificationReview(String uid, QualificationSamples.Kind kind, long version,
-                                          @Nullable Bitmap image, RepositoryCallback<List<QualificationReview>> callback) {
+                                          @Nullable Bitmap image, boolean publishOnApproval,
+                                          RepositoryCallback<List<QualificationReview>> callback) {
         if (!isManagerProfileEnabled()) {
-            ManagerRepository.super.submitQualificationReview(uid, kind, version, image, callback);
+            ManagerRepository.super.submitQualificationReview(uid, kind, version, image, publishOnApproval, callback);
             return;
         }
-        appointmentClient.profiles.submitQualificationReview(uid, kind, version, image, callback);
+        appointmentClient.profiles.submitQualificationReview(uid, kind, version, image, publishOnApproval, callback);
     }
 
     @Override

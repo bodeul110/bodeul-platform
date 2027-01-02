@@ -431,7 +431,8 @@ public interface ManagerRepository {
 
     /** 새 등록은 버전 0, 교체·철회는 조회한 버전으로 요청한다. 이미지를 비우면 철회한다. */
     default void submitQualificationReview(String uid, QualificationSamples.Kind kind, long version,
-                                           @Nullable Bitmap image, RepositoryCallback<List<QualificationReview>> callback) {
+                                           @Nullable Bitmap image, boolean publishOnApproval,
+                                           RepositoryCallback<List<QualificationReview>> callback) {
         callback.onError("이 환경에서는 선택 증빙을 변경할 수 없습니다.");
     }
 

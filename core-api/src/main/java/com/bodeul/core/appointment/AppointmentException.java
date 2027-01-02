@@ -137,6 +137,16 @@ final class AppointmentException extends RuntimeException {
                 "MVP에서는 긴급 지원 상태를 새로 저장하지 않습니다.");
     }
 
+    static AppointmentException payoutConflict() {
+        return new AppointmentException(HttpStatus.CONFLICT, "preview_payout_conflict",
+                "모의 출금 계좌와 잔액을 다시 확인해 주세요.");
+    }
+
+    static AppointmentException payoutUnavailable() {
+        return new AppointmentException(HttpStatus.SERVICE_UNAVAILABLE, "preview_payout_unavailable",
+                "개발용 모의 정산을 지금은 확인할 수 없습니다.");
+    }
+
     static AppointmentException qualificationForbidden() {
         return new AppointmentException(HttpStatus.FORBIDDEN, "qualification_forbidden",
                 "활성 매니저 계정의 본인 선택 항목만 확인할 수 있습니다.");

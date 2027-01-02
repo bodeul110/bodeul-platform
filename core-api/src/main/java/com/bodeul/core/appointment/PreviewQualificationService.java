@@ -39,13 +39,14 @@ class PreviewQualificationService {
         return new Items(repository.read(activeManager(user)));
     }
 
-    Items submit(AppUser user, String kind, long version, String image) {
+    Items submit(AppUser user, String kind, long version, String image, boolean publishOnApproval) {
         if (kind == null || !KINDS.contains(kind) || version < 0 || version == Long.MAX_VALUE
-                || image == null || (image.isEmpty() && version == 0)) {
+                || image == null || (image.isEmpty() && (version == 0 || publishOnApproval))
+                || (!image.isEmpty() && version == Long.MAX_VALUE - 1)) {
             throw AppointmentException.invalidRequest("선택 자격 항목과 버전을 확인해 주세요.");
         }
         byte[] pixels = decode(image);
-        return new Items(repository.write(activeManager(user), kind, version, pixels));
+        return new Items(repository.write(activeManager(user), kind, version, pixels, publishOnApproval));
     }
 
     // 선택 항목은 필수 서류 승인과 독립적이다. 외부 계정 확인이 끝난 다음에만 DB 트랜잭션을 시작한다.

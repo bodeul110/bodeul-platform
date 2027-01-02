@@ -7,6 +7,10 @@
     <TextView android:id="@+id/managerIntroEditPortrait" style="@style/BodeulFinalLink" android:layout_width="wrap_content"
         android:layout_height="wrap_content" android:minHeight="48dp" android:gravity="center" android:layout_gravity="center_horizontal"
         android:textColor="@color/final_text_accent_accessible" android:text="@string/public_portrait_edit" android:visibility="gone"/>
+    <TextView android:id="@+id/managerIntroSignupPortrait" style="@style/BodeulFinalLink"
+        android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp"
+        android:gravity="center" android:layout_gravity="center_horizontal" android:visibility="gone"
+        android:textColor="@color/final_text_accent_accessible" android:text="@string/signup_portrait_reuse" />
     <androidx.appcompat.widget.AppCompatTextView android:id="@+id/managerIntroName" style="@style/FinalHomeTitle"
         android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center_horizontal"
         android:minHeight="48dp" android:minWidth="48dp" android:layout_marginTop="14dp"

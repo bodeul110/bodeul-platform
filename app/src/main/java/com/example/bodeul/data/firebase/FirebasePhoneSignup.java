@@ -176,18 +176,20 @@ public final class FirebasePhoneSignup {
                 });
     }
 
+    public interface PreviewRegistrationCallback { void accept(Result result, String createdUid); }
+
     public static void registerPreview(String phone, String email, String password, UserRole role,
-                                       Set<SignupTerm> choices, Callback callback) {
+                                       Set<SignupTerm> choices, PreviewRegistrationCallback callback) {
         if (!BuildConfig.INTEGRATED_PREVIEW || !BuildConfig.DEBUG || !phone.matches("010[0-9]{8}")
                 || !SignupTerm.requiredAccepted(choices)
                 || (role != UserRole.PATIENT && role != UserRole.GUARDIAN && role != UserRole.MANAGER)) {
-            callback.accept(Result.FAILED);
+            callback.accept(Result.FAILED, null);
             return;
         }
         FirebaseApp app = FirebaseApp.getInstance();
         FirebaseAuth client = FirebaseAuth.getInstance(app);
         if (!"bodeul-dev".equals(app.getOptions().getProjectId()) || client.getCurrentUser() != null) {
-            callback.accept(Result.FAILED);
+            callback.accept(Result.FAILED, null);
             return;
         }
         var selected = java.util.EnumSet.copyOf(choices);
@@ -195,7 +197,7 @@ public final class FirebasePhoneSignup {
         client.createUserWithEmailAndPassword(email, password).addOnSuccessListener(created -> {
             FirebaseUser user = created.getUser();
             if (user == null || !isCurrent(client, user)) {
-                callback.accept(Result.FAILED);
+                callback.accept(Result.FAILED, null);
                 return;
             }
             // 연락처는 본인 인증 정보가 아니다. 이메일 인증을 마친 뒤 이름을 따로 입력한다.
@@ -205,21 +207,21 @@ public final class FirebasePhoneSignup {
                         if (isCurrent(client, user)) {
                             user.delete().addOnCompleteListener(ignored -> {
                                 if (isCurrent(client, user)) client.signOut();
-                                callback.accept(Result.FAILED);
+                                callback.accept(Result.FAILED, null);
                             });
-                        } else callback.accept(Result.FAILED);
+                        } else callback.accept(Result.FAILED, null);
                     }).addOnSuccessListener(ignored -> {
                         if (!isCurrent(client, user)) {
-                            callback.accept(Result.FAILED);
+                            callback.accept(Result.FAILED, null);
                             return;
                         }
                         user.sendEmailVerification().addOnCompleteListener(mail -> {
                             if (isCurrent(client, user)) client.signOut();
-                            callback.accept(mail.isSuccessful() ? Result.CREATED : Result.MAIL_FAILED);
+                            callback.accept(mail.isSuccessful() ? Result.CREATED : Result.MAIL_FAILED, user.getUid());
                         });
                     });
         }).addOnFailureListener(error -> callback.accept(error instanceof FirebaseAuthUserCollisionException
-                ? Result.EMAIL_USED : failure(error)));
+                ? Result.EMAIL_USED : failure(error), null));
     }
 
     private static boolean isCurrent(FirebaseAuth client, FirebaseUser user) {

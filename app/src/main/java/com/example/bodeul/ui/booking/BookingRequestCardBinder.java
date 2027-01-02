@@ -173,9 +173,7 @@ public final class BookingRequestCardBinder {
     }
 
     private boolean canCancelRequest(AppointmentRequest request, UserRole currentUserRole) {
-        return currentUserRole == UserRole.PATIENT
-                && (request.getStatus() == AppointmentStatus.REQUESTED
-                || request.getStatus() == AppointmentStatus.MATCHED);
+        return com.example.bodeul.domain.model.BookingCancellation.available(currentUserRole, request);
     }
 
     private void updateRequestActionMargins(

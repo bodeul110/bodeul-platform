@@ -46,4 +46,11 @@
     <string name="visit_pharmacy_too_long">약국을 포함한 전달 요청사항은 2,000자 이내로 작성해 주세요.</string>
     <string name="visit_requery">장소를 다시 검색하려면 검색 버튼을 눌러주세요.</string>
     <string name="visit_location_chosen">선택한 만남 장소</string>
+    <string name="visit_pharmacy_manual">약국 직접입력</string>
+    <string name="visit_pharmacy_postcode">우편번호</string>
+    <string name="visit_pharmacy_postcode_hint">숫자 5자리</string>
+    <string name="visit_pharmacy_address">상세주소</string>
+    <string name="visit_pharmacy_address_hint">도로명 또는 지번, 건물명·층수</string>
+    <string name="visit_pharmacy_name">약국 이름</string>
+    <string name="visit_pharmacy_manual_value">%1$s ([%2$s] %3$s)</string>
 </resources>

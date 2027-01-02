@@ -98,7 +98,7 @@ class PreviewQualificationApiIntegrationTests {
                         {"items":[{"kind":"PRIVATE","status":"REJECTED","version":2,"image":"%s","updatedAt":"%s"},
                                   {"kind":"DEMENTIA","status":"APPROVED","version":4,"image":"%s","updatedAt":"%s"}]}
                         """.formatted(IMAGE, TIME, IMAGE, TIME), JsonCompareMode.STRICT));
-        when(repository.write(MANAGER.id(), "CARE", 0, PIXELS)).thenReturn(
+        when(repository.write(MANAGER.id(), "CARE", 0, PIXELS, false)).thenReturn(
                 List.of(new Item("CARE", "PENDING", 1, PIXELS, TIME)));
         mvc.perform(as(MANAGER, post(PATH).content(ADD.formatted(IMAGE)))).andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
@@ -108,8 +108,20 @@ class PreviewQualificationApiIntegrationTests {
     }
 
     @Test
+    void publicBadgeOptInOnlyAcceptsAnExplicitChoiceWithANewSubmission() throws Exception {
+        String optIn = ",\"publishOnApproval\":true}";
+        when(repository.write(MANAGER.id(), "CARE", 0, PIXELS, true)).thenReturn(
+                List.of(new Item("CARE", "PENDING", 1, PIXELS, TIME)));
+        mvc.perform(as(MANAGER, post(PATH).content(ADD.formatted(IMAGE).replace("}", optIn))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].status").value("PENDING"));
+        mvc.perform(as(MANAGER, post(PATH).content(REMOVE.replace("}", optIn)))).andExpect(status().isBadRequest());
+        mvc.perform(as(MANAGER, post(PATH).content(ADD.formatted(IMAGE).replace("}", ",\"publishOnApproval\":1}"))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void removalKeepsVersionAndStaleChangesFailWithoutEchoingDetails() throws Exception {
-        when(repository.write(MANAGER.id(), "PRIVATE", 3, new byte[0]))
+        when(repository.write(MANAGER.id(), "PRIVATE", 3, new byte[0], false))
                 .thenReturn(List.of(new Item("PRIVATE", "REMOVED", 4, new byte[0], TIME)))
                 .thenThrow(AppointmentException.qualificationConflict());
         mvc.perform(as(MANAGER, post(PATH).content(REMOVE))).andExpect(status().isOk())

@@ -49,6 +49,7 @@ public final class ClientSupportPushNotifier {
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle(resolveTitle(context, payload))
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setContentText(body)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
                 .setAutoCancel(true)
@@ -78,7 +79,7 @@ public final class ClientSupportPushNotifier {
         return context.getString(R.string.client_support_push_body_fallback);
     }
 
-    private static void createChannelIfNeeded(@NonNull Context context) {
+    public static void createChannelIfNeeded(@NonNull Context context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             return;
         }

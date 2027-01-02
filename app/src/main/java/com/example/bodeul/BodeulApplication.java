@@ -11,6 +11,7 @@ import androidx.lifecycle.MutableLiveData;
 import com.example.bodeul.data.ServiceLocator;
 import com.example.bodeul.data.guide.HospitalRouteVideoSource;
 import com.example.bodeul.firebase.AppCheckInstaller;
+import com.example.bodeul.firebase.ClientSupportPushNotifier;
 import com.example.bodeul.util.AppActivityTracker;
 import com.kakao.sdk.common.KakaoSdk;
 import com.kakao.vectormap.KakaoMapSdk;
@@ -33,6 +34,7 @@ public class BodeulApplication extends Application {
             com.example.bodeul.data.VoiceRecordingStore.cleanup(getNoBackupFilesDir());
             if (BuildConfig.INTEGRATED_PREVIEW) {
                 new Thread(() -> {
+                    com.example.bodeul.data.ManagerSignupDrafts.cleanExpired(this);
                     HospitalRouteVideoSource.prepareBundled(this);
                     routeClipsPrepared.postValue(true);
                 }, "guide-clips").start();
@@ -49,6 +51,8 @@ public class BodeulApplication extends Application {
         // Firebase App Check는 디버그/릴리스 변형에 맞는 제공자를 설치한다.
         AppCheckInstaller.installIfConfigured(this);
         AppActivityTracker.install(this);
+        // 백그라운드에서는 첫 문의 답변도 앱 대신 FCM이 표시하므로 미리 채널을 만든다.
+        ClientSupportPushNotifier.createChannelIfNeeded(this);
 
         // 네이버 로그인은 클라이언트 시크릿을 앱에 포함하지 않도록 비활성화한 상태다.
         ServiceLocator.provideNotificationTokenRegistrar(this).syncCurrentUserToken();

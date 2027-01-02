@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.bodeul.R;
+import com.example.bodeul.data.QualificationSamples.Kind;
 import com.example.bodeul.ui.auth.SignupViewModel.Step;
 import com.example.bodeul.ui.manager.QualificationNotice;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
@@ -26,6 +27,8 @@ final class SignupImages {
     private final ImageView proof;
     private final MaterialButton upload;
     private final View card;
+    private final SignupDocumentCards documents;
+    private final android.widget.CompoundButton keep;
     private final ActivityResultLauncher<PickVisualMediaRequest> gallery;
     private final ActivityResultLauncher<String[]> files;
     private final ActivityResultLauncher<Void> camera;
@@ -38,6 +41,12 @@ final class SignupImages {
         proof = host.findViewById(R.id.signupProof);
         upload = host.findViewById(R.id.signupProofPicker);
         card = host.findViewById(R.id.signupQualification);
+        documents = new SignupDocumentCards(host, kind -> sources(Step.QUALIFICATION, kind), model::removeSample);
+        keep = host.findViewById(R.id.signupKeepDrafts);
+        if (com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW) {
+            keep.setVisibility(View.VISIBLE);
+            keep.setOnCheckedChangeListener((v, checked) -> model.keepSignupDrafts = checked);
+        }
         portrait.setClipToOutline(true);
         proof.setClipToOutline(true);
         gallery = host.registerForActivityResult(new ActivityResultContracts.PickVisualMedia(), this::picked);
@@ -45,10 +54,10 @@ final class SignupImages {
         // 검수용 촬영은 사진 앱이 돌려주는 미리보기만 받는다.
         camera = host.registerForActivityResult(new ActivityResultContracts.TakePicturePreview(),
                 result -> model.picked(null, result));
-        portrait.setOnClickListener(v -> sources(Step.PORTRAIT));
+        portrait.setOnClickListener(v -> sources(Step.PORTRAIT, null));
         upload.setOnClickListener(v -> {
             if (dialog != null) return;
-            dialog = QualificationNotice.show(host, true, () -> sources(Step.QUALIFICATION));
+            dialog = QualificationNotice.show(host, true, () -> sources(Step.QUALIFICATION, null));
             dialog.setOnDismissListener(d -> { if (dialog == d) dialog = null; });
         });
     }
@@ -62,6 +71,9 @@ final class SignupImages {
         card.setVisibility(document ? View.VISIBLE : View.GONE);
         portrait.setEnabled(!model.busy());
         upload.setEnabled(!model.busy());
+        documents.bind(model, document);
+        keep.setEnabled(!model.busy());
+        keep.setChecked(model.keepSignupDrafts);
         Bitmap image = model.preview(page);
         if (!photo) portrait.setImageDrawable(null);
         if (!document) proof.setImageDrawable(null);
@@ -80,7 +92,7 @@ final class SignupImages {
         }
     }
 
-    private void sources(Step page) {
+    private void sources(Step page, Kind kind) {
         if (model.step.getValue() != page || model.busy() || host.isFinishing()) return;
         BottomSheetDialog sheet = new BottomSheetDialog(host, R.style.FinalDocumentSheetTheme);
         dialog = sheet;
@@ -92,7 +104,7 @@ final class SignupImages {
         View.OnClickListener select = v -> {
             if (dialog != sheet || !sheet.isShowing()) return;
             sheet.dismiss();
-            if (!model.beginPick(page)) return;
+            if (!model.beginPick(page, kind)) return;
             try {
                 if (v.getId() == R.id.signupFiles) {
                     files.launch(new String[]{"image/jpeg", "image/png", "image/webp"});

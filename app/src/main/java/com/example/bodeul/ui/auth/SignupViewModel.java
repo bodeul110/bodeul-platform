@@ -14,6 +14,7 @@ import androidx.lifecycle.MutableLiveData;
 
 import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
+import com.example.bodeul.data.QualificationSamples.Kind;
 import com.example.bodeul.data.SignupImageReader;
 import com.example.bodeul.data.firebase.FirebasePhoneSignup;
 import com.example.bodeul.data.firebase.FirebasePhoneSignup.Result;
@@ -22,6 +23,7 @@ import com.example.bodeul.domain.model.UserRole;
 import com.example.bodeul.util.UserProfileSanitizer;
 
 import java.io.IOException;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -42,7 +44,10 @@ public final class SignupViewModel extends AndroidViewModel {
     private final ExecutorService reader = Executors.newSingleThreadExecutor();
     private Bitmap portrait;
     private Bitmap proof;
+    private final EnumMap<Kind, Bitmap> optional = new EnumMap<>(Kind.class);
     private Step picking;
+    private Kind pickingKind;
+    boolean keepSignupDrafts;
     int error;
 
     public SignupViewModel(Application application) {
@@ -160,11 +165,24 @@ public final class SignupViewModel extends AndroidViewModel {
         return page == Step.QUALIFICATION ? proof : null;
     }
 
-    boolean beginPick(Step page) {
+    Bitmap sample(Kind kind) { return optional.get(kind); }
+
+    void removeSample(Kind kind) {
+        if (!busy() && picking == null && step.getValue() == Step.QUALIFICATION && optional.remove(kind) != null) {
+            keepSignupDrafts = false;
+            show(Step.QUALIFICATION, 0);
+        }
+    }
+
+    boolean beginPick(Step page) { return beginPick(page, null); }
+
+    boolean beginPick(Step page, Kind kind) {
+        if (kind != null && (!BuildConfig.INTEGRATED_PREVIEW || page != Step.QUALIFICATION)) return false;
         if (busy() || picking != null || page != step.getValue()
                 || (page != Step.PORTRAIT && page != Step.QUALIFICATION)
                 || !verifiedSession()) return false;
         picking = page;
+        pickingKind = kind;
         return true;
     }
 
@@ -175,10 +193,12 @@ public final class SignupViewModel extends AndroidViewModel {
 
     void picked(Uri uri, Bitmap camera) {
         Step target = picking;
+        Kind kind = pickingKind;
+        pickingKind = null;
         picking = null;
         if (target == null || target != step.getValue() || busy() || !verifiedSession()) return;
         if (uri == null) {
-            if (camera != null) setImage(target, camera);
+            if (camera != null) setImage(target, kind, camera);
             return;
         }
         start(Work.IMAGE);
@@ -192,18 +212,20 @@ public final class SignupViewModel extends AndroidViewModel {
             Bitmap decoded = bitmap;
             new Handler(Looper.getMainLooper()).post(() -> {
                 if (!reader.isShutdown() && target == step.getValue() && verifiedSession()) {
-                    setImage(target, decoded);
+                    setImage(target, kind, decoded);
                 }
             });
         });
     }
 
-    private void setImage(Step target, Bitmap image) {
+    private void setImage(Step target, Kind kind, Bitmap image) {
         if (image == null || image.isRecycled()) {
             show(target, R.string.manager_signup_image_error);
             return;
         }
-        if (target == Step.PORTRAIT) portrait = image;
+        keepSignupDrafts = false;
+        if (kind != null) optional.put(kind, image);
+        else if (target == Step.PORTRAIT) portrait = image;
         else proof = image;
         show(target, 0);
     }
@@ -219,6 +241,9 @@ public final class SignupViewModel extends AndroidViewModel {
 
     private void clearImages() {
         portrait = proof = null;
+        optional.clear();
+        pickingKind = null;
+        keepSignupDrafts = false;
         picking = null;
     }
 
@@ -240,8 +265,32 @@ public final class SignupViewModel extends AndroidViewModel {
                 default: resetPhone(R.string.signup_error);
             }
         };
-        if (service == null) FirebasePhoneSignup.registerPreview(phone, email, password, role, accepted, finish);
-        else service.register(email, password, role, accepted, finish);
+        if (service == null) {
+            FirebasePhoneSignup.registerPreview(phone, email, password, role, accepted, (result, uid) -> {
+                if (role == UserRole.MANAGER && keepSignupDrafts && uid != null &&
+                        (result == Result.CREATED || result == Result.MAIL_FAILED)) {
+                    savePreviews(uid, result);
+                } else finish.accept(result);
+            });
+        } else service.register(email, password, role, accepted, finish);
+    }
+
+    private void savePreviews(String uid, Result result) {
+        if (reader.isShutdown()) return;
+        Bitmap photoSample = portrait;
+        Bitmap proofSample = proof;
+        var optionalSamples = new EnumMap<>(optional);
+        clearImages();
+        reader.execute(() -> {
+            boolean saved = com.example.bodeul.data.ManagerSignupDrafts.save(getApplication(), uid, photoSample, proofSample, optionalSamples);
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (reader.isShutdown()) return;
+                int message = result == Result.MAIL_FAILED
+                        ? (saved ? R.string.signup_email_pending : R.string.signup_drafts_email_failed)
+                        : (saved ? R.string.signup_drafts_saved : R.string.signup_drafts_failed);
+                show(Step.COMPLETE, message);
+            });
+        });
     }
 
     private boolean verifiedSession() {

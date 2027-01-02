@@ -169,11 +169,12 @@ class PreviewManagerApiIntegrationTests {
         when(consents.isAllowed(GUARDIAN, ID, PATIENT.id(), GUARDIAN.id(), InformationScope.APPOINTMENT))
                 .thenReturn(true, false);
         when(profiles.read(GUARDIAN.id(), ID, MANAGER.id())).thenReturn(
-                new PreviewManagerRepository.Summary("", "소개", null, new BigDecimal("36.5"), null));
+                new PreviewManagerRepository.Summary("", "소개", null, new BigDecimal("36.5"), null, null,
+                        java.util.List.of("DEMENTIA", "CARE", "OTHER", "CARE", "PRIVATE")));
         mvc.perform(as(GUARDIAN, get(DETAIL))).andExpect(status().isOk())
                 .andExpect(content().json("""
                     {"displayName":"","joinedOn":"2025-04-01","introduction":"소개","photoUrl":null,
-                     "badges":["병원 동행 매니저"],"completedCount":null,"temperature":36.5,"version":null}
+                     "badges":["병원 동행 매니저","요양보호사 자격증","간병사 자격증 (민간자격)","치매교육 수료증"],"completedCount":null,"temperature":36.5,"version":null}
                     """, JsonCompareMode.STRICT));
         mvc.perform(as(GUARDIAN, get(DETAIL))).andExpect(status().isForbidden());
         when(accounts.lookup(MANAGER.firebaseUid())).thenReturn(new FirebaseAccountStatus.Account(false, null));

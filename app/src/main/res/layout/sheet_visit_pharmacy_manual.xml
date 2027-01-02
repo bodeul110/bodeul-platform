@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:orientation="horizontal" android:minHeight="60dp">
+        <ImageButton android:id="@+id/visitManualBack" style="@style/MatchIcon"
+            android:src="@drawable/bodeul_final_back" android:contentDescription="@string/match_back" />
+        <TextView style="@style/FinalHospitalTitle" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:text="@string/visit_pharmacy_manual" />
+    </LinearLayout>
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:clipToPadding="false">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:padding="15dp">
+            <TextView style="@style/FinalBookingLabel" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:importantForAccessibility="no"
+                android:text="@string/visit_pharmacy_postcode" />
+            <EditText android:id="@+id/visitManualPostcode" style="@style/PharmacyEntry"
+                android:importantForAutofill="no" android:saveEnabled="false"
+                android:inputType="number" android:imeOptions="actionNext"
+                android:hint="@string/visit_pharmacy_postcode_hint" />
+            <TextView style="@style/FinalBookingLabel" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="30dp"
+                android:importantForAccessibility="no" android:text="@string/visit_pharmacy_address" />
+            <EditText android:id="@+id/visitManualAddress" style="@style/PharmacyEntry"
+                android:importantForAutofill="no" android:saveEnabled="false"
+                android:inputType="textPostalAddress" android:imeOptions="actionNext"
+                android:maxLength="160" android:hint="@string/visit_pharmacy_address_hint" />
+            <EditText android:id="@+id/visitManualName" style="@style/PharmacyEntry"
+                android:importantForAutofill="no" android:saveEnabled="false"
+                android:inputType="text" android:imeOptions="actionDone"
+                android:maxLength="80" android:hint="@string/visit_pharmacy_name" />
+            <TextView android:id="@+id/visitManualError" style="@style/FinalBookingCaption"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="10dp" android:accessibilityLiveRegion="polite"
+                android:text="@string/visit_pharmacy_too_long" android:visibility="gone" />
+        </LinearLayout>
+    </ScrollView>
+    <androidx.appcompat.widget.AppCompatButton android:id="@+id/visitManualNext"
+        style="@style/BodeulFinalPrimaryButton" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_margin="15dp"
+        android:enabled="false" android:text="@string/final_booking_next" />
+</LinearLayout>

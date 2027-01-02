@@ -37,13 +37,15 @@ class PreviewQualificationController {
     @PostMapping
     ResponseEntity<Items> submit(@AuthenticationPrincipal AppUser user, @RequestParam MultiValueMap<String, String> params,
                                  @RequestBody JsonNode body) {
-        if (!params.isEmpty() || body == null || !body.isObject() || body.size() != 3
+        if (!params.isEmpty() || body == null || !body.isObject()
+                || body.size() != (body.has("publishOnApproval") ? 4 : 3)
+                || (body.has("publishOnApproval") && !body.get("publishOnApproval").isBoolean())
                 || !body.path("kind").isTextual() || !body.path("image").isTextual()
                 || !body.path("version").isIntegralNumber() || !body.path("version").canConvertToLong()) {
             throw invalid();
         }
         return response(service.submit(user, body.get("kind").textValue(), body.get("version").longValue(),
-                body.get("image").textValue()));
+                body.get("image").textValue(), body.path("publishOnApproval").booleanValue()));
     }
 
     private static AppointmentException invalid() {

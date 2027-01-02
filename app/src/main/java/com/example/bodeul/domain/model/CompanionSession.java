@@ -17,6 +17,7 @@ public class CompanionSession {
     private final String appointmentRequestId;
     private final String managerUserId;
     private String realtimeSessionId;
+    private boolean chatLeft;
 
     // 현장 진행 상황과 공유 메모는 동행 중 계속 갱신된다.
     private int currentStepOrder;
@@ -257,6 +258,10 @@ public class CompanionSession {
     public String getManagerUserId() {
         return managerUserId;
     }
+
+    public boolean hasLeftChat() { return chatLeft; }
+
+    public void setChatLeft(boolean left) { chatLeft = left; }
 
     public String getRealtimeSessionId() {
         return realtimeSessionId;

@@ -11,6 +11,10 @@ final class KoreanDocumentReader {
 
     static boolean available() { return false; }
 
+    static boolean isPreparing(Exception error) { return false; }
+
+    static void prepare(android.content.Context context) {}
+
     static <T> Task<T> read(Bitmap bitmap, Function<String, T> extract) {
         return Tasks.forResult(null);
     }

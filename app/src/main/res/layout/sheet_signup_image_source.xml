@@ -5,6 +5,8 @@
         android:paddingTop="10dp" android:paddingBottom="34dp" android:orientation="vertical">
         <View android:layout_gravity="center_horizontal" android:layout_width="58dp" android:layout_height="4dp"
             android:layout_marginBottom="10dp" android:background="@drawable/bg_final_booking_sheet_handle" />
+        <androidx.appcompat.widget.AppCompatButton android:id="@+id/signupDraftProof"
+            style="@style/SignupImageSource" android:text="@string/signup_proof_reuse" android:visibility="gone" />
         <androidx.appcompat.widget.AppCompatButton android:id="@+id/signupFiles"
             style="@style/SignupImageSource" android:text="@string/manager_signup_file" />
         <androidx.appcompat.widget.AppCompatButton android:id="@+id/signupGallery"

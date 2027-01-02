@@ -2132,7 +2132,7 @@ public class MockBodeulRepository implements BodeulRepository {
                 "guardian-1",
                 "서울대학교병원",
                 "신경과",
-                "2026-04-15 10:30",
+                java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul")).plusDays(3) + " 10:30",
                 "본관 1층 안내 데스크",
                 "어지럼 증상과 복용 중인 약 정보를 함께 확인해주세요.",
                 AppointmentStatus.MATCHED,

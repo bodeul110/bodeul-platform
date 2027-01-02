@@ -7,38 +7,84 @@
         android:background="@drawable/bg_signup_portrait" android:foreground="?attr/selectableItemBackground"
         android:scaleType="center" android:src="@drawable/signup_add_photo"
         android:contentDescription="@string/manager_signup_photo_add" android:visibility="gone" />
-    <com.google.android.material.card.MaterialCardView android:id="@+id/signupQualification"
-        android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="30dp"
-        app:cardBackgroundColor="@color/final_surface" app:cardCornerRadius="15dp" app:cardElevation="3dp"
-        app:strokeColor="@color/final_line" app:strokeWidth="1dp" android:visibility="gone">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="vertical" android:paddingStart="15dp" android:paddingEnd="15dp"
-            android:paddingTop="20dp" android:paddingBottom="25dp">
-            <com.google.android.material.textview.MaterialTextView style="@style/FinalHomeTitle"
-                android:textSize="18sp" app:lineHeight="26sp" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:text="@string/final_documents_upload_title" />
-            <com.google.android.material.textview.MaterialTextView style="@style/FinalDocumentCaption"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="2dp" android:text="@string/manager_signup_evidence_body" />
-            <com.google.android.material.textview.MaterialTextView style="@style/FinalDocumentCaption"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="20dp" android:textColor="@color/final_text_accent_accessible"
-                android:text="@string/final_documents_required" />
-            <com.google.android.material.textview.MaterialTextView style="@style/FinalHomeTitle"
-                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp"
-                android:textSize="15sp" app:lineHeight="22sp" android:text="@string/manager_signup_evidence_type" />
-            <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="10dp">
-                <ImageView android:id="@+id/signupProof" android:layout_width="match_parent"
-                    android:layout_height="100dp" android:scaleType="centerCrop"
-                    android:importantForAccessibility="no" android:background="@drawable/bg_final_settings_group" />
-                <com.google.android.material.button.MaterialButton android:id="@+id/signupProofPicker"
-                    style="@style/FinalDocumentFileButton" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:text="@string/final_documents_upload" />
-            </FrameLayout>
-            <com.google.android.material.textview.MaterialTextView style="@style/FinalDocumentCaption"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="20dp" android:text="@string/final_documents_format" />
-        </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
+    <LinearLayout android:id="@+id/signupQualification" android:visibility="gone"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:layout_marginTop="26dp">
+        <HorizontalScrollView android:id="@+id/signupDocumentPager"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:overScrollMode="ifContentScrolls" android:scrollbars="none"
+            android:clipToPadding="false" android:paddingTop="4dp" android:paddingBottom="4dp">
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:baselineAligned="false" android:orientation="horizontal">
+                <com.google.android.material.card.MaterialCardView android:id="@+id/signupRequiredCard"
+                    android:layout_width="300dp" android:layout_height="wrap_content"
+                    app:cardBackgroundColor="@color/final_surface" app:cardCornerRadius="15dp" app:cardElevation="3dp"
+                    app:strokeColor="@color/final_line" app:strokeWidth="1dp">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:orientation="vertical" android:paddingStart="15dp" android:paddingEnd="15dp"
+                        android:paddingTop="20dp" android:paddingBottom="25dp">
+                        <com.google.android.material.textview.MaterialTextView style="@style/FinalHomeTitle"
+                            android:textSize="18sp" app:lineHeight="26sp" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:text="@string/final_documents_upload_title" />
+                        <com.google.android.material.textview.MaterialTextView style="@style/FinalDocumentCaption"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp" android:text="@string/manager_signup_evidence_body" />
+                        <com.google.android.material.textview.MaterialTextView style="@style/FinalDocumentCaption"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="20dp" android:textColor="@color/final_text_accent_accessible"
+                            android:text="@string/final_documents_required" />
+                        <com.google.android.material.textview.MaterialTextView style="@style/FinalHomeTitle"
+                            android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp"
+                            android:textSize="15sp" app:lineHeight="22sp" android:text="@string/manager_signup_evidence_type" />
+                        <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp">
+                            <ImageView android:id="@+id/signupProof" android:layout_width="match_parent"
+                                android:layout_height="100dp" android:scaleType="centerCrop"
+                                android:importantForAccessibility="no" android:background="@drawable/bg_final_settings_group" />
+                            <com.google.android.material.button.MaterialButton android:id="@+id/signupProofPicker"
+                                style="@style/FinalDocumentFileButton" android:layout_width="match_parent"
+                                android:layout_height="wrap_content" android:text="@string/final_documents_upload" />
+                        </FrameLayout>
+                        <com.google.android.material.textview.MaterialTextView style="@style/FinalDocumentCaption"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="20dp" android:text="@string/final_documents_format" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/signupShowOptional" android:visibility="gone"
+                            android:fontFamily="@font/pretendard_semibold" android:textSize="14sp" android:letterSpacing="0"
+                            style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:minHeight="48dp"
+                            android:textColor="@color/final_text_accent_accessible" android:text="@string/signup_optional_open" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+                <com.google.android.material.card.MaterialCardView android:id="@+id/signupOptionalCard"
+                    android:layout_width="300dp" android:layout_height="wrap_content" android:layout_marginStart="15dp"
+                    app:cardBackgroundColor="@color/final_surface" app:cardCornerRadius="15dp" app:cardElevation="3dp"
+                    app:strokeColor="@color/final_line" app:strokeWidth="1dp" android:visibility="gone">
+                    <LinearLayout android:id="@+id/signupOptionalItems"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:orientation="vertical" android:paddingStart="15dp" android:paddingEnd="15dp"
+                        android:paddingTop="20dp" android:paddingBottom="25dp">
+                        <com.google.android.material.textview.MaterialTextView style="@style/FinalHomeTitle"
+                            android:textSize="18sp" app:lineHeight="26sp" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:text="@string/optional_proof_title" />
+                        <com.google.android.material.textview.MaterialTextView style="@style/FinalDocumentCaption"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp" android:text="@string/signup_optional_info" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/signupShowRequired" style="@style/Widget.Material3.Button.TextButton"
+                            android:fontFamily="@font/pretendard_semibold" android:textSize="14sp" android:letterSpacing="0"
+                            android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
+                            android:textColor="@color/final_text_accent_accessible" android:text="@string/signup_required_open" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+        </HorizontalScrollView>
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/signupKeepDrafts" android:visibility="gone"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:minHeight="48dp" android:layout_marginTop="12dp" android:paddingTop="6dp" android:paddingBottom="6dp"
+            android:textSize="14sp" android:fontFamily="@font/pretendard_medium"
+            android:saveEnabled="false" android:textColor="@color/final_text_primary"
+            android:text="@string/signup_keep_drafts" />
+    </LinearLayout>
 </merge>

@@ -51,7 +51,9 @@ import com.example.bodeul.util.DocumentPreviewLauncher;
 import com.example.bodeul.util.StatePanelHelper;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
-import androidx.appcompat.widget.PopupMenu;
+import com.example.bodeul.ui.common.DetailViews;
+import com.example.bodeul.ui.common.FinalActionDialog;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -75,6 +77,7 @@ public class CompanionChatActivity extends AppCompatActivity {
     private String draftOwner = "";
     private String pickerOwner = "";
     private Toast currentToast;
+    private android.app.Dialog options;
     private String requestId;
     private boolean chatRefreshReceiverRegistered;
     private final List<CompanionChatPendingAttachment> pendingAttachments = new ArrayList<>();
@@ -213,6 +216,7 @@ public class CompanionChatActivity extends AppCompatActivity {
 
     @Override
     protected void onStop() {
+        dismissOptions();
         unregisterChatRefreshReceiver();
         bindProfile(null);
         if (currentToast != null) currentToast.cancel();
@@ -226,6 +230,8 @@ public class CompanionChatActivity extends AppCompatActivity {
         }
 
         progressBar.setVisibility(state.isLoading ? View.VISIBLE : View.GONE);
+        if (currentScreen != null && (state.screenModel == null
+                || !currentScreen.getOwnerKey().equals(state.screenModel.getOwnerKey()))) dismissOptions();
         currentScreen = state.screenModel;
         boolean hasScreen = state.screenModel != null && state.statePanelType == CompanionChatViewModel.StatePanelType.NONE;
         // 같은 방 푸시의 재조회 중에는 프로필만 보존하고 채팅 조작은 계속 차단한다.
@@ -259,6 +265,9 @@ public class CompanionChatActivity extends AppCompatActivity {
         if (state.statePanelType != CompanionChatViewModel.StatePanelType.NONE) {
             contentContainer.setVisibility(View.GONE);
             switch (state.statePanelType) {
+                case LEFT:
+                    finish();
+                    break;
                 case PERMISSION:
                     showPermissionState();
                     break;
@@ -368,22 +377,55 @@ public class CompanionChatActivity extends AppCompatActivity {
     }
 
     private void openMenu(View anchor) {
-        PopupMenu menu = new PopupMenu(this, anchor);
-        menu.getMenu().add(0, 1, 0, R.string.final_chat_refresh);
-        if (currentScreen != null) menu.getMenu().add(0, 2, 1, R.string.final_chat_info);
-        menu.getMenu().add(0, 3, 2, R.string.final_chat_home);
-        menu.setOnMenuItemClickListener(item -> {
-            if (item.getItemId() == 1) viewModel.reload();
-            else if (item.getItemId() == 2) showSessionInfo();
-            else openHome();
-            return true;
-        });
+        dismissOptions();
+        BottomSheetDialog menu = new BottomSheetDialog(this);
+        options = menu;
+        android.widget.LinearLayout body = new android.widget.LinearLayout(this);
+        body.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int pad = DetailViews.dp(this, 15);
+        body.setPadding(pad, DetailViews.dp(this, 10), pad, pad);
+        View handle = new View(this);
+        handle.setBackgroundResource(R.drawable.bg_final_booking_sheet_handle);
+        var size = new android.widget.LinearLayout.LayoutParams(DetailViews.dp(this, 59), DetailViews.dp(this, 4));
+        size.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+        body.addView(handle, size);
+        DetailViews.space(body, 10);
+        if (currentScreen != null) menuAction(body, R.string.final_chat_leave, this::confirmExit);
+        menuAction(body, R.string.final_chat_refresh, viewModel::reload);
+        if (currentScreen != null) menuAction(body, R.string.final_chat_info, this::showSessionInfo);
+        menuAction(body, R.string.final_chat_home, this::openHome);
+        menu.setContentView(body);
         menu.show();
+    }
+
+    private void menuAction(android.widget.LinearLayout body, int label, Runnable run) {
+        TextView action = DetailViews.text(body, getText(label), R.style.FinalGuideSection);
+        action.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        action.setMinHeight(DetailViews.dp(this, 48));
+        action.setFocusable(true);
+        action.setOnClickListener(v -> { dismissOptions(); run.run(); });
+    }
+
+    private void dismissOptions() {
+        if (options != null) options.dismiss();
+        options = null;
+    }
+
+    private void confirmExit() {
+        if (currentScreen == null) return;
+        if (!viewModel.canLeaveChat()) {
+            options = FinalActionDialog.show(this, R.string.final_chat_leave, R.string.final_chat_leave_blocked,
+                    R.string.final_action_confirm, null);
+            return;
+        }
+        String owner = currentScreen.getOwnerKey();
+        options = FinalActionDialog.show(this, R.string.final_chat_leave, R.string.final_chat_leave_prompt,
+                R.string.final_chat_leave_accept, () -> viewModel.leaveChat(owner));
     }
 
     private void showSessionInfo() {
         if (currentScreen == null) return;
-        new MaterialAlertDialogBuilder(this).setTitle(currentScreen.getHeroTitle())
+        options = new MaterialAlertDialogBuilder(this).setTitle(currentScreen.getHeroTitle())
                 .setMessage(currentScreen.getHeroBody()).setPositiveButton(android.R.string.ok, null).show();
     }
 

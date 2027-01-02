@@ -7,6 +7,8 @@ import com.bodeul.core.auth.AppUserRepository;
 
 interface CompanionRealtimeService {
 
+    void leaveChat(AppUserRepository.AppUser appUser, UUID sessionId);
+
     RealtimeSnapshotView getSnapshot(
             AppUserRepository.AppUser appUser,
             UUID sessionId);
@@ -63,7 +65,8 @@ interface CompanionRealtimeService {
             String realtimeTopic,
             List<ChatMessageView> messages,
             List<ReadReceiptView> readReceipts,
-            List<LocationView> locations) {
+            List<LocationView> locations,
+            boolean chatLeft) {
     }
 
     record ChatMessageView(

@@ -13,6 +13,12 @@
             android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center"
             android:textColor="@color/final_text_secondary" android:text="@string/optional_proof_pick"/>
     </FrameLayout>
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/optionalSignupDraft" style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="@string/signup_optional_reuse" android:visibility="gone" android:minHeight="48dp"
+        android:fontFamily="@font/pretendard_semibold" android:textSize="14sp" android:letterSpacing="0"
+        android:textColor="@color/final_text_accent_accessible" />
     <TextView android:id="@+id/optionalReviewStatus" style="@style/FinalDocumentCaption"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="6dp" android:textColor="@color/final_text_secondary" />

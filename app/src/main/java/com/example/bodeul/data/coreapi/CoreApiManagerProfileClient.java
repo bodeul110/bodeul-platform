@@ -56,10 +56,11 @@ final class CoreApiManagerProfileClient {
                 callback, "선택 증빙을 불러오지 못했습니다.", "본인 선택 증빙 조회");
     }
 
-    void submitQualificationReview(String uid, Kind kind, long version, @Nullable Bitmap image,
+    void submitQualificationReview(String uid, Kind kind, long version, @Nullable Bitmap image, boolean publishOnApproval,
                                    RepositoryCallback<List<QualificationReview>> callback) {
         http.executeForAccount(uid, (token, check) -> {
             JSONObject body = qualificationBody(kind, version, image);
+            if (publishOnApproval && image != null) body.put("publishOnApproval", true);
             try {
                 return reviews(http.requestJson("POST", QUALIFICATIONS, body, token, check), body);
             } catch (CoreApiAuthenticatedClient.ApiException error) {

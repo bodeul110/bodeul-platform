@@ -30,6 +30,13 @@ final class BookingWindow {
         throw new AssertionError("화면 복귀 후 버튼이 입력 가능한 상태로 유지되지 않았습니다: " + buttonId);
     }
 
+    // Android 7에서 화면을 다시 만들면 이전 입력란의 키보드가 하단 버튼보다 늦게 나타난다.
+    static void dismissRestoredKeyboard(ActivityScenario<?> scenario, int buttonId) {
+        awaitInputReady(scenario, buttonId);
+        androidx.test.espresso.Espresso.closeSoftKeyboard();
+        awaitIdle();
+    }
+
     // 기기 애니메이션을 끄지 않고, 전환 도중 이전 창이 탭을 받는 것을 막는다.
     static void awaitIdle() {
         var instrumentation = InstrumentationRegistry.getInstrumentation();

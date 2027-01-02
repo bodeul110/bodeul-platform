@@ -12,7 +12,7 @@
     <string name="manager_signup_photo_body">얼굴이 정면으로 보이는 사진을 선택해주세요.\n가입 검수에는 샘플 이미지만 사용해주세요.</string>
     <string name="manager_signup_photo_add">프로필 이미지 선택</string>
     <string name="manager_signup_photo_change">프로필 이미지 변경</string>
-    <string name="manager_signup_evidence_body">검수용 미리보기입니다. 사진과 서류를 저장하거나 실제 심사에 제출하지 않습니다.</string>
+    <string name="manager_signup_evidence_body">검수용 샘플만 선택해 주세요. 가입만으로 사진이 공개되거나 서류가 제출되지는 않습니다.</string>
     <string name="manager_signup_evidence_type">직무 자격 증빙 또는 간호사 면허증</string>
     <string name="manager_signup_finish">완료</string>
     <string name="manager_signup_album">앨범에서 선택</string>
@@ -22,4 +22,17 @@
     <string name="manager_signup_image_error">사진을 읽을 수 없습니다. 10MB 이하의 JPEG, PNG, WebP 이미지를 선택해주세요.</string>
     <string name="manager_signup_processing">사진 확인 중</string>
     <string name="manager_signup_password_again">가입을 마치려면 비밀번호를 다시 입력해주세요.</string>
+    <string name="signup_required_open">필수 서류 보기</string>
+    <string name="signup_optional_open">추가 자격 서류 보기</string>
+    <string name="signup_optional_info">선택 서류는 나중에 등록하거나 수정할 수 있어요. 지금은 가상의 이미지만 선택해 주세요.</string>
+    <string name="signup_optional_remove">%1$s 삭제</string>
+    <string name="signup_optional_reuse_label">%1$s 가입 서류 불러오기</string>
+    <string name="signup_optional_reuse">가입 서류 불러오기</string>
+    <string name="signup_keep_drafts">이 기기에 축소본 24시간 보관 (선택)</string>
+    <string name="signup_drafts_saved">인증 메일의 링크를 열고 로그인해 주세요. 이 기기에서 24시간 동안 서류 등록과 승인 후 프로필 편집에 가입 이미지를 불러올 수 있습니다.</string>
+    <string name="signup_drafts_failed">인증 메일을 확인하고 로그인해 주세요. 임시 보관에 실패해 사진과 서류는 다시 선택해야 합니다.</string>
+    <string name="signup_drafts_email_failed">가입은 완료됐지만 인증 메일 발송과 이미지 임시 보관에 실패했습니다. 인증 후 사진과 서류를 다시 선택해 주세요.</string>
+    <string name="signup_proof_reuse">가입할 때 선택한 서류 불러오기</string>
+    <string name="signup_proof_reuse_hint">가입 때 보관한 검수용 축소본입니다. 저장하면 개발 서버로 전송되며, 심사는 검토 요청 후 시작됩니다.</string>
+    <string name="signup_portrait_reuse">가입 사진 불러오기</string>
 </resources>

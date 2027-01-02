@@ -57,6 +57,34 @@ class DefaultCompanionRealtimeServiceTests {
     }
 
     @Test
+    void onlyOwnerOfCompletedCareCanLeaveAndRoomDoesNotReappear() {
+        for (String phase : List.of("IN_TREATMENT", "CARE_ENDED", "CANCELED")) {
+            sessionRepository.session = Optional.of(session(phase));
+            assertThatThrownBy(() -> service.leaveChat(patient(), SESSION_ID))
+                    .isInstanceOf(CompanionSessionException.class);
+        }
+        sessionRepository.session = Optional.of(session("COMPLETED"));
+        for (var user : List.of(manager(), guardian(), user(UUID.randomUUID(), AppUserRole.PATIENT))) {
+            assertThatThrownBy(() -> service.leaveChat(user, SESSION_ID)).isInstanceOf(CompanionSessionException.class);
+        }
+        realtimeRepository.messages = List.of(message("보관"));
+        realtimeRepository.attachment = Optional.of(attachment());
+        assertThat(service.getSnapshot(patient(), SESSION_ID).messages()).hasSize(1);
+        service.leaveChat(patient(), SESSION_ID);
+        service.leaveChat(patient(), SESSION_ID);
+        var closed = service.getSnapshot(patient(), SESSION_ID);
+        assertThat(closed.chatLeft()).isTrue();
+        assertThat(closed.messages()).isEmpty();
+        assertThat(closed.realtimeTopic()).isEmpty();
+        assertThat(closed.readReceipts()).isEmpty();
+        assertThatThrownBy(() -> service.getAttachment(patient(), SESSION_ID, ATTACHMENT_ID))
+                .isInstanceOf(CompanionSessionException.class);
+        assertThatThrownBy(() -> service.updateReadReceipt(patient(), SESSION_ID, MESSAGE_ID))
+                .isInstanceOf(CompanionSessionException.class);
+        assertThat(realtimeRepository.messages).hasSize(1);
+    }
+
+    @Test
     void terminalSessionDoesNotExposeStoredCoordinates() {
         sessionRepository.session = Optional.of(session("COMPLETED"));
         realtimeRepository.locations = List.of(location());
@@ -552,6 +580,15 @@ class DefaultCompanionRealtimeServiceTests {
     }
 
     private final class FakeRealtimeRepository implements CompanionRealtimeRepository {
+        private boolean left;
+        @Override public boolean hasLeftChat(UUID sessionId, UUID userId) {
+            return left && SESSION_ID.equals(sessionId) && PATIENT_ID.equals(userId);
+        }
+        @Override public boolean leaveCompletedChat(UUID sessionId, UUID userId) {
+            left = true;
+            return hasLeftChat(sessionId, userId);
+        }
+
         private List<ChatMessageRecord> messages = List.of();
         private List<ReadReceiptRecord> receipts = List.of();
         private List<LocationRecord> locations = List.of();

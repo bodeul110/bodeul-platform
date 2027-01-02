@@ -1,5 +1,7 @@
 # 완성본 기능 목표와 현재 앱
 
+**최신 변경:** [채팅 나가기·약국 직접 입력·카드·예약 취소·정산·가입 서류·배지·한글 인식](../reports/2027-01-03-figma-final-interactions.md). 이 8개 항목은 아래 표보다 [새 동작과 조건](../design/figma-final-interactions.md)을 우선한다. V47~V49와 웹·서버 변경은 격리 환경 검증이며 현재 개발 서버에 배포됐다는 뜻이 아니다.
+
 [가입·매칭·접수·프로필 후속 구현과 S24 검사](../reports/2027-01-02-figma-flow-validation.md)는 아래 비교표 이후 변경분이다. 앱에 반영한 기능과 신규 DB·Preview 배포 후 확인할 항목을 구분한다.
 
 기준: [보들 어플 완성본 · Page 1](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=0-1), 플랫폼 `dev@99381d68`과 [후속 Android 변경](../reports/2027-01-02-figma-device-followups.md). 대표 화면과 실제 동작을 대조했다. 아래의 개발 검증은 운영 배포나 모든 시안의 픽셀 일치를 뜻하지 않는다.

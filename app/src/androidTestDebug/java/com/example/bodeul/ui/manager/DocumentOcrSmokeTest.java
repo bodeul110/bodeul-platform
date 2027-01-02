@@ -24,9 +24,47 @@ import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public class DocumentOcrSmokeTest {
-    @Test public void onlyExplicitDevelopmentVariantIncludesModel() {
-        assertEquals(BuildConfig.KOREAN_OCR_4K, KoreanDocumentReader.available());
-        if (KoreanDocumentReader.available()) assertTrue(BuildConfig.INTEGRATED_PREVIEW);
+    @Test public void onlyIntegratedDevelopmentVariantIncludesReader() {
+        assertEquals(BuildConfig.INTEGRATED_PREVIEW, KoreanDocumentReader.available());
+    }
+
+    @Test public void retryDoesNotReplaceInputEvenWhenItWasCleared() {
+        var intent = ManagerGuidePreviewActivity.createIntent(ApplicationProvider.getApplicationContext(), "RECEPTION_QUEUE");
+        try (var screen = ActivityScenario.<ManagerGuidePreviewActivity>launch(intent)) {
+            var field = new java.util.concurrent.atomic.AtomicReference<EditText>();
+            var status = new java.util.concurrent.atomic.AtomicReference<android.widget.TextView>();
+            var calls = new java.util.concurrent.atomic.AtomicInteger();
+            var pending = new com.google.android.gms.tasks.TaskCompletionSource<String>();
+            screen.onActivity(owner -> {
+                var body = new android.widget.LinearLayout(owner);
+                status.set(new android.widget.TextView(owner));
+                field.set(new EditText(owner));
+                body.addView(status.get());
+                body.addView(field.get());
+                new DocumentSuggestion<String>(status.get(), R.string.guide_ticket_photo_manual, () -> true,
+                        () -> calls.incrementAndGet() == 1
+                                ? Tasks.forException(new IllegalStateException()) : pending.getTask(),
+                        field.get()::setText, field.get());
+            });
+            WindowSettled.await();
+            screen.onActivity(owner -> {
+                var view = status.get();
+                assertEquals(owner.getString(R.string.guide_reader_unavailable), view.getText().toString());
+                var retry = ((android.widget.LinearLayout) view.getParent()).getChildAt(1);
+                assertEquals(android.view.View.VISIBLE, retry.getVisibility());
+                retry.performClick();
+                assertEquals(2, calls.get());
+                assertEquals(android.view.View.GONE, retry.getVisibility());
+                field.get().setText("0512");
+                field.get().setText("");
+                pending.setResult("0511");
+            });
+            WindowSettled.await();
+            screen.onActivity(owner -> {
+                assertEquals("", field.get().getText().toString());
+                assertEquals(owner.getString(R.string.guide_ticket_photo_manual), status.get().getText().toString());
+            });
+        }
     }
 
     @Test public void syntheticKoreanReceiptUsesPrintedNumberNotWaitingPeople() throws Exception {

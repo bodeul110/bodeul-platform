@@ -73,29 +73,16 @@ final class TicketPhotoReview {
         confirm.setId(R.id.ticketPhotoApply);
 
         if (KoreanDocumentReader.available()) {
-            hint.setText(R.string.guide_photo_reading);
-            // 키보드·접근성 자동 포커스와 실제 편집을 구분한다. 입력 후 지운 값도 덮어쓰지 않는다.
-            var input = new android.text.TextWatcher() {
-                boolean edited;
-                @Override public void beforeTextChanged(CharSequence value, int start, int count, int after) {}
-                @Override public void onTextChanged(CharSequence value, int start, int before, int count) {}
-                @Override public void afterTextChanged(android.text.Editable value) { edited = true; }
-            };
-            queue.addTextChangedListener(input);
-            wait.addTextChangedListener(input);
-            KoreanDocumentReader.read(photo, ReceptionTicket::fromPrint).addOnCompleteListener(task -> {
-                queue.removeTextChangedListener(input);
-                wait.removeTextChangedListener(input);
-                if (!sheet.isShowing()) return;
-                ReceptionTicket ticket = task.isSuccessful() ? task.getResult() : null;
-                if (ticket == null || input.edited || queue.length() + wait.length() != 0) {
+            new DocumentSuggestion<>(hint, R.string.guide_ticket_photo_manual, sheet::isShowing,
+                    () -> KoreanDocumentReader.read(photo, ReceptionTicket::fromPrint), ticket -> {
+                if (ticket == null) {
                     hint.setText(R.string.guide_ticket_photo_manual);
                     return;
                 }
                 queue.setText(ticket.queue());
                 wait.setText(ticket.minutes());
                 hint.setText(ticket.minutes().isEmpty() ? R.string.guide_ticket_missing_time : R.string.guide_ticket_review);
-            });
+            }, queue, wait);
         }
         return sheet;
     }

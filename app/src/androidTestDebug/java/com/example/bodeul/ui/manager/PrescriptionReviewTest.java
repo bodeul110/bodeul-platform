@@ -67,22 +67,37 @@ public class PrescriptionReviewTest {
                     DocumentOcrSmokeTest.render("신규 처방 약", "연습약 20mg", "합계 2000원"), 1)));
             WindowSettled.await();
             DocumentOcrSmokeTest.awaitCandidate(R.id.prescriptionReviewText, KoreanDocumentReader.available() ? "연습약 20mg" : "");
-            onView(withId(R.id.prescriptionReviewText)).inRoot(isDialog()).check(matches(withText(KoreanDocumentReader.available() ? "연습약 20mg" : "")))
-                    .perform(scrollTo(), replaceText("검수약 10mg"), closeSoftKeyboard());
-            screen.onActivity(a -> assertEquals("기존 약국 메모",
-                    ((EditText) a.findViewById(R.id.inputGuideMedicationGuidanceNote)).getText().toString()));
-            onView(withId(R.id.prescriptionReviewApply)).inRoot(isDialog()).perform(scrollTo(), click());
-            WindowSettled.await();
-            String confirmed = "기존 약국 메모\n[처방 확인] 검수약 10mg";
-            onView(withId(R.id.inputGuideMedicationGuidanceNote)).check(matches(withText(confirmed)));
-            onView(withId(R.id.buttonGuideMedicationSaveGuidanceNote)).perform(scrollTo(), click());
-            WindowSettled.await();
-            screen.onActivity(a -> assertEquals(confirmed, new ViewModelProvider(a).get(ManagerGuideViewModel.class)
-                    .getUiState().getValue().dashboard.getSession().getMedicationNote()));
-            screen.recreate();
-            WindowSettled.await();
-            onView(withId(R.id.inputGuideMedicationGuidanceNote)).check(matches(withText(confirmed)));
+            onView(withId(R.id.prescriptionReviewText)).inRoot(isDialog())
+                    .check(matches(withText(KoreanDocumentReader.available() ? "연습약 20mg" : "")));
+            enterAndConfirm(screen);
         }
+    }
+
+    @Test public void manualEntryDoesNotWaitForRecognition() {
+        try (var screen = open()) {
+            screen.onActivity(a -> pending.get().onSuccess(new CoreApiEvidenceReader.Image(
+                    DocumentOcrSmokeTest.render("합성 자료"), 1)));
+            WindowSettled.await();
+            enterAndConfirm(screen);
+        }
+    }
+
+    private void enterAndConfirm(ActivityScenario<ManagerGuidePreviewActivity> screen) {
+        onView(withId(R.id.prescriptionReviewText)).inRoot(isDialog())
+                .perform(scrollTo(), replaceText("검수약 10mg"), closeSoftKeyboard());
+        screen.onActivity(a -> assertEquals("기존 약국 메모",
+                ((EditText) a.findViewById(R.id.inputGuideMedicationGuidanceNote)).getText().toString()));
+        onView(withId(R.id.prescriptionReviewApply)).inRoot(isDialog()).perform(scrollTo(), click());
+        WindowSettled.await();
+        String confirmed = "기존 약국 메모\n[처방 확인] 검수약 10mg";
+        onView(withId(R.id.inputGuideMedicationGuidanceNote)).check(matches(withText(confirmed)));
+        onView(withId(R.id.buttonGuideMedicationSaveGuidanceNote)).perform(scrollTo(), click());
+        WindowSettled.await();
+        screen.onActivity(a -> assertEquals(confirmed, new ViewModelProvider(a).get(ManagerGuideViewModel.class)
+                .getUiState().getValue().dashboard.getSession().getMedicationNote()));
+        screen.recreate();
+        WindowSettled.await();
+        onView(withId(R.id.inputGuideMedicationGuidanceNote)).check(matches(withText(confirmed)));
     }
 
     @Test public void changingSessionWhileLoadingDiscardsLatePhotoAndLeavesManualNoteAlone() {

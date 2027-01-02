@@ -521,7 +521,9 @@ class JdbcAppointmentRepository implements AppointmentRepository, AppointmentNot
                     updated_at = now(),
                     version = version + 1
                 where id = :appointmentId
-                  and status in ('REQUESTED', 'MATCHED')
+                  and (status = 'REQUESTED' or (status = 'MATCHED'
+                    and (appointment_at at time zone 'Asia/Seoul')::date
+                        > (statement_timestamp() at time zone 'Asia/Seoul')::date + 2))
                   and version = :expectedVersion
                 """;
         int updated = jdbcTemplate.update(

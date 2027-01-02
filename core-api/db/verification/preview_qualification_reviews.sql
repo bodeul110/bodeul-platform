@@ -1,4 +1,4 @@
--- V42 격리 검증. 원문이나 실제 식별자를 사용하지 않고 모든 변경을 취소한다.
+-- V42·V49 격리 검증. 원문이나 실제 식별자를 사용하지 않고 모든 변경을 취소한다.
 begin;
 set local plpgsql.check_asserts = on;
 do $$
@@ -24,6 +24,10 @@ begin
         assert not has_table_privilege(principal, 'bodeul.preview_qualification_reviews',
                 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER');
         assert not has_function_privilege(principal, 'bodeul.require_preview_qualification_reviewer(uuid,uuid)', 'EXECUTE');
+        assert has_function_privilege(principal, 'bodeul.submit_preview_badge(uuid,text,bigint,bytea)', 'EXECUTE')
+                = (principal = 'bodeul_core_runtime');
+        assert has_function_privilege(principal, 'bodeul.read_preview_badged_profile(uuid,uuid,uuid)', 'EXECUTE')
+                = (principal = 'bodeul_core_runtime');
         assert has_function_privilege(principal, 'bodeul.read_preview_qualifications(uuid)', 'EXECUTE')
                 = (principal = 'bodeul_core_runtime');
         assert has_function_privilege(principal, 'bodeul.write_preview_qualification(uuid,text,bigint,bytea)', 'EXECUTE')
@@ -51,7 +55,10 @@ begin
     assert not bodeul.write_preview_qualification(manager_a, 'CARE', 0, substring(image from 2));
     assert not bodeul.write_preview_qualification(manager_a, 'CARE', 0, image || image);
     assert not bodeul.write_preview_qualification(manager_a, 'CARE', 1, image);
-    assert bodeul.write_preview_qualification(manager_a, 'CARE', 0, image);
+    assert not bodeul.submit_preview_badge(patient, 'CARE', 0, image);
+    assert not bodeul.submit_preview_badge(manager_a, 'CARE', 0, ''::bytea);
+    assert bodeul.submit_preview_badge(manager_a, 'CARE', 0, image);
+    assert (select cardinality(badge_kinds) = 0 from bodeul.read_preview_badged_profile(manager_a, null, manager_a));
     assert bodeul.write_preview_qualification(manager_a, 'PRIVATE', 0, image);
     assert bodeul.write_preview_qualification(manager_a, 'DEMENTIA', 0, image);
     assert not bodeul.write_preview_qualification(manager_a, 'CARE', 0, replacement);
@@ -88,7 +95,8 @@ begin
     assert exists (select from bodeul.read_preview_qualifications(manager_a)
             where kind = 'CARE' and status = 'REJECTED' and version = 2 and pixels = image);
     assert not bodeul.write_preview_qualification(manager_a, 'CARE', 1, replacement);
-    assert bodeul.write_preview_qualification(manager_a, 'CARE', 2, replacement);
+    assert (select cardinality(badge_kinds) = 0 from bodeul.read_preview_badged_profile(manager_a, null, manager_a));
+    assert bodeul.submit_preview_badge(manager_a, 'CARE', 2, replacement);
     set local role bodeul_admin_runtime;
     assert not bodeul.review_preview_qualification(reviewer, manager_a, 'CARE', 3, 'APPROVED', 'CHECKED');
     assert exists (select from bodeul.inspect_preview_qualification(supervisor, manager_a, 'CARE')
@@ -97,7 +105,12 @@ begin
     set local role bodeul_core_runtime;
     assert exists (select from bodeul.read_preview_qualifications(manager_a)
             where kind = 'CARE' and status = 'APPROVED' and version = 4 and pixels = replacement);
+    assert (select badge_kinds = array['CARE'] from bodeul.read_preview_badged_profile(manager_a, null, manager_a));
+    assert not exists (select from bodeul.read_preview_badged_profile(manager_b, null, manager_a));
+    assert not exists (select from bodeul.read_preview_badged_profile(patient, gen_random_uuid(), manager_a));
+    assert not bodeul.submit_preview_badge(manager_a, 'CARE', 3, image);
     assert bodeul.write_preview_qualification(manager_a, 'CARE', 4, ''::bytea);
+    assert (select cardinality(badge_kinds) = 0 from bodeul.read_preview_badged_profile(manager_a, null, manager_a));
     assert not bodeul.write_preview_qualification(manager_a, 'CARE', 5, ''::bytea);
     assert not bodeul.write_preview_qualification(manager_a, 'CARE', 0, image);
     assert exists (select from bodeul.read_preview_qualifications(manager_a)
@@ -122,6 +135,12 @@ begin
     assert bodeul.write_preview_qualification(manager_a, 'CARE', 5, image);
     assert exists (select from bodeul.read_preview_qualifications(manager_a)
             where kind = 'CARE' and status = 'PENDING' and version = 6);
+    -- 이전 검수본에서 선택한 공개 여부는 새로 올린 비공개 서류에 전파되지 않는다.
+    set local role bodeul_admin_runtime;
+    assert exists (select from bodeul.inspect_preview_qualification(supervisor, manager_a, 'CARE'));
+    assert bodeul.review_preview_qualification(supervisor, manager_a, 'CARE', 6, 'APPROVED', 'CHECKED');
+    set local role bodeul_core_runtime;
+    assert (select cardinality(badge_kinds) = 0 from bodeul.read_preview_badged_profile(manager_a, null, manager_a));
 end;
 $$;
 rollback;

@@ -274,9 +274,6 @@ val naverClientName = localOrGradleProperty("naverClientName")
     .ifEmpty { "보들" }
 val signupEmulator = providers.gradleProperty("bodeulPhoneSignupEmulator").orNull == "true"
 val integratedPreview = providers.gradleProperty("bodeulIntegratedPreview").orNull == "true"
-// 번들 인식기의 네이티브 코드가 16KB 정렬을 지원하지 않아 일반 배포본과 분리한다.
-val koreanOcr4k = providers.gradleProperty("bodeulKoreanOcr4k").orNull == "true"
-check(!koreanOcr4k || integratedPreview) { "번들 한글 인식기는 4KB 기기 전용 개발 검수본에서만 사용할 수 있습니다." }
 val applePreview = providers.gradleProperty("bodeulAppleLoginPreview").orNull == "true"
 val kakaoOidcPreview = providers.gradleProperty("bodeulKakaoOidcPreview").orNull == "true"
 check(integratedPreview || (!applePreview && !kakaoOidcPreview)) { "추가 로그인 수단은 통합 개발 검수본 전용입니다." }
@@ -318,7 +315,7 @@ android {
     sourceSets.getByName("release").java.directories.add(integritySources)
     sourceSets.getByName("debug").java.directories.add(if (integratedPreview) integritySources else "src/localDebug/java")
     sourceSets.getByName("release").java.directories.add("src/noOcr/java")
-    sourceSets.getByName("debug").java.directories.add(if (koreanOcr4k) "src/ocr/java" else "src/noOcr/java")
+    sourceSets.getByName("debug").java.directories.add(if (integratedPreview) "src/ocr/java" else "src/noOcr/java")
     if (integratedPreview) {
         sourceSets.getByName("debug").assets.directories.add(layout.buildDirectory.dir("generated/integratedClips").get().asFile.path)
         tasks.matching { it.name == "preDebugBuild" }.configureEach { dependsOn(prepareReviewClips) }
@@ -369,7 +366,6 @@ android {
             buildConfigField("boolean", "PHONE_SIGNUP_EMULATOR", signupEmulator.toString())
             buildConfigField("boolean", "EMAIL_RECOVERY_PREVIEW", emailRecoveryPreview.toString())
             buildConfigField("boolean", "INTEGRATED_PREVIEW", integratedPreview.toString())
-            buildConfigField("boolean", "KOREAN_OCR_4K", koreanOcr4k.toString())
             buildConfigField("boolean", "APPLE_LOGIN_PREVIEW", applePreview.toString())
             buildConfigField("boolean", "KAKAO_OIDC_PREVIEW", kakaoOidcPreview.toString())
             buildConfigField("boolean", "CARE_DETAILS_PREVIEW", careDetailsPreview.toString())
@@ -521,7 +517,8 @@ dependencies {
     implementation(libs.naver.oauth)
     implementation(libs.okhttp)
     if (!integratedPreview) debugImplementation(libs.firebase.appcheck.debug)
-    if (koreanOcr4k) debugImplementation(libs.mlkit.korean)
+    // 기존 바코드 스캐너와 호환되는 Play 서비스 모듈로 4KB 전용 네이티브 번들을 제외한다.
+    if (integratedPreview) debugImplementation(libs.gms.korean)
     testImplementation(libs.junit4)
     testImplementation(libs.json.test)
     testImplementation(libs.arch.core.testing)
