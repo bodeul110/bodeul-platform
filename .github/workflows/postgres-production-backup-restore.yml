@@ -131,7 +131,7 @@ jobs:
           --output-dir "$RUNNER_TEMP/bodeul-postgres-backup"
 
       - name: Google Cloud 인증
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@v3.1.0
         with:
           workload_identity_provider: ${{ vars.DB_BACKUP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.DB_BACKUP_SERVICE_ACCOUNT }}
