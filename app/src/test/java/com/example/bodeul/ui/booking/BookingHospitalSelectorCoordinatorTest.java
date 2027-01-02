@@ -1,6 +1,5 @@
 package com.example.bodeul.ui.booking;
 
-import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.map.KakaoLocalPlaceSearchClient;
 import com.example.bodeul.data.map.KakaoPlaceCoordinate;
 import com.example.bodeul.domain.model.BookingHospitalOption;
@@ -37,7 +36,20 @@ public class BookingHospitalSelectorCoordinatorTest {
     @Test public void remoteFailureFallsBackToCatalog() {
         FakeSearch search = new FakeSearch();
         search.fail = true;
-        assertEquals(2, run("서울", catalog, search).size());
+        var result = lookup("서울", catalog, search);
+        assertEquals(2, result.options().size());
+        assertTrue(result.externalFailed());
+    }
+    @Test public void failedSearchWithNoLocalMatchIsNotAnEmptyResponse() {
+        FakeSearch search = new FakeSearch();
+        search.fail = true;
+        var failed = lookup("부산", catalog, search);
+        assertTrue(failed.options().isEmpty());
+        assertTrue(failed.externalFailed());
+        search.fail = false;
+        var empty = lookup("부산", catalog, search);
+        assertTrue(empty.options().isEmpty());
+        assertFalse(empty.externalFailed());
     }
     @Test public void unconfiguredSearchAndEmptyQueryStayLocal() {
         FakeSearch search = new FakeSearch();
@@ -48,11 +60,11 @@ public class BookingHospitalSelectorCoordinatorTest {
         assertEquals(0, search.calls);
     }
     private List<BookingHospitalOption> run(String query, BookingHospitalCatalog catalog, FakeSearch search) {
-        AtomicReference<List<BookingHospitalOption>> result = new AtomicReference<>();
-        coordinator.searchOptions(query, catalog, search, new RepositoryCallback<List<BookingHospitalOption>>() {
-            @Override public void onSuccess(List<BookingHospitalOption> value) { result.set(value); }
-            @Override public void onError(String message) { fail(message); }
-        });
+        return lookup(query, catalog, search).options();
+    }
+    private BookingHospitalSelectorCoordinator.SearchResult lookup(String query, BookingHospitalCatalog catalog, FakeSearch search) {
+        var result = new AtomicReference<BookingHospitalSelectorCoordinator.SearchResult>();
+        coordinator.searchOptions(query, catalog, search, result::set);
         return result.get();
     }
     private static final class FakeSearch implements BookingHospitalSelectorCoordinator.PlaceSearch {

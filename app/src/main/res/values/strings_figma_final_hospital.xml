@@ -12,6 +12,10 @@
         name="final_hospital_empty">검색 결과가 없습니다.</string>
     <string
         name="final_hospital_empty_body">방문하실 병원을 다시 검색해주세요.</string>
+    <string name="hospital_search_unavailable">병원 검색에 연결하지 못했어요.</string>
+    <string name="hospital_search_unavailable_body">잠시 후 다시 검색하거나 병원과 진료과를 직접 입력해 주세요.</string>
+    <string name="hospital_search_partial">검색 연결이 불안정해 등록된 병원만 보여드려요.</string>
+    <string name="hospital_search_retry">다시 검색</string>
     <string
         name="final_hospital_map">지도</string>
     <string

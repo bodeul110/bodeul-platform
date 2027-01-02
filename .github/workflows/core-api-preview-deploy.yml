@@ -50,6 +50,8 @@ jobs:
       CLOUD_RUN_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.CLOUD_RUN_WORKLOAD_IDENTITY_PROVIDER }}
       CLOUD_RUN_DEPLOY_SERVICE_ACCOUNT: ${{ vars.CLOUD_RUN_DEPLOY_SERVICE_ACCOUNT }}
       CLOUD_RUN_RUNTIME_SERVICE_ACCOUNT: ${{ vars.CLOUD_RUN_RUNTIME_SERVICE_ACCOUNT }}
+      PREVIEW_NETWORK: bodeul-preview-egress
+      PREVIEW_SUBNET: bodeul-core-preview-tokyo
       CORE_DB_JDBC_URL_SECRET_VERSION: ${{ vars.CORE_DB_JDBC_URL_SECRET_VERSION }}
       CORE_DB_USERNAME_SECRET_VERSION: ${{ vars.CORE_DB_USERNAME_SECRET_VERSION }}
       CORE_DB_PASSWORD_SECRET_VERSION: ${{ vars.CORE_DB_PASSWORD_SECRET_VERSION }}
@@ -309,6 +311,7 @@ jobs:
           labels: |-
             environment=preview
             component=core-api
+            kakao-egress=static
           timeout: 60s
           flags: >-
             --service-account=${{ env.CLOUD_RUN_RUNTIME_SERVICE_ACCOUNT }}
@@ -319,6 +322,10 @@ jobs:
             --concurrency=8
             --port=8080
             --execution-environment=gen2
+            --network=${{ env.PREVIEW_NETWORK }}
+            --subnet=${{ env.PREVIEW_SUBNET }}
+            --vpc-egress=all-traffic
+            --startup-probe=httpGet.path=/health,httpGet.port=8080,timeoutSeconds=8,periodSeconds=10,failureThreshold=15
             --cpu-boost
             --ingress=all
           revision_traffic: LATEST=100
@@ -335,6 +342,21 @@ jobs:
             echo "Cloud Run 서비스 URL을 확인할 수 없습니다." >&2
             exit 1
           fi
+
+          # 이전 리비전의 정상 응답으로 배포가 성공한 것처럼 보이지 않게 한다.
+          gcloud run services describe "$CLOUD_RUN_SERVICE" \
+            --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format=json |
+            jq -e --arg network "$PREVIEW_NETWORK" --arg subnet "$PREVIEW_SUBNET" '
+              .spec.template.metadata.annotations as $a |
+              ($a["run.googleapis.com/network-interfaces"] | fromjson) as $interfaces |
+              .status.latestReadyRevisionName as $ready |
+              ($ready != null and $ready == .status.latestCreatedRevisionName) and
+              any(.status.traffic[]; .revisionName == $ready and .percent == 100) and
+              ($a["run.googleapis.com/vpc-access-egress"] == "all-traffic") and
+              ($interfaces | length == 1) and
+              ($interfaces[0].network | split("/") | last == $network) and
+              ($interfaces[0].subnetwork | split("/") | last == $subnet)
+            ' > /dev/null
 
           curl --fail --silent --show-error \
             --retry 8 --retry-delay 3 --retry-all-errors \
@@ -365,6 +387,16 @@ jobs:
 
           jq -e '.error == "missing_authorization"' place-auth.json > /dev/null
 
+          visit_status="$(curl --silent --show-error \
+            --output visit-auth.json --write-out '%{http_code}' \
+            --header 'Content-Type: application/json' --data '{}' \
+            "${SERVICE_URL}/api/places/visit")"
+          if [[ "${visit_status}" != "401" ]]; then
+            echo "방문 장소 무인증 요청은 401이어야 하지만 ${visit_status}를 반환했습니다." >&2
+            exit 1
+          fi
+          jq -e '.error == "missing_authorization"' visit-auth.json > /dev/null
+
       - name: 개발 배포 실패 시 기존 revision 복구
         if: failure() && steps.previous.outputs.revision != '' && (steps.deploy.outcome == 'failure' || steps.smoke.outcome == 'failure')
         env:
@@ -387,5 +419,5 @@ jobs:
             echo "- Service: ${CLOUD_RUN_SERVICE}"
             echo "- Revision image: ${{ steps.config.outputs.image }}:${GITHUB_SHA}"
             echo "- URL: ${SERVICE_URL}"
-            echo "- 확인: health 200, 무인증 auth/place search 401"
+            echo "- 확인: 최신 리비전 100%, 개발 전용 VPC 전체 발신, health 200, 무인증 auth/search/visit 401"
           } >> "${GITHUB_STEP_SUMMARY}"

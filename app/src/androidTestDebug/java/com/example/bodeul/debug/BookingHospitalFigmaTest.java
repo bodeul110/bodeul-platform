@@ -44,6 +44,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 /** 실제 Activity·Fragment·결과 계약을 서버 쓰기 없이 검증한다. */
 @RunWith(AndroidJUnit4.class)
@@ -215,7 +217,9 @@ public class BookingHospitalFigmaTest {
         search.delay = true;
         try (BookingResultScenario<BookingHospitalFigmaPreviewActivity> scenario = launch("", "")) {
             scenario.onActivity(a -> ((EditText) a.findViewById(R.id.searchBookingHospital)).setText("이전"));
+            search.awaitRequest("이전");
             scenario.onActivity(a -> ((EditText) a.findViewById(R.id.searchBookingHospital)).setText("최신"));
+            search.awaitRequest("최신");
             scenario.onActivity(a -> search.callbacks.get(1).onSuccess(Arrays.asList(new KakaoPlaceCoordinate("최신 병원", 37.7, 127.4))));
             scenario.onActivity(a -> search.callbacks.get(0).onSuccess(Arrays.asList(new KakaoPlaceCoordinate("이전 병원", 37.1, 127.0))));
             onView(withText("최신 병원")).check(matches(isDisplayed()));
@@ -233,7 +237,9 @@ public class BookingHospitalFigmaTest {
         search.delay = true;
         try (BookingResultScenario<BookingHospitalFigmaPreviewActivity> scenario = launch("", "")) {
             scenario.onActivity(a -> ((EditText) a.findViewById(R.id.searchBookingHospital)).setText("보존"));
+            search.awaitRequest("보존");
             scenario.recreate();
+            search.awaitRequest("보존");
             onView(withId(R.id.searchBookingHospital)).check(matches(withText("보존")));
             scenario.onActivity(a -> search.callbacks.get(search.callbacks.size() - 1).onSuccess(
                     Arrays.asList(new KakaoPlaceCoordinate("복원 병원", 37.5, 127.2))));
@@ -251,6 +257,44 @@ public class BookingHospitalFigmaTest {
             onView(withText(R.string.state_action_retry)).perform(scrollTo(), click());
             onView(withText("검증 병원")).check(matches(isDisplayed()));
             assertEquals(2, catalogLoads);
+        }
+    }
+
+    @Test public void interruptedSearchIsNotEmptyAndRetriesTheLastKeywordOnly() {
+        search.fail = true;
+        try (var scenario = launch("", "")) {
+            scenario.onActivity(a -> {
+                EditText field = a.findViewById(R.id.searchBookingHospital);
+                field.setText("외");
+                field.setText("외부");
+                field.setText("외부 병원");
+            });
+            search.awaitRequest("외부 병원");
+            onView(withText(R.string.hospital_search_unavailable)).check(matches(isDisplayed()));
+            onView(withId(R.id.bookingHospitalEmpty)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+            onView(withId(R.id.buttonBookingHospitalManualInput)).check(matches(isCompletelyDisplayed()));
+            search.fail = false;
+            onView(withId(R.id.buttonStatePanelPrimary)).perform(scrollTo(), click());
+            search.awaitRequest("외부 병원");
+            onView(withText(R.string.final_hospital_empty)).check(matches(isDisplayed()));
+            onView(withId(R.id.bookingHospitalError)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+            assertEquals(2, search.callbacks.size());
+        }
+    }
+
+    @Test public void partialSearchRetainsLocalSelectionAndCanRecover() {
+        search.fail = true;
+        try (var scenario = launch("검증 병원", "")) {
+            search.awaitRequest("검증 병원");
+            onView(withText(R.string.hospital_search_partial)).check(matches(isDisplayed()));
+            onView(withId(R.id.textBookingHospitalOptionName)).perform(click());
+            choose("내과");
+            closeDepartment();
+            search.fail = false;
+            onView(withId(R.id.buttonBookingHospitalRetry)).perform(click());
+            search.awaitRequest("검증 병원");
+            onView(withId(R.id.bookingHospitalPartialResults)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+            onView(withId(R.id.textBookingHospitalOptionName)).check(matches(withText("검증 병원")));
         }
     }
 
@@ -278,6 +322,7 @@ public class BookingHospitalFigmaTest {
         search.delay = true;
         try (BookingResultScenario<BookingHospitalFigmaPreviewActivity> scenario = launch("", "")) {
             scenario.onActivity(a -> ((EditText) a.findViewById(R.id.searchBookingHospital)).setText("외부"));
+            search.awaitRequest("외부");
             scenario.onActivity(a -> search.callbacks.get(0).onSuccess(
                     Arrays.asList(new KakaoPlaceCoordinate("외부 병원", 37.5, 127.1))));
             onView(withText("외부 병원")).check(matches(isDisplayed()));
@@ -343,6 +388,7 @@ public class BookingHospitalFigmaTest {
             capture("department-selected");
             closeDepartment();
             scenario.onActivity(a -> ((EditText) a.findViewById(R.id.searchBookingHospital)).setText("없는결과"));
+            search.awaitRequest("없는결과");
             onView(withText(R.string.final_hospital_empty)).check(matches(isDisplayed()));
             capture("hospital-empty");
             onView(withId(R.id.searchBookingHospital)).perform(click());
@@ -403,11 +449,23 @@ public class BookingHospitalFigmaTest {
     }
     private static final class FakeSearch implements BookingHospitalSelectorCoordinator.PlaceSearch {
         boolean delay;
+        boolean fail;
+        private final LinkedBlockingQueue<String> requests = new LinkedBlockingQueue<>();
+        void awaitRequest(String keyword) {
+            try {
+                assertEquals(keyword, requests.poll(5, TimeUnit.SECONDS));
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError(error);
+            }
+        }
         final List<KakaoLocalPlaceSearchClient.KeywordCallback> callbacks = new ArrayList<>();
         @Override public boolean isConfigured() { return true; }
         @Override public void search(String query, KakaoLocalPlaceSearchClient.KeywordCallback callback) {
             callbacks.add(callback);
-            if (!delay) callback.onSuccess(Collections.emptyList());
+            requests.add(query);
+            if (fail) callback.onError("합성 네트워크 오류");
+            else if (!delay) callback.onSuccess(Collections.emptyList());
         }
     }
 }
