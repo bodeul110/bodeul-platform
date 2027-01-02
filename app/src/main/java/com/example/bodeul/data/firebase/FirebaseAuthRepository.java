@@ -529,8 +529,13 @@ public class FirebaseAuthRepository implements AuthRepository {
             changeGoogleLink(activity, expected, password, callback);
         } else if ((provider == Provider.APPLE && appleLoginAvailable())
                 || (provider == Provider.KAKAO && BuildConfig.KAKAO_OIDC_PREVIEW)) {
+            if (password == null || password.isEmpty()) {
+                callback.onError(appContext.getString(R.string.google_link_password));
+                return;
+            }
+            var credential = EmailAuthProvider.getCredential(expected.getEmail(), password);
             new FirebaseProviderLink(activity, firebaseAuth, expected, provider, callback)
-                    .change(password, functions, select -> startKakaoLogin(activity, select, true));
+                    .change(credential, functions, select -> startKakaoLogin(activity, select, true));
         } else {
             callback.onError(appContext.getString(R.string.final_settings_link_unavailable));
         }

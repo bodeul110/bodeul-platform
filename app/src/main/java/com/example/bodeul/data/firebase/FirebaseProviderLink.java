@@ -7,6 +7,7 @@ import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.domain.model.AccountSignInInfo;
 import com.example.bodeul.domain.model.AccountSignInInfo.Provider;
 import com.google.android.gms.tasks.Task;
+import com.google.firebase.auth.AuthCredential;
 import com.google.firebase.auth.EmailAuthProvider;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
@@ -44,12 +45,13 @@ final class FirebaseProviderLink {
         this.callback = callback;
     }
 
-    void change(String password, FirebaseFunctions functions, Consumer<RepositoryCallback<OAuthToken>> select) {
-        if (!unchanged() || password == null || password.isEmpty()) {
+    void change(AuthCredential credential, FirebaseFunctions functions, Consumer<RepositoryCallback<OAuthToken>> select) {
+        if (!unchanged()) {
             fail(R.string.final_settings_account_changed);
             return;
         }
-        user.reauthenticate(EmailAuthProvider.getCredential(expected.getEmail(), password))
+        // 연결과 해제 모두 재인증에 성공하고 처음 선택한 계정이 유지될 때만 진행한다.
+        user.reauthenticate(credential)
                 .addOnCompleteListener(result -> {
                     if (!unchanged()) {
                         fail(R.string.final_settings_account_changed);
