@@ -397,8 +397,10 @@ public class PhoneSignupTest {
             String detail = context.getString(R.string.signup_details, context.getString(R.string.signup_location));
             onView(withContentDescription(detail)).inRoot(isDialog()).perform(scrollTo(), click());
             // 약관 목록과 상세가 모두 Dialog라서 상세 원문을 가진 창으로 범위를 좁힌다.
-            Matcher<View> details = hasDescendant(withText(R.string.signup_local_terms));
-            onView(withText(R.string.signup_local_terms)).inRoot(withDecorView(details))
+            String locationDetails = context.getString(R.string.preview_term_detail,
+                    context.getString(R.string.preview_location_body));
+            Matcher<View> details = hasDescendant(withText(locationDetails));
+            onView(withText(locationDetails)).inRoot(withDecorView(details))
                     .check(matches(isDisplayed()));
             onView(withText(R.string.signup_confirm)).inRoot(withDecorView(details)).perform(click());
             onView(withId(R.id.signupAll)).inRoot(isDialog()).check(matches(isChecked()));

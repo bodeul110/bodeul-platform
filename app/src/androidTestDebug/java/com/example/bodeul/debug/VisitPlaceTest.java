@@ -21,10 +21,12 @@ import org.junit.Test;
 public class VisitPlaceTest {
     private static final BookingHospitalSelection HOSPITAL = new BookingHospitalSelection("검증병원", "내과", 37.5, 127);
 
-    private ActivityScenario<VisitPlacePreviewActivity> open() {
+    private BookingResultScenario<VisitPlacePreviewActivity> open() {
         Context c = ApplicationProvider.getApplicationContext();
-        return ActivityScenario.launchActivityForResult(BookingLocationSelectorActivity.createIntent(c, HOSPITAL,
+        BookingResultScenario<VisitPlacePreviewActivity> scenario = BookingResultScenario.open(VisitPlacePreviewActivity.class, BookingLocationSelectorActivity.createIntent(c, HOSPITAL,
                 new BookingMeetingLocationSelection("custom", "기존 장소")).setClass(c, VisitPlacePreviewActivity.class));
+        WindowSettled.await();
+        return scenario;
     }
 
     private void query(String text) {
@@ -32,7 +34,8 @@ public class VisitPlaceTest {
         onView(withId(R.id.visitSearchButton)).perform(click());
     }
 
-    private void result(ActivityScenario<VisitPlacePreviewActivity> scenario, String expected) {
+    private void result(BookingResultScenario<VisitPlacePreviewActivity> scenario, String expected) {
+        WindowSettled.await();
         onView(withId(R.id.buttonBookingLocationConfirm)).perform(click());
         assertEquals(expected, BookingLocationSelectorActivity.parseResult(
                 scenario.getResult().getResultData()).getMeetingPlace());
@@ -44,6 +47,7 @@ public class VisitPlaceTest {
                 BookingLocationSelectorActivity.createIntent(c, HOSPITAL, new BookingMeetingLocationSelection("", ""))
                         .setClass(c, VisitPlacePreviewActivity.class))) {
             scenario.recreate();
+            WindowSettled.await();
             onView(withId(R.id.buttonBookingLocationConfirm)).check(matches(not(isEnabled())));
             onView(withText("예시역")).perform(click());
             onView(withId(R.id.buttonBookingLocationConfirm)).check(matches(isEnabled()));

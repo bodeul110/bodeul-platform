@@ -84,8 +84,11 @@ public class BookingFigmaPreviewTest {
             onView(withId(R.id.careInquire)).check(matches(isClickable()));
             capture("mobility-notice");
             onView(withId(R.id.careConfirm)).perform(scrollTo(), click());
+            WindowSettled.await();
+            scenario.onActivity(a -> assertEquals(BookingMobilitySupport.WHEELCHAIR, form(a).getHealthProfileSelection().getMobilitySupport()));
             onView(withId(R.id.buttonBookingNext)).perform(click());
-            onView(withId(R.id.careClose)).perform(click());
+            onView(withId(R.id.careClose)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
+            WindowSettled.await();
             onView(withId(R.id.buttonBookingMobilityWalkingAid)).perform(scrollTo(), click());
             onView(withId(R.id.buttonBookingNext)).perform(click());
             onView(withText(R.string.final_booking_payment)).check(matches(isDisplayed()));

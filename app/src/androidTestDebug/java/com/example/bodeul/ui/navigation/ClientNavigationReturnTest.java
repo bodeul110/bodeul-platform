@@ -312,6 +312,7 @@ public class ClientNavigationReturnTest {
             CompanionChatActivity chat = awaitActivity(CompanionChatActivity.class);
             assertTrue(chat.findViewById(R.id.clientBottomNavigation) == null);
             click(chat, R.id.buttonCompanionChatMore);
+            com.example.bodeul.debug.WindowSettled.await();
             onView(androidx.test.espresso.matcher.ViewMatchers.withText(R.string.final_chat_home))
                     .perform(androidx.test.espresso.action.ViewActions.click());
             assertSame(home, awaitActivity(MainActivity.class));
