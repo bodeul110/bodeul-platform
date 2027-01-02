@@ -257,7 +257,8 @@ public class BookingScheduleLocationFigmaTest {
             scenario.recreate();
             awaitWindowTransition();
             onView(withId(R.id.buttonCloseBookingMeetingManual)).inRoot(isDialog()).perform(click());
-            onView(withId(R.id.buttonBookingLocationConfirm)).perform(click());
+            awaitWindowTransition();
+            onView(withId(R.id.buttonBookingLocationConfirm)).check(matches(isEnabled())).perform(click());
             assertEquals("기존 직접 입력", BookingLocationSelectorActivity.parseResult(scenario.getResult().getResultData()).getMeetingPlace());
         }
     }

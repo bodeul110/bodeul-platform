@@ -44,6 +44,10 @@ abstract class BookingSelectorSheet extends BottomSheetDialogFragment {
         int height = Math.round(preferredHeight * metrics.density * Math.max(1f, dialog.getContext().getResources().getConfiguration().fontScale));
         sheet.getLayoutParams().height = Math.min(maxHeight, height);
         sheet.requestLayout();
+        expand(dialog);
+    }
+
+    static void expand(BottomSheetDialog dialog) {
         dialog.getBehavior().setSkipCollapsed(true);
         dialog.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
     }

@@ -15,6 +15,7 @@ import static androidx.test.espresso.Espresso.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.*;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.*;
 import static org.hamcrest.Matchers.not;
 
@@ -163,9 +164,10 @@ public class PatientFinalCheckFigmaTest {
             onView(withId(R.id.finalCheckTired)).check(matches(isSelected()));
             onView(withId(R.id.finalCheckNotify)).check(matches(isChecked()));
             scenario.recreate();
-            onView(withId(R.id.finalCheckBelongings)).check(matches(isChecked()));
-            onView(withId(R.id.finalCheckNote)).check(matches(withText(raw)));
-            onView(withId(R.id.finalCheckEnd)).perform(click());
+            WindowSettled.await();
+            onView(withId(R.id.finalCheckBelongings)).inRoot(isDialog()).check(matches(isChecked()));
+            onView(withId(R.id.finalCheckNote)).inRoot(isDialog()).check(matches(withText(raw)));
+            onView(withId(R.id.finalCheckEnd)).inRoot(isDialog()).perform(click());
             onView(withId(R.id.buttonFinalGuideFinish)).perform(click());
             onView(withId(R.id.managerGuideJournalContent)).check(matches(isDisplayed()));
         }

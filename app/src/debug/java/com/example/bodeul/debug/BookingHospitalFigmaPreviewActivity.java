@@ -1,6 +1,5 @@
 package com.example.bodeul.debug;
 
-import android.content.Intent;
 import com.example.bodeul.data.BookingRepository;
 import com.example.bodeul.ui.booking.BookingHospitalSelectorActivity;
 import com.example.bodeul.ui.booking.BookingHospitalSelectorCoordinator;
@@ -9,7 +8,6 @@ import com.example.bodeul.ui.booking.BookingHospitalSelectorCoordinator;
 public final class BookingHospitalFigmaPreviewActivity extends BookingHospitalSelectorActivity {
     static BookingRepository testRepository;
     static BookingHospitalSelectorCoordinator.PlaceSearch testSearch;
-    Intent mapIntent;
 
     @Override protected BookingRepository provideBookingRepository() {
         if (testRepository == null) throw new IllegalStateException("합성 병원 저장소가 필요합니다.");
@@ -21,12 +19,6 @@ public final class BookingHospitalFigmaPreviewActivity extends BookingHospitalSe
         return testSearch;
     }
 
-    @Override public void startActivity(Intent intent) {
-        if (Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null
-                && "geo".equals(intent.getData().getScheme())) {
-            mapIntent = intent;
-            return;
-        }
-        super.startActivity(intent);
-    }
+    @Override protected boolean useMemberHistory() { return false; }
+    @Override protected boolean useNativeMap() { return false; }
 }

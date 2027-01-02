@@ -164,6 +164,50 @@ class GuardianBookingTransactionPostgresTests {
     }
 
     @Test
+    void rejectedSampleCanBeResubmittedButNeedsAnotherInspectionBeforeApproval() {
+        new TransactionTemplate(new DataSourceTransactionManager(owner.getDataSource())).executeWithoutResult(tx -> {
+            tx.setRollbackOnly();
+            UUID manager = UUID.randomUUID();
+            UUID reviewer = UUID.randomUUID();
+            owner.execute("set local role bodeul_migration");
+            owner.update("insert into bodeul.app_users(id,firebase_uid,role) values (?,?,'ADMIN'),(?,?,'MANAGER')",
+                    reviewer, reviewer.toString(), manager, manager.toString());
+            owner.update("insert into bodeul.admin_role_assignments(admin_user_id,admin_role,grant_reason)"
+                    + " values (?,'OPERATIONS','V46_TEST')", reviewer);
+            String write = "select bodeul.write_preview_qualification(?,'PRIVATE',?,?)";
+            String read = "select status from bodeul.read_preview_qualifications(?) where kind='PRIVATE' and version=?";
+            String inspect = "select bodeul.inspect_pending_qualification(?,?,'PRIVATE',?)";
+            String review = "select bodeul.review_preview_qualification(?,?,'PRIVATE',?,?,?)";
+            byte[] sample = new byte[32768];
+            owner.execute("set local role bodeul_core_runtime");
+            assertThat(owner.queryForObject(write, Boolean.class, manager, 0L, sample)).isTrue();
+            owner.execute("set local role bodeul_admin_runtime");
+            String key = owner.queryForObject("""
+                    select member_key from bodeul.list_preview_member_requests(?,'QUALIFICATION',1)
+                    where member_key=encode(sha256(convert_to('bodeul-member:' || ?,'UTF8')),'hex')
+                      and kind='PRIVATE' and version=1
+                    """, String.class, reviewer, manager.toString());
+            assertThat(owner.queryForObject(inspect, byte[].class, reviewer, key, 1L)).containsExactly(sample);
+            assertThat(owner.queryForObject(review, Boolean.class, reviewer, manager, 1L,
+                    "REJECTED", "UNREADABLE")).isTrue();
+            owner.execute("set local role bodeul_core_runtime");
+            assertThat(owner.queryForObject(read, String.class, manager, 2L)).isEqualTo("REJECTED");
+            sample[1] = 3;
+            assertThat(owner.queryForObject(write, Boolean.class, manager, 1L, sample)).isFalse();
+            assertThat(owner.queryForObject(write, Boolean.class, manager, 2L, sample)).isTrue();
+            assertThat(owner.queryForObject(read, String.class, manager, 3L)).isEqualTo("PENDING");
+            owner.execute("set local role bodeul_admin_runtime");
+            assertThat(owner.queryForObject(review, Boolean.class, reviewer, manager, 3L,
+                    "APPROVED", "CHECKED")).isFalse();
+            assertThat(owner.queryForObject(inspect, byte[].class, reviewer, key, 3L)).containsExactly(sample);
+            assertThat(owner.queryForObject(review, Boolean.class, reviewer, manager, 3L,
+                    "APPROVED", "CHECKED")).isTrue();
+            owner.execute("set local role bodeul_core_runtime");
+            assertThat(owner.queryForObject(read, String.class, manager, 4L)).isEqualTo("APPROVED");
+        });
+    }
+
+    @Test
     void memberChoicesProtectNewerDecisionsAndSeparateTheReviewQueue() {
         new TransactionTemplate(new DataSourceTransactionManager(owner.getDataSource())).executeWithoutResult(tx -> {
             tx.setRollbackOnly();

@@ -4,6 +4,8 @@ import android.content.Intent;
 import com.example.bodeul.data.AuthRepository;
 import com.example.bodeul.data.BookingRepository;
 import com.example.bodeul.data.ManagerRepository;
+import com.example.bodeul.data.RepositoryCallback;
+import com.example.bodeul.data.coreapi.CoreApiAndroidRelease;
 import com.example.bodeul.ui.booking.ClientProgressActivity;
 import com.example.bodeul.ui.chat.ChatRoomsActivity;
 import com.example.bodeul.ui.profile.PaymentInfoActivity;
@@ -14,8 +16,13 @@ import com.example.bodeul.ui.profile.ProfileInfoActivity;
 public final class BatchPreviewActivities {
     static BookingRepository bookings;
     static ManagerRepository managers;
+    static java.util.function.Consumer<RepositoryCallback<CoreApiAndroidRelease.Release>> version;
     private BatchPreviewActivities() {}
     public static final class Info extends ProfileInfoActivity {
+        @Override protected void checkVersion(String uid, RepositoryCallback<CoreApiAndroidRelease.Release> callback) {
+            if (version == null) callback.onSuccess(null);
+            else version.accept(callback);
+        }
         @Override protected ManagerRepository provideManagerRepository() { return managers; }
         protected AuthRepository provideAuthRepository() { return ProfilePreviewDependencies.requireAuth(); }
         public void startActivity(Intent i) { ProfilePreviewDependencies.lastNavigation = i; }

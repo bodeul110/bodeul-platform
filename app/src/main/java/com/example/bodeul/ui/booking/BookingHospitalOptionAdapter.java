@@ -2,6 +2,8 @@ package com.example.bodeul.ui.booking;
 
 import android.content.Context;
 import android.view.LayoutInflater;
+import android.widget.ImageView;
+import com.example.bodeul.ui.common.HospitalThumbnail;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
@@ -22,6 +24,9 @@ public final class BookingHospitalOptionAdapter extends BaseAdapter {
     private final List<BookingHospitalOption> options = new ArrayList<>();
     private final Action select;
     private final Action map;
+    private int recentCount;
+
+    void setRecentCount(int count) { recentCount = count; }
 
     public BookingHospitalOptionAdapter(Context context, Action select, Action map) {
         this.layoutInflater = LayoutInflater.from(context);
@@ -69,7 +74,11 @@ public final class BookingHospitalOptionAdapter extends BaseAdapter {
         }
 
         BookingHospitalOption option = getItem(position);
-        if (option.getDepartmentCount() == 0) {
+        convertView.findViewById(R.id.hospitalCatalogLabel).setVisibility(
+                recentCount > 0 && position == recentCount ? View.VISIBLE : View.GONE);
+        if (!option.getAddress().isEmpty()) {
+            viewHolder.textDepartments.setText(option.getAddress());
+        } else if (option.getDepartmentCount() == 0) {
             viewHolder.textDepartments.setText(R.string.final_hospital_no_departments);
         } else {
             viewHolder.textDepartments.setText(parent.getContext().getString(
@@ -77,7 +86,13 @@ public final class BookingHospitalOptionAdapter extends BaseAdapter {
         }
         viewHolder.textName.setText(option.getHospitalName());
         viewHolder.select.setOnClickListener(v -> select.run(option));
-        convertView.findViewById(R.id.imageBookingHospitalOption).setOnClickListener(v -> select.run(option));
+        ImageView photo = convertView.findViewById(R.id.imageBookingHospitalOption);
+        HospitalThumbnail.bind(photo, option.getHospitalName());
+        int pad = HospitalThumbnail.resource(option.getHospitalName()) == R.drawable.ic_map_marker_hospital
+                ? Math.round(parent.getResources().getDisplayMetrics().density * 18) : 0;
+        photo.setPadding(pad, pad, pad, pad);
+        photo.setOnClickListener(v -> select.run(option));
+        viewHolder.map.setVisibility(position < recentCount ? View.GONE : View.VISIBLE);
         viewHolder.map.setOnClickListener(v -> map.run(option));
         viewHolder.map.setContentDescription(parent.getContext().getString(
                 R.string.final_hospital_map_description, option.getHospitalName()));

@@ -217,6 +217,10 @@ public class LoginActivity extends AppCompatActivity {
         buttonSubmit.setOnClickListener(view -> withSelectedRole(this::submitAuth));
         textSwitchMode.setOnClickListener(view -> {
             if (loading) return;
+            if (!memberEntry && !registerMode && roleHint == UserRole.MANAGER && useDetailedSignup()) {
+                phoneSignup.launch(PhoneSignupActivity.intent(this, UserRole.MANAGER));
+                return;
+            }
             if (memberEntry && !registerMode) {
                 WindowCompat.getInsetsController(getWindow(), view).hide(WindowInsetsCompat.Type.ime());
                 RegistrationTypeSheet.open(getSupportFragmentManager());

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/bookingHospitalSelectorRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -38,7 +39,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:minHeight="44dp"
+        android:minHeight="48dp"
         android:background="@drawable/bg_final_hospital_search"
         android:gravity="center_vertical"
         android:paddingStart="15dp"
@@ -67,8 +68,9 @@
             android:hint="@string/booking_hospital_selector_search_hint" />
         <ImageButton
             android:id="@+id/buttonClearBookingHospital"
-            android:layout_width="40dp"
-            android:layout_height="44dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:visibility="gone"
             android:padding="12dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:scaleType="centerInside"
@@ -105,6 +107,22 @@
             android:minHeight="48dp"
             android:text="@string/hospital_search_retry"
             android:textColor="@color/final_text_accent_accessible" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/hospitalRecentHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="15dp" android:paddingEnd="15dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+        <TextView style="@style/FinalBookingCaption"
+            android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:text="@string/hospital_recent" android:textColor="@color/final_text_secondary" />
+        <TextView android:id="@+id/hospitalClearRecent" style="@style/BodeulFinalLink"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:minHeight="48dp" android:gravity="center"
+            android:text="@string/hospital_clear_recent" android:textColor="@color/final_text_secondary" />
     </LinearLayout>
     <FrameLayout
         android:id="@+id/bookingHospitalSelectorContent"
@@ -178,6 +196,11 @@
             android:visibility="gone"
             android:indeterminateTint="@color/final_text_accent_accessible" />
     </FrameLayout>
+    <TextView
+        android:id="@+id/hospitalShowMap" style="@style/PlaceModeButton"
+        android:layout_gravity="center_horizontal"
+        app:drawableStartCompat="@drawable/bodeul_final_hospital_map"
+        android:text="@string/final_hospital_map" android:visibility="gone" />
     <TextView
         android:id="@+id/buttonBookingHospitalManualInput"
         style="@style/BodeulFinalLink"

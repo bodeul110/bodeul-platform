@@ -1,5 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="visit_station_exits">출구 보기</string>
+    <string name="visit_stations_back">역 목록</string>
+    <string name="visit_exit_number">%1$s %2$d~%3$d번 출구</string>
+    <string name="visit_previous_exits">이전 출구</string>
+    <string name="visit_more_exits">다음 출구</string>
+    <string name="visit_exit_empty">확인된 출구가 없어요. 다른 출구를 찾거나 만남 장소를 직접 입력해 주세요.</string>
+    <string name="visit_exit_partial">일부 출구를 불러오지 못했어요.</string>
+    <string name="visit_walking">도보 약 %1$d분</string>
+    <string name="visit_walk_note">직선거리 기준 예상 시간으로 실제 보행 경로와 달라요.</string>
+    <string name="visit_nearest">추천</string>
+    <string name="visit_hours_unavailable">영업시간 확인 필요</string>
+    <string name="visit_hours_open">영업 중</string>
+    <string name="visit_hours_not_open">영업시간 외</string>
+    <string name="visit_hours_schedule">%1$s · %2$s요일 기준 %3$s</string>
+    <string name="visit_hours_holiday">공휴일 %1$s</string>
+    <string name="visit_hours_source">서울시 약국 운영시간 정보 · 공휴일과 임시 휴무는 방문 전 확인해 주세요.</string>
+    <string-array name="visit_weekdays">
+        <item>월</item><item>화</item><item>수</item><item>목</item>
+        <item>금</item><item>토</item><item>일</item>
+    </string-array>
     <string name="visit_search">주소 또는 장소 검색</string>
     <string name="visit_search_failed">장소를 불러오지 못했어요. 다시 시도해 주세요.</string>
     <string name="visit_search_loading">주변 장소를 찾고 있어요.</string>

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="finish_delete_row">삭제하기</string>
+    <string name="finish_delete_title">이용 내역 삭제</string>
+    <string name="finish_delete_info">이 기기의 이용 내역에서 삭제할까요?\n취소·환불 기록은 보관됩니다.</string>
+    <string name="finish_delete_yes">삭제</string>
+    <string name="finish_join_title">매니저 회원가입 필요</string>
+    <string name="finish_join_info">매니저로 회원가입이 필요해요.\n현재 계정에서 로그아웃하고\n매니저 회원가입을 진행하시겠어요?</string>
+    <string name="finish_join_yes">매니저 회원가입</string>
+    <string name="finish_action_cancel">취소</string>
+    <string name="finish_reports_empty">아직 완료한 동행이 없어요.</string>
+    <string name="finish_unknown_date">날짜 미확인</string>
+    <string name="finish_reports_load_error">간병 리포트를 불러오지 못했어요.</string>
+    <string name="finish_report_person">%1$s 환자 리포트</string>
+    <string name="finish_report_no_name">환자 리포트</string>
+    <string name="finish_version_unavailable">새 버전을 확인하지 못했어요.</string>
+    <string name="finish_version_older">이전 버전 : v%1$s</string>
+    <string name="finish_update">버전 업데이트하러 가기!</string>
+    <string name="finish_team_update">팀에서 공유한 최신 개발용 APK를 기존 앱 위에 설치해 주세요. 설치 파일이 없으면 배포 담당자에게 요청해 주세요.</string>
+    <string name="finish_update_no_app">배포 페이지를 열 수 없어요. 브라우저를 확인해 주세요.</string>
+    <string name="chat_opened">%1$s님과의 채팅이 시작되었습니다.</string>
+    <string name="chat_completed">%1$s님과의 동행이 완료되었습니다.</string>
+    <string name="chat_milestone_done">%1$s 완료</string>
+    <string name="chat_milestone_check">확인하기</string>
+    <string name="chat_milestone_report">최종 리포트 완료!</string>
+    <string name="chat_milestone_report_info">최종 리포트가 도착했어요.\n이번 동행의 상세 내용을 확인해 보세요.</string>
+    <string name="chat_milestone_open_report">최종 리포트 확인</string>
+    <string name="chat_milestone_go_report">최종 리포트 보기</string>
+    <string name="chat_milestone_unavailable">현재 이 단계의 기록을 확인할 수 없어요.</string>
+    <string name="record_met">환자와 만남 완료</string>
+    <string name="record_returned">복귀 장소에 도착 완료</string>
+    <string name="record_meeting_time">%1$s 만남 예정</string>
+    <string name="record_meeting_place">만남 정보</string>
+    <string name="record_return_place">복귀 위치 확인하기</string>
+    <string name="record_destination_arrived">진료실에 도착 완료</string>
+    <string name="record_demographics">%1$s · %2$d세 · %3$dcm/%4$dkg</string>
+    <string name="record_review">아래 정보를 확인해 주세요.</string>
+    <string name="record_wait_minutes">%1$s분</string>
+    <string name="record_vitals_intro">동행 중 기록된 측정값입니다.</string>
+    <string name="record_pressure_unit">mmHg</string>
+    <string name="record_prescription_title">복약 영수증 및 수령 확인</string>
+    <string name="record_summary_destination">%1$s · %2$s</string>
+    <string name="record_visit_instructions">진료 요청 사항</string>
+    <string-array name="chat_milestone_details">
+        <item>약속한 장소에서 만났어요.</item>
+        <item>병원에 도착했어요.</item>
+        <item>접수 및 대기 정보를 확인해 보세요.</item>
+        <item>측정 기록을 확인해 보세요.</item>
+        <item>진료 전 확인 사항을 검토했어요.</item>
+        <item>진료 중 확인한 내용을 살펴보세요.</item>
+        <item>수납 기록을 확인해 보세요.</item>
+        <item>약국 방문과 수령 기록을 확인해 보세요.</item>
+        <item>복귀 정보를 확인해 보세요.</item>
+    </string-array>
+</resources>

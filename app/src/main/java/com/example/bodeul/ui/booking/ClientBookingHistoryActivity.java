@@ -1,6 +1,8 @@
 package com.example.bodeul.ui.booking;
 
 import android.content.Intent;
+
+import com.example.bodeul.data.MemberViewPreferences;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -261,6 +263,10 @@ public class ClientBookingHistoryActivity extends AppCompatActivity {
                 setLoading(false);
                 loadedUser = currentUser;
                 loadedRequests = result == null ? new ArrayList<>() : new ArrayList<>(result);
+                if (!isCalendarScreen() && authRepository.isFirebaseBacked()) {
+                    MemberViewPreferences preferences = new MemberViewPreferences(ClientBookingHistoryActivity.this);
+                    if (preferences.belongsTo(currentUser.getId())) loadedRequests.removeIf(preferences::cancelledHidden);
+                }
                 selectInitialHistoryFilterIfNeeded();
                 renderRequests();
             }

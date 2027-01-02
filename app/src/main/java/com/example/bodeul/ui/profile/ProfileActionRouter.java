@@ -28,8 +28,10 @@ public final class ProfileActionRouter {
                 break;
             case ACCOUNT: activity.startActivity(AccountSettingsActivity.createIntent(activity)); break;
             case NOTIFICATIONS: activity.startActivity(NotificationSettingsActivity.createIntent(activity)); break;
-            case MATCHING:
             case REPORT:
+                if (user.getRole() == UserRole.MANAGER) openInfo(ProfileInfoActivity.Page.REPORTS);
+                break;
+            case MATCHING:
                 if (user.getRole() == UserRole.MANAGER) activity.startActivity(ManagerHistoryActivity.createIntent(activity));
                 break;
             case DOCUMENTS:
@@ -64,6 +66,12 @@ public final class ProfileActionRouter {
                     (view, which) -> activity.startActivity(HealthInfoActivity.createIntent(activity)));
         }
         dialog = builder.show();
+    }
+
+    public void offerManagerSignup(Runnable open) {
+        dismiss();
+        dialog = com.example.bodeul.ui.common.CompanionChoice.show(activity,
+                R.string.finish_join_title, R.string.finish_join_info, R.string.finish_join_yes, open);
     }
 
     public void explainRole(User user) {

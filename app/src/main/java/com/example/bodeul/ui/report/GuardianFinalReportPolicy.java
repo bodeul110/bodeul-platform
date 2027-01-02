@@ -16,7 +16,7 @@ import java.util.TimeZone;
 /**
  * 완료 리포트 UI를 노출할 수 있는 최소 데이터 조건을 정의한다.
  */
-final class GuardianFinalReportPolicy {
+public final class GuardianFinalReportPolicy {
     private static final String SEOUL_TIME_ZONE = "Asia/Seoul";
 
     private GuardianFinalReportPolicy() {
@@ -29,7 +29,7 @@ final class GuardianFinalReportPolicy {
         return status == AppointmentStatus.COMPLETED && !sections.isEmpty();
     }
 
-    static boolean hasReportContent(@Nullable SessionReport report) {
+    public static boolean hasReportContent(@Nullable SessionReport report) {
         return report != null && (
                 optionalText(report.getSummary()) != null
                         || optionalText(report.getTreatmentNotes()) != null

@@ -25,6 +25,8 @@ import com.example.bodeul.domain.model.AppointmentRequest;
 import com.example.bodeul.domain.model.BookingCancellation;
 import com.example.bodeul.domain.model.AppointmentRequestDetail;
 import com.example.bodeul.domain.model.AppointmentStatus;
+import com.example.bodeul.data.MemberViewPreferences;
+import com.example.bodeul.ui.common.CompanionChoice;
 import com.example.bodeul.domain.model.BookingPaymentStatus;
 import com.example.bodeul.domain.model.User;
 import com.example.bodeul.domain.model.UserRole;
@@ -53,6 +55,7 @@ public class BookingStatusActivity extends AppCompatActivity {
     private BookingRepository bookingRepository;
     private final BookingHospitalMapDialog hospitalMap = new BookingHospitalMapDialog();
     private final ManagerProfileSheet managerProfile = new ManagerProfileSheet();
+    private AlertDialog hideHistoryDialog;
     private final BookingCancelDialog cancellation = new BookingCancelDialog();
     private BookingStatusCoordinator bookingStatusCoordinator;
     private BookingStatusBinder bookingStatusBinder;
@@ -190,6 +193,8 @@ public class BookingStatusActivity extends AppCompatActivity {
         managerProfile.dismiss();
         hospitalMap.dismiss();
         cancellation.dismiss();
+        if (hideHistoryDialog != null) hideHistoryDialog.dismiss();
+        hideHistoryDialog = null;
         if (previewDialog != null) {
             previewDialog.dismiss();
             previewDialog = null;
@@ -375,6 +380,7 @@ public class BookingStatusActivity extends AppCompatActivity {
                 followUpRecord
         );
         bookingStatusBinder.bindScreen(currentScreenModel);
+        bindHistoryDeletion(detail.getAppointmentRequest());
         findViewById(R.id.buttonBookingManagerDetail).setVisibility(hasManagerProfile(detail) ? View.VISIBLE : View.GONE);
         View location = findViewById(R.id.buttonPatientLocation);
         boolean active = com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW
@@ -468,6 +474,32 @@ public class BookingStatusActivity extends AppCompatActivity {
 
     private void openEditRequest() {
         startActivity(BookingActivity.createEditIntent(this, currentDetail.getAppointmentRequest().getId()));
+    }
+
+    private void bindHistoryDeletion(AppointmentRequest row) {
+        View action = findViewById(R.id.buttonDeleteCancelled);
+        MemberViewPreferences preferences = new MemberViewPreferences(this);
+        boolean allowed = currentUser != null && (currentUser.getRole() == UserRole.PATIENT || isGuardian())
+                && authRepository.isFirebaseBacked() && preferences.belongsTo(currentUser.getId())
+                && row.getStatus() == AppointmentStatus.CANCELED && TextUtils.equals(requestId, row.getId())
+                && !preferences.cancelledHidden(row);
+        action.setVisibility(allowed ? View.VISIBLE : View.GONE);
+        if (!allowed) {
+            if (hideHistoryDialog != null) hideHistoryDialog.dismiss();
+            action.setOnClickListener(null);
+            return;
+        }
+        action.setOnClickListener(v -> {
+            if (loading || refreshFailed || !detailObservationActive || !preferences.active(this)) return;
+            hideHistoryDialog = CompanionChoice.show(this, R.string.finish_delete_title,
+                    R.string.finish_delete_info, R.string.finish_delete_yes, () -> {
+                        if (!detailObservationActive || loading || refreshFailed || currentDetail == null
+                                || currentUser == null || !preferences.belongsTo(currentUser.getId())
+                                || !preferences.active(this)) return;
+                        AppointmentRequest latest = currentDetail.getAppointmentRequest();
+                        if (TextUtils.equals(requestId, latest.getId()) && preferences.hideCancelled(latest)) finish();
+                    });
+        });
     }
 
     private void confirmCancelRequest() {
@@ -678,6 +710,7 @@ public class BookingStatusActivity extends AppCompatActivity {
         findViewById(R.id.buttonBookingStatusPreviewDeposit).setEnabled(ready);
         buttonGuardianSharingConsent.setEnabled(!loading);
         findViewById(R.id.buttonBookingStatusEdit).setEnabled(ready);
+        findViewById(R.id.buttonDeleteCancelled).setEnabled(ready);
         findViewById(R.id.buttonBookingStatusMap).setEnabled(!loading);
     }
 

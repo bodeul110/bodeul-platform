@@ -192,6 +192,11 @@
                         android:layout_gravity="center_horizontal" android:layout_marginTop="12dp" android:minHeight="48dp"
                         android:insetTop="4dp" android:insetBottom="4dp" app:cornerRadius="32dp" android:textSize="14sp"
                         android:text="@string/final_booking_status_note" />
+                    <androidx.appcompat.widget.AppCompatButton android:id="@+id/buttonDeleteCancelled"
+                        style="@style/BodeulFinalPrimaryButton" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:layout_marginTop="30dp"
+                        android:background="@drawable/bg_companion_quiet" android:textColor="@color/final_text_secondary"
+                        android:text="@string/finish_delete_row" android:visibility="gone" />
                     <TextView android:id="@+id/textBookingStatusMode" style="@style/FinalBookingCaption" android:layout_width="wrap_content" android:layout_height="wrap_content"
                         android:layout_gravity="center_horizontal" android:layout_marginTop="20dp" android:padding="8dp" />
                 </LinearLayout>

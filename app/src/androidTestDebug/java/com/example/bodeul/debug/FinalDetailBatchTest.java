@@ -15,6 +15,7 @@ import com.example.bodeul.data.ManagerRepository;
 import com.example.bodeul.data.PreviewCardWallet;
 import com.example.bodeul.data.MockBodeulRepository;
 import com.example.bodeul.data.RepositoryCallback;
+import com.example.bodeul.data.coreapi.CoreApiAndroidRelease;
 import com.example.bodeul.domain.model.*;
 import com.example.bodeul.ui.booking.ClientProgressActivity;
 import com.example.bodeul.ui.chat.CompanionChatActivity;
@@ -75,6 +76,7 @@ public class FinalDetailBatchTest {
         updates.put(manager.getAppointmentRequest().getId(), new ChatRoomUpdate(0, false));
         ProfilePreviewDependencies.auth = (AuthRepository)Proxy.newProxyInstance(AuthRepository.class.getClassLoader(),
                 new Class[]{AuthRepository.class},(p,m,args) -> {
+                    if (m.getName().equals("isFirebaseBacked")) return false;
                     if (m.getName().equals("loadOwnPhoto")) {
                         if (!user.getId().equals(args[0])) throw new AssertionError("다른 계정의 사진 요청");
                         ((RepositoryCallback<byte[]>) args[1]).onSuccess(null);
@@ -125,6 +127,7 @@ public class FinalDetailBatchTest {
     }
     @After public void tearDown() {
         BatchPreviewActivities.bookings = null; BatchPreviewActivities.managers = null;
+        BatchPreviewActivities.version = null;
         ProfilePreviewDependencies.auth = null; ProfilePreviewDependencies.lastNavigation = null;
     }
     private static ActivityScenario<BatchPreviewActivities.Info> info(ProfileInfoActivity.Page p) {
@@ -520,6 +523,44 @@ public class FinalDetailBatchTest {
                     ProfilePreviewDependencies.lastNavigation.getComponent().getClassName());
         }
     }
+    @Test public void currentBuildHasNoUpdateButtonAndRetryCanOfferTeamUpdate() {
+        BatchPreviewActivities.version = cb -> cb.onSuccess(new CoreApiAndroidRelease.Release(
+                BuildConfig.VERSION_CODE, CoreApiAndroidRelease.Channel.TEAM));
+        try (var screen = info(ProfileInfoActivity.Page.VERSION)) {
+            onView(withText(R.string.finish_update)).check(doesNotExist());
+            BatchPreviewActivities.version = cb -> cb.onError("오류");
+            screen.recreate();
+            onView(withText(R.string.finish_version_unavailable)).check(matches(isDisplayed()));
+            onView(withText(R.string.finish_update)).check(doesNotExist());
+            BatchPreviewActivities.version = cb -> cb.onSuccess(new CoreApiAndroidRelease.Release(
+                    BuildConfig.VERSION_CODE + 1, CoreApiAndroidRelease.Channel.TEAM));
+            onView(withText(R.string.final_profile_retry)).perform(click());
+            onView(withText(context().getString(R.string.finish_version_older, BuildConfig.VERSION_NAME)))
+                    .check(matches(isDisplayed()));
+            onView(withText(R.string.finish_update)).perform(click());
+            onView(withText(R.string.finish_team_update)).check(matches(isDisplayed()));
+            assertNull(ProfilePreviewDependencies.lastNavigation);
+        }
+    }
+
+    @Test public void newerReleaseOpensOnlyFixedDistributionLinks() {
+        for (var channel : new CoreApiAndroidRelease.Channel[]{
+                CoreApiAndroidRelease.Channel.PLAY, CoreApiAndroidRelease.Channel.FIREBASE}) {
+            BatchPreviewActivities.version = cb -> cb.onSuccess(
+                    new CoreApiAndroidRelease.Release(BuildConfig.VERSION_CODE + 1, channel));
+            try (var screen = info(ProfileInfoActivity.Page.VERSION)) {
+                ProfilePreviewDependencies.lastNavigation = null;
+                onView(withText(R.string.finish_update)).perform(click());
+                Intent target = ProfilePreviewDependencies.lastNavigation;
+                assertNotNull(target);
+                assertEquals(Intent.ACTION_VIEW, target.getAction());
+                assertEquals(channel == CoreApiAndroidRelease.Channel.PLAY
+                        ? "https://play.google.com/store/apps/details?id=" + context().getPackageName()
+                        : "https://appdistribution.firebase.google.com/testerapps/", target.getDataString());
+            }
+        }
+    }
+
     @Test public void policyFilterRestoresWithoutInventingDocumentsAndVersionMatchesBuild() {
         try (ActivityScenario<BatchPreviewActivities.Info> s = info(ProfileInfoActivity.Page.TERMS)) {
             onView(withText(R.string.batch_policy_terms)).perform(click());

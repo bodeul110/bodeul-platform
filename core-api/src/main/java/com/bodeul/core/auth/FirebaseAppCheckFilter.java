@@ -59,6 +59,7 @@ public class FirebaseAppCheckFilter extends OncePerRequestFilter {
         String path = UrlPathHelper.defaultInstance.getPathWithinApplication(request);
         boolean required = path.contains("/voice-report-drafts")
                 || path.equals("/api/account/preview-choices")
+                || path.equals("/api/account/preview-android-release")
                 || path.contains("/patient-location")
                 || path.contains("/route-video")
                 || path.endsWith("/step-note")
