@@ -28,8 +28,11 @@ import org.springframework.transaction.annotation.Transactional;
 class JdbcCompanionSessionRepository implements CompanionSessionRepository {
 
     private boolean hasStepNotesSchema() {
-        return Boolean.TRUE.equals(jdbcTemplate.getJdbcTemplate().queryForObject(
-                "select to_regclass('bodeul.companion_step_notes') is not null", Boolean.class));
+        // 단계 기록과 최종 상태를 함께 조회하므로 부분 롤백 중에는 기존 동행 조회만 유지한다.
+        return Boolean.TRUE.equals(jdbcTemplate.getJdbcTemplate().queryForObject("""
+                select to_regclass('bodeul.companion_step_notes') is not null
+                   and to_regclass('bodeul.companion_final_checks') is not null
+                """, Boolean.class));
     }
 
     @Override
