@@ -59,6 +59,13 @@ async function main() {
       deletedOrphanCount,
       deletionDecision,
   );
+  if (options.countsOnly) {
+    const totals = countsOnly(summary);
+    console.log(JSON.stringify(totals, null, 2));
+    if (options.strict && !totals.ready) process.exitCode = 1;
+    return;
+  }
+
   const reportPath = writeReport(summary, options.outputPath);
   summary.reportPath = reportPath;
 
@@ -74,7 +81,12 @@ async function main() {
 }
 
 function parseOptions(args) {
+  const countsOnly = args.includes("--counts-only");
+  if (countsOnly && args.some((arg) => !["--counts-only", "--strict", "--json", "--help", "-h"].includes(arg))) {
+    throw new Error("집계 전용 조회에는 파일 출력과 정리 옵션을 사용할 수 없습니다.");
+  }
   const options = {
+    countsOnly,
     help: false,
     json: false,
     strict: false,
@@ -117,6 +129,8 @@ function printHelp() {
   console.log("사용법");
   console.log("  node check-manager-document-storage.js");
   console.log("  node check-manager-document-storage.js --json");
+  console.log("  node check-manager-document-storage.js --counts-only --strict");
+  console.log("- --counts-only는 상세 파일 없이 집계만 출력합니다. --strict와 함께 쓰면 구형·미참조 자료도 확인합니다.");
   console.log("  node check-manager-document-storage.js --strict");
   console.log("  node check-manager-document-storage.js --delete-orphans");
   console.log("  node check-manager-document-storage.js --delete-orphans --apply");
@@ -424,6 +438,30 @@ function buildSummary(
   };
 }
 
+// 새 필드가 추가되어도 식별 정보는 집계나 파일로 흘러가지 않게 허용한 건수만 남긴다.
+function countsOnly(summary) {
+  const counts = {};
+  for (const key of [
+    "managerCount", "managerWithDocumentReferenceCount", "referencedFileCount", "matchedFileCount",
+    "missingObjectCount", "pathMismatchCount", "storagePolicyMismatchCount", "legacyOnlyReferenceCount",
+    "policyViolationCount", "legacyMigrationCandidateCount", "orphanObjectCount", "deletedOrphanCount",
+  ]) {
+    if (!Number.isSafeInteger(summary[key]) || summary[key] < 0) throw new Error("유효하지 않은 집계입니다.");
+    counts[key] = summary[key];
+  }
+  const mismatches = summary.storagePolicyMismatches;
+  counts.unsupportedFormatCount = mismatches.filter((row) =>
+    !ALLOWED_CONTENT_TYPES.has(row.storageObject?.contentType)).length;
+  counts.invalidFileSizeCount = mismatches.filter((row) =>
+    !Number.isSafeInteger(row.storageObject?.size) || row.storageObject.size <= 0 ||
+    row.storageObject.size > MAX_DOCUMENT_SIZE).length;
+  counts.approvedMissingQualificationCount = summary.policyViolations.filter((row) =>
+    row.documentStatus === "APPROVED" && row.canonicalKeys.length === 0).length;
+  counts.ready = !hasBlockingIssue(summary) && counts.legacyMigrationCandidateCount === 0 &&
+    counts.orphanObjectCount === 0 && counts.legacyOnlyReferenceCount === 0;
+  return counts;
+}
+
 function writeReport(summary, outputPath) {
   const reportPath = outputPath
       ? path.resolve(process.cwd(), outputPath)
@@ -602,12 +640,14 @@ function buildTimestampToken() {
 if (require.main === module) {
   main().catch((error) => {
     console.error("매니저 서류 Storage 점검 중 오류가 발생했습니다.");
-    console.error(error);
+    if (!process.argv.includes("--counts-only")) console.error(error);
     process.exitCode = 1;
   });
 }
 
 module.exports = {
+  countsOnly,
+  parseOptions,
   analyzeManagerDocumentPolicy,
   collectReferences,
   hasStoragePolicyMismatch,
