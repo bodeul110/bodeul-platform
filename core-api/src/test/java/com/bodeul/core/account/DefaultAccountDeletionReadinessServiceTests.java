@@ -29,7 +29,11 @@ class DefaultAccountDeletionReadinessServiceTests {
             }
             public SessionRecordImpact inspectSessionRecords(UUID userId) {
                 assertThat(userId).isEqualTo(USER_ID);
-                return new SessionRecordImpact(Optional.of(2L), Optional.of(0L));
+                return new SessionRecordImpact(Optional.of(2L), Optional.of(0L), Optional.of(3L));
+            }
+            public Optional<PreviewMemberImpact> inspectPreviewMember(UUID userId) {
+                assertThat(userId).isEqualTo(USER_ID);
+                return Optional.of(new PreviewMemberImpact(1, 2, 3, 1, 1, 1, 2, 1));
             }
         };
         FirebaseAccountDeletionImpactRepository firebaseRepository = firebaseUid -> firestoreImpact();
@@ -61,6 +65,15 @@ class DefaultAccountDeletionReadinessServiceTests {
                 .containsEntry("activeGuardianBookingDrafts", 1L)
                 .containsEntry("voiceReportDrafts", 2L)
                 .containsEntry("companionFinalChecks", 0L)
+                .containsEntry("companionStepNotes", 3L)
+                .containsEntry("previewMemberChoices", 1L)
+                .containsEntry("appointmentCareDetails", 2L)
+                .containsEntry("ownAppointmentCancellations", 3L)
+                .containsEntry("previewManagerIntroductions", 1L)
+                .containsEntry("previewMatchingGender", 1L)
+                .containsEntry("previewManagerPortraits", 1L)
+                .containsEntry("previewQualifications", 2L)
+                .containsEntry("previewQualificationImages", 1L)
                 .containsEntry("previewManagerHolds", 2L)
                 .containsEntry("activePreviewManagerHolds", 1L)
                 .doesNotContainKey("activeLegalHolds");

@@ -100,13 +100,23 @@ class JdbcAccountDeletionImpactRepository implements AccountDeletionImpactReposi
     }
 
     @Override
-    public Optional<Long> inspectPreviewChoices(UUID userId) {
-        if (!Boolean.TRUE.equals(jdbcTemplate.queryForObject(
-                "select to_regclass('bodeul.preview_member_choices') is not null", new MapSqlParameterSource(),
-                Boolean.class))) return Optional.empty();
-        return Optional.of(jdbcTemplate.queryForObject(
-                "select count(*) from bodeul.preview_member_choices where user_id = :userId",
-                new MapSqlParameterSource("userId", userId), Long.class));
+    public Optional<PreviewMemberImpact> inspectPreviewMember(UUID userId) {
+        Boolean ready = jdbcTemplate.queryForObject(
+                "select to_regprocedure('bodeul.preview_member_inventory(uuid)') is not null",
+                new MapSqlParameterSource(), Boolean.class);
+        if (ready == null) throw new DataRetrievalFailureException("회원 부가 정보 저장소 상태를 확인할 수 없습니다.");
+        if (!ready) return Optional.empty();
+        PreviewMemberImpact counts = jdbcTemplate.queryForObject(
+                "select * from bodeul.preview_member_inventory(:userId)",
+                new MapSqlParameterSource("userId", userId), (rs, row) -> new PreviewMemberImpact(
+                        requiredCount(rs, "choice_count"), requiredCount(rs, "care_count"),
+                        requiredCount(rs, "cancellation_count"), requiredCount(rs, "introduction_count"),
+                        requiredCount(rs, "gender_count"), requiredCount(rs, "portrait_count"),
+                        requiredCount(rs, "qualification_count"), requiredCount(rs, "qualification_image_count")));
+        if (counts == null || counts.qualificationImages() > counts.qualifications()) {
+            throw new DataRetrievalFailureException("회원 부가 정보 영향도 집계를 확인할 수 없습니다.");
+        }
+        return Optional.of(counts);
     }
 
     @Override

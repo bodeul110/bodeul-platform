@@ -117,7 +117,7 @@ class DefaultAccountDeletionReadinessService implements AccountDeletionReadiness
         final Optional<AccountDeletionImpactRepository.BookingDraftImpact> drafts;
         final AccountDeletionImpactRepository.SessionRecordImpact records;
         final Optional<AccountDeletionImpactRepository.PreviewManagerImpact> holds;
-        final Optional<Long> choices;
+        final Optional<AccountDeletionImpactRepository.PreviewMemberImpact> member;
         try {
             var repository = impactRepository.orElseThrow();
             impact = repository.inspect(userId);
@@ -125,7 +125,7 @@ class DefaultAccountDeletionReadinessService implements AccountDeletionReadiness
             drafts = repository.inspectBookingDrafts(userId);
             records = repository.inspectSessionRecords(userId);
             holds = repository.inspectPreviewManagerHolds(userId);
-            choices = repository.inspectPreviewChoices(userId);
+            member = repository.inspectPreviewMember(userId);
         } catch (DataAccessException exception) {
             blockerCodes.add(BlockerCode.SOURCE_UNAVAILABLE);
             return new SourceInventory(Source.POSTGRESQL, SourceStatus.ERROR, Map.of());
@@ -147,13 +147,23 @@ class DefaultAccountDeletionReadinessService implements AccountDeletionReadiness
         records.voiceReportDrafts().ifPresent(count -> allCounts.put("voiceReportDrafts", count));
         records.companionFinalChecks().ifPresent(count -> allCounts.put("companionFinalChecks", count));
         records.companionStepNotes().ifPresent(count -> allCounts.put("companionStepNotes", count));
-        choices.ifPresent(count -> allCounts.put("previewMemberChoices", count));
+        member.ifPresent(value -> {
+            allCounts.put("previewMemberChoices", value.choices());
+            allCounts.put("appointmentCareDetails", value.careDetails());
+            allCounts.put("ownAppointmentCancellations", value.cancellations());
+            allCounts.put("previewManagerIntroductions", value.introductions());
+            allCounts.put("previewMatchingGender", value.matchingGender());
+            allCounts.put("previewManagerPortraits", value.portraits());
+            allCounts.put("previewQualifications", value.qualifications());
+            allCounts.put("previewQualificationImages", value.qualificationImages());
+        });
         holds.ifPresent(value -> {
             allCounts.put("previewManagerHolds", value.holdCount());
             allCounts.put("activePreviewManagerHolds", value.activeHoldCount());
             if (value.activeHoldCount() > 0) observationCodes.add(ObservationCode.ACTIVE_APPOINTMENT_PRESENT);
         });
-        boolean complete = booking.isPresent() && drafts.isPresent() && records.complete() && holds.isPresent();
+        boolean complete = booking.isPresent() && drafts.isPresent() && records.complete()
+                && holds.isPresent() && member.isPresent();
         return new SourceInventory(Source.POSTGRESQL, complete ? SourceStatus.COMPLETE : SourceStatus.PARTIAL, allCounts);
     }
 

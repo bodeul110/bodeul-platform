@@ -76,6 +76,50 @@ class GuardianBookingTransactionPostgresTests {
     private boolean checkingListAccounts;
 
     @Test
+    void inventoryOnlyCountsOwnedProfileRecordsAndRemainingQualificationImages() {
+        new TransactionTemplate(new DataSourceTransactionManager(owner.getDataSource())).executeWithoutResult(tx -> {
+            tx.setRollbackOnly();
+            UUID manager = UUID.randomUUID();
+            owner.execute("set local role bodeul_migration");
+            owner.update("insert into bodeul.app_users(id,firebase_uid,role) values (?,?,'MANAGER')",
+                    manager, manager.toString());
+            owner.update("insert into bodeul.preview_manager_introductions(manager_user_id,introduction,version)"
+                    + " values (?,'검수',1)", manager);
+            owner.update("insert into bodeul.preview_manager_matching_gender values (?, 'FEMALE')", manager);
+            owner.update("insert into bodeul.preview_manager_portraits values (?,?)", manager, new byte[6272]);
+            owner.update("""
+                    insert into bodeul.preview_qualification_reviews(manager_user_id, kind, status, version, pixels)
+                    values (?,'CARE','PENDING',1,?), (?,'PRIVATE','REMOVED',2,null)
+                    """, manager, new byte[32768], manager);
+            owner.execute("set local role bodeul_core_runtime");
+            String counts = "select * from bodeul.preview_member_inventory(?)";
+            assertThat(owner.queryForMap(counts, manager)).containsOnlyKeys("choice_count", "care_count",
+                    "cancellation_count", "introduction_count", "gender_count", "portrait_count",
+                    "qualification_count", "qualification_image_count")
+                    .containsEntry("introduction_count", 1L).containsEntry("gender_count", 1L)
+                    .containsEntry("portrait_count", 1L).containsEntry("qualification_count", 2L)
+                    .containsEntry("qualification_image_count", 1L);
+            assertThat(owner.queryForMap(counts, GUARDIAN.id()).values()).containsOnly(0L);
+            for (String role : List.of("bodeul_admin_runtime", "bodeul_retention_runtime", "anon",
+                    "authenticated", "service_role")) {
+                assertThat(owner.queryForObject("select has_function_privilege(?, "
+                        + "'bodeul.preview_member_inventory(uuid)', 'execute')", Boolean.class, role)).isFalse();
+            }
+        });
+    }
+
+    @Test
+    void missingNewInventoryDoesNotReportAnEmptyOrCompleteSource() {
+        owner.execute("alter function bodeul.preview_member_inventory(uuid) rename to hidden_preview_member_inventory");
+        try {
+            assertThat(BookingInventoryPostgresConfiguration.partialCounts(context, PATIENT.id(), PATIENT.firebaseUid()))
+                    .containsKey("appointments").doesNotContainKeys("previewQualifications", "appointmentCareDetails");
+        } finally {
+            owner.execute("alter function bodeul.hidden_preview_member_inventory(uuid) rename to preview_member_inventory");
+        }
+    }
+
+    @Test
     void replacementRequiresFreshQualificationInspectionAndCannotBeReviewedTwice() {
         new TransactionTemplate(new DataSourceTransactionManager(owner.getDataSource())).executeWithoutResult(tx -> {
             tx.setRollbackOnly();
@@ -1114,6 +1158,10 @@ class GuardianBookingTransactionPostgresTests {
             var id = created.appointment().id();
             try (var fixture = actors(id)) {
                 assertThat(created.careDetails()).isEqualTo(original);
+                assertThat(BookingInventoryPostgresConfiguration.completeCounts(context, PATIENT.id(), PATIENT.firebaseUid()))
+                        .containsEntry("appointmentCareDetails", 1L);
+                assertThat(BookingInventoryPostgresConfiguration.completeCounts(context, GUARDIAN.id(), GUARDIAN.firebaseUid()))
+                        .containsEntry("appointmentCareDetails", 0L);
                 assertThat(data.read(created.appointment(), GUARDIAN.id())).isEmpty();
                 assertThat(data.read(created.appointment(), fixture.first)).isEmpty();
                 for (var client : List.of(core, admin)) {

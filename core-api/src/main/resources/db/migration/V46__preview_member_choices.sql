@@ -126,3 +126,25 @@ grant execute on function bodeul.enroll_preview_member_with_choices(text,text,te
     bodeul.save_preview_member_choice(uuid,bigint,text,boolean) to bodeul_core_runtime;
 grant execute on function bodeul.list_preview_member_requests(uuid,text,int),
     bodeul.inspect_pending_qualification(uuid,text,text,bigint) to bodeul_admin_runtime;
+
+-- 탈퇴 전 본인 관련 항목의 건수만 돌려준다. 동의로 연결된 다른 사용자의 정보는 제외한다.
+create function bodeul.preview_member_inventory(p_user uuid)
+returns table (choice_count bigint, care_count bigint, cancellation_count bigint,
+               introduction_count bigint, gender_count bigint, portrait_count bigint,
+               qualification_count bigint, qualification_image_count bigint)
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+    select (select count(*) from bodeul.preview_member_choices where user_id = p_user),
+           (select count(*) from bodeul.appointment_care_details d
+               join bodeul.appointment_requests a on a.id = d.appointment_request_id
+               where a.patient_user_id = p_user or a.requester_user_id = p_user),
+           (select count(*) from bodeul.appointment_cancellations where actor_id = p_user),
+           (select count(*) from bodeul.preview_manager_introductions where manager_user_id = p_user),
+           (select count(*) from bodeul.preview_manager_matching_gender where manager_user_id = p_user),
+           (select count(*) from bodeul.preview_manager_portraits where manager_user_id = p_user),
+           count(*), count(q.pixels)
+    from bodeul.preview_qualification_reviews q where q.manager_user_id = p_user
+$$;
+alter function bodeul.preview_member_inventory(uuid) owner to bodeul_migration;
+revoke all on function bodeul.preview_member_inventory(uuid) from public, anon, authenticated,
+    service_role, bodeul_core_runtime, bodeul_admin_runtime, bodeul_retention_runtime;
+grant execute on function bodeul.preview_member_inventory(uuid) to bodeul_core_runtime;

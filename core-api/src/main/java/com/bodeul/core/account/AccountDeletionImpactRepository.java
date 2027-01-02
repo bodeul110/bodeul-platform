@@ -7,9 +7,12 @@ interface AccountDeletionImpactRepository {
 
     PostgreSqlImpact inspect(UUID userId);
 
-    default Optional<Long> inspectPreviewChoices(UUID userId) {
+    default Optional<PreviewMemberImpact> inspectPreviewMember(UUID userId) {
         return Optional.empty();
     }
+
+    record PreviewMemberImpact(long choices, long careDetails, long cancellations, long introductions,
+                               long matchingGender, long portraits, long qualifications, long qualificationImages) { }
 
     default Optional<BookingApprovalImpact> inspectBookingApprovals(UUID userId) {
         return Optional.empty();
@@ -39,7 +42,7 @@ interface AccountDeletionImpactRepository {
             this(voice, checks, Optional.empty());
         }
         boolean complete() {
-            return voiceReportDrafts.isPresent() && companionFinalChecks.isPresent();
+            return voiceReportDrafts.isPresent() && companionFinalChecks.isPresent() && companionStepNotes.isPresent();
         }
     }
 
