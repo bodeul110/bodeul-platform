@@ -81,6 +81,7 @@ class PatientFinalCheckPostgresTests {
             sql.execute("reset role");
             sql.execute("alter table bodeul.companion_final_checks rename to hidden_final_checks");
             sql.execute("set local role bodeul_core_runtime");
+            assertThat(repo.findStepNotes(List.of(session))).isEmpty();
             assertThatThrownBy(() -> service.getFinalCheck(manager, session))
                     .isInstanceOfSatisfying(CompanionSessionException.class,
                             error -> assertThat(error.error()).isEqualTo("companion_final_check_unavailable"));

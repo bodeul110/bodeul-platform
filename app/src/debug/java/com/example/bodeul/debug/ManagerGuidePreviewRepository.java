@@ -67,6 +67,9 @@ final class ManagerGuidePreviewRepository extends MockManagerRepository {
         this.previewSteps = dataRepository.previewGuide.getSteps();
         GuideStep initialStep = resolveStep(previewSteps, initialStepCode);
         CompanionSession session = requirePreviewSession();
+        if (ManagerGuidePreviewActivity.testDelivery != null) {
+            session.setRealtimeSessionId("00000000-0000-4000-8000-000000000628");
+        }
         session.setCurrentStepOrder(beforeFirstStep ? 0 : initialStep.getOrder());
         applyPreviewProgress(session);
         if ("PRE_CONSULTATION".equals(initialStepCode) || "CONSULTATION_SUPPORT".equals(initialStepCode)) {
@@ -264,6 +267,12 @@ final class ManagerGuidePreviewRepository extends MockManagerRepository {
         List<GuideStep> steps = legacyMode
                 ? ManagerGuideLegacyPreviewCatalog.steps()
                 : ManagerGuidePreviewCatalog.steps();
+        if (!legacyMode && ManagerGuidePreviewActivity.testDelivery != null) {
+            steps = new ArrayList<>(steps);
+            GuideStep route = steps.get(1);
+            steps.set(1, new GuideStep(route.getCode(), route.getOrder(), route.getTitle(), route.getDescription(),
+                    "sample", "v1", "글과 지도를 확인하세요."));
+        }
         if (firstCode == null || steps.get(0).getCode().equals(firstCode)) return steps;
         List<GuideStep> fromFirst = new ArrayList<>();
         for (GuideStep step : steps) {

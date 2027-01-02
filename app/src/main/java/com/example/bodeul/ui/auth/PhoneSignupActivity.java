@@ -45,7 +45,7 @@ public final class PhoneSignupActivity extends AppCompatActivity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         role = SafeEnumParser.parseOrDefault(UserRole.class, getIntent().getStringExtra(ROLE), UserRole.ADMIN);
-        if (!BuildConfig.PHONE_SIGNUP_EMULATOR || role == UserRole.ADMIN) {
+        if ((!BuildConfig.PHONE_SIGNUP_EMULATOR && !BuildConfig.INTEGRATED_PREVIEW) || role == UserRole.ADMIN) {
             finish();
             return;
         }
@@ -104,7 +104,7 @@ public final class PhoneSignupActivity extends AppCompatActivity {
         switch (rendered) {
             case PHONE:
                 if (value.isEmpty() || model.waitSeconds() > 0) return;
-                if (SignupForm.phone(value).isEmpty()) {
+                if (BuildConfig.INTEGRATED_PREVIEW || SignupForm.phone(value).isEmpty()) {
                     model.send(this, value);
                     return;
                 }
@@ -184,14 +184,16 @@ public final class PhoneSignupActivity extends AppCompatActivity {
 
     private void bindFields(Step page) {
         findViewById(R.id.signupField).setVisibility(View.VISIBLE);
-        ((TextView) findViewById(R.id.signupSubtitle)).setText(R.string.signup_phone_subtitle);
+        ((TextView) findViewById(R.id.signupSubtitle)).setText(BuildConfig.INTEGRATED_PREVIEW
+                ? R.string.preview_contact_subtitle : R.string.signup_phone_subtitle);
         input.setText(null);
         repeat.setText(null);
         boolean code = page == Step.CODE;
         boolean phone = page == Step.PHONE;
         boolean password = page == Step.PASSWORD;
         title.setText(password ? R.string.signup_password_title
-                : page == Step.EMAIL ? R.string.signup_email_title : R.string.signup_phone_title);
+                : page == Step.EMAIL ? R.string.signup_email_title
+                : BuildConfig.INTEGRATED_PREVIEW ? R.string.preview_contact_title : R.string.signup_phone_title);
         findViewById(R.id.signupSubtitle).setVisibility(code || phone ? View.VISIBLE : View.GONE);
         findViewById(R.id.signupHelp).setVisibility(code ? View.VISIBLE : View.GONE);
         timer.setVisibility(code ? View.VISIBLE : View.GONE);
@@ -247,7 +249,7 @@ public final class PhoneSignupActivity extends AppCompatActivity {
         next.setVisibility(visible || busy ? View.VISIBLE : View.GONE);
         next.setText(busy ? getString(R.string.signup_busy)
                 : phone && waiting ? getString(R.string.signup_wait, model.waitSeconds())
-                : getString(phone ? R.string.signup_send : R.string.signup_next));
+                : getString(phone && !BuildConfig.INTEGRATED_PREVIEW ? R.string.signup_send : R.string.signup_next));
         next.setEnabled(!busy && !(phone && waiting) && (!code || input.length() == 6 && !model.expired()));
     }
 

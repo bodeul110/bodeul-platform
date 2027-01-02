@@ -44,6 +44,5 @@
     <string name="signup_email_pending">회원가입은 완료됐지만 인증 메일을 보내지 못했습니다.</string>
     <string name="signup_local_title">로컬 가입 테스트</string>
     <string name="signup_local_notice">실제 문자는 발송되지 않습니다. 가상 번호와 테스트 이메일만 사용하세요. 계정과 약관 선택은 로컬 에뮬레이터에만 기록됩니다.</string>
-    <string name="signup_local_terms">검수용 항목입니다. 확정된 약관 원문이 아니며, 실제 동의나 서비스 이용 권한으로 처리하지 않습니다.</string>
     <string name="signup_local_success">로컬 가입을 완료했습니다. 테스트 계정으로 실제 서비스에는 로그인할 수 없습니다.</string>
 </resources>

@@ -47,6 +47,18 @@
         </LinearLayout>
     </LinearLayout>
 
+    <TextView
+        android:id="@+id/guideVideoNetworkStatus"
+        style="@style/FinalGuideHelper"
+        android:accessibilityLiveRegion="polite"
+        android:visibility="gone" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/guideVideoNetworkRetry"
+        style="@style/FinalGuideSecondaryButton"
+        android:text="@string/guide_video_retry"
+        android:visibility="gone" />
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/guideVideoList"
         android:layout_width="match_parent"

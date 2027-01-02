@@ -103,6 +103,7 @@ public final class GuardianBookingInboxPreviewActivity extends GuardianBookingIn
             callback.onSuccess(new ApprovalStatus(approval, !isGuardian(), revocationOnly));
         }
         @Override public void grantDraft(GuardianBookingDraftReference reference, long version, boolean confirmed,
+                boolean reviewedPreview,
                 RepositoryCallback<GuardianBookingApproval> callback) {
             if (!confirmed || version != approval.getVersion() || isGuardian()) {
                 callback.onError("합성 승인 조건 불일치"); return;

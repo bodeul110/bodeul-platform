@@ -6,6 +6,7 @@ import java.util.UUID;
 import com.bodeul.core.auth.AppUserRepository.AppUser;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -23,8 +24,11 @@ import org.springframework.web.bind.annotation.RestController;
 class PreviewPaymentController {
     private final PreviewPaymentService payments;
 
-    PreviewPaymentController(PreviewPaymentService payments) {
+    private final ApplicationEventPublisher events;
+
+    PreviewPaymentController(PreviewPaymentService payments, ApplicationEventPublisher events) {
         this.payments = payments;
+        this.events = events;
     }
 
     @PostMapping
@@ -49,6 +53,7 @@ class PreviewPaymentController {
             throw AppointmentException.invalidRequest("확인한 예약 버전과 금액만 보내 주세요.");
         }
         payments.confirm(patient, appointmentId, version.longValue(), amount.intValue());
+        events.publishEvent(new AppointmentInboxRefresh(appointmentId, false));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new DepositReceipt(appointmentId));
     }
 

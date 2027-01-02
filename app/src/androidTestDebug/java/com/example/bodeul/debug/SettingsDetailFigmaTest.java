@@ -2,10 +2,13 @@ package com.example.bodeul.debug;
 
 import static org.junit.Assert.*;
 import static androidx.test.espresso.Espresso.onView;
+import com.example.bodeul.data.MemberChoicesRepository;
+import com.example.bodeul.domain.model.MemberChoices;
 import static androidx.test.espresso.action.ViewActions.*;
 import static androidx.test.espresso.matcher.ViewMatchers.*;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static org.hamcrest.CoreMatchers.allOf;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Context;
@@ -63,7 +66,8 @@ public class SettingsDetailFigmaTest {
     private String email, provider;
     private boolean failAuth, failInfo, delayInfo, chatEnabled, arrivalEnabled;
     private int resets, infoReads, chatOpens, appOpens, arrivalOpens;
-    private boolean googleAvailable, googleLinked;
+    private AccountSignInInfo.Provider availableProvider;
+    private boolean providerLinked;
     private int linkChanges;
     private RepositoryCallback<Void> resetCallback;
     private final List<RepositoryCallback<AccountSignInInfo>> pendingInfo = new ArrayList<>();
@@ -89,15 +93,16 @@ public class SettingsDetailFigmaTest {
                             else if (failInfo) info.onError("로그인 정보 조회 실패");
                             else info.onSuccess(account());
                             return null;
-                        case "changeGoogleLink":
+                        case "changeProviderLink":
                             AccountSignInInfo expected = (AccountSignInInfo) args[1];
-                            assertTrue(expected.canManageGoogle());
-                            assertEquals(googleLinked, expected.has(AccountSignInInfo.Provider.GOOGLE));
+                            assertEquals(availableProvider, args[2]);
+                            assertTrue(expected.canManage(availableProvider));
+                            assertEquals(providerLinked, expected.has(availableProvider));
                             assertEquals("patient", expected.getUserId());
-                            assertFalse(((String) args[2]).isEmpty());
+                            assertFalse(((String) args[3]).isEmpty());
                             linkChanges++;
-                            googleLinked = !googleLinked;
-                            ((RepositoryCallback<Void>) args[3]).onSuccess(null);
+                            providerLinked = !providerLinked;
+                            ((RepositoryCallback<Void>) args[4]).onSuccess(null);
                             return null;
                         case "resetCurrentAccountPassword":
                             resets++;
@@ -135,14 +140,20 @@ public class SettingsDetailFigmaTest {
         };
     }
     @After public void cleanup() {
+        ProfilePreviewDependencies.choices = null;
         ProfilePreviewDependencies.auth = null;
         ProfilePreviewDependencies.notifications = null;
         ProfilePreviewDependencies.lastNavigation = null;
         ProfilePreviewDependencies.rejectNotificationSettings = false;
     }
     private AccountSignInInfo account() {
-        if (googleAvailable) return new AccountSignInInfo(user.getId(), email, null,
-                googleLinked ? java.util.Arrays.asList(provider, "google.com") : Collections.singleton(provider), null, true);
+        if (availableProvider != null) {
+            String linkedId = availableProvider == AccountSignInInfo.Provider.APPLE ? "apple.com"
+                    : availableProvider == AccountSignInInfo.Provider.KAKAO ? "oidc.kakao" : "google.com";
+            return new AccountSignInInfo(user.getId(), email, null,
+                    providerLinked ? java.util.Arrays.asList(provider, linkedId) : Collections.singleton(provider),
+                    null, java.util.EnumSet.of(availableProvider));
+        }
         return new AccountSignInInfo(user.getId(), email, Collections.singleton(provider),
                 "custom".equals(provider) ? "KAKAO" : null);
     }
@@ -409,21 +420,44 @@ public class SettingsDetailFigmaTest {
         assertEquals(0, resets);
     }
     @Test public void googleChangeRequiresPasswordAndRefreshesProviderListWithoutSignIn() {
-        googleAvailable = true;
+        verifyProviderChange(AccountSignInInfo.Provider.GOOGLE, 1);
+    }
+    @Test public void appleLinkHasExplicitConsentAndCanBeRemoved() {
+        verifyProviderChange(AccountSignInInfo.Provider.APPLE, 2);
+    }
+    @Test public void kakaoLinkHasSameEmailWarningAndCanBeRemoved() {
+        verifyProviderChange(AccountSignInInfo.Provider.KAKAO, 0);
+    }
+
+    private void verifyProviderChange(AccountSignInInfo.Provider option, int position) {
+        availableProvider = option;
+        int label = switch (option) {
+            case GOOGLE -> R.string.final_settings_provider_google;
+            case APPLE -> R.string.final_settings_provider_apple;
+            case KAKAO -> R.string.final_settings_provider_kakao;
+            default -> throw new AssertionError("검사할 연결 수단이 아닙니다.");
+        };
         try (ActivityScenario<AccountSettingsPreviewActivity> scenario = accountScreen()) {
             for (boolean linked : new boolean[]{false, true}) {
                 scenario.onActivity(a -> {
-                    View row = ((LinearLayout) a.findViewById(R.id.accountProviderRows)).getChildAt(1);
+                    View row = ((LinearLayout) a.findViewById(R.id.accountProviderRows)).getChildAt(position);
                     assertEquals(a.getString(linked ? R.string.google_link_disconnect : R.string.google_link_start),
                             text(row.findViewById(R.id.providerRowState)));
-                    row.performClick();
                 });
+                onView(allOf(withParent(withId(R.id.accountProviderRows)), hasDescendant(withText(label))))
+                        .perform(scrollTo(), click());
+                if (!linked && option == AccountSignInInfo.Provider.APPLE) {
+                    onView(withText(R.string.account_link_agree)).inRoot(isDialog()).check(matches(isDisplayed()));
+                }
+                if (!linked && option == AccountSignInInfo.Provider.KAKAO) {
+                    onView(withText(R.string.account_link_confirm_kakao)).inRoot(isDialog()).check(matches(isDisplayed()));
+                }
                 onView(withId(R.id.googleLinkPassword)).inRoot(isDialog()).check(matches(withText("")));
                 onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
                 assertEquals(linked ? 1 : 0, linkChanges);
                 onView(withId(R.id.googleLinkPassword)).inRoot(isDialog()).perform(replaceText("synthetic"), closeSoftKeyboard());
                 onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
-                assertEquals(!linked, googleLinked);
+                assertEquals(!linked, providerLinked);
             }
             assertEquals(2, linkChanges);
             assertEquals(0, resets);
@@ -442,6 +476,67 @@ public class SettingsDetailFigmaTest {
             onView(withText(R.string.final_settings_link_unavailable)).inRoot(isDialog()).check(matches(isDisplayed()));
             assertEquals(0, resets);
             assertNull(ProfilePreviewDependencies.lastNavigation);
+        }
+    }
+
+    private static void waitForChoiceDialog() throws java.util.concurrent.TimeoutException {
+        InstrumentationRegistry.getInstrumentation().getUiAutomation().waitForIdle(400, 5000);
+    }
+
+    @Test public void changesReflectAcrossSettingsAndCancelDoesNotRestoreConsent() throws Exception {
+        class Choices implements MemberChoicesRepository {
+            MemberChoices snapshot = new MemberChoices(1, true, false, false);
+            @Override public void load(String uid, RepositoryCallback<MemberChoices> callback) {
+                assertEquals("patient", uid);
+                callback.onSuccess(snapshot);
+            }
+            @Override public void change(String uid, MemberChoices old, MemberChoices.Field field,
+                                         RepositoryCallback<MemberChoices> callback) {
+                assertEquals("patient", uid);
+                assertEquals(snapshot, old);
+                assertTrue(old.canChange(field));
+                snapshot = field == MemberChoices.Field.WITHDRAWAL
+                        ? new MemberChoices(old.revision()+1, false, false, !old.withdrawalRequested())
+                        : new MemberChoices(old.revision()+1, old.collection(), !old.promotions(), false);
+                callback.onSuccess(snapshot);
+            }
+            @Override public void inspect(String uid, RepositoryCallback<Impact> callback) {
+                assertEquals("patient", uid);
+                callback.onSuccess(new Impact(true, true));
+            }
+        }
+        Choices choices = new Choices();
+        ProfilePreviewDependencies.choices = choices;
+        try (var scenario = notificationScreen()) {
+            String label = context().getString(R.string.final_settings_notification_marketing);
+            String off = context().getString(R.string.preview_choice_state, label,
+                    context().getString(R.string.final_settings_notification_off));
+            String on = context().getString(R.string.preview_choice_state, label,
+                    context().getString(R.string.final_settings_notification_on));
+            onView(withContentDescription(off)).perform(scrollTo(), click());
+            waitForChoiceDialog();
+            onView(withId(android.R.id.button1)).inRoot(isDialog())
+                    .check(matches(withText(R.string.preview_choice_allow))).check(matches(isEnabled())).perform(click());
+            onView(withContentDescription(on)).check(matches(isDisplayed()));
+            assertTrue(choices.snapshot.promotions());
+        }
+        try (var scenario = accountScreen()) {
+            scenario.onActivity(a -> assertTrue(a.findViewById(R.id.buttonAccountMarketingConsent)
+                    .getContentDescription().toString().endsWith(a.getString(R.string.preview_choice_yes))));
+            waitForChoiceDialog();
+            onView(withId(R.id.buttonAccountWithdraw)).perform(scrollTo(), click());
+            waitForChoiceDialog();
+            onView(withId(android.R.id.button1)).inRoot(isDialog()).check(matches(isEnabled())).perform(click());
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            assertTrue(choices.snapshot.withdrawalRequested());
+            waitForChoiceDialog();
+            scenario.recreate();
+            scenario.onActivity(a -> assertFalse(a.findViewById(R.id.buttonAccountPrivacyConsent).isEnabled()));
+            onView(withId(R.id.buttonAccountWithdraw)).perform(scrollTo(), click());
+            waitForChoiceDialog();
+            onView(withId(android.R.id.button1)).inRoot(isDialog()).check(matches(isEnabled())).perform(click());
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            assertEquals(new MemberChoices(4, false, false, false), choices.snapshot);
         }
     }
     @Test public void withdrawalRoutesToRoleSupportWithoutDeletingAccount() {

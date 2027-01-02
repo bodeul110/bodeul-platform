@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import com.bodeul.core.auth.AppUserRepository;
 import com.fasterxml.jackson.databind.JsonNode;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -26,8 +27,11 @@ class AppointmentController {
 
     private final AppointmentService appointmentService;
 
-    AppointmentController(AppointmentService appointmentService) {
+    private final ApplicationEventPublisher events;
+
+    AppointmentController(AppointmentService appointmentService, ApplicationEventPublisher events) {
         this.appointmentService = appointmentService;
+        this.events = events;
     }
 
     @GetMapping
@@ -121,7 +125,9 @@ class AppointmentController {
     ResponseEntity<AppointmentService.AppointmentView> cancelWithReason(
             @AuthenticationPrincipal AppUserRepository.AppUser appUser,
             @PathVariable UUID appointmentId, @RequestBody JsonNode body) {
-        return noStore(appointmentService.cancelWithReason(appUser, appointmentId, CancellationRequest.parse(body)));
+        var canceled = appointmentService.cancelWithReason(appUser, appointmentId, CancellationRequest.parse(body));
+        events.publishEvent(new AppointmentInboxRefresh(appointmentId, false));
+        return noStore(canceled);
     }
 
     @PostMapping("/{appointmentId}/cancel")
@@ -130,7 +136,9 @@ class AppointmentController {
             @PathVariable UUID appointmentId,
             @RequestBody CancelAppointmentRequest request) {
         long version = request == null || request.version() == null ? -1 : request.version();
-        return noStore(appointmentService.cancelAppointment(appUser, appointmentId, version));
+        var canceled = appointmentService.cancelAppointment(appUser, appointmentId, version);
+        events.publishEvent(new AppointmentInboxRefresh(appointmentId, false));
+        return noStore(canceled);
     }
 
     @GetMapping("/{appointmentId}/follow-up")

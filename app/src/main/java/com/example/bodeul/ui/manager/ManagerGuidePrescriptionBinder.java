@@ -106,6 +106,8 @@ final class ManagerGuidePrescriptionBinder {
                 : dashboard.getSession().getArtifacts(
                         CompanionSessionArtifactUploadPolicy.PRESCRIPTION_IMAGE);
         bindArtifacts(artifacts);
+        GuideRecordDialog.bindFileLink(status, 8, dashboard == null ? null : dashboard.getAppointmentRequest(),
+                dashboard == null ? null : dashboard.getSession());
         actionsEnabled = model.isInputsEnabled() && !mutationInFlight;
         bindActionEnabledState();
         bindFieldNote();

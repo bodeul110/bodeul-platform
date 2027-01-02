@@ -28,6 +28,23 @@ class FirebaseAppCheckFilterTests {
     }
 
     @Test
+    void videoIndexAndBytesAlwaysRequireAppCheck() throws Exception {
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated("user", null, List.of()));
+        for (String suffix : List.of("", "/CLINIC")) {
+            String path = "/api/companion-sessions/session/route-video" + suffix;
+            var filter = new FirebaseAppCheckFilter(token -> { throw new AssertionError(); },
+                    new ApiErrorWriter(new ObjectMapper()), "off");
+            var request = new MockHttpServletRequest("GET", path);
+            request.setServletPath(path);
+            var response = new MockHttpServletResponse();
+            filter.doFilter(request, response, (req, res) -> { throw new AssertionError(); });
+            assertThat(response.getStatus()).isEqualTo(401);
+            assertThat(response.getContentAsString()).contains("missing_app_check");
+        }
+    }
+
+    @Test
     void offModeDoesNotInspectToken() throws Exception {
         Invocation invocation = invoke("off", token -> {
             throw new AssertionError("off 모드에서는 token verifier를 호출하지 않아야 합니다.");

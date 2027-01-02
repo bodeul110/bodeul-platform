@@ -7,7 +7,7 @@
         name="FinalHomeTitle"
         parent="BodeulFinalLink">
         <item
-            name="android:textSize">20sp</item>
+            name="android:textSize">@dimen/final_page_title_size</item>
         <item
             name="android:fontFamily">@font/pretendard_bold</item>
         <item
@@ -21,7 +21,7 @@
         <item
             name="android:minHeight">0dp</item>
         <item
-            name="lineHeight">26sp</item>
+            name="lineHeight">@dimen/final_title_line_height</item>
     </style>
     <style
         name="FinalHomeCaption"
@@ -39,7 +39,7 @@
         name="FinalHomeValue"
         parent="FinalHomeTitle">
         <item
-            name="android:textSize">16sp</item>
+            name="android:textSize">@dimen/final_header_size</item>
         <item
             name="android:fontFamily">@font/pretendard_semibold</item>
         <item

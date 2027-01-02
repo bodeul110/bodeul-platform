@@ -253,6 +253,23 @@ final class CoreApiAuthenticatedClient {
         }
     }
 
+    byte[] requestRoutePart(String path, String hash, String idToken, String appCheckToken) throws Exception {
+        HttpURLConnection connection = openAuthenticatedConnection("GET", path, idToken, appCheckToken);
+        try {
+            String tag = "\"" + hash + "\"";
+            connection.setRequestProperty("Accept", "application/octet-stream");
+            connection.setRequestProperty("If-Match", tag);
+            int code = connection.getResponseCode();
+            if (code != HttpURLConnection.HTTP_OK || !tag.equals(connection.getHeaderField("ETag"))
+                    || !"application/octet-stream".equals(connection.getContentType())) {
+                throw new IOException("길안내 영상을 받을 수 없습니다.");
+            }
+            return readAllBytes(connection.getInputStream(), RouteVideoCache.CHUNK);
+        } finally {
+            connection.disconnect();
+        }
+    }
+
     byte[] requestAttachment(
             String path,
             String idToken,
@@ -294,6 +311,10 @@ final class CoreApiAuthenticatedClient {
             @Nullable String appCheckToken
     ) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) new URL(baseUrl + path).openConnection();
+        if (path.contains("/route-video")) {
+            connection.setInstanceFollowRedirects(false);
+            connection.setUseCaches(false);
+        }
         connection.setRequestMethod(method);
         connection.setConnectTimeout(CONNECT_TIMEOUT_MILLIS);
         connection.setReadTimeout(READ_TIMEOUT_MILLIS);

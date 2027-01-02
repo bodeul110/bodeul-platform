@@ -59,6 +59,7 @@ final class ManagerIntroductionEditor {
         page.getLayoutInflater().inflate(R.layout.content_manager_intro, page.content, true);
         TextView name = page.content.findViewById(R.id.managerIntroName);
         name.setText(profile.name().isEmpty() ? page.getString(R.string.final_profile_unknown) : profile.name());
+        page.bindNameVerification(name);
         EditText input = page.content.findViewById(R.id.managerIntroInput);
         TextView counter = page.content.findViewById(R.id.managerIntroCounter);
         TextView save = page.content.findViewById(R.id.managerIntroSave);

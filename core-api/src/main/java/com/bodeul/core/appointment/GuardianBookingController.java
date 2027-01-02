@@ -43,6 +43,20 @@ class GuardianBookingController {
         return submitDraft(actor, request);
     }
 
+    @PostMapping("/drafts/preview-with-care")
+    ResponseEntity<GuardianBookingDraftRepository.DraftSummary> submitPreview(
+            @AuthenticationPrincipal AppUser actor, @RequestBody PreviewDraftRequest request) {
+        var value = request.appointment();
+        if (value == null || request.careDetails() == null || request.adultGuardianship() == null
+                || !request.adultGuardianship().isBoolean() || request.adultGuardianship().booleanValue()) {
+            throw GuardianBookingException.invalid("추가 정보와 성년후견개시 여부를 확인해 주세요.");
+        }
+        AppointmentController.requireHospitalTime(value.hospitalAppointmentAt());
+        return noStore(drafts.submit(actor, request.patientUserId(), new AppointmentService.CreateAppointmentCommand(
+                value.clientRequestId(), value.toDraft(), value.pricePolicyVersion(), value.confirmedFinalPrice(),
+                true, PreviewCareDetails.parse(request.careDetails()))));
+    }
+
     @PostMapping("/drafts")
     ResponseEntity<GuardianBookingDraftRepository.DraftSummary> submitDraft(@AuthenticationPrincipal AppUser actor,
             @RequestBody SubmitDraftRequest request) {
@@ -71,6 +85,13 @@ class GuardianBookingController {
             @PathVariable UUID guardianId, @PathVariable UUID requestId, @RequestBody StoredGrantRequest request) {
         return noStore(drafts.grant(actor, guardianId, requestId,
                 version(request.expectedVersion()), confirmed(request.adultPatientConfirmed())));
+    }
+
+    @PostMapping("/drafts/guardians/{guardianId}/requests/{requestId}/preview-approvals")
+    ResponseEntity<ApprovalView> grantPreview(@AuthenticationPrincipal AppUser actor,
+            @PathVariable UUID guardianId, @PathVariable UUID requestId, @RequestBody StoredGrantRequest request) {
+        return noStore(drafts.grant(actor, guardianId, requestId,
+                version(request.expectedVersion()), confirmed(request.adultPatientConfirmed()), true));
     }
 
     @PostMapping("/drafts/guardians/{guardianId}/requests/{requestId}/create")
@@ -141,6 +162,8 @@ class GuardianBookingController {
     record CreateRequest(UUID patientUserId, UUID grantId, JsonNode approvalVersion,
                          AppointmentController.CreateAppointmentRequest appointment) { }
     record SubmitDraftRequest(UUID patientUserId, AppointmentController.CreateAppointmentRequest appointment) { }
+    record PreviewDraftRequest(UUID patientUserId, AppointmentController.CreateAppointmentRequest appointment,
+                               JsonNode careDetails, JsonNode adultGuardianship) { }
     record StoredGrantRequest(JsonNode expectedVersion, JsonNode adultPatientConfirmed) { }
     record StoredCreateRequest(UUID grantId, JsonNode approvalVersion) { }
 }

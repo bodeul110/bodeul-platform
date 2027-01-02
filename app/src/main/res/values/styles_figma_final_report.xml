@@ -8,8 +8,8 @@
     </style>
     <style name="FinalReportHeading" parent="FinalReportText">
         <item name="android:fontFamily">@font/pretendard_bold</item>
-        <item name="android:textSize">18sp</item>
-        <item name="lineHeight">26sp</item>
+        <item name="android:textSize">@dimen/final_section_title_size</item>
+        <item name="lineHeight">@dimen/final_title_line_height</item>
     </style>
     <style name="FinalReportLabel" parent="FinalReportText">
         <item name="android:fontFamily">@font/pretendard_semibold</item>

@@ -19,6 +19,16 @@ public interface AuthRepository {
     // 구글 계정 선택 UI를 띄워 Firebase 인증과 사용자 프로필 검증을 함께 처리한다.
     void signInWithGoogle(Activity activity, UserRole expectedRole, RepositoryCallback<User> callback);
 
+    default boolean appleLoginAvailable() { return false; }
+
+    default void resumeAppleLogin(UserRole role, RepositoryCallback<User> callback) {
+        callback.onError("Apple 로그인을 다시 진행해 주세요.");
+    }
+
+    default void signInWithApple(Activity activity, UserRole expectedRole, RepositoryCallback<User> callback) {
+        callback.onError("현재 Apple 로그인을 이용할 수 없습니다.");
+    }
+
     // 카카오 로그인 SDK와 Firebase custom token 인증을 이어서 처리한다.
     void signInWithKakao(Activity activity, UserRole expectedRole, RepositoryCallback<User> callback);
 
@@ -70,6 +80,16 @@ public interface AuthRepository {
     default void changeGoogleLink(Activity activity, AccountSignInInfo expected, String currentPassword,
                                   RepositoryCallback<Void> callback) {
         callback.onError("현재 계정의 구글 연동 상태를 변경할 수 없습니다.");
+    }
+
+    default void changeProviderLink(Activity activity, AccountSignInInfo expected,
+                                    AccountSignInInfo.Provider provider, String password,
+                                    RepositoryCallback<Void> callback) {
+        if (provider == AccountSignInInfo.Provider.GOOGLE) {
+            changeGoogleLink(activity, expected, password, callback);
+        } else {
+            callback.onError("현재 계정의 로그인 수단을 변경할 수 없습니다.");
+        }
     }
 
     // 현재 세션을 종료하고 다음 진입에서 다시 로그인하도록 만든다.

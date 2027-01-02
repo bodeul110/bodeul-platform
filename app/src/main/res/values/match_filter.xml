@@ -32,7 +32,7 @@
         <item>이천시</item><item>파주시</item><item>평택시</item><item>포천시</item><item>하남시</item>
         <item>화성시</item>
     </string-array>
-    <color name="match_filter_tint">#E7F5FF</color>
+    <color name="match_filter_tint">@color/final_selected_surface</color>
     <color name="match_filter_dot">#FF2282</color>
     <style name="MatchFilterLabel" parent="MatchText">
         <item name="android:layout_width">wrap_content</item>
@@ -50,7 +50,7 @@
         <item name="android:button">@null</item>
         <item name="buttonCompat">@null</item>
         <item name="android:fontFamily">@font/pretendard_medium</item>
-        <item name="android:textSize">16sp</item>
+        <item name="android:textSize">@dimen/final_header_size</item>
         <item name="android:letterSpacing">0</item>
         <item name="android:textColor">@color/match_filter_gender</item>
         <item name="android:background">@drawable/bg_match_filter_gender</item>

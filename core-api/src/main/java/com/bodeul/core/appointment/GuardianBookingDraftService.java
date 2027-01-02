@@ -66,6 +66,7 @@ class GuardianBookingDraftService {
             throw GuardianBookingException.draftConflict();
         }
         GuardianBookingService.requireSupportedMobility(normalized.draft().mobilitySupportCode());
+        booking.requireMatchable(normalized);
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         if (drafts.countActive(guardian.id(), now) >= 20) throw GuardianBookingException.draftLimitExceeded();
         Instant appointmentAt = AppointmentDraftNormalizer.normalize(normalized.draft()).appointmentAt();
@@ -115,9 +116,18 @@ class GuardianBookingDraftService {
 
     @Transactional
     public ApprovalView grant(AppUser patient, UUID guardianId, UUID requestId, long version, boolean adultConfirmed) {
+        return grant(patient, guardianId, requestId, version, adultConfirmed, false);
+    }
+
+    @Transactional
+    public ApprovalView grant(AppUser patient, UUID guardianId, UUID requestId, long version, boolean adultConfirmed,
+                              boolean previewReviewed) {
         requireActor(patient);
         if (patient.role() != AppUserRole.PATIENT) throw GuardianBookingException.denied();
         StoredDraft stored = load(patient, guardianId, requestId);
+        if (stored.appointment().previewPayment() != previewReviewed) {
+            throw GuardianBookingException.invalid("최신 앱에서 추가 정보와 모의 결제 방식을 먼저 확인해 주세요.");
+        }
         return booking.grant(patient, guardianId, stored.appointment(), version, adultConfirmed);
     }
 

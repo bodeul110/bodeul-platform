@@ -20,7 +20,8 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
         CompanionSessionController.class,
         CompanionRealtimeController.class,
         PatientLocationController.class,
-        CompanionSessionArtifactController.class
+        CompanionSessionArtifactController.class,
+        PreviewRouteVideoController.class
 })
 @Profile({"database", "companion-session-test", "companion-realtime-test"})
 class CompanionSessionErrorHandler {

@@ -32,6 +32,8 @@ public class GuardianBookingInboxActivity extends AppCompatActivity {
     private GuardianBookingInboxBinder binder;
     private String initialAccount;
     private boolean awaitingPicker;
+    private boolean choosingMeeting;
+    private ActivityResultLauncher<Intent> meetingPicker;
     private BookingHospitalSelection returnedHospital;
     private ActivityResultLauncher<Intent> hospitalPicker;
 
@@ -57,9 +59,31 @@ public class GuardianBookingInboxActivity extends AppCompatActivity {
         });
         ViewCompat.requestApplyInsets(root);
         findViewById(R.id.buttonGuardianBookingInboxBack).setOnClickListener(view -> finish());
-        binder = new GuardianBookingInboxBinder(root);
+        binder = new GuardianBookingInboxBinder(root, this);
         session = createAccountSession();
         initialAccount = session.currentAccountId();
+        meetingPicker = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+            if (!choosingMeeting) return;
+            choosingMeeting = false;
+            if (coordinator == null || isFinishing() || !Objects.equals(initialAccount, session.currentAccountId())
+                    || coordinator.state().phase != GuardianBookingInboxCoordinator.Phase.EDITING) return;
+            if (result.getResultCode() == RESULT_OK) {
+                var selected = BookingLocationSelectorActivity.parseResult(result.getData());
+                if (selected.isComplete()) {
+                    android.widget.EditText meeting = findViewById(R.id.guardianFormMeeting);
+                    meeting.setText(selected.getMeetingPlace());
+                }
+            }
+        });
+        findViewById(R.id.guardianChooseMeeting).setOnClickListener(v -> {
+            if (coordinator == null || choosingMeeting) return;
+            coordinator.accountChanged();
+            var state = coordinator.state();
+            if (state.phase != GuardianBookingInboxCoordinator.Phase.EDITING || state.hospital == null) return;
+            choosingMeeting = true;
+            meetingPicker.launch(BookingLocationSelectorActivity.createIntent(this, state.hospital,
+                    new com.example.bodeul.domain.model.BookingMeetingLocationSelection("", "")));
+        });
         hospitalPicker = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
             if (!awaitingPicker) return;
             awaitingPicker = false;
@@ -101,6 +125,10 @@ public class GuardianBookingInboxActivity extends AppCompatActivity {
             closeForAccountChange();
             return;
         }
+        if (choosingMeeting && coordinator != null) {
+            session.observe(() -> { if (coordinator != null) coordinator.accountChanged(); });
+            return;
+        }
         coordinator = new GuardianBookingInboxCoordinator(createRepository(), session::currentAccountId,
                 Clock.systemUTC(), state -> {
                     binder.render(state);
@@ -117,6 +145,11 @@ public class GuardianBookingInboxActivity extends AppCompatActivity {
     @Override protected void onStop() {
         returnedHospital = null;
         if (session != null) session.stopObserving();
+        // 지도에서 복귀할 때만 작성 중인 입력을 메모리에 유지한다. 계정 확인은 onStart에서 다시 한다.
+        if (choosingMeeting && !isFinishing() && !isChangingConfigurations()) {
+            super.onStop();
+            return;
+        }
         if (coordinator != null) coordinator.dispose();
         coordinator = null;
         super.onStop();

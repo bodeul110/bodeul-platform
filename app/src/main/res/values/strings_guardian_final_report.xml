@@ -8,7 +8,16 @@
     <string name="guardian_final_report_visit_summary">방문 정보</string>
     <string name="guardian_final_report_hospital_label">방문 병원</string>
     <string name="guardian_final_report_department_label">진료과</string>
-    <string name="guardian_final_report_patient_condition_label">요청 시 환자 상태</string>
+    <string name="guardian_final_report_patient_condition_label">어르신 상태</string>
+    <string name="final_report_patient_age">%1$s(%2$s) · %3$d세</string>
+    <string name="final_report_duration">병원 체류시간</string>
+    <string name="final_report_duration_detail">병원 입성부터 수납 완료까지 %1$s</string>
+    <string name="final_report_duration_short">1분 미만</string>
+    <string name="final_report_duration_minutes">%1$d분</string>
+    <string name="final_report_duration_hours">%1$d시간</string>
+    <string name="final_report_duration_both">%1$d시간 %2$d분</string>
+    <string name="final_report_insights">건강 인사이트</string>
+    <string name="final_report_insight_received">%1$s에 약 수령을 확인했습니다.</string>
     <string name="guardian_final_report_treatment_title">진료 및 처방 내용</string>
     <string name="guardian_final_report_clinical_section">진료 내용</string>
     <string name="guardian_final_report_next_visit_section">다음 예약 안내</string>

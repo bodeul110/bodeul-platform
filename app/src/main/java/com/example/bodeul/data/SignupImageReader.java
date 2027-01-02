@@ -14,13 +14,20 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 
-/** 가입 및 매니저 증빙 화면의 축소 미리보기만 만든다. 원본을 저장하거나 업로드하지 않는다. */
+/** 가입·매니저 증빙 및 접수표를 용도별로 축소해 읽는다. 원본을 저장하거나 업로드하지 않는다. */
 public final class SignupImageReader {
-    private static final int MAX_EDGE = 768;
 
     private SignupImageReader() {}
 
     public static Bitmap read(ContentResolver resolver, Uri uri) throws IOException {
+        return read(resolver, uri, 768, false);
+    }
+
+    public static Bitmap readTicket(ContentResolver resolver, Uri uri) throws IOException {
+        return read(resolver, uri, 1600, true);
+    }
+
+    private static Bitmap read(ContentResolver resolver, Uri uri, int maxEdge, boolean software) throws IOException {
         if (!ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())
                 || !ManagerDocumentUploadPolicy.isAllowedContentType(resolver.getType(uri))) {
             throw new IOException("허용되지 않은 이미지 형식");
@@ -50,10 +57,13 @@ public final class SignupImageReader {
         }
         options.inJustDecodeBounds = false;
         options.inSampleSize = 1;
-        while (edge > MAX_EDGE * options.inSampleSize) options.inSampleSize *= 2;
+        while (edge > maxEdge * options.inSampleSize) options.inSampleSize *= 2;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             return ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(data)),
-                    (decoder, info, source) -> decoder.setTargetSampleSize(options.inSampleSize));
+                    (decoder, info, source) -> {
+                        if (software) decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                        decoder.setTargetSampleSize(options.inSampleSize);
+                    });
         }
         return decodeLegacy(data, options);
     }

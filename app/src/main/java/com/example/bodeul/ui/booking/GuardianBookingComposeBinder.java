@@ -7,7 +7,9 @@ import android.widget.EditText;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
+import com.example.bodeul.BuildConfig;
 import com.example.bodeul.R;
+import com.example.bodeul.data.coreapi.CoreApiVisitPlaceSearch;
 import com.example.bodeul.domain.model.*;
 import com.example.bodeul.ui.booking.GuardianBookingInboxCoordinator.Phase;
 import com.example.bodeul.ui.booking.GuardianBookingInboxCoordinator.State;
@@ -15,6 +17,8 @@ import com.example.bodeul.ui.booking.GuardianBookingInboxCoordinator.State;
 final class GuardianBookingComposeBinder {
     private final View root;
     private final GuardianBookingTextFormatter formatter;
+    private final BookingCareForm care;
+    private final BookingPharmacyBinder pharmacy;
     private BookingHospitalSelection hospital;
     private String when = "";
     private String hospitalAt = "";
@@ -22,9 +26,26 @@ final class GuardianBookingComposeBinder {
     private BookingPatientHistoryDialog history;
     private Phase lastPhase;
 
-    GuardianBookingComposeBinder(View root) {
+    GuardianBookingComposeBinder(View root, GuardianBookingInboxActivity host) {
         this.root = root;
         formatter = new GuardianBookingTextFormatter(root.getContext());
+        care = BuildConfig.CARE_DETAILS_PREVIEW && BuildConfig.MATCH_PAYMENT_PREVIEW
+                ? new BookingCareForm(host) : null;
+        pharmacy = new BookingPharmacyBinder(host, R.id.guardianFormNotes);
+        for (int id : new int[]{R.id.carePatient, R.id.careGuardianship, R.id.careHealth}) {
+            root.findViewById(id).setVisibility(View.GONE);
+        }
+        if (care != null) {
+            text(R.id.guardianPreviewInfo).setVisibility(View.VISIBLE);
+            Spinner payment = root.findViewById(R.id.guardianFormPayment);
+            payment.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+                @Override public void onItemSelected(AdapterView<?> parent, View item, int position, long id) {
+                    text(R.id.guardianPreviewInfo).setText(position <= 2
+                            ? R.string.guardian_preview_notice : R.string.booking_care_payment_excluded);
+                }
+                @Override public void onNothingSelected(AdapterView<?> parent) { }
+            });
+        }
     }
 
     void bind(GuardianBookingInboxCoordinator coordinator) {
@@ -35,6 +56,8 @@ final class GuardianBookingComposeBinder {
             var dialog = new BookingPatientHistoryDialog(root.getContext(), source, this::needsPatientReset, entry -> {
                 if (lastPhase != Phase.EDITING) return;
                 if (needsPatientReset(entry)) {
+                    if (care != null) care.resetDelegated(true);
+                    pharmacy.clearSelection();
                     text(R.id.guardianFormCondition).setText("");
                     text(R.id.guardianFormMedication).setText("");
                     text(R.id.guardianFormNotes).setText("");
@@ -72,7 +95,18 @@ final class GuardianBookingComposeBinder {
                 BookingMobilityNotice.show(v);
                 return;
             }
-            if (hospital != null) coordinator.review(input(R.id.guardianFormCode), draft());
+            if (hospital == null || lastPhase != Phase.EDITING) return;
+            boolean preview = care != null && payment().supportsMatchPaymentPreview();
+            if (!preview && index(R.id.guardianFormGender) != BookingManagerGenderPreference.ANY.ordinal()) {
+                error(R.string.guardian_preview_gender_unavailable);
+                return;
+            }
+            if (care != null && !(care.validate(BookingStep.VISIT, preview)
+                    & care.validate(BookingStep.PARTICIPANT, preview) & care.validate(BookingStep.HEALTH, preview))) {
+                error(R.string.guardian_preview_invalid);
+                return;
+            }
+            coordinator.review(input(R.id.guardianFormCode), draft());
         });
         root.findViewById(R.id.guardianFormEdit).setOnClickListener(v -> coordinator.edit());
         root.findViewById(R.id.guardianFormSend).setOnClickListener(v -> coordinator.sendDraft());
@@ -82,7 +116,12 @@ final class GuardianBookingComposeBinder {
         return !input(R.id.guardianFormCode).equalsIgnoreCase(entry.patientCode().toString())
                 && (!input(R.id.guardianFormCondition).isEmpty() || !input(R.id.guardianFormMedication).isEmpty()
                 || !input(R.id.guardianFormNotes).isEmpty() || !input(R.id.guardianFormMeeting).isEmpty()
-                || index(R.id.guardianFormMobility) > 0);
+                || index(R.id.guardianFormMobility) > 0 || (care != null && care.hasInput()));
+    }
+
+    private void error(int message) {
+        text(R.id.guardianComposeMessage).setText(message);
+        ((ScrollView) root.findViewById(R.id.guardianComposeRoot)).smoothScrollTo(0, 0);
     }
 
     void render(State state) {
@@ -93,12 +132,17 @@ final class GuardianBookingComposeBinder {
         scroll.setVisibility(visible ? View.VISIBLE : View.GONE);
         if (lastPhase == Phase.EDITING && !editing) {
             if (history != null) history.dismiss();
+            pharmacy.close();
             var keyboard = root.getContext().getSystemService(InputMethodManager.class);
             if (keyboard != null) keyboard.hideSoftInputFromWindow(root.getWindowToken(), 0);
             root.findViewById(R.id.guardianComposeFields).clearFocus();
         }
         if (!visible && hospital != null) clear();
         if (visible) {
+            if (hospital == null) {
+                if (care != null) care.resetDelegated(true);
+                pharmacy.bind(state.hospital, CoreApiVisitPlaceSearch.available(root.getContext()));
+            }
             hospital = state.hospital;
             text(R.id.guardianFormHospital).setText(root.getResources().getString(R.string.guardian_booking_form_hospital,
                     hospital.getHospitalName(), hospital.getDepartmentName()));
@@ -117,17 +161,22 @@ final class GuardianBookingComposeBinder {
         lastPhase = state.phase;
     }
 
-    private BookingRequestDraft draft() {
-        var mobility = BookingMobilitySupport.values()[index(R.id.guardianFormMobility)];
-        var trip = BookingTripType.values()[index(R.id.guardianFormTrip)];
-        var payment = switch (index(R.id.guardianFormPayment)) {
+    private BookingPaymentMethod payment() {
+        return switch (index(R.id.guardianFormPayment)) {
             case 1 -> BookingPaymentMethod.BANK_TRANSFER;
             case 2 -> BookingPaymentMethod.CARD;
             case 3 -> BookingPaymentMethod.EASY_PAY;
             case 4 -> BookingPaymentMethod.ON_SITE;
             default -> BookingPaymentMethod.UNKNOWN;
         };
+    }
+
+    private BookingRequestDraft draft() {
+        var mobility = BookingMobilitySupport.values()[index(R.id.guardianFormMobility)];
+        var trip = BookingTripType.values()[index(R.id.guardianFormTrip)];
+        var payment = payment();
         return BookingRequestDraft.builder().linkedParticipantName(input(R.id.guardianFormName))
+                .careDetails(care != null && payment.supportsMatchPaymentPreview() ? care.details() : null)
                 .linkedParticipantPhone(input(R.id.guardianFormPhone)).hospitalName(hospital.getHospitalName())
                 .departmentName(hospital.getDepartmentName()).hospitalLatitude(hospital.getHospitalLatitude())
                 .hospitalLongitude(hospital.getHospitalLongitude()).appointmentAt(when)
@@ -151,6 +200,9 @@ final class GuardianBookingComposeBinder {
     }
 
     private void clear() {
+        if (care != null) care.resetDelegated(false);
+        pharmacy.close();
+        pharmacy.clearSelection();
         if (picker != null) picker.dismiss();
         picker = null;
         hospital = null;

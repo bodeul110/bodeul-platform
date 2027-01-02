@@ -99,6 +99,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
     private ManagerGuideViewModel viewModel;
     private ManagerGuideDashboardBinder managerGuideDashboardBinder;
     private ManagerGuideReceptionBinder managerGuideReceptionBinder;
+    private TicketImageInput ticketPhoto;
     private ManagerGuidePreConsultationBinder managerGuidePreConsultationBinder;
     private ManagerGuideQuestions guideQuestions;
     private ManagerGuideVitalsBinder managerGuideVitalsBinder;
@@ -352,6 +353,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
                 (MaterialButton) findViewById(R.id.buttonToggleMedicationGuidanceCompleted),
                 (MaterialButton) findViewById(R.id.buttonSubmitReport)
         );
+        if (BuildConfig.INTEGRATED_PREVIEW) ticketPhoto = new TicketImageInput(this);
         managerGuideReceptionBinder = new ManagerGuideReceptionBinder(this, viewModel);
         guideQuestions = new ManagerGuideQuestions(findViewById(android.R.id.content), viewModel);
         managerGuidePreConsultationBinder = new ManagerGuidePreConsultationBinder(
@@ -368,11 +370,11 @@ public class ManagerGuideActivity extends AppCompatActivity {
                 savedInstanceState,
                 viewModel::saveConsultationDraft);
         managerGuideMedicationBinder = new ManagerGuideMedicationBinder(
-                findViewById(android.R.id.content));
+                findViewById(android.R.id.content), viewModel::currentManagerId);
         managerGuideConsultationSummaryBinder = new ManagerGuideConsultationSummaryBinder(
                 findViewById(android.R.id.content), viewModel::saveSummaryDraft);
         managerGuidePharmacyRouteBinder = new ManagerGuidePharmacyRouteBinder(
-                findViewById(android.R.id.content));
+                findViewById(android.R.id.content), getSupportFragmentManager());
         managerGuideCareCompletionBinder = new ManagerGuideCareCompletionBinder(
                 LayoutInflater.from(this), findViewById(android.R.id.content));
         managerGuideJournalBinder = new ManagerGuideJournalBinder(
@@ -382,7 +384,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
             voiceController = new ManagerGuideVoiceController(this, this::rememberVoiceJournal);
         }
         finalGuideBinder = new ManagerGuideFinalBinder(findViewById(android.R.id.content),
-                new ManagerGuideVideoGuidanceBinder(this, savedInstanceState),
+                new ManagerGuideVideoGuidanceBinder(this, savedInstanceState, provideRouteVideoDelivery()),
                 savedInstanceState, shouldOpenGuideDetailsInitially(),
                 sessionId -> viewModel.advanceStep(sessionId, ""), this::showGuideQuestions);
         findViewById(R.id.buttonFinalGuideBack).setOnClickListener(view -> navigateBack());
@@ -565,6 +567,11 @@ public class ManagerGuideActivity extends AppCompatActivity {
     /**
      * 운영 화면은 기존 저장소를 쓰고, debug 미리보기는 하위 Activity에서만 로컬 저장소를 주입한다.
      */
+    protected com.example.bodeul.data.guide.RouteVideoDelivery provideRouteVideoDelivery() {
+        return com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW
+                ? new com.example.bodeul.data.coreapi.CoreApiRouteVideo(this) : null;
+    }
+
     protected AuthRepository provideAuthRepository() {
         return ServiceLocator.provideAuthRepository(this);
     }
@@ -604,6 +611,10 @@ public class ManagerGuideActivity extends AppCompatActivity {
         if (finalGuideBinder == null || !finalGuideBinder.backToTimeline()) {
             attemptExit(this::finish);
         }
+    }
+
+    protected com.google.android.gms.tasks.Task<android.graphics.Bitmap> readTicketPhoto(boolean camera) {
+        return ticketPhoto.begin(camera);
     }
 
     protected com.google.android.gms.tasks.Task<String> scanReceptionTicket() {
@@ -1039,9 +1050,11 @@ public class ManagerGuideActivity extends AppCompatActivity {
             });
             return;
         }
+        String pharmacy = managerGuidePharmacyRouteBinder.selected(expectedSessionId);
         new AlertDialog.Builder(this)
                 .setTitle(R.string.guide_route_confirmation_title)
-                .setMessage(R.string.guide_route_confirmation_body)
+                .setMessage(pharmacy.isEmpty() ? getString(R.string.guide_route_confirmation_body)
+                        : getString(R.string.step_records_confirm_pharmacy, pharmacy))
                 .setNegativeButton(R.string.guide_route_confirmation_cancel, null)
                 .setPositiveButton(
                         R.string.guide_action_route_confirmed,
@@ -1068,7 +1081,12 @@ public class ManagerGuideActivity extends AppCompatActivity {
                     Toast.LENGTH_SHORT).show();
             return;
         }
-        viewModel.advanceStep(expectedSessionId, expectedStepCode);
+        String pharmacy = managerGuidePharmacyRouteBinder.selected(expectedSessionId);
+        if ("PHARMACY_ROUTE".equals(expectedStepCode) && !pharmacy.isEmpty()) {
+            viewModel.savePharmacyAndAdvance(pharmacy);
+        } else {
+            viewModel.advanceStep(expectedSessionId, expectedStepCode);
+        }
     }
 
     private void selectCurrentStepArtifact() {
@@ -1694,6 +1712,7 @@ public class ManagerGuideActivity extends AppCompatActivity {
     @Override
     protected void onStop() {
         activityVisible = false;
+        managerGuideMedicationBinder.dismissReview();
         managerGuideReceptionBinder.dismissConfirmation();
         guideQuestions.clear();
         dismissArrivalConfirmation();

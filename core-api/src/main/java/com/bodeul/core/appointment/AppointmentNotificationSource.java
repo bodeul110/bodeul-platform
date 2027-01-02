@@ -10,6 +10,10 @@ interface AppointmentNotificationSource {
 
     List<Facts> findForInbox(UUID userId, AppUserRole role);
 
+    default List<Released> releasedForPatient(UUID patientId) { return List.of(); }
+
+    record Released(UUID id, Instant appointmentAt, Instant matchedAt, Instant releasedAt) {}
+
     record Facts(UUID id, UUID patientId, UUID guardianId, UUID managerId,
             Instant appointmentAt, String status, Instant updatedAt, String paymentStatus,
             Instant previewUntil, Instant matchedAt, Instant startedAt, Instant canceledAt,

@@ -117,12 +117,12 @@ public final class MockSupportStore {
         return request;
     }
 
-    public void markClientSupportResponsesRead(String userId) {
+    public void markClientSupportResponsesRead(User owner, List<ClientSupportRepository.Response> visible) {
         long readAtMillis = System.currentTimeMillis();
         List<ClientSupportRequest> requests = repository.getMutableClientSupportRequests();
         for (int index = 0; index < requests.size(); index++) {
             ClientSupportRequest request = requests.get(index);
-            if (!request.getUserId().equals(userId) || !request.hasUnreadResponse()) {
+            if (visible.stream().noneMatch(seen -> seen.matches(owner, request))) {
                 continue;
             }
             requests.set(index, new ClientSupportRequest(
@@ -142,7 +142,8 @@ public final class MockSupportStore {
                     true,
                     readAtMillis,
                     request.getResponseReminderCount(),
-                    request.getResponseReminderSentAtMillis()
+                    request.getResponseReminderSentAtMillis(),
+                    request.getPhoto()
             ));
         }
     }

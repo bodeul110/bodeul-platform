@@ -58,9 +58,15 @@ public class FirebaseAppCheckFilter extends OncePerRequestFilter {
         // 관찰 모드에서도 위치 등 민감한 경로는 검증을 통과해야 한다.
         String path = UrlPathHelper.defaultInstance.getPathWithinApplication(request);
         boolean required = path.contains("/voice-report-drafts")
+                || path.equals("/api/account/preview-choices")
                 || path.contains("/patient-location")
+                || path.contains("/route-video")
+                || path.endsWith("/step-note")
                 || path.startsWith("/api/companion-sessions/chat-activity")
                 || path.startsWith("/api/places/visit")
+                || path.equals("/api/appointments/guardian-booking/drafts/preview-with-care")
+                || (path.startsWith("/api/appointments/guardian-booking/drafts/guardians/")
+                    && path.endsWith("/preview-approvals"))
                 || (path.startsWith("/api/appointments/") && (path.endsWith("/instructions")
                     || path.endsWith("/cancel-with-reason")
                     || path.endsWith("/care-details") || path.endsWith("/manager-profile")

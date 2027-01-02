@@ -1,0 +1,36 @@
+<resources>
+    <string name="step_records_empty">이 단계에서 확인할 수 있는 기록이 없습니다.</string>
+    <string name="step_records_open">기록 보기</string>
+    <string name="step_records_patient">환자</string>
+    <string name="step_records_meeting">만남 장소</string>
+    <string name="step_records_destination">병원 · 진료과</string>
+    <string name="step_records_wait">접수 및 대기 정보</string>
+    <string name="step_records_health">기초 측정</string>
+    <string name="step_records_blood">%1$s / %2$s mmHg</string>
+    <string name="step_records_pulse">%1$s bpm</string>
+    <string name="step_records_weight">%1$s kg</string>
+    <string name="step_records_questions">보호자 사전 질문</string>
+    <string name="step_records_question">%1$d. %2$s</string>
+    <string name="step_records_private">진료 보조 메모 · 본인만 보기</string>
+    <string name="step_records_answers">진료 리포트</string>
+    <string name="step_records_payment">결제 증빙 자료</string>
+    <string name="step_records_pharmacy">약국 위치</string>
+    <string name="step_records_previous_medication">기존 복용 약</string>
+    <string name="step_records_medication">복약 수령 기록</string>
+    <string name="step_records_prescription">처방전 및 약국 영수증</string>
+    <string name="step_records_condition">환자 컨디션</string>
+    <string name="step_records_received">수령 시간</string>
+    <string name="step_records_loading">증빙 자료 확인 중</string>
+    <string name="step_records_reopen">다시 열기</string>
+    <string name="step_records_view_file">첨부 보기</string>
+    <string name="step_records_previous">이전 페이지</string>
+    <string name="step_records_next">다음 페이지</string>
+    <string name="step_records_page">%1$d / %2$d</string>
+    <string name="step_records_answers_copy">사전 질문 답변 불러오기</string>
+    <string name="step_records_answers_limit">답변을 추가하면 2,000자를 넘습니다. 내용을 줄여 주세요.</string>
+    <string name="step_records_answers_notice">단계를 완료하면 저장한 요약과 답변을 환자와 리포트 공유에 동의한 보호자가 볼 수 있습니다.</string>
+    <string name="step_records_preferred">환자 지정 · %1$s</string>
+    <string name="step_records_arrived">방문 약국 · %1$s</string>
+    <string name="step_records_receipt_time">수령 확인 · %1$s</string>
+    <string name="step_records_confirm_pharmacy">%1$s에 도착했나요? 이 약국을 수령 기록에 남깁니다.</string>
+</resources>

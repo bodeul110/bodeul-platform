@@ -5,6 +5,7 @@
     <!-- 원본 하늘색 배경에서도 작은 강조 글자의 대비를 유지한다. -->
     <color name="final_text_accent_accessible">#006BBD</color>
     <color name="final_surface">#FFFFFF</color>
+    <color name="final_selected_surface">#E7F5FF</color>
     <color name="final_input_surface">#F2F5F8</color>
     <color name="final_line">#EDF1F7</color>
     <color name="final_text_primary">#000000</color>
@@ -23,6 +24,12 @@
     <dimen name="final_touch_target">48dp</dimen>
     <dimen name="final_control_gap">10dp</dimen>
     <dimen name="final_section_gap">20dp</dimen>
+    <dimen name="final_header_size">16sp</dimen>
+    <dimen name="final_section_title_size">18sp</dimen>
+    <dimen name="final_page_title_size">20sp</dimen>
+    <dimen name="final_large_title_size">25sp</dimen>
+    <dimen name="final_title_line_height">26sp</dimen>
+    <dimen name="final_large_title_line_height">32sp</dimen>
     <dimen name="final_body_size">14sp</dimen>
     <dimen name="final_body_line_height">20sp</dimen>
     <dimen name="final_button_size">15sp</dimen>

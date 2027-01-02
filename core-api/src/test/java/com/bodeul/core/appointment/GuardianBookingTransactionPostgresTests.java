@@ -75,6 +75,137 @@ class GuardianBookingTransactionPostgresTests {
     private final Map<String, Integer> listAccountLookups = new HashMap<>();
     private boolean checkingListAccounts;
 
+    @Test
+    void inventoryOnlyCountsOwnedProfileRecordsAndRemainingQualificationImages() {
+        new TransactionTemplate(new DataSourceTransactionManager(owner.getDataSource())).executeWithoutResult(tx -> {
+            tx.setRollbackOnly();
+            UUID manager = UUID.randomUUID();
+            owner.execute("set local role bodeul_migration");
+            owner.update("insert into bodeul.app_users(id,firebase_uid,role) values (?,?,'MANAGER')",
+                    manager, manager.toString());
+            owner.update("insert into bodeul.preview_manager_introductions(manager_user_id,introduction,version)"
+                    + " values (?,'검수',1)", manager);
+            owner.update("insert into bodeul.preview_manager_matching_gender values (?, 'FEMALE')", manager);
+            owner.update("insert into bodeul.preview_manager_portraits values (?,?)", manager, new byte[6272]);
+            owner.update("""
+                    insert into bodeul.preview_qualification_reviews(manager_user_id, kind, status, version, pixels)
+                    values (?,'CARE','PENDING',1,?), (?,'PRIVATE','REMOVED',2,null)
+                    """, manager, new byte[32768], manager);
+            owner.execute("set local role bodeul_core_runtime");
+            String counts = "select * from bodeul.preview_member_inventory(?)";
+            assertThat(owner.queryForMap(counts, manager)).containsOnlyKeys("choice_count", "care_count",
+                    "cancellation_count", "introduction_count", "gender_count", "portrait_count",
+                    "qualification_count", "qualification_image_count")
+                    .containsEntry("introduction_count", 1L).containsEntry("gender_count", 1L)
+                    .containsEntry("portrait_count", 1L).containsEntry("qualification_count", 2L)
+                    .containsEntry("qualification_image_count", 1L);
+            assertThat(owner.queryForMap(counts, GUARDIAN.id()).values()).containsOnly(0L);
+            for (String role : List.of("bodeul_admin_runtime", "bodeul_retention_runtime", "anon",
+                    "authenticated", "service_role")) {
+                assertThat(owner.queryForObject("select has_function_privilege(?, "
+                        + "'bodeul.preview_member_inventory(uuid)', 'execute')", Boolean.class, role)).isFalse();
+            }
+        });
+    }
+
+    @Test
+    void missingNewInventoryDoesNotReportAnEmptyOrCompleteSource() {
+        owner.execute("alter function bodeul.preview_member_inventory(uuid) rename to hidden_preview_member_inventory");
+        try {
+            assertThat(BookingInventoryPostgresConfiguration.partialCounts(context, PATIENT.id(), PATIENT.firebaseUid()))
+                    .containsKey("appointments").doesNotContainKeys("previewQualifications", "appointmentCareDetails");
+        } finally {
+            owner.execute("alter function bodeul.hidden_preview_member_inventory(uuid) rename to preview_member_inventory");
+        }
+    }
+
+    @Test
+    void replacementRequiresFreshQualificationInspectionAndCannotBeReviewedTwice() {
+        new TransactionTemplate(new DataSourceTransactionManager(owner.getDataSource())).executeWithoutResult(tx -> {
+            tx.setRollbackOnly();
+            UUID manager = UUID.randomUUID();
+            UUID reviewer = UUID.randomUUID();
+            owner.execute("set local role bodeul_migration");
+            owner.update("insert into bodeul.app_users(id,firebase_uid,role) values (?,?,'ADMIN'),(?,?,'MANAGER')",
+                    reviewer, reviewer.toString(), manager, manager.toString());
+            owner.update("insert into bodeul.admin_role_assignments(admin_user_id,admin_role,grant_reason)"
+                    + " values (?,'OPERATIONS','V46_TEST')", reviewer);
+            var write = "select bodeul.write_preview_qualification(?,'CARE',?,?)";
+            var inspect = "select bodeul.inspect_pending_qualification(?,?,'CARE',?)";
+            var review = """
+                    select bodeul.review_preview_qualification(?,id,'CARE',?,'APPROVED','CHECKED')
+                    from bodeul.app_users where role='MANAGER'
+                    and encode(sha256(convert_to('bodeul-member:' || firebase_uid,'UTF8')),'hex') = ?
+                    """;
+            byte[] pixels = new byte[32768];
+            owner.execute("set local role bodeul_core_runtime");
+            assertThat(owner.queryForObject(write, Boolean.class, manager, 0L, pixels)).isTrue();
+            assertThat(owner.queryForObject("select has_function_privilege(current_user,"
+                    + "'bodeul.inspect_pending_qualification(uuid,text,text,bigint)', 'execute')", Boolean.class)).isFalse();
+            owner.execute("set local role bodeul_admin_runtime");
+            String key = owner.queryForObject("""
+                    select member_key from bodeul.list_preview_member_requests(?,'QUALIFICATION',1)
+                    where member_key = encode(sha256(convert_to('bodeul-member:' || ?,'UTF8')),'hex')
+                    and version=1 and kind='CARE' and member_role='MANAGER'
+                    """, String.class, reviewer, manager.toString());
+            assertThat(owner.queryForObject(inspect, byte[].class, reviewer, key, 1L)).containsExactly(pixels);
+            owner.execute("set local role bodeul_core_runtime");
+            pixels[0] = 7;
+            assertThat(owner.queryForObject(write, Boolean.class, manager, 1L, pixels)).isTrue();
+            owner.execute("set local role bodeul_admin_runtime");
+            assertThat(owner.queryForObject(inspect, byte[].class, reviewer, key, 1L)).isNull();
+            assertThat(owner.queryForObject(review, Boolean.class, reviewer, 1L, key)).isFalse();
+            assertThat(owner.queryForObject(review, Boolean.class, reviewer, 2L, key)).isFalse();
+            assertThat(owner.queryForObject(inspect, byte[].class, reviewer, key, 2L)).containsExactly(pixels);
+            assertThat(owner.queryForObject(review, Boolean.class, reviewer, 2L, key)).isTrue();
+            assertThat(owner.queryForObject(review, Boolean.class, reviewer, 2L, key)).isFalse();
+            assertThat(owner.queryForObject(inspect, byte[].class, reviewer, key, 3L)).isNull();
+        });
+    }
+
+    @Test
+    void memberChoicesProtectNewerDecisionsAndSeparateTheReviewQueue() {
+        new TransactionTemplate(new DataSourceTransactionManager(owner.getDataSource())).executeWithoutResult(tx -> {
+            tx.setRollbackOnly();
+            UUID reviewer = UUID.randomUUID();
+            owner.execute("set local role bodeul_migration");
+            owner.update("insert into bodeul.app_users(id,firebase_uid,role) values (?,?,'ADMIN')",
+                    reviewer, reviewer.toString());
+            owner.update("insert into bodeul.admin_role_assignments(admin_user_id,admin_role,grant_reason)"
+                    + " values (?,'OPERATIONS','V46_TEST')", reviewer);
+            owner.execute("set local role bodeul_core_runtime");
+            var enroll = "select bodeul.enroll_preview_member_with_choices('test_choices','PATIENT',"
+                    + "'테스트','choices@example.org','01000000000',true,true)";
+            assertThat(owner.queryForObject(enroll, Boolean.class)).isTrue();
+            UUID account = owner.queryForObject("select id from bodeul.app_users where firebase_uid='test_choices'", UUID.class);
+            var save = "select bodeul.save_preview_member_choice(?,?,?,?)";
+            assertThat(owner.queryForObject(save, Boolean.class, account, 0L, "collection", false)).isFalse();
+            assertThat(owner.queryForObject(save, Boolean.class, account, 1L, "withdrawal", true)).isTrue();
+            assertThat(owner.queryForObject(save, Boolean.class, account, 2L, "promotions", true)).isFalse();
+            assertThat(owner.queryForObject("select has_function_privilege(current_user,"
+                    + "'bodeul.list_preview_member_requests(uuid,text,int)', 'execute')", Boolean.class)).isFalse();
+            assertThat(owner.queryForObject("select has_table_privilege(current_user,"
+                    + "'bodeul.preview_member_choices', 'update')", Boolean.class)).isFalse();
+            owner.execute("set local role bodeul_admin_runtime");
+            assertThat(owner.queryForObject("""
+                    select count(*) from bodeul.list_preview_member_requests(?,'WITHDRAWAL',1)
+                    where member_key=encode(sha256(convert_to('bodeul-member:test_choices','UTF8')), 'hex')
+                      and member_role='PATIENT' and kind='WITHDRAWAL' and version=2
+                    """, Integer.class, reviewer)).isEqualTo(1);
+            assertThat(owner.queryForObject("select has_table_privilege(current_user,"
+                    + "'bodeul.preview_member_choices', 'select')", Boolean.class)).isFalse();
+            owner.execute("set local role bodeul_core_runtime");
+            assertThat(owner.queryForObject(save, Boolean.class, account, 2L, "withdrawal", false)).isTrue();
+            assertThat(owner.queryForObject(enroll, Boolean.class)).isTrue();
+            assertThat(owner.queryForObject("""
+                    select revision=3 and not promotions and not optional_collection and withdrawal_requested_at is null
+                    from bodeul.preview_member_choices where user_id=?
+                    """, Boolean.class, account)).isTrue();
+            assertThat(owner.queryForObject(save, Boolean.class, GUARDIAN.id(), 0L, "collection", true)).isTrue();
+            assertThat(owner.queryForObject(save, Boolean.class, GUARDIAN.id(), 1L, "unknown", true)).isFalse();
+        });
+    }
+
     @BeforeEach
     void setUp(TestInfo test) {
         assertThat(System.getenv("BOOKING_TEST_DB_URL"))
@@ -147,6 +278,73 @@ class GuardianBookingTransactionPostgresTests {
     void cleanUp() {
         if (context != null) context.close();
         if (owner != null) clearFixtures();
+    }
+
+    @Test
+    void failedReceptionNoteKeepsOriginalGuardianUpdateAndVersion() {
+        command = new AppointmentService.CreateAppointmentCommand(command.clientRequestId(),
+                GuardianBookingTestFixtures.draft(Instant.now().plus(Duration.ofDays(2)), "접수 검증 병원", "BANK_TRANSFER"),
+                command.pricePolicyVersion(), command.expectedFinalPrice());
+        try (var fixture = new GuardianBookingAssignmentFixture(owner, context.getBean(JdbcTemplate.class),
+                new JdbcTemplate(dataSource("bodeul_admin_runtime")), create(grant()).appointmentId())) {
+            fixture.allowReception();
+            fixture.prepareAndConfirm(PATIENT.id(), command.expectedFinalPrice());
+            UUID id = fixture.assign(fixture.second);
+            com.bodeul.core.session.StepNotePostgresFixture.verifyReception(
+                    context.getBean(NamedParameterJdbcTemplate.class), transaction, id,
+                    new AppUser(fixture.second, fixture.second.toString(), AppUserRole.MANAGER), GUARDIAN,
+                    () -> assertThat(owner.update("""
+                            update bodeul.companion_step_notes set legal_hold_until = now() + interval '1 day'
+                            where session_id=? and step_code='RECEPTION_QUEUE'
+                            """, id)).isEqualTo(1));
+        }
+    }
+
+    @Test
+    void stepNotesKeepMeasurementsAndSeparateConsultationFromSharedAnswers() {
+        command = new AppointmentService.CreateAppointmentCommand(command.clientRequestId(),
+                GuardianBookingTestFixtures.draft(Instant.now().plus(Duration.ofDays(2)), "검증 병원", "BANK_TRANSFER"),
+                command.pricePolicyVersion(), command.expectedFinalPrice());
+        try (var fixture = new GuardianBookingAssignmentFixture(owner, context.getBean(JdbcTemplate.class),
+                new JdbcTemplate(dataSource("bodeul_admin_runtime")), create(grant()).appointmentId())) {
+            fixture.allowStepNotes();
+            fixture.prepareAndConfirm(PATIENT.id(), command.expectedFinalPrice());
+            UUID id = fixture.assign(fixture.second);
+            com.bodeul.core.session.StepNotePostgresFixture.verify(context.getBean(NamedParameterJdbcTemplate.class),
+                    transaction, id, new AppUser(fixture.second, fixture.second.toString(), AppUserRole.MANAGER),
+                    PATIENT, GUARDIAN);
+            assertThat(BookingInventoryPostgresConfiguration.completeCounts(context, PATIENT.id(), PATIENT.firebaseUid()))
+                    .containsEntry("companionStepNotes", 6L);
+            assertThat(BookingInventoryPostgresConfiguration.completeCounts(context, GUARDIAN.id(), GUARDIAN.firebaseUid()))
+                    .containsEntry("companionStepNotes", 0L);
+            new TransactionTemplate(new DataSourceTransactionManager(owner.getDataSource())).executeWithoutResult(tx -> {
+                tx.setRollbackOnly();
+                for (String role : List.of("anon", "authenticated", "service_role", "bodeul_admin_runtime",
+                        "bodeul_retention_runtime")) {
+                    assertThat(owner.queryForObject("select has_table_privilege(?,'bodeul.companion_step_notes','select')",
+                            Boolean.class, role)).as(role).isFalse();
+                }
+                owner.update("""
+                        update bodeul.companion_step_notes set expires_at = now() - interval '1 hour',
+                            legal_hold_until = case when step_code='VITALS_CHECK' then now() + interval '1 day' end
+                        where session_id = ?
+                        """, id);
+                owner.execute("set local role bodeul_retention_runtime");
+                UUID job = owner.queryForObject("select bodeul.begin_retention_job('APPLY',now(),now())", UUID.class);
+                String run = "select bodeul.process_expired_step_notes(?,?,2)";
+                assertThat(owner.queryForObject(run, Long.class, job, false)).isEqualTo(5L);
+                for (long count : List.of(2L, 2L, 1L, 0L)) {
+                    assertThat(owner.queryForObject(run, Long.class, job, true)).isEqualTo(count);
+                }
+                owner.execute("reset role");
+                assertThat(owner.queryForObject("""
+                        select step_code from bodeul.companion_step_notes where session_id=?
+                        """, String.class, id)).isEqualTo("VITALS_CHECK");
+                assertThat(owner.queryForObject("""
+                        select step_note_candidates=5 and step_notes_purged=5 from bodeul.retention_job_runs where id=?
+                        """, Boolean.class, job)).isTrue();
+            });
+        }
     }
 
     @Test
@@ -658,6 +856,104 @@ class GuardianBookingTransactionPostgresTests {
             assertThat(appointments.getMyAppointments(PATIENT)).isEmpty();
         }
 
+        @ParameterizedTest
+        @ValueSource(strings = {"BANK_TRANSFER", "CARD"})
+        void guardianPreviewBindsApprovedCareAndDoesNotGrantReadOrPaymentRights(String method) throws Exception {
+            var care = context.getBean(PreviewCareDetailsService.class);
+            var input = request(method);
+            var requestId = input.clientRequestId();
+            var details = new PreviewCareDetails("FEMALE", 62, 160, 55, List.of("검수 질문"), "01000000000");
+            var reviewed = new AppointmentService.CreateAppointmentCommand(requestId, input.draft(),
+                    input.pricePolicyVersion(), amount, true, details);
+            drafts.submit(GUARDIAN, PATIENT.id(), reviewed);
+            assertThat(drafts.get(PATIENT, GUARDIAN.id(), requestId).appointment().careDetails()).isEqualTo(details);
+            assertThatThrownBy(() -> drafts.grant(PATIENT, GUARDIAN.id(), requestId, 0, true))
+                    .isInstanceOf(GuardianBookingException.class);
+            var granted = drafts.grant(PATIENT, GUARDIAN.id(), requestId, 0, true, true);
+            var changed = new AppointmentService.CreateAppointmentCommand(requestId, input.draft(),
+                    input.pricePolicyVersion(), amount, true,
+                    new PreviewCareDetails("FEMALE", 62, 160, 55, List.of("다른 질문"), "01000000000"));
+            assertThatThrownBy(() -> service.create(GUARDIAN, PATIENT.id(), granted.grantId(), granted.version(), changed))
+                    .isInstanceOf(GuardianBookingException.class);
+            var receipt = drafts.create(GUARDIAN, GUARDIAN.id(), requestId, granted.grantId(), granted.version());
+            var id = receipt.appointmentId();
+            assertThat(drafts.create(GUARDIAN, GUARDIAN.id(), requestId, null, -1)).isEqualTo(receipt);
+            assertThat(care.get(PATIENT, id).careDetails()).isEqualTo(details);
+            assertThatThrownBy(() -> care.get(GUARDIAN, id)).isInstanceOf(AppointmentException.class);
+            try (var fixture = actors(id)) {
+                var manager = new AppUser(fixture.first, fixture.first.toString(), AppUserRole.MANAGER);
+                matches.claim(manager, id, 0);
+                if ("BANK_TRANSFER".equals(method)) {
+                    assertThatThrownBy(() -> payments.confirm(GUARDIAN, id, 1, amount))
+                            .isInstanceOf(AppointmentException.class);
+                    payments.confirm(PATIENT, id, 1, amount);
+                }
+                assertThat(care.get(manager, id).careDetails()).isEqualTo(details);
+                assertThat(appointments.getAppointment(PATIENT, id).status()).isEqualTo("MATCHED");
+                assertThatThrownBy(() -> care.get(GUARDIAN, id)).isInstanceOf(AppointmentException.class);
+            }
+        }
+
+        @Test
+        void previewWithoutGuardianDoesNotLinkAnEmergencyContact() {
+            var input = request("CARD");
+            var d = input.draft();
+            var solo = new AppointmentService.AppointmentDraft("", "", "", d.patientConditionSummary(),
+                    d.medicationSummary(), d.hospitalName(), d.departmentName(), d.hospitalLatitude(),
+                    d.hospitalLongitude(), d.appointmentAt(), d.hospitalAppointmentAt(), d.meetingPlace(),
+                    d.specialNotes(), d.mobilitySupportCode(), d.tripTypeCode(), "ANY", "CARD", "NONE");
+            var details = new PreviewCareDetails("FEMALE", 62, 160, 55, List.of(), "01000006666");
+            var saved = context.getBean(PreviewCareDetailsService.class).create(PATIENT,
+                    new AppointmentService.CreateAppointmentCommand(input.clientRequestId(), solo,
+                            input.pricePolicyVersion(), amount, true, details));
+            assertThat(saved.appointment().guardianUserId()).isNull();
+            assertThat(saved.appointment().guardianPhone()).isEmpty();
+            assertThatThrownBy(() -> AppointmentDraftNormalizer.normalize(solo))
+                    .isInstanceOf(AppointmentException.class);
+        }
+
+        @Test
+        void guardianGenderFilterChecksAvailabilityAndOnlyOffersToTheApprovedGender() throws Exception {
+            var input = request("CARD");
+            var d = input.draft();
+            var filtered = new AppointmentService.AppointmentDraft(d.linkedParticipantName(), d.linkedParticipantPhone(),
+                    d.linkedParticipantEmail(), d.patientConditionSummary(), d.medicationSummary(), d.hospitalName(),
+                    d.departmentName(), d.hospitalLatitude(), d.hospitalLongitude(), d.appointmentAt(),
+                    d.hospitalAppointmentAt(), d.meetingPlace(), d.specialNotes(), d.mobilitySupportCode(),
+                    d.tripTypeCode(), "FEMALE", "CARD", "NONE");
+            var requestId = input.clientRequestId();
+            var approved = new AppointmentService.CreateAppointmentCommand(requestId, filtered, input.pricePolicyVersion(),
+                    amount, true, new PreviewCareDetails("MALE", 62, 160, 55, List.of(), "01000000000"));
+            assertThatThrownBy(() -> drafts.submit(GUARDIAN, PATIENT.id(), approved))
+                    .isInstanceOf(GuardianBookingException.class);
+            UUID sample = UUID.randomUUID();
+            owner.update("insert into bodeul.app_users (id, firebase_uid, role, name, phone, email) "
+                    + "values (?, ?, 'MANAGER', '조건 확인용', '', '')", sample, sample.toString());
+            try {
+                owner.update("insert into bodeul.preview_manager_matching_gender values (?, 'FEMALE')", sample);
+                drafts.submit(GUARDIAN, PATIENT.id(), approved);
+                var grant = drafts.grant(PATIENT, GUARDIAN.id(), requestId, 0, true, true);
+                var id = drafts.create(GUARDIAN, GUARDIAN.id(), requestId, grant.grantId(), grant.version()).appointmentId();
+                try (var fixture = actors(id)) {
+                    owner.update("insert into bodeul.preview_manager_matching_gender values (?, 'FEMALE'), (?, 'MALE')",
+                            fixture.first, fixture.second);
+                    try {
+                        assertThat(repository.list(fixture.second)).isEmpty();
+                        assertThat(repository.list(fixture.first)).extracting(ManagerMatchService.Offer::id).contains(id);
+                        assertThatThrownBy(() -> repository.claim(id, fixture.second, 0))
+                                .isInstanceOf(AppointmentException.class);
+                        assertThat(repository.claim(id, fixture.first, 0)).isNotNull();
+                    } finally {
+                        owner.update("delete from bodeul.preview_manager_matching_gender where manager_user_id in (?,?)",
+                                fixture.first, fixture.second);
+                    }
+                }
+            } finally {
+                owner.update("delete from bodeul.preview_manager_matching_gender where manager_user_id = ?", sample);
+                owner.update("delete from bodeul.app_users where id = ?", sample);
+            }
+        }
+
         private AppointmentService.CreateAppointmentCommand request(String method) {
             var draft = GuardianBookingTestFixtures.draft(start, start.plus(Duration.ofHours(1)), "검증 병원", method);
             return new AppointmentService.CreateAppointmentCommand(UUID.randomUUID(), draft,
@@ -695,6 +991,10 @@ class GuardianBookingTransactionPostgresTests {
                 var reason = new CancellationRequest(version, "OTHER", "전 담당자 메모");
                 assertThatThrownBy(() -> matches.release(second, id, reason)).isInstanceOf(AppointmentException.class);
                 matches.release(first, id, reason);
+                var inbox = context.getBean(AppointmentNotificationService.class);
+                assertThat(inbox.list(first)).isEmpty();
+                assertThat(inbox.list(PATIENT)).extracting(item -> item.kind().name())
+                        .containsExactlyInAnyOrder("MATCH_HISTORY", "RELEASED");
 
                 var waiting = appointments.getAppointment(PATIENT, id);
                 assertThat(waiting.status()).isEqualTo("REQUESTED");
@@ -715,6 +1015,9 @@ class GuardianBookingTransactionPostgresTests {
 
                 assertThat(matches.claim(second, id, waiting.version())).isNotNull();
                 var reassigned = appointments.getAppointment(PATIENT, id);
+                assertThat(inbox.list(PATIENT)).extracting(item -> item.kind().name())
+                        .containsExactlyInAnyOrder("MATCH_HISTORY", "RELEASED", "MATCHED");
+                assertThat(inbox.list(second)).extracting(item -> item.kind().name()).containsExactly("MATCHED");
                 assertThat(reassigned.version()).isEqualTo(version + 2);
                 assertThat(reassigned.status()).isEqualTo("MATCHED");
                 assertThat(reassigned.managerUserId()).isEqualTo(second.id());
@@ -823,10 +1126,12 @@ class GuardianBookingTransactionPostgresTests {
                 assertThat(shown.displayName()).isEqualTo("첫 매니저");
                 assertThatThrownBy(() -> profiles.assigned(GUARDIAN, id)).isInstanceOf(AppointmentException.class);
                 GuardianBookingPostgresConfiguration.shareAppointment(context, PATIENT, id, true);
+                awaitDatabaseGrantTime();
                 assertThat(profiles.assigned(GUARDIAN, id).displayName()).isEmpty();
                 assertThat(profiles.assigned(GUARDIAN, id).portrait()).isEqualTo(pixels);
                 assertThat(profiles.allowedPortraits(GUARDIAN, assignment)).isEmpty();
                 GuardianBookingPostgresConfiguration.shareChat(context, PATIENT, id);
+                awaitDatabaseGrantTime();
                 assertThat(profiles.allowedPortraits(GUARDIAN, assignment).get(id)).isEqualTo(pixels);
                 GuardianBookingPostgresConfiguration.shareAppointment(context, PATIENT, id, false);
                 assertThat(profiles.allowedPortraits(GUARDIAN, assignment)).isEmpty();
@@ -875,6 +1180,10 @@ class GuardianBookingTransactionPostgresTests {
             var id = created.appointment().id();
             try (var fixture = actors(id)) {
                 assertThat(created.careDetails()).isEqualTo(original);
+                assertThat(BookingInventoryPostgresConfiguration.completeCounts(context, PATIENT.id(), PATIENT.firebaseUid()))
+                        .containsEntry("appointmentCareDetails", 1L);
+                assertThat(BookingInventoryPostgresConfiguration.completeCounts(context, GUARDIAN.id(), GUARDIAN.firebaseUid()))
+                        .containsEntry("appointmentCareDetails", 0L);
                 assertThat(data.read(created.appointment(), GUARDIAN.id())).isEmpty();
                 assertThat(data.read(created.appointment(), fixture.first)).isEmpty();
                 for (var client : List.of(core, admin)) {
@@ -1044,8 +1353,8 @@ class GuardianBookingTransactionPostgresTests {
         @Test
         void depositReceiptAndFreshDetailUseTheDatabaseVersionNotClientState() throws Exception {
             // 인증 필터는 별도 API 테스트에서 검증한다. 여기서는 실제 컨트롤러와 DB 사이의 계약을 검증한다.
-            var mvc = MockMvcBuilders.standaloneSetup(new PreviewPaymentController(payments),
-                            new ManagerMatchController(matches), new AppointmentController(appointments))
+            var mvc = MockMvcBuilders.standaloneSetup(new PreviewPaymentController(payments, ignored -> {}),
+                            new ManagerMatchController(matches, ignored -> {}), new AppointmentController(appointments, ignored -> {}))
                     .defaultRequest(get("/").accept("application/json"))
                     .alwaysExpect(content().contentTypeCompatibleWith("application/json"))
                     .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
@@ -1355,6 +1664,10 @@ class GuardianBookingTransactionPostgresTests {
             String payment;
             // 매칭 후보를 교체한 버전을 역순으로 철회하고 최신 정의까지 복원한다.
             owner.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
+                    "db/rollback/V45__remove_patient_match_history.sql")));
+            owner.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
+                    "db/rollback/V43__remove_approved_guardian_preview.sql")));
+            owner.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
                     "db/rollback/V40__remove_preview_manager_matching_gender.sql")));
             owner.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
                     "db/rollback/V38__remove_appointment_cancellation_and_rematch.sql")));
@@ -1384,6 +1697,10 @@ class GuardianBookingTransactionPostgresTests {
                         "src/main/resources/db/migration/V38__appointment_cancellation_and_rematch.sql")));
                 migrator.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
                         "src/main/resources/db/migration/V40__preview_manager_matching_gender.sql")));
+                migrator.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
+                        "src/main/resources/db/migration/V43__approved_guardian_preview_booking.sql")));
+                migrator.execute(java.nio.file.Files.readString(java.nio.file.Path.of(
+                        "src/main/resources/db/migration/V45__patient_match_history.sql")));
             }
             fixture.assertOnlyAssignment(fixture.first, session, command.expectedFinalPrice());
             assertThat(fixture.paymentHistory()).isEqualTo(payment);
@@ -1653,6 +1970,7 @@ class GuardianBookingTransactionPostgresTests {
     @Test
     void inventoryIncludesBothParticipantsAndRetainedRevocationAudit() {
         grant();
+        awaitDatabaseGrantTime();
         for (var user : new AppUser[]{PATIENT, GUARDIAN}) {
             var counts = BookingInventoryPostgresConfiguration.completeCounts(context, user.id(), user.firebaseUid());
             assertThat(counts).containsEntry("guardianBookingApprovals", 1L)
@@ -1664,6 +1982,17 @@ class GuardianBookingTransactionPostgresTests {
                 .containsEntry("activeGuardianBookingApprovals", 0L).containsEntry("guardianBookingApprovalAudits", 2L);
         assertThat(BookingInventoryPostgresConfiguration.completeCounts(context, UUID.randomUUID(), "unrelated"))
                 .containsEntry("guardianBookingApprovals", 0L).containsEntry("guardianBookingApprovalAudits", 0L);
+    }
+
+    // 승인은 JVM 시각, 집계·사진 권한은 PostgreSQL 시각을 쓴다. 권한 조회 자체를 재시도하지 않는다.
+    private void awaitDatabaseGrantTime() {
+        var afterGrant = Instant.now().atOffset(java.time.ZoneOffset.UTC);
+        long until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(250);
+        do {
+            if (Boolean.TRUE.equals(owner.queryForObject(
+                    "select statement_timestamp() >= ?", Boolean.class, afterGrant))) return;
+        } while (System.nanoTime() < until);
+        throw new AssertionError("격리 DB의 시각이 승인 직후의 애플리케이션 시각에 도달하지 못했습니다.");
     }
 
     private ApprovalView grant() { return service.grant(PATIENT, GUARDIAN.id(), command, 0, true); }

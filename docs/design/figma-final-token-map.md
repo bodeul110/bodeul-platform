@@ -24,7 +24,7 @@
 | 완성본 이름 | 관찰값 | Android 이름과 용도 |
 | --- | --- | --- |
 | Main Blue | `#01A1FF` | `final_brand_primary` 기본 버튼 배경 |
-| Main Blue (Text) | `#018DFF` | `final_text_accent` 강조. 작은 필수 글자는 `final_text_accent_accessible` (`#006BBD`) |
+| Main Blue (Text) | `#018DFF` | 디자인 강조색. 앱 필수 글자는 `final_text_accent_accessible` (`#006BBD`)로 구분 |
 | White / Gray 1 (BG) | `#FFFFFF` / `#F2F5F8` | `final_surface` 바탕 / `final_input_surface` 입력 배경 |
 | Gray 2 (Line) | `#EDF1F7` | `final_line` 구분선 |
 | Black / Gray 8 | `#000000` / `#545B68` | `final_text_primary` 본문 / `final_text_secondary` 보조 문구 |
@@ -43,6 +43,18 @@
 | Caption 1 · 13M, 줄 높이 18 | `TextAppearance.BodeulFinal.Caption` · `final_caption_size` / `final_caption_line_height` |
 | 좌우 여백 15 · 컨트롤 간격 10 · 구역 간격 20 | `final_screen_gutter` · `final_control_gap` · `final_section_gap` (dp) |
 | [로그인 입력](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-13672) 50 · [버튼](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-13674) 56 · 모서리 10 | `final_input_height` · `final_button_height` · `final_corner_control` (dp). `final_touch_target` 48dp는 앱의 터치 기준이다. |
+
+## 추가 화면의 공통 값
+
+2027-01-02에 예약, 진행·리포트, 가입·설정과 알림 등 완성본 23개 프레임의 스타일을 대조했다. 예: [예약](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-6506), [측정](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-18571), [최종 리포트](https://www.figma.com/design/fqwi44prjEgVFZhaM6LuzS?node-id=1-17032). 기존 앱에서 같은 값이 반복된 항목만 참조로 바꿨다. 화면별 굵기·색 대비와 여백 예외는 유지한다.
+
+| 스타일 | 앱 공통 값 |
+| --- | --- |
+| Right Blue · `#E7F5FF` | `final_selected_surface`를 예약 선택·매칭 필터·동행 강조·문의 답변이 함께 참조 |
+| Large Title 1 · 25B / 32 | `final_large_title_size` / `final_large_title_line_height` |
+| Large Title 3 · 20B / 26, Title · 18 / 26 | `final_page_title_size`, `final_section_title_size` / `final_title_line_height` |
+| Header · 16 | `final_header_size` |
+| 손으로 누르는 최소 영역 | 채팅·프로필·설정·문의의 기존 48dp를 `final_touch_target`으로 통일 |
 
 ## 다음 편집에서 확인할 것
 

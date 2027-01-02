@@ -127,6 +127,17 @@ public class ManagerPublicProfileFigmaTest {
         }
     }
 
+    @Test public void nameHelpDoesNotSubmitOrDiscardTheManagersDraft() {
+        try (var editor = edit()) {
+            onView(withId(R.id.managerIntroInput)).perform(scrollTo(), replaceText("저장 전 소개"), closeSoftKeyboard());
+            onView(withId(R.id.managerIntroName)).perform(scrollTo(), click());
+            onView(withText(R.string.final_profile_name_verify)).check(matches(isDisplayed()));
+            onView(withId(R.id.stepRecordBack)).perform(click());
+            onView(withId(R.id.managerIntroInput)).check(matches(withText("저장 전 소개")));
+            assertEquals(0, writes);
+        }
+    }
+
     @Test public void editCountsUnicodeProtectsRepeatSubmitAndReloadsAfterConflict() {
         try (var editor = edit()) {
             onView(withId(R.id.managerIntroInput)).check(matches(withText(profile.introduction())));

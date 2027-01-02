@@ -3,7 +3,9 @@ package com.example.bodeul.ui.manager;
 import android.view.View;
 import android.widget.TextView;
 
-import androidx.appcompat.app.AlertDialog;
+import android.app.Dialog;
+import android.graphics.Bitmap;
+import com.example.bodeul.BuildConfig;
 import androidx.lifecycle.Lifecycle;
 
 import com.example.bodeul.R;
@@ -23,13 +25,16 @@ final class ManagerGuideTicketScanner {
     private final ManagerGuideReceptionInputs inputs;
     private final TextView button;
     private final TextView status;
+    private final TextView photo;
+    private Bitmap preview;
+    private boolean readingPhoto;
     private CompanionSession session;
     private ReceptionConfirmation pending;
     private String manager;
     private boolean scanning;
     private boolean writable;
     private ReceptionTicket candidate;
-    private AlertDialog review;
+    private Dialog review;
 
     ManagerGuideTicketScanner(ManagerGuideActivity owner, Supplier<String> currentUser,
                               ManagerGuideReceptionInputs inputs) {
@@ -38,7 +43,12 @@ final class ManagerGuideTicketScanner {
         this.inputs = inputs;
         button = owner.findViewById(R.id.buttonGuideScanTicket);
         status = owner.findViewById(R.id.textGuideScanStatus);
-        button.setOnClickListener(v -> scan());
+        button.setOnClickListener(v -> scan(false, false));
+        photo = owner.findViewById(R.id.buttonGuideTicketPhoto);
+        if (BuildConfig.INTEGRATED_PREVIEW) {
+            photo.setVisibility(View.VISIBLE);
+            photo.setOnClickListener(v -> choosePhoto());
+        }
     }
 
     void bind(CompanionSession session, boolean writable) {
@@ -46,16 +56,20 @@ final class ManagerGuideTicketScanner {
         this.writable = writable && session != null && ReceptionConfirmation.from(session).matches(session);
         if (pending != null && !pending.matches(session)) clear();
         button.setEnabled(this.writable && pending == null);
+        photo.setEnabled(button.isEnabled());
         if (!this.writable) dismissReview();
         else if (pending != null) button.post(this::showResult);
     }
 
     void clear() {
         dismissReview();
+        review = null;
         pending = null;
         candidate = null;
+        preview = null;
         manager = null;
         scanning = false;
+        readingPhoto = false;
         status.setVisibility(View.GONE);
         button.setText(R.string.guide_ticket_scan);
     }
@@ -70,7 +84,31 @@ final class ManagerGuideTicketScanner {
                 .continueWith(task -> task.getResult().getRawValue());
     }
 
-    private void scan() {
+    private void choosePhoto() {
+        if (!writable || session == null || pending != null || !photo.isShown() || review != null) return;
+        var expected = ReceptionConfirmation.from(session);
+        String user = currentUser.get();
+        if (user == null || user.isEmpty()) return;
+        review = new MaterialAlertDialogBuilder(owner)
+                .setTitle(R.string.guide_ticket_photo_title)
+                .setMessage(R.string.guide_ticket_photo_info)
+                .setNeutralButton(android.R.string.cancel, null)
+                .setNegativeButton(R.string.guide_ticket_photo_select, (dialog, which) -> {
+                    if (expected.matches(session) && user.equals(currentUser.get())) scan(true, false);
+                })
+                .setPositiveButton(R.string.guide_ticket_photo_camera, (dialog, which) -> {
+                    if (expected.matches(session) && user.equals(currentUser.get())) scan(true, true);
+                }).create();
+        review.setOnDismissListener(dialog -> {
+            if (dialog == review) {
+                review = null;
+                if (pending != null) button.post(this::showResult);
+            }
+        });
+        review.show();
+    }
+
+    private void scan(boolean usePhoto, boolean camera) {
         if (!writable || pending != null || !button.isShown()) return;
         manager = currentUser.get();
         if (manager == null || manager.isEmpty()) return;
@@ -78,19 +116,37 @@ final class ManagerGuideTicketScanner {
         if (!expected.matches(session)) return;
         pending = expected;
         scanning = true;
+        readingPhoto = usePhoto;
         button.setEnabled(false);
-        status.setVisibility(View.GONE);
+        photo.setEnabled(false);
+        status.setVisibility(usePhoto ? View.VISIBLE : View.GONE);
+        if (usePhoto) status.setText(R.string.guide_photo_reading);
         inputs.finishInput();
         try {
             // 스캐너 실행으로 호스트가 일시 중지되므로 Activity에 종속된 완료 콜백은 사용하지 않는다.
-            owner.scanReceptionTicket().addOnCompleteListener(task -> {
+            if (usePhoto) {
+                owner.readTicketPhoto(camera).addOnCompleteListener(task -> {
+                    Bitmap image = task.isSuccessful() ? task.getResult() : null;
+                    if (pending != expected || owner.isFinishing() || owner.isDestroyed()) {
+                        if (image != null) image.recycle();
+                        return;
+                    }
+                    scanning = false;
+                    preview = image;
+                    showResult();
+                });
+                return;
+            }
+            Task<ReceptionTicket> scan = owner.scanReceptionTicket()
+                    .continueWith(result -> ReceptionTicket.parse(result.getResult()));
+            scan.addOnCompleteListener(task -> {
                 if (pending != expected || owner.isDestroyed() || owner.isFinishing()) return;
                 scanning = false;
                 if (!task.isSuccessful()) {
                     finish(task.isCanceled() ? 0 : R.string.guide_ticket_unavailable);
                     return;
                 }
-                candidate = ReceptionTicket.parse(task.getResult());
+                candidate = task.getResult();
                 showResult();
             });
         } catch (RuntimeException unavailable) {
@@ -110,8 +166,25 @@ final class ManagerGuideTicketScanner {
             finish(0);
             return;
         }
+        if (readingPhoto && preview != null) {
+            var ticket = pending;
+            review = TicketPhotoReview.create(owner, preview, result -> {
+                if (pending != ticket || !valid()) return;
+                inputs.applyScan(result);
+                status.setText(R.string.guide_ticket_picture_applied);
+                status.setVisibility(View.VISIBLE);
+            });
+            review.setOnDismissListener(dialog -> {
+                if (review != dialog) return;
+                review = null;
+                if (ticket == pending) finish(0);
+            });
+            review.show();
+            review.getWindow().setLayout(-1, -1);
+            return;
+        }
         if (candidate == null) {
-            finish(R.string.guide_ticket_invalid);
+            finish(readingPhoto ? R.string.guide_photo_failed : R.string.guide_ticket_invalid);
             return;
         }
         var ticket = candidate;
@@ -139,10 +212,14 @@ final class ManagerGuideTicketScanner {
     private void finish(int message) {
         pending = null;
         candidate = null;
+        preview = null;
         manager = null;
         scanning = false;
         button.setEnabled(writable);
-        button.setText(R.string.guide_ticket_rescan);
+        photo.setEnabled(writable);
+        if (!readingPhoto) button.setText(R.string.guide_ticket_rescan);
+        else if (owner.getText(R.string.guide_photo_reading).equals(status.getText())) status.setVisibility(View.GONE);
+        readingPhoto = false;
         if (message != 0) {
             status.setText(message);
             status.setVisibility(View.VISIBLE);

@@ -28,6 +28,32 @@ final class GuardianBookingAssignmentFixture implements AutoCloseable {
         this.appointment = appointment;
     }
 
+    void allowReception() {
+        guide = owner.queryForObject("""
+                insert into bodeul.hospital_guides (hospital_name, department_name, step_contract_version, steps)
+                select hospital_name, department_name, 1,
+                  '[{"order":1,"code":"RECEPTION_QUEUE","title":"접수","description":"검증"},
+                    {"order":2,"code":"CARE_COMPLETION","title":"최종 확인","description":"검증"}]'::jsonb
+                from bodeul.appointment_requests where id = ? returning id
+                """, UUID.class, appointment);
+    }
+
+    void allowStepNotes() {
+        guide = owner.queryForObject("""
+                insert into bodeul.hospital_guides (hospital_name, department_name, step_contract_version, steps)
+                select hospital_name, department_name, 1,
+                  '[{"order":1,"code":"HOSPITAL_ROUTE","title":"입성","description":"검증"},
+                    {"order":2,"code":"VITALS_CHECK","title":"기초 측정","description":"검증"},
+                    {"order":3,"code":"CONSULTATION_SUPPORT","title":"진료 보조","description":"검증"},
+                    {"order":4,"code":"CONSULTATION_SUMMARY","title":"답변","description":"검증"},
+                    {"order":5,"code":"PAYMENT_EVIDENCE","title":"수납","description":"검증"},
+                    {"order":6,"code":"PHARMACY_ROUTE","title":"약국","description":"검증"},
+                    {"order":7,"code":"MEDICATION_CONFIRMATION","title":"복약","description":"검증"},
+                    {"order":8,"code":"CARE_COMPLETION","title":"최종 확인","description":"검증"}]'::jsonb
+                from bodeul.appointment_requests where id = ? returning id
+                """, UUID.class, appointment);
+    }
+
     void allowDirectMatching() {
         guide = owner.queryForObject("""
                 insert into bodeul.hospital_guides (hospital_name, department_name, step_contract_version, steps)

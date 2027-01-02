@@ -16,6 +16,7 @@ public class LoginFigmaPreviewActivity extends LoginActivity {
 
     @Override protected AuthRepository provideAuthRepository() { return repository; }
     @Override protected boolean usePhoneSignup() { return false; }
+    @Override protected boolean useDetailedSignup() { return false; }
     @Override protected Intent recoveryIntent() { return new Intent(this, RecoveryPreviewActivity.class); }
     @Override protected void onAuthenticated(User user) { authenticatedUser = user; }
 
@@ -28,6 +29,7 @@ public class LoginFigmaPreviewActivity extends LoginActivity {
         String phone;
         UserRole role;
         boolean signedOut;
+        boolean appleAvailable;
         RepositoryCallback<User> pending;
 
         private void record(String action, UserRole role, RepositoryCallback<User> callback) {
@@ -49,6 +51,10 @@ public class LoginFigmaPreviewActivity extends LoginActivity {
         @Override public void signInWithGoogle(Activity activity, UserRole role,
                                                RepositoryCallback<User> callback) {
             record("google", role, callback);
+        }
+        @Override public boolean appleLoginAvailable() { return appleAvailable; }
+        @Override public void signInWithApple(Activity activity, UserRole role, RepositoryCallback<User> callback) {
+            record("apple", role, callback);
         }
         @Override public void signInWithKakao(Activity activity, UserRole role,
                                               RepositoryCallback<User> callback) {

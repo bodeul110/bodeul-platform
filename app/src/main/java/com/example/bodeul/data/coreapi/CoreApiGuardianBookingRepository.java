@@ -198,7 +198,14 @@ public final class CoreApiGuardianBookingRepository implements GuardianBookingRe
         try {
             BookingPaymentMethod method = BookingPaymentMethod.valueOf(text(draft, "paymentMethodCode"));
             if (!method.isSelectableForRequest()) throw new IllegalArgumentException();
+            var details = BookingCareJson.read(response);
+            Object preview = response.has("previewPayment") ? response.get("previewPayment") : Boolean.FALSE;
+            if (!Boolean.valueOf(details != null).equals(preview)
+                    || (details != null && (!method.supportsMatchPaymentPreview() || details.age() < 19))) {
+                throw new JSONException("추가 정보와 모의 결제 조건이 일치하지 않습니다.");
+            }
             BookingRequestDraft normalized = BookingRequestDraft.builder()
+                    .careDetails(details)
                     .linkedParticipantName(text(draft, "linkedParticipantName"))
                     .linkedParticipantPhone(text(draft, "linkedParticipantPhone"))
                     .linkedParticipantEmail(text(draft, "linkedParticipantEmail"))

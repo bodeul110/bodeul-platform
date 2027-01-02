@@ -30,9 +30,13 @@ final class BookingPharmacyBinder {
     private String selected = "";
 
     BookingPharmacyBinder(AppCompatActivity host) {
+        this(host, R.id.inputBookingSpecialNotes);
+    }
+
+    BookingPharmacyBinder(AppCompatActivity host, int notesId) {
         this.host = host;
         group = host.findViewById(R.id.visitPharmacyRow);
-        notes = host.findViewById(R.id.inputBookingSpecialNotes);
+        notes = host.findViewById(notesId);
         choose = host.findViewById(R.id.visitPharmacyChoose);
         clear = host.findViewById(R.id.visitPharmacyClear);
         prefix = host.getString(R.string.visit_pharmacy_prefix) + " ";

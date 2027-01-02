@@ -40,7 +40,17 @@ public class MemberEntryFigmaTest {
     }
 
     private static void tap(int id) {
+        if (id == R.id.cardManagerType || id == R.id.cardPatientType || id == R.id.textSwitchMode
+                || id == R.id.buttonSubmitAuth) {
+            // 실기기에서 가입 유형 창 복원 애니메이션 중 첫 탭이 사라지지 않게 한다.
+            try {
+                InstrumentationRegistry.getInstrumentation().getUiAutomation().waitForIdle(400, 5000);
+            } catch (java.util.concurrent.TimeoutException error) {
+                throw new AssertionError("가입 화면 전환이 끝나지 않았습니다.", error);
+            }
+        }
         onView(withId(id)).perform(scrollTo(), click());
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
     }
 
     private static void credentials() {

@@ -27,6 +27,49 @@ import org.springframework.transaction.annotation.Transactional;
 @Profile("database")
 class JdbcCompanionSessionRepository implements CompanionSessionRepository {
 
+    private boolean hasStepNotesSchema() {
+        // 단계 기록과 최종 상태를 함께 조회하므로 부분 롤백 중에는 기존 동행 조회만 유지한다.
+        return Boolean.TRUE.equals(jdbcTemplate.getJdbcTemplate().queryForObject("""
+                select to_regclass('bodeul.companion_step_notes') is not null
+                   and to_regclass('bodeul.companion_final_checks') is not null
+                """, Boolean.class));
+    }
+
+    @Override
+    public java.util.Map<UUID, List<SessionStepNotes.Row>> findStepNotes(List<UUID> ids) {
+        if (ids.isEmpty() || !hasStepNotesSchema()) return java.util.Map.of();
+        return jdbcTemplate.query("""
+                select s.id, n.step_code, n.body, n.completed_at, f.condition_code
+                from bodeul.companion_sessions s
+                left join bodeul.companion_step_notes n on n.session_id = s.id
+                    and n.manager_user_id = s.manager_user_id and n.expires_at > now()
+                left join bodeul.companion_final_checks f on f.session_id = s.id
+                    and f.manager_user_id = s.manager_user_id and f.submitted and f.expires_at > now()
+                where s.id in (:ids) and (n.session_id is not null or f.session_id is not null)
+                """, new MapSqlParameterSource("ids", ids), (rs, row) -> {
+                    Timestamp time = rs.getTimestamp("completed_at");
+                    return new SessionStepNotes.Row(rs.getObject("id", UUID.class), rs.getString("step_code"),
+                            rs.getString("body"), time == null ? null : time.toInstant(), rs.getString("condition_code"));
+                }).stream().collect(java.util.stream.Collectors.groupingBy(SessionStepNotes.Row::sessionId));
+    }
+
+    @Override
+    public void storeStepNote(UUID sessionId, UUID managerId, SessionStepNotes.Edit note) {
+        if (!hasStepNotesSchema()) throw CompanionSessionException.stepNotesUnavailable();
+        int updated = jdbcTemplate.update("""
+                insert into bodeul.companion_step_notes as n (session_id, manager_user_id, step_code, body)
+                select id, manager_user_id, :code, :body from bodeul.companion_sessions
+                where id = :id and manager_user_id = :manager and current_step_order > 0
+                    and guide_steps_snapshot -> (current_step_order - 1) ->> 'code' = :code
+                    and care_ended_at is null and current_status not in ('COMPLETED', 'CANCELED', 'CARE_ENDED')
+                on conflict (session_id, step_code) do update set body = excluded.body
+                where n.manager_user_id = excluded.manager_user_id and n.completed_at is null
+                    and n.expires_at > now() and (n.legal_hold_until is null or n.legal_hold_until <= now())
+                """, new MapSqlParameterSource("id", sessionId).addValue("manager", managerId)
+                        .addValue("code", note.stepCode()).addValue("body", note.text()));
+        if (updated != 1) throw CompanionSessionException.stateConflict();
+    }
+
     @Override
     public boolean hasFinalCheckSchema() {
         // 미리보기 서버 배포와 별도인 V29 적용 전에도 기존 리포트 조회는 유지한다.

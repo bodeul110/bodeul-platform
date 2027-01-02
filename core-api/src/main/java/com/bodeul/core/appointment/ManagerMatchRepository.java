@@ -72,13 +72,13 @@ class ManagerMatchRepository {
         return jdbc.query("""
                 select coalesce(preview_manager_id, manager_user_id) as manager_id
                   from bodeul.appointment_requests
-                 where id = ? and patient_user_id = ? and requester_user_id = ?
+                 where id = ? and patient_user_id = ?
                    and payment_method_code = 'BANK_TRANSFER'
                    and ((payment_status_code = 'PREVIEW_DEPOSIT_DUE' and status = 'REQUESTED'
                          and preview_payment_until > clock_timestamp() and preview_manager_id is not null)
                      or (payment_status_code = 'PREVIEW_DEPOSIT_SIMULATED' and status = 'MATCHED'
                          and manager_user_id is not null))
-                """, (rs, n) -> rs.getObject("manager_id", UUID.class), appointment, patient, patient)
+                """, (rs, n) -> rs.getObject("manager_id", UUID.class), appointment, patient)
                 .stream().findFirst().orElseThrow(AppointmentException::notFound);
     }
 

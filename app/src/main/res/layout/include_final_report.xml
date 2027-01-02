@@ -22,20 +22,44 @@
                 android:orientation="vertical" android:padding="15dp">
                 <TextView android:id="@+id/textGuardianFinalReportHospital" style="@style/FinalReportHeading" android:textSize="15sp" app:lineHeight="22sp" />
                 <TextView android:id="@+id/textGuardianFinalReportDepartment" style="@style/FinalReportLabel" android:layout_marginTop="2dp" />
+                <TextView android:id="@+id/reportHospitalAddress" style="@style/FinalReportLabel"
+                    android:visibility="gone" android:layout_marginTop="3dp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
-        <LinearLayout android:id="@+id/cardGuardianFinalReportCondition"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginStart="15dp" android:layout_marginEnd="15dp" android:layout_marginTop="15dp"
-            android:padding="15dp" android:orientation="vertical" android:background="@drawable/bg_final_report_note">
-            <TextView style="@style/FinalReportLabel" android:text="@string/guardian_final_report_patient_condition_label" />
-            <TextView android:id="@+id/textGuardianFinalReportCondition" style="@style/FinalReportText" android:layout_marginTop="5dp" />
+        <LinearLayout android:id="@+id/reportVisitMetrics" android:orientation="horizontal"
+            android:baselineAligned="false" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginStart="15dp" android:layout_marginEnd="15dp" android:layout_marginTop="15dp">
+            <LinearLayout android:id="@+id/reportTimeCard" android:layout_width="0dp"
+                android:layout_weight="1" android:layout_height="match_parent" android:layout_marginEnd="6dp"
+                android:padding="15dp" android:orientation="vertical" android:background="@drawable/bg_final_report_note">
+                <TextView style="@style/FinalReportLabel" android:text="@string/final_report_duration" />
+                <TextView android:id="@+id/reportTime" style="@style/FinalReportHeading" android:textSize="16sp"
+                    app:lineHeight="22sp" android:layout_marginTop="5dp" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/cardGuardianFinalReportCondition" android:layout_width="0dp"
+                android:layout_weight="1" android:layout_height="match_parent" android:layout_marginStart="6dp"
+                android:padding="15dp" android:orientation="vertical" android:background="@drawable/bg_final_report_note">
+                <TextView style="@style/FinalReportLabel" android:text="@string/guardian_final_report_patient_condition_label" />
+                <TextView android:id="@+id/textGuardianFinalReportCondition" style="@style/FinalReportHeading"
+                    android:textSize="16sp" app:lineHeight="22sp" android:layout_marginTop="5dp" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
     <View android:layout_width="match_parent" android:layout_height="5dp" android:background="@color/final_input_surface" />
     <TextView android:id="@+id/textFinalReportNotice" style="@style/FinalReportText"
         android:layout_margin="15dp" android:padding="15dp" android:background="@drawable/bg_final_report_note" android:visibility="gone" />
 
+    <com.google.android.material.card.MaterialCardView android:id="@+id/reportInsightCard"
+        style="@style/FinalReportCard" android:visibility="gone">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:padding="16dp">
+            <TextView style="@style/FinalReportHeading" android:text="@string/final_report_insights" />
+            <TextView android:id="@+id/reportMeasurement" style="@style/FinalReportText"
+                android:layout_marginTop="15dp" android:padding="15dp" android:background="@drawable/bg_final_report_note" />
+            <TextView android:id="@+id/reportMedication" style="@style/FinalReportText"
+                android:layout_marginTop="10dp" android:padding="15dp" android:background="@drawable/bg_final_report_note" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
     <com.google.android.material.card.MaterialCardView android:id="@+id/cardFinalReportTreatment" style="@style/FinalReportCard">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
             android:paddingStart="15dp" android:paddingEnd="15dp" android:paddingTop="20dp" android:paddingBottom="20dp">
@@ -48,10 +72,19 @@
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
             android:paddingStart="15dp" android:paddingEnd="15dp" android:paddingTop="20dp" android:paddingBottom="20dp">
             <TextView android:id="@+id/textGuardianFinalReportManagerMessageLabel" style="@style/FinalReportHeading" />
-            <TextView style="@style/FinalReportText" android:layout_marginTop="20dp" android:textSize="12sp"
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="20dp" android:gravity="center_vertical" android:orientation="horizontal">
+                <ImageView android:id="@+id/reportPortrait" android:layout_width="50dp"
+                    android:layout_height="50dp" android:contentDescription="@null" android:visibility="gone"
+                    android:layout_marginEnd="12dp" android:scaleType="centerCrop" />
+                <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                    android:orientation="vertical">
+                    <TextView style="@style/FinalReportText" android:textSize="12sp"
                 android:textColor="@color/final_text_accent_accessible" android:text="@string/guardian_final_report_manager_role" />
             <TextView android:id="@+id/textGuardianFinalReportManagerName" style="@style/FinalReportHeading"
                 android:layout_marginTop="2dp" android:textSize="16sp" app:lineHeight="22sp" />
+                </LinearLayout>
+            </LinearLayout>
             <TextView android:id="@+id/textGuardianFinalReportManagerMessage" style="@style/FinalReportText"
                 android:layout_marginTop="20dp" android:padding="15dp" android:background="@drawable/bg_final_report_note" />
         </LinearLayout>

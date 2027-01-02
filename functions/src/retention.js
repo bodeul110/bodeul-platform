@@ -174,6 +174,17 @@ class PostgresRetentionRepository {
     };
   }
 
+  async processStepNotes(jobId, apply, limit) {
+    const rows = await this.sql`
+      select bodeul.process_expired_step_notes(${jobId}::uuid, ${apply}::boolean, ${limit}::integer) as count
+    `;
+    const count = Number(rows[0]?.count);
+    if (rows[0]?.count == null || !Number.isSafeInteger(count) || count < 0 || (apply && count > limit)) {
+      throw createRetentionError("STEP_NOTE_COUNT_INVALID");
+    }
+    return count;
+  }
+
   async processFinalChecks(jobId, apply, limit) {
     const rows = await this.sql`
       select bodeul.process_expired_final_checks(${jobId}::uuid, ${apply}::boolean, ${limit}::integer) as count
@@ -541,6 +552,7 @@ async function runRetentionJob({
   apply,
   guardianBookingEnabled = false,
   finalCheckEnabled = false,
+  stepNotesEnabled = false,
   now = new Date(),
 }) {
   const asOf = new Date(now.getTime());
@@ -577,6 +589,11 @@ async function runRetentionJob({
       summary.finalChecksPurged = 0;
     }
 
+    if (stepNotesEnabled === true) {
+      failureStage = "PREVIEW_STEP_NOTES";
+      summary.stepNoteCandidates = await database.processStepNotes(jobId, false, POSTGRES_BATCH_SIZE);
+      summary.stepNotesPurged = 0;
+    }
     failureStage = "PREVIEW_FIRESTORE";
     const firestorePreview = await legacyStore.preview(asOf);
     summary.firestoreMessageCandidates = firestorePreview.messageCandidates;
@@ -608,6 +625,10 @@ async function runRetentionJob({
       if (finalCheckEnabled === true) {
         failureStage = "PURGE_FINAL_CHECKS";
         summary.finalChecksPurged = await database.processFinalChecks(jobId, true, POSTGRES_BATCH_SIZE);
+      }
+      if (stepNotesEnabled === true) {
+        failureStage = "PURGE_STEP_NOTES";
+        summary.stepNotesPurged = await database.processStepNotes(jobId, true, POSTGRES_BATCH_SIZE);
       }
       failureStage = "DELETE_CHAT_ATTACHMENTS";
       const attachments = await database.claimAttachments(asOf, POSTGRES_BATCH_SIZE);
@@ -1027,12 +1048,13 @@ async function runConfiguredRetentionJob({
   databaseCaCert,
   apply,
   guardianBookingEnabled = retentionGuardianBookingEnabled(),
+  stepNotesEnabled = sanitizeText(process.env.RETENTION_STEP_NOTES_ENABLED).toLowerCase() === "true",
   finalCheckEnabled = sanitizeText(process.env.RETENTION_FINAL_CHECK_ENABLED).toLowerCase() === "true",
   now = new Date(),
 }) {
   const dependencies = await createRuntimeDependencies(databaseUrl, databaseCaCert, guardianBookingEnabled);
   try {
-    return await runRetentionJob({...dependencies, apply, guardianBookingEnabled, finalCheckEnabled, now});
+    return await runRetentionJob({...dependencies, apply, guardianBookingEnabled, finalCheckEnabled, stepNotesEnabled, now});
   } finally {
     await dependencies.database.close();
   }

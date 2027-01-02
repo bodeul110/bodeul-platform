@@ -59,7 +59,8 @@ public class LoginActivity extends AppCompatActivity {
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
                 if (result.getResultCode() == RESULT_OK) {
                     this.inputPassword.setText(null);
-                    showAuthMessage(R.string.signup_local_success);
+                    showAuthMessage(BuildConfig.INTEGRATED_PREVIEW
+                            ? R.string.preview_signup_success : R.string.signup_local_success);
                 }
             });
 
@@ -115,6 +116,8 @@ public class LoginActivity extends AppCompatActivity {
     private AppCompatImageButton buttonSocialKakao;
     private AppCompatImageButton buttonSocialGoogle;
     private AppCompatImageButton buttonSocialApple;
+    private static final String STATE_PENDING_APPLE = "pendingApple";
+    private boolean pendingApple;
     private MaterialButton buttonSocialNaver;
     private ProgressBar progressBar;
 
@@ -188,11 +191,17 @@ public class LoginActivity extends AppCompatActivity {
         bindFirebaseBanner();
         applyDemoCredentials();
         restoreVerificationResendCooldown();
+        if (savedInstanceState != null && savedInstanceState.getBoolean(STATE_PENDING_APPLE)
+                && authRepository.appleLoginAvailable() && !isAdminRoleHint()) {
+            pendingApple = true;
+            setLoading(true);
+            authRepository.resumeAppleLogin(getSelectedRole(), signInCallback);
+        }
 
         getSupportFragmentManager().setFragmentResultListener(RegistrationTypeSheet.RESULT, this,
                 (key, result) -> {
                     if (!memberEntry || loading || registerMode) return;
-                    if (usePhoneSignup()) {
+                    if (useDetailedSignup()) {
                         MemberRolePicker.Selection start = role ->
                                 phoneSignup.launch(PhoneSignupActivity.intent(this, role));
                         if (result.getBoolean(RegistrationTypeSheet.MANAGER)) start.onSelected(UserRole.MANAGER);
@@ -222,10 +231,17 @@ public class LoginActivity extends AppCompatActivity {
         buttonSocialKakao.setOnClickListener(view -> withSelectedRole(this::submitKakaoAuth));
         buttonSocialGoogle.setOnClickListener(view -> withSelectedRole(this::submitGoogleAuth));
         buttonSocialNaver.setOnClickListener(view -> withSelectedRole(this::submitNaverAuth));
-        buttonSocialApple.setOnClickListener(view -> new MaterialAlertDialogBuilder(this)
-                .setMessage(R.string.final_login_apple_unavailable)
-                .setPositiveButton(android.R.string.ok, null)
-                .show());
+        buttonSocialApple.setOnClickListener(view -> {
+            if (!authRepository.appleLoginAvailable()) {
+                new MaterialAlertDialogBuilder(this)
+                        .setMessage(R.string.final_login_apple_unavailable)
+                        .setPositiveButton(android.R.string.ok, null).show();
+            } else if (isAdminRoleHint()) {
+                showAuthMessage(R.string.toast_admin_email_login_only);
+            } else {
+                withSelectedRole(this::submitAppleAuth);
+            }
+        });
         findViewById(R.id.buttonLoginBack).setOnClickListener(view -> finish());
 
         View.OnClickListener roleListener = view -> applyDemoCredentials();
@@ -239,6 +255,9 @@ public class LoginActivity extends AppCompatActivity {
     }
 
     protected boolean usePhoneSignup() { return BuildConfig.PHONE_SIGNUP_EMULATOR; }
+    protected boolean useDetailedSignup() {
+        return usePhoneSignup() || (BuildConfig.INTEGRATED_PREVIEW && authRepository.isFirebaseBacked());
+    }
 
     private void showAuthMessage(int messageRes) {
         showAuthMessage(getString(messageRes));
@@ -540,6 +559,24 @@ public class LoginActivity extends AppCompatActivity {
         authRepository.signIn(email, password, selectedRole, signInCallback);
     }
 
+    private void submitAppleAuth() {
+        UserRole role = getSelectedRole();
+        if (role == null) {
+            showAuthMessage(R.string.toast_role_required);
+            return;
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setMessage(R.string.account_apple_confirm)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                    if (loading || isFinishing() || isDestroyed() || role != getSelectedRole()) return;
+                    clearErrors();
+                    pendingApple = true;
+                    setLoading(true);
+                    authRepository.signInWithApple(this, role, signInCallback);
+                }).show();
+    }
+
     private void submitGoogleAuth() {
         if (isAdminRoleHint()) {
             showAuthMessage(R.string.toast_admin_email_login_only);
@@ -652,12 +689,16 @@ public class LoginActivity extends AppCompatActivity {
     private final RepositoryCallback<User> signInCallback = new RepositoryCallback<User>() {
         @Override
         public void onSuccess(User result) {
+            if (isFinishing() || isDestroyed()) return;
+            pendingApple = false;
             setLoading(false);
             onAuthenticated(result);
         }
 
         @Override
         public void onError(String message) {
+            if (isFinishing() || isDestroyed()) return;
+            pendingApple = false;
             setLoading(false);
             showAuthMessage(message);
         }
@@ -939,6 +980,7 @@ public class LoginActivity extends AppCompatActivity {
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putBoolean(STATE_REGISTER_MODE, registerMode);
+        outState.putBoolean(STATE_PENDING_APPLE, pendingApple);
         outState.putBoolean(STATE_RESEND_REVEALED, resendRevealed);
         UserRole selectedRole = getSelectedRole();
         if (selectedRole != null) {

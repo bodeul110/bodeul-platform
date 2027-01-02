@@ -8,13 +8,15 @@ import android.widget.TextView;
 import com.example.bodeul.R;
 import com.example.bodeul.domain.model.AccountSignInInfo;
 import com.example.bodeul.domain.model.AccountSignInInfo.Provider;
+import com.example.bodeul.domain.model.MemberChoices;
+import java.util.EnumMap;
 
 final class AccountSettingsBinder {
-    interface Actions { void changePassword(); void resetPassword(); void consent(); void link(Provider provider); void withdraw(); }
+    interface Actions { void changePassword(); void resetPassword(); void consent(MemberChoices.Field field); void link(Provider provider); void withdraw(); }
+    private final TextView collection, marketing, withdraw, status;
     private final TextView password;
     private final TextView resetMail;
-    private View googleRow;
-    private int googleAction;
+    private final EnumMap<Provider, View> providers = new EnumMap<>(Provider.class);
 
     AccountSettingsBinder(LinearLayout parent, AccountSignInInfo info, Actions actions) {
         View root = LayoutInflater.from(parent.getContext()).inflate(R.layout.include_account_settings_detail, parent, false);
@@ -39,9 +41,13 @@ final class AccountSettingsBinder {
             card.setPaddingRelative(card.getPaddingStart(), verticalPadding, card.getPaddingEnd(), verticalPadding);
             root.findViewById(R.id.accountProviderState).setVisibility(primary == Provider.UNKNOWN ? View.GONE : View.VISIBLE);
         }
-        root.findViewById(R.id.buttonAccountPrivacyConsent).setOnClickListener(view -> actions.consent());
-        root.findViewById(R.id.buttonAccountMarketingConsent).setOnClickListener(view -> actions.consent());
-        root.findViewById(R.id.buttonAccountWithdraw).setOnClickListener(view -> actions.withdraw());
+        collection = root.findViewById(R.id.buttonAccountPrivacyConsent);
+        marketing = root.findViewById(R.id.buttonAccountMarketingConsent);
+        withdraw = root.findViewById(R.id.buttonAccountWithdraw);
+        status = root.findViewById(R.id.memberChoiceStatus);
+        collection.setOnClickListener(view -> actions.consent(MemberChoices.Field.COLLECTION));
+        marketing.setOnClickListener(view -> actions.consent(MemberChoices.Field.PROMOTIONS));
+        withdraw.setOnClickListener(view -> actions.withdraw());
         if (info.has(Provider.EMAIL)) {
             root.findViewById(R.id.accountLinkSection).setVisibility(View.VISIBLE);
             LinearLayout rows = root.findViewById(R.id.accountProviderRows);
@@ -50,32 +56,53 @@ final class AccountSettingsBinder {
                 bindIcon(row.findViewById(R.id.providerRowIcon), provider);
                 ((TextView) row.findViewById(R.id.providerRowName)).setText(label(provider));
                 TextView state = row.findViewById(R.id.providerRowState);
-                if (provider == Provider.GOOGLE && info.canManageGoogle()) {
-                    googleRow = row;
-                    googleAction = info.has(provider) ? R.string.google_link_disconnect : R.string.google_link_start;
-                    state.setText(googleAction);
+                providers.put(provider, row);
+                if (info.canManage(provider)) {
+                    state.setText(info.has(provider) ? R.string.google_link_disconnect : R.string.google_link_start);
                     state.setPaintFlags(state.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
                     state.setTextColor(parent.getContext().getColor(R.color.final_text_accent_accessible));
                 } else {
                     state.setText(info.has(provider)
                             ? R.string.final_settings_link_complete : R.string.final_settings_link_pending);
                 }
+                state.setTag(state.getText());
                 row.setOnClickListener(view -> actions.link(provider));
                 rows.addView(row);
             }
         }
     }
-    void setSending(boolean sending, boolean linking) {
-        password.setEnabled(!sending && !linking);
-        resetMail.setEnabled(!sending && !linking);
+    void setSending(boolean sending, Provider linking) {
+        password.setEnabled(!sending && linking == null);
+        resetMail.setEnabled(!sending && linking == null);
         resetMail.setText(sending ? R.string.final_settings_password_sending : R.string.account_password_mail);
-        if (googleRow != null) {
-            googleRow.setEnabled(!sending && !linking);
-            ((TextView) googleRow.findViewById(R.id.providerRowState))
-                    .setText(linking ? R.string.google_link_wait : googleAction);
+        for (var item : providers.entrySet()) {
+            View row = item.getValue();
+            row.setEnabled(!sending && linking == null);
+            TextView state = row.findViewById(R.id.providerRowState);
+            if (linking == item.getKey()) state.setText(R.string.google_link_wait);
+            else state.setText((CharSequence) state.getTag());
         }
     }
-    private static int label(Provider provider) {
+    void choices(MemberChoices state, int message) {
+        boolean pending = state != null && state.withdrawalRequested();
+        boolean ready = message == 0 || message == R.string.preview_choice_retry;
+        bindChoice(collection, state == null ? null : state.collection(), ready && !pending);
+        bindChoice(marketing, state == null ? null : state.promotions(), ready && !pending);
+        withdraw.setText(pending ? R.string.preview_withdraw_cancel : R.string.preview_withdraw_request);
+        withdraw.setEnabled(ready);
+        status.setVisibility(message != 0 || pending ? View.VISIBLE : View.GONE);
+        if (message != 0 || pending) status.setText(message == 0 ? R.string.preview_choice_pending : message);
+        status.setOnClickListener(message == R.string.preview_choice_retry ? v -> collection.performClick() : null);
+    }
+    private void bindChoice(TextView row, Boolean enabled, boolean actionable) {
+        row.setEnabled(actionable);
+        row.setCompoundDrawablesRelativeWithIntrinsicBounds(enabled == null ? 0 :
+                enabled ? R.drawable.signup_checked : R.drawable.signup_unchecked, 0, R.drawable.final_settings_arrow_next_black, 0);
+        row.setCompoundDrawablePadding(Math.round(8 * row.getResources().getDisplayMetrics().density));
+        row.setContentDescription(enabled == null ? null : row.getContext().getString(R.string.preview_choice_state,
+                row.getText(), row.getContext().getString(enabled ? R.string.preview_choice_yes : R.string.preview_choice_no)));
+    }
+    static int label(Provider provider) {
         switch (provider) {
             case EMAIL: return R.string.final_settings_provider_email;
             case GOOGLE: return R.string.final_settings_provider_google;

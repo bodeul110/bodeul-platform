@@ -39,7 +39,12 @@ final class ManagerGuidePharmacyRouteBinder {
     private final MaterialButton advance;
     private MaterialButton pharmacyActionButton;
 
-    ManagerGuidePharmacyRouteBinder(View root) {
+    private final ManagerPharmacyChoice choice;
+
+    String selected(String sessionId) { return choice.selected(sessionId); }
+
+    ManagerGuidePharmacyRouteBinder(View root, androidx.fragment.app.FragmentManager fragments) {
+        choice = new ManagerPharmacyChoice(root, fragments);
         content = root.findViewById(R.id.managerGuidePharmacyRouteContent);
         defaultToolbar = root.findViewById(R.id.guideDefaultToolbar);
         scrollContent = root.findViewById(R.id.guideScrollContent);
@@ -71,6 +76,7 @@ final class ManagerGuidePharmacyRouteBinder {
                 model.getPresentationStepCode());
         content.setVisibility(pharmacyStep ? View.VISIBLE : View.GONE);
         if (!pharmacyStep) {
+            choice.reset();
             pharmacyActionButton = null;
             mapHeader.setVisibility(View.VISIBLE);
             return;
@@ -80,12 +86,14 @@ final class ManagerGuidePharmacyRouteBinder {
         setScrollTopPadding(8);
         hideLegacySectionsExceptMap();
         bindDashboard(dashboard);
+        choice.bind(dashboard, mutationInFlight);
         bindPharmacyAction(model.getMapActions(), !mutationInFlight);
         advance.setIconResource(R.drawable.ic_figma_guide_arrow_vector);
         advance.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_END);
     }
 
     void hideForState() {
+        choice.reset();
         content.setVisibility(View.GONE);
         pharmacyActionButton = null;
         mapHeader.setVisibility(View.VISIBLE);

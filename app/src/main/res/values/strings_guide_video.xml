@@ -28,4 +28,7 @@
     <string name="guide_video_error">영상을 재생하지 못했어요.</string>
     <string name="guide_video_retry">다시 시도</string>
     <string name="guide_video_show_map">글과 지도로 보기</string>
+    <string name="guide_video_network_loading">길안내 영상을 확인하고 있어요.</string>
+    <string name="guide_video_network_error">영상을 불러오지 못했어요. 아래 설명과 지도를 이용하거나 다시 시도해 주세요.</string>
+    <string name="guide_video_network_progress">길안내 영상 받는 중 · %1$d%%</string>
 </resources>

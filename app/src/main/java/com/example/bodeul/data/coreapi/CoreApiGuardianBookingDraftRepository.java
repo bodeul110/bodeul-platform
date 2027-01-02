@@ -70,7 +70,23 @@ public final class CoreApiGuardianBookingDraftRepository implements GuardianBook
 
     @Override
     public void submitDraft(GuardianBookingRequest request, RepositoryCallback<Summary> callback) {
-        execute((sender, arrays) -> submitRequest(request, sender), callback);
+        AccountScope account = currentAccountGuard();
+        run((sender, arrays) -> {
+            try {
+                return submitRequest(request, sender);
+            } catch (CoreApiAuthenticatedClient.ApiException rejected) {
+                if (rejected.getStatusCode() == 400 && MATCH_UNAVAILABLE.equals(rejected.getErrorCode())) {
+                    return null;
+                }
+                throw rejected;
+            }
+        }, guardedCallback(account, new RepositoryCallback<Summary>() {
+            @Override public void onSuccess(Summary result) {
+                if (result == null) callback.onError(MATCH_UNAVAILABLE);
+                else callback.onSuccess(result);
+            }
+            @Override public void onError(String ignored) { callback.onError(FAILURE); }
+        }), account);
     }
 
     @Override
@@ -91,8 +107,9 @@ public final class CoreApiGuardianBookingDraftRepository implements GuardianBook
 
     @Override
     public void grantDraft(GuardianBookingDraftReference reference, long version, boolean confirmed,
+            boolean reviewedPreview,
             RepositoryCallback<GuardianBookingApproval> callback) {
-        execute((sender, arrays) -> grantRequest(reference, version, confirmed, sender), callback);
+        execute((sender, arrays) -> grantRequest(reference, version, confirmed, reviewedPreview, sender), callback);
     }
 
     @Override
@@ -167,9 +184,18 @@ public final class CoreApiGuardianBookingDraftRepository implements GuardianBook
         requireActor(reference, false, sender);
         JSONObject appointment = appointmentBody(request);
         String path = CoreApiAppointmentClient.schedulePath(DRAFTS, appointment);
-        JSONObject response = sender.send("POST", path, new JSONObject()
+        JSONObject body = new JSONObject()
                 .put("patientUserId", reference.getPatientId().toString())
-                .put("appointment", appointment));
+                .put("appointment", appointment);
+        var care = request.getDraft().getCareDetails();
+        if (care != null) {
+            if (care.age() < 19 || !request.getDraft().getPaymentMethod().supportsMatchPaymentPreview()) {
+                throw new JSONException("개발용 대리 예약 조건을 확인해 주세요.");
+            }
+            path = DRAFTS + "/preview-with-care";
+            body.put("careDetails", BookingCareJson.encode(care)).put("adultGuardianship", false);
+        }
+        JSONObject response = sender.send("POST", path, body);
         Summary result = parseSummary(response);
         requireSameReference(reference, result.getReference());
         return result;
@@ -222,10 +248,16 @@ public final class CoreApiGuardianBookingDraftRepository implements GuardianBook
 
     static GuardianBookingApproval grantRequest(GuardianBookingDraftReference reference, long version,
             boolean confirmed, Sender sender) throws Exception {
+        return grantRequest(reference, version, confirmed, false, sender);
+    }
+
+    static GuardianBookingApproval grantRequest(GuardianBookingDraftReference reference, long version,
+            boolean confirmed, boolean reviewedPreview, Sender sender) throws Exception {
         requireVersion(version);
         if (!confirmed) throw new JSONException("성인 환자 본인 확인이 필요합니다.");
         requireActor(reference, true, sender);
-        return parseApproval(sender.send("POST", draftPath(reference) + "/approvals",
+        return parseApproval(sender.send("POST", draftPath(reference)
+                        + (reviewedPreview ? "/preview-approvals" : "/approvals"),
                 new JSONObject().put("expectedVersion", version).put("adultPatientConfirmed", true)));
     }
 

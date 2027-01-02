@@ -8,6 +8,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.ViewModel;
@@ -28,7 +29,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 
-/** 개발용 본인 예약에서만 쓰는 입력이다. 일반 연락처·특이사항이나 화면 복원 번들에 합치지 않는다. */
+/** 검수용 추가 정보는 일반 연락처·특이사항이나 화면 복원 번들에 합치지 않는다. */
 final class BookingCareForm {
     public static final class Pending extends ViewModel {
         private String owner;
@@ -41,7 +42,8 @@ final class BookingCareForm {
         }
     }
 
-    private final BookingActivity activity;
+    private final AppCompatActivity activity;
+    private final boolean delegated;
     private final Pending pending;
     private final View[] panels;
     private final EditText age, height, weight, emergency;
@@ -54,8 +56,19 @@ final class BookingCareForm {
     private BookingPatientHistoryDialog history;
 
     BookingCareForm(BookingActivity activity, AuthRepository auth, BookingRepository repository) {
+        this(activity, false);
+        bindHistory(auth, repository);
+    }
+
+    BookingCareForm(GuardianBookingInboxActivity activity) {
+        this(activity, true);
+        activity.findViewById(R.id.carePatientHistory).setVisibility(View.GONE);
+    }
+
+    private BookingCareForm(AppCompatActivity activity, boolean delegated) {
         this.activity = activity;
-        pending = new ViewModelProvider(activity).get(Pending.class);
+        this.delegated = delegated;
+        pending = delegated ? new Pending() : new ViewModelProvider(activity).get(Pending.class);
         panels = new View[]{activity.findViewById(R.id.carePatient), activity.findViewById(R.id.careGuardianship),
                 activity.findViewById(R.id.careHealth)};
         for (View panel : panels) panel.setSaveFromParentEnabled(false);
@@ -68,6 +81,10 @@ final class BookingCareForm {
         questions = activity.findViewById(R.id.careQuestions);
         add = activity.findViewById(R.id.careAddQuestion);
         add.setOnClickListener(v -> append("", true));
+        activity.findViewById(R.id.careGuardianshipInfo).setOnClickListener(v -> showNotice());
+    }
+
+    private void bindHistory(AuthRepository auth, BookingRepository repository) {
         activity.findViewById(R.id.carePatientHistory).setOnClickListener(v -> {
             if (!active() || loading || history != null) return;
             String expected = owner;
@@ -86,7 +103,6 @@ final class BookingCareForm {
             dialog.setOnDismissListener(ignored -> history = null);
             dialog.show();
         });
-        activity.findViewById(R.id.careGuardianshipInfo).setOnClickListener(v -> showNotice());
     }
 
     private BookingOptionGroupBinder<String> choice(int first, String left, int second, String right, int error) {
@@ -108,6 +124,22 @@ final class BookingCareForm {
 
     void bind(@Nullable User patient, boolean resume) {
         String next = patient != null && patient.getRole() == UserRole.PATIENT ? patient.getId() : null;
+        reset(next, resume);
+    }
+
+    void resetDelegated(boolean active) {
+        if (!delegated) throw new IllegalStateException();
+        if (notice != null) notice.dismiss();
+        reset(active ? "guardian" : null, false);
+    }
+
+    boolean hasInput() {
+        return !sex.getSelection().isEmpty() || !guardianship.getSelection().isEmpty()
+                || !text(age).isEmpty() || !text(height).isEmpty() || !text(weight).isEmpty()
+                || !text(emergency).isEmpty() || questions.getChildCount() > 0;
+    }
+
+    private void reset(@Nullable String next, boolean resume) {
         if (resume && next != null && next.equals(owner)) return;
         if (history != null) history.dismiss();
         owner = next;
@@ -231,7 +263,8 @@ final class BookingCareForm {
         if (!matching) return true;
         if (step == BookingStep.PARTICIPANT) {
             boolean valid = showError(R.id.careSexError, !sex.getSelection().isEmpty());
-            valid &= showError(R.id.careAgeError, number(age) >= 1 && number(age) <= 120);
+            if (delegated) ((TextView) activity.findViewById(R.id.careAgeError)).setText(R.string.guardian_preview_age);
+            valid &= showError(R.id.careAgeError, number(age) >= (delegated ? 19 : 1) && number(age) <= 120);
             valid &= showError(R.id.careHeightError, number(height) >= 30 && number(height) <= 250);
             valid &= showError(R.id.careWeightError, number(weight) >= 1 && number(weight) <= 350);
             return valid;

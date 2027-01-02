@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /** 병원 주변 지점과 직접 검색 결과를 표시한다. 결과를 눌러야만 장소가 선택된다. */
-final class VisitPlacePanel {
+public final class VisitPlacePanel {
     private final View panel;
     private final TextView status;
     private final View retry;
@@ -30,7 +30,7 @@ final class VisitPlacePanel {
     private final Consumer<BookingPlace> choose;
     private int generation;
 
-    VisitPlacePanel(View root, FragmentManager manager, VisitPlaceSearch search, BookingHospitalSelection hospital,
+    public VisitPlacePanel(View root, FragmentManager manager, VisitPlaceSearch search, BookingHospitalSelection hospital,
             VisitPlaceSearch.Kind kind, Consumer<BookingPlace> choose) {
         panel = root.findViewById(R.id.visitPlacePanel);
         status = panel.findViewById(R.id.visitPlaceStatus);
@@ -43,7 +43,7 @@ final class VisitPlacePanel {
         this.choose = choose;
     }
 
-    void clear() {
+    public void clear() {
         generation++;
         panel.setVisibility(View.GONE);
         retry.setVisibility(View.GONE);
@@ -51,7 +51,7 @@ final class VisitPlacePanel {
         rows.removeAllViews();
     }
 
-    void load(String query) {
+    public void load(String query) {
         load(query, ignored -> { });
     }
 

@@ -45,9 +45,7 @@ public class MemberEnrollmentController {
         boolean linked;
         try {
             var profile = resolve(headers.getFirst().substring(7));
-            linked = profile != null && Boolean.TRUE.equals(jdbc.queryForObject(
-                    "select bodeul.enroll_new_member(?,?,?,?,?)", Boolean.class,
-                    profile.uid(), profile.role(), profile.name(), profile.email(), profile.phone()));
+            linked = profile != null && link(profile);
         } catch (FirebaseAuthException invalid) {
             errors.write(response, 401, "invalid_firebase_token", "다시 로그인해 주세요.");
             return;
@@ -64,6 +62,17 @@ public class MemberEnrollmentController {
         response.getWriter().write("{\"linked\":true}");
     }
 
+    private boolean link(ProfileData profile) {
+        if (profile.choices() != null) {
+            return Boolean.TRUE.equals(jdbc.queryForObject(
+                    "select bodeul.enroll_preview_member_with_choices(?,?,?,?,?,?,?)", Boolean.class,
+                    profile.uid(), profile.role(), profile.name(), profile.email(), profile.phone(),
+                    profile.choices().collection(), profile.choices().promotions()));
+        }
+        return Boolean.TRUE.equals(jdbc.queryForObject("select bodeul.enroll_new_member(?,?,?,?,?)", Boolean.class,
+                profile.uid(), profile.role(), profile.name(), profile.email(), profile.phone()));
+    }
+
     // 요청 본문에서 UID·역할·이메일을 받지 않는다. 가입 유형은 본인 생성 후 사용자 수정이 불가능하다.
     ProfileData resolve(String token) throws Exception {
         var app = FirebaseAdminConfiguration.getOrInitializeApp("bodeul-dev");
@@ -75,7 +84,7 @@ public class MemberEnrollmentController {
         if (account.isDisabled() || !account.isEmailVerified()) return null;
         var db = FirestoreClient.getFirestore(app);
         var doc = db.getAll(new DocumentReference[] { db.collection("users").document(uid) },
-                FieldMask.of("name", "role", "email", "phone")).get(5, TimeUnit.SECONDS).getFirst();
+                FieldMask.of("name", "role", "email", "phone", "signupConsent")).get(5, TimeUnit.SECONDS).getFirst();
         return validated(uid, account.getEmail(), doc.getData());
     }
 
@@ -87,8 +96,23 @@ public class MemberEnrollmentController {
                 || !(doc.get("role") instanceof String role) || !TYPES.contains(role)) return null;
         String phone = doc.get("phone") instanceof String value ? value.replaceAll("[ -]", "") : "";
         if (!phone.matches("0[0-9]{8,10}")) return null;
-        return new ProfileData(uid, role, name.strip(), email.toLowerCase(Locale.ROOT), phone);
+        Choices choices = null;
+        if (doc.get("signupConsent") instanceof Map<?, ?> terms && "dev-preview-1".equals(terms.get("version"))) {
+            if (!Set.of("privacy", "service", "sensitive", "location").stream()
+                    .allMatch(key -> Boolean.TRUE.equals(terms.get(key)))
+                    || !(terms.get("optionalCollection") instanceof Boolean collection)
+                    || !(terms.get("promotions") instanceof Boolean promotions)) return null;
+            choices = new Choices(collection, promotions);
+        }
+        return new ProfileData(uid, role, name.strip(), email.toLowerCase(Locale.ROOT), phone, choices);
     }
 
-    record ProfileData(String uid, String role, String name, String email, String phone) {}
+    record Choices(boolean collection, boolean promotions) {}
+    record ProfileData(String uid, String role, String name, String email, String phone, Choices choices) {
+        ProfileData(String uid, String role, String name, String email, String phone) {
+            this(uid, role, name, email, phone, null);
+        }
+
+        @Override public String toString() { return "ProfileData[비공개]"; }
+    }
 }

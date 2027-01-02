@@ -12,6 +12,7 @@ import java.util.UUID;
 
 /** 저장 원문 경로이며 기존 직접 본문 전달 경로로 자동 우회하지 않는다. */
 public interface GuardianBookingDraftRepository {
+    String MATCH_UNAVAILABLE = "guardian_preview_match_unavailable";
     void loadIdentity(RepositoryCallback<Identity> callback);
     void listReceipts(UUID requestId, RepositoryCallback<List<ReceiptRow>> callback);
     void submitDraft(GuardianBookingRequest request, RepositoryCallback<GuardianBookingStoredDraft.Summary> callback);
@@ -19,6 +20,7 @@ public interface GuardianBookingDraftRepository {
     void loadDraft(GuardianBookingDraftReference reference, RepositoryCallback<GuardianBookingStoredDraft> callback);
     void loadApproval(GuardianBookingDraftReference reference, RepositoryCallback<ApprovalStatus> callback);
     void grantDraft(GuardianBookingDraftReference reference, long expectedVersion, boolean adultPatientConfirmed,
+            boolean reviewedPreview,
             RepositoryCallback<GuardianBookingApproval> callback);
     void revokeDraft(GuardianBookingDraftReference reference, long expectedVersion,
             RepositoryCallback<GuardianBookingApproval> callback);

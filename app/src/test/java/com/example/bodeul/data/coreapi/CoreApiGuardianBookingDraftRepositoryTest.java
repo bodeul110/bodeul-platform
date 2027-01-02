@@ -8,7 +8,9 @@ import com.example.bodeul.data.GuardianBookingDraftRepository.ApprovalStatus;
 import com.example.bodeul.data.GuardianBookingRepository.CreateFailure;
 import com.example.bodeul.data.GuardianBookingRepository.CreateResult;
 import com.example.bodeul.data.RepositoryCallback;
+import com.example.bodeul.domain.model.BookingCareDetails;
 import com.example.bodeul.domain.model.GuardianBookingApproval;
+import com.example.bodeul.domain.model.GuardianBookingRequest;
 import com.example.bodeul.domain.model.GuardianBookingDraftReference;
 import com.example.bodeul.domain.model.GuardianBookingStoredDraft;
 import com.example.bodeul.domain.model.GuardianBookingStoredDraft.Summary;
@@ -83,6 +85,50 @@ public class CoreApiGuardianBookingDraftRepositoryTest {
         assertEquals(reference(), result.getReference());
         assertEquals(NOW, result.getCreatedAt());
         assertEquals(NOW.plusSeconds(3600), result.getExpiresAt());
+    }
+
+    @Test public void previewSubmissionReviewAndGrantUseTheSameReferenceButOnlySendCareOnce() throws Exception {
+        var care = new BookingCareDetails("FEMALE", 72, 161, 52, List.of("합성 질문"), "01000000000");
+        var request = new GuardianBookingRequest(PATIENT, GUARDIAN, REQUEST,
+                request().getDraft().toBuilder().careDetails(care).build());
+        var ref = submitRequest(request, (method, path, body) -> {
+            if (path.equals("/api/auth/me")) return me(false);
+            assertEquals("POST", method);
+            assertEquals(ROOT + "/drafts/preview-with-care", path);
+            assertEquals(4, body.length());
+            assertEquals(PATIENT.toString(), body.getString("patientUserId"));
+            assertSame(Boolean.FALSE, body.get("adultGuardianship"));
+            assertEquals(care, BookingCareJson.read(body));
+            assertFalse(body.getJSONObject("appointment").has("careDetails"));
+            assertFalse(body.has("guardianUserId"));
+            return summary();
+        }).getReference();
+        JSONObject response = detail();
+        JSONObject command = response.getJSONObject("appointment");
+        command.put("careDetails", BookingCareJson.encode(care)).put("previewPayment", true);
+        CoreApiGuardianBookingRepository.Sender fetch = (method, path, body) -> {
+            if (path.equals("/api/auth/me")) return me(true);
+            assertEquals("GET", method);
+            assertEquals(PATH, path);
+            assertNull(body);
+            return response;
+        };
+        var stored = loadRequest(ref, fetch);
+        assertEquals(care, stored.getRequest().getDraft().getCareDetails());
+        var grant = grantRequest(ref, 0, true, true, (method, path, body) -> {
+            if (path.equals("/api/auth/me")) return me(true);
+            assertEquals("POST", method);
+            assertEquals(PATH + "/preview-approvals", path);
+            assertEquals(2, body.length());
+            assertEquals(0L, body.get("expectedVersion"));
+            assertSame(Boolean.TRUE, body.get("adultPatientConfirmed"));
+            return approval();
+        });
+        assertEquals(GRANT, grant.getGrantId());
+        command.put("previewPayment", false);
+        assertThrows(JSONException.class, () -> loadRequest(ref, fetch));
+        command.put("previewPayment", true).remove("careDetails");
+        assertThrows(JSONException.class, () -> loadRequest(ref, fetch));
     }
 
     @Test

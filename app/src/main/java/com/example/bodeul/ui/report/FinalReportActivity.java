@@ -20,6 +20,9 @@ import com.example.bodeul.data.ReportExportAccess;
 import com.example.bodeul.data.RepositoryCallback;
 import com.example.bodeul.data.RoleScopedFinalReportRepository;
 import com.example.bodeul.data.ServiceLocator;
+import com.example.bodeul.data.map.KakaoLocalPlaceSearchClient;
+import com.example.bodeul.data.map.KakaoPlaceCoordinate;
+import com.example.bodeul.domain.model.ManagerPublicProfile;
 import com.example.bodeul.data.coreapi.CoreApiReportExportAccess;
 import com.example.bodeul.domain.model.GuardianReportEntry;
 import com.example.bodeul.domain.model.AppointmentStatus;
@@ -140,6 +143,9 @@ public class FinalReportActivity extends AppCompatActivity {
                         GuardianReportEntryCardModel model = coordinator.createEntryCardModel(entry, managerView);
                         binder.bind(model, managerView);
                         if (export == null) {
+                            if (!managerView && model.isFinalReportReady()) {
+                                loadVisitInfo(user, entry, requestGeneration);
+                            }
                             loading(false);
                             findViewById(R.id.finalReportScroll).setVisibility(View.VISIBLE);
                         }
@@ -153,6 +159,31 @@ public class FinalReportActivity extends AppCompatActivity {
             @Override public void onError(String message) {
                 if (active(requestGeneration)) fail(getString(R.string.state_auth_body));
             }
+        });
+    }
+
+    private void loadVisitInfo(User viewer, GuardianReportEntry entry, int requestGeneration) {
+        var booking = ServiceLocator.provideBookingRepository(this);
+        var appointment = entry.getAppointmentRequest();
+        if (booking.isManagerProfileEnabled()) {
+            booking.getManagerProfile(viewer, appointment.getId(), new RepositoryCallback<>() {
+                @Override public void onSuccess(ManagerPublicProfile profile) {
+                    if (active(requestGeneration) && profile != null) binder.portrait(profile.portrait());
+                }
+                @Override public void onError(String message) { /* 사진이 없어도 리포트는 유지한다. */ }
+            });
+        }
+        var search = new KakaoLocalPlaceSearchClient(this);
+        String hospital = appointment.getHospitalName();
+        double lat = appointment.getHospitalLatitude();
+        double lon = appointment.getHospitalLongitude();
+        if (hospital == null || hospital.isEmpty() || !search.isConfigured()
+                || !(lat >= 33 && lat <= 39 && lon >= 124 && lon <= 132)) return;
+        search.searchHospitalWithAddress(hospital, new KakaoLocalPlaceSearchClient.KeywordCallback() {
+            @Override public void onSuccess(java.util.List<KakaoPlaceCoordinate> places) {
+                if (active(requestGeneration)) binder.address(FinalReportFacts.verifiedAddress(hospital, lat, lon, places));
+            }
+            @Override public void onError(String message) { /* 주소는 일치하는 결과가 있을 때만 노출한다. */ }
         });
     }
 

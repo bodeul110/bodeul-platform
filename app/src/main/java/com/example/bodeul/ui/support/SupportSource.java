@@ -104,14 +104,19 @@ public final class SupportSource {
 
     public void markRead(User user, List<SupportTicket> tickets) {
         if (isManager()) return;
+        List<ClientSupportRepository.Response> visible = new ArrayList<>();
         for (SupportTicket ticket : tickets) {
-            if (!ticket.unread) continue;
-            client.markClientSupportResponsesRead(user, new RepositoryCallback<Void>() {
-                @Override public void onSuccess(Void ignored) { }
-                @Override public void onError(String message) { }
-            });
-            return;
+            if (ticket.unread && user.getId().equals(ticket.ownerId) && ticket.respondedAt > 0) {
+                visible.add(new ClientSupportRepository.Response(ticket.id, ticket.respondedAt, ticket.response));
+            }
         }
+        if (visible.isEmpty()) return;
+        client.markClientSupportResponsesRead(user, visible, new RepositoryCallback<Void>() {
+            @Override public void onSuccess(Void ignored) { }
+            @Override public void onError(String message) {
+                // 읽음 저장 오류로 본문을 숨기지 않는다. 다음 목록 갱신에서 미확인 건만 다시 시도한다.
+            }
+        });
     }
 
     private RepositoryCallback<List<ClientSupportRequest>> clientCallback(User user, RepositoryCallback<List<SupportTicket>> callback) {

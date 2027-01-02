@@ -787,6 +787,7 @@ public class BookingStatusFigmaTest {
             capture("public-temperature");
             onView(withId(R.id.publicTemperatureConfirm)).perform(click());
             onView(withId(R.id.closePublicManager)).perform(click());
+            WindowSettled.await();
             onView(withId(R.id.buttonBookingReview)).perform(scrollTo(), click());
             giveStars();
             onView(withId(R.id.reviewManager)).perform(scrollTo(), click());

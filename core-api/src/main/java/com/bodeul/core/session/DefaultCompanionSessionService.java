@@ -1,5 +1,7 @@
 package com.bodeul.core.session;
 
+import com.bodeul.core.appointment.AppointmentInboxRefresh;
+
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -79,11 +81,11 @@ class DefaultCompanionSessionService implements CompanionSessionService {
     @Transactional(readOnly = true)
     public List<SessionView> getMySessions(AppUserRepository.AppUser appUser) {
         requireReadableRole(appUser);
-        return sessionRepository.findAllForUser(appUser.id(), appUser.role())
-                .stream()
-                .filter(session -> canRead(appUser, session, InformationScope.APPOINTMENT))
-                .map(session -> toView(appUser, session))
-                .toList();
+        var sessions = sessionRepository.findAllForUser(appUser.id(), appUser.role()).stream()
+                .filter(session -> canRead(appUser, session, InformationScope.APPOINTMENT)).toList();
+        var notes = sessionRepository.findStepNotes(sessions.stream().map(SessionRecord::id).toList());
+        return sessions.stream().map(session -> toView(appUser, session,
+                notes.getOrDefault(session.id(), List.of()))).toList();
     }
 
     @Override
@@ -121,6 +123,8 @@ class DefaultCompanionSessionService implements CompanionSessionService {
                     "진료 전 확인 상태는 진료 준비 단계에서만 변경할 수 있습니다.");
         }
 
+        SessionStepNotes.Edit note = command.stepNote() == null ? null
+                : command.stepNote().checked(currentStepCode(existing));
         SessionPatch patch = new SessionPatch(
                 normalizeOptional(command.guardianUpdate(), 1_000, "보호자 공유 내용"),
                 normalizeOptional(command.locationSummary(), 1_000, "위치 요약"),
@@ -137,6 +141,8 @@ class DefaultCompanionSessionService implements CompanionSessionService {
         SessionRecord updated = sessionRepository
                 .updateDetails(sessionId, appUser.id(), command.version(), patch)
                 .orElseThrow(CompanionSessionException::versionConflict);
+        // 세션의 버전 검사가 성공한 같은 트랜잭션에서만 현재 단계 기록을 갱신한다.
+        if (note != null) sessionRepository.storeStepNote(sessionId, appUser.id(), note);
         if (patch.locationAlertStage() != null
                 && !Objects.equals(existing.locationAlertStage(), updated.locationAlertStage())) {
             eventPublisher.publishEvent(new CompanionLocationAlertChangedEvent(
@@ -173,13 +179,16 @@ class DefaultCompanionSessionService implements CompanionSessionService {
             throw CompanionSessionException.stateConflict();
         }
 
-        return sessionRepository.advance(
+        SessionRecord advanced = sessionRepository.advance(
                         sessionId,
                         appUser.id(),
                         version,
                         existing.appointmentRequestId())
-                .map(session -> toView(appUser, session))
                 .orElseThrow(CompanionSessionException::versionConflict);
+        if (existing.startedAt() == null && advanced.startedAt() != null) {
+            eventPublisher.publishEvent(new AppointmentInboxRefresh(advanced.appointmentRequestId(), false));
+        }
+        return toView(appUser, advanced);
     }
 
     @Override
@@ -282,6 +291,7 @@ class DefaultCompanionSessionService implements CompanionSessionService {
         consentAccess.finalizeExpiryAfterCareBoundary(
                 ended.appointmentRequestId(),
                 ended.careEndedAt());
+        eventPublisher.publishEvent(new AppointmentInboxRefresh(ended.appointmentRequestId(), false));
         return toView(appUser, ended);
     }
 
@@ -364,6 +374,7 @@ class DefaultCompanionSessionService implements CompanionSessionService {
                     finalized.careEndedAt() == null
                             ? finalized.completedAt()
                             : finalized.careEndedAt());
+            eventPublisher.publishEvent(new AppointmentInboxRefresh(finalized.appointmentRequestId(), false));
             if ("READY".equals(finalized.reportGenerationStatus())) {
                 return sessionRepository.findReportBySessionId(sessionId)
                         .map(this::toManagerSubmissionView)
@@ -484,7 +495,8 @@ class DefaultCompanionSessionService implements CompanionSessionService {
     }
 
     private boolean isEmptyPatch(UpdateSessionCommand command) {
-        return command.guardianUpdate() == null
+        return command.stepNote() == null
+                && command.guardianUpdate() == null
                 && command.locationSummary() == null
                 && command.fieldPhotoNote() == null
                 && command.medicationNote() == null
@@ -567,6 +579,12 @@ class DefaultCompanionSessionService implements CompanionSessionService {
     private SessionView toView(
             AppUserRepository.AppUser appUser,
             SessionRecord session) {
+        var rows = sessionRepository.findStepNotes(List.of(session.id()));
+        return toView(appUser, session, rows.getOrDefault(session.id(), List.of()));
+    }
+
+    private SessionView toView(AppUserRepository.AppUser appUser, SessionRecord session,
+                               List<SessionStepNotes.Row> rows) {
         GuideSnapshotRecord snapshot = session.guideSnapshot();
         List<CompanionSessionService.GuideStepView> steps = snapshot == null
                 ? List.of()
@@ -651,7 +669,9 @@ class DefaultCompanionSessionService implements CompanionSessionService {
                                 artifact.contentType(),
                                 artifact.sizeBytes(),
                                 format(artifact.createdAt())))
-                        .toList());
+                        .toList(),
+                SessionStepNotes.visibleTo(session, rows, appUser.role() == AppUserRole.MANAGER && !managerCareEnded,
+                        healthAllowed, attachmentAllowed, chatAllowed));
     }
 
     private ProgressState progressState(SessionRecord session) {

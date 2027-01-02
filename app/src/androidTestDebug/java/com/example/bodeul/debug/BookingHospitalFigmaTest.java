@@ -76,7 +76,9 @@ public class BookingHospitalFigmaTest {
         Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
         try (var scenario = ActivityScenario.<GuardianBookingInboxPreviewActivity>launch(
                 new Intent(ctx, GuardianBookingInboxPreviewActivity.class).putExtra("scenario", "guardian-approved"))) {
+            WindowSettled.await();
             onView(withId(R.id.buttonGuardianBookingCompose)).perform(scrollTo(), click());
+            WindowSettled.await();
             onView(withText("검증 병원")).perform(click());
             choose("내과");
             onView(withId(R.id.buttonConfirmBookingDepartment)).perform(click());
@@ -145,11 +147,21 @@ public class BookingHospitalFigmaTest {
             onView(withId(R.id.guardianFormWhen)).check(matches(withText(containsString("병원 예약"))));
             field(R.id.guardianFormMeeting, "1층");
             field(R.id.guardianFormCondition, "보행 보조");
+            if (com.example.bodeul.BuildConfig.CARE_DETAILS_PREVIEW && com.example.bodeul.BuildConfig.MATCH_PAYMENT_PREVIEW) {
+                onView(withId(R.id.careFemale)).perform(scrollTo(), click());
+                field(R.id.careAge, "57");
+                field(R.id.careHeight, "165");
+                field(R.id.careWeight, "61");
+                onView(withId(R.id.careNo)).perform(scrollTo(), click());
+                field(R.id.careEmergency, "01000000001");
+            }
             scenario.onActivity(a -> ((android.widget.Spinner)a.findViewById(R.id.guardianFormPayment)).setSelection(1));
+            WindowSettled.await();
             onView(withId(R.id.guardianFormReview)).perform(scrollTo(), click());
             onView(withId(R.id.guardianComposeSummary)).check(matches(withText(containsString("보행 보조"))));
             onView(withId(R.id.guardianFormEdit)).perform(scrollTo(), click());
             onView(withId(R.id.guardianFormName)).check(matches(withText("합성 환자")));
+            WindowSettled.await();
             onView(withId(R.id.guardianFormReview)).perform(scrollTo(), click());
             onView(withId(R.id.guardianFormSend)).perform(scrollTo(), click());
             onView(withId(R.id.textGuardianBookingInboxMessage)).check(matches(withText(R.string.guardian_booking_draft_sent)));
@@ -164,7 +176,7 @@ public class BookingHospitalFigmaTest {
     private static void field(int id, String value) { onView(withId(id)).perform(scrollTo(), replaceText(value), closeSoftKeyboard()); }
 
     @Test public void selectionNeedsConfirmationAndReturnsCoordinates() {
-        try (ActivityScenario<BookingHospitalFigmaPreviewActivity> scenario = launch("", "")) {
+        try (BookingResultScenario<BookingHospitalFigmaPreviewActivity> scenario = launch("", "")) {
             onView(withText("검증 병원")).perform(click());
             onView(withId(R.id.bookingDepartmentFooter)).check(matches(withEffectiveVisibility(Visibility.GONE)));
             choose("외과");
@@ -183,7 +195,7 @@ public class BookingHospitalFigmaTest {
     }
 
     @Test public void cancelSheetKeepsSearchAndDoesNotCommitSelection() {
-        try (ActivityScenario<BookingHospitalFigmaPreviewActivity> scenario = launch("검증 병원", "내과")) {
+        try (BookingResultScenario<BookingHospitalFigmaPreviewActivity> scenario = launch("검증 병원", "내과")) {
             onView(allOf(withId(R.id.textBookingHospitalOptionName), withText("검증 병원"))).perform(click());
             choose("외과");
             onView(withId(R.id.buttonCloseBookingDepartment)).perform(click());
@@ -199,7 +211,7 @@ public class BookingHospitalFigmaTest {
     @Test public void emptyCatalogStillSearchesRemoteAndOldRepliesCannotReplaceNewOnes() {
         options = Collections.emptyList();
         search.delay = true;
-        try (ActivityScenario<BookingHospitalFigmaPreviewActivity> scenario = launch("", "")) {
+        try (BookingResultScenario<BookingHospitalFigmaPreviewActivity> scenario = launch("", "")) {
             scenario.onActivity(a -> ((EditText) a.findViewById(R.id.searchBookingHospital)).setText("이전"));
             scenario.onActivity(a -> ((EditText) a.findViewById(R.id.searchBookingHospital)).setText("최신"));
             scenario.onActivity(a -> search.callbacks.get(1).onSuccess(Arrays.asList(new KakaoPlaceCoordinate("최신 병원", 37.7, 127.4))));
@@ -217,7 +229,7 @@ public class BookingHospitalFigmaTest {
 
     @Test public void queryRestoresAndDestroyedScreenReplyIsIgnored() {
         search.delay = true;
-        try (ActivityScenario<BookingHospitalFigmaPreviewActivity> scenario = launch("", "")) {
+        try (BookingResultScenario<BookingHospitalFigmaPreviewActivity> scenario = launch("", "")) {
             scenario.onActivity(a -> ((EditText) a.findViewById(R.id.searchBookingHospital)).setText("보존"));
             scenario.recreate();
             onView(withId(R.id.searchBookingHospital)).check(matches(withText("보존")));
@@ -230,7 +242,7 @@ public class BookingHospitalFigmaTest {
 
     @Test public void loadFailureAllowsRetryAndManualInput() {
         catalogFails = true;
-        try (ActivityScenario<BookingHospitalFigmaPreviewActivity> scenario = launch("", "")) {
+        try (BookingResultScenario<BookingHospitalFigmaPreviewActivity> scenario = launch("", "")) {
             onView(withText(R.string.booking_hospital_selector_error_title)).check(matches(isDisplayed()));
             onView(withId(R.id.buttonBookingHospitalManualInput)).check(matches(isCompletelyDisplayed()));
             catalogFails = false;
@@ -241,7 +253,7 @@ public class BookingHospitalFigmaTest {
     }
 
     @Test public void manualInputValidatesRestoresAndDropsCoordinatesForRenamedHospital() {
-        try (ActivityScenario<BookingHospitalFigmaPreviewActivity> scenario = launch("검증 병원", "내과")) {
+        try (BookingResultScenario<BookingHospitalFigmaPreviewActivity> scenario = launch("검증 병원", "내과")) {
             onView(withId(R.id.buttonBookingHospitalManualInput)).perform(click());
             onView(withId(R.id.inputManualHospital)).perform(replaceText("수정 병원"));
             onView(withId(R.id.inputManualDepartment)).perform(replaceText(""), closeSoftKeyboard());
@@ -262,7 +274,7 @@ public class BookingHospitalFigmaTest {
     @Test public void catalogFailureDoesNotCoverRemoteResultsAndRetryRemainsAvailable() {
         catalogFails = true;
         search.delay = true;
-        try (ActivityScenario<BookingHospitalFigmaPreviewActivity> scenario = launch("", "")) {
+        try (BookingResultScenario<BookingHospitalFigmaPreviewActivity> scenario = launch("", "")) {
             scenario.onActivity(a -> ((EditText) a.findViewById(R.id.searchBookingHospital)).setText("외부"));
             scenario.onActivity(a -> search.callbacks.get(0).onSuccess(
                     Arrays.asList(new KakaoPlaceCoordinate("외부 병원", 37.5, 127.1))));
@@ -271,7 +283,8 @@ public class BookingHospitalFigmaTest {
             onView(withId(R.id.buttonBookingHospitalOptions)).perform(click());
             catalogFails = false;
             search.delay = false;
-            onView(withText(R.string.state_action_retry)).perform(click());
+            WindowSettled.await();
+            onView(withText(R.string.state_action_retry)).perform(scrollTo(), click());
             assertEquals(2, catalogLoads);
             onView(withId(R.id.buttonClearBookingHospital)).perform(click());
             onView(withText("검증 병원")).check(matches(isDisplayed()));
@@ -279,13 +292,14 @@ public class BookingHospitalFigmaTest {
     }
 
     @Test public void customDepartmentKeepsKnownHospitalCoordinates() {
-        try (ActivityScenario<BookingHospitalFigmaPreviewActivity> scenario = launch("", "")) {
+        try (BookingResultScenario<BookingHospitalFigmaPreviewActivity> scenario = launch("", "")) {
             onView(withText("검증 병원")).perform(click());
             onView(withId(R.id.buttonManualBookingDepartment)).perform(click());
             onView(withId(R.id.inputManualHospital)).check(matches(org.hamcrest.Matchers.not(isEnabled())));
             onView(withId(R.id.inputManualDepartment)).perform(replaceText("특수 진료과"), closeSoftKeyboard());
             scenario.recreate();
-            onView(withId(android.R.id.button1)).perform(click());
+            WindowSettled.await();
+            onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
             BookingHospitalSelection result = BookingHospitalSelectorActivity.parseResult(scenario.getResult().getResultData());
             assertEquals("검증 병원", result.getHospitalName());
             assertEquals("특수 진료과", result.getDepartmentName());
@@ -294,7 +308,7 @@ public class BookingHospitalFigmaTest {
     }
 
     @Test public void mapActionDoesNotSelectHospitalAndRegionShortcutsStillSearch() {
-        try (ActivityScenario<BookingHospitalFigmaPreviewActivity> scenario = launch("", "")) {
+        try (BookingResultScenario<BookingHospitalFigmaPreviewActivity> scenario = launch("", "")) {
             onView(withContentDescription("검증 병원 지도 보기")).perform(click());
             scenario.onActivity(a -> {
                 assertEquals(Intent.ACTION_VIEW, a.mapIntent.getAction());
@@ -309,7 +323,7 @@ public class BookingHospitalFigmaTest {
     @Test public void visualStatesStayReadableAndKeyboardDoesNotCoverActions() {
         options = Arrays.asList(new BookingHospitalOption("서울대학교병원 강남센터", Collections.emptyList(), 37.5, 127.1),
                 new BookingHospitalOption("한글 병원 이름이 길어지는 경우의 검증 병원", Arrays.asList("내과")));
-        try (ActivityScenario<BookingHospitalFigmaPreviewActivity> scenario = launch("", "")) {
+        try (BookingResultScenario<BookingHospitalFigmaPreviewActivity> scenario = launch("", "")) {
             scenario.onActivity(a -> assertTextFits(a.findViewById(R.id.bookingHospitalSelectorRoot)));
             capture("hospital-list");
             onView(withText("서울대학교병원 강남센터")).perform(click());
@@ -340,12 +354,17 @@ public class BookingHospitalFigmaTest {
     }
 
     private static int aColor(int resource) { return androidx.core.content.ContextCompat.getColor(context(), resource); }
-    private static void choose(String name) { onView(withTagValue(is((Object) name))).perform(scrollTo(), click()); }
+    private static void choose(String name) {
+        WindowSettled.await();
+        onView(withTagValue(is((Object) name))).inRoot(isDialog()).perform(scrollTo(), click());
+    }
     private static Context context() { return InstrumentationRegistry.getInstrumentation().getTargetContext(); }
-    private ActivityScenario<BookingHospitalFigmaPreviewActivity> launch(String hospital, String department) {
+    private BookingResultScenario<BookingHospitalFigmaPreviewActivity> launch(String hospital, String department) {
         Intent intent = BookingHospitalSelectorActivity.createIntent(context(), new BookingHospitalSelection(hospital, department, 37.5, 127.1));
         intent.setClass(context(), BookingHospitalFigmaPreviewActivity.class);
-        return ActivityScenario.launchActivityForResult(intent);
+        BookingResultScenario<BookingHospitalFigmaPreviewActivity> scenario = BookingResultScenario.open(BookingHospitalFigmaPreviewActivity.class, intent);
+        WindowSettled.await();
+        return scenario;
     }
     private static void assertTextFits(View view) {
         if (view.getVisibility() != View.VISIBLE) return;

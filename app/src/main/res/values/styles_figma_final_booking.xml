@@ -4,7 +4,7 @@
         name="Theme.Bodeul.FinalBooking"
         parent="Theme.Bodeul.FinalAuth" />
     <color
-        name="final_booking_selected">#E7F5FF</color>
+        name="final_booking_selected">@color/final_selected_surface</color>
     <style
         name="FinalBookingTitle"
         parent="FinalHomeTitle">
@@ -27,7 +27,7 @@
         name="FinalBookingBody"
         parent="FinalHomeTitle">
         <item
-            name="android:textSize">16sp</item>
+            name="android:textSize">@dimen/final_header_size</item>
         <item
             name="android:fontFamily">@font/pretendard_medium</item>
         <item
@@ -51,7 +51,7 @@
         <item
             name="android:minHeight">56dp</item>
         <item
-            name="android:textSize">16sp</item>
+            name="android:textSize">@dimen/final_header_size</item>
         <item
             name="lineHeight">22sp</item>
     </style>
@@ -129,7 +129,7 @@
         <item
             name="android:fontFamily">@font/pretendard_medium</item>
         <item
-            name="android:textSize">16sp</item>
+            name="android:textSize">@dimen/final_header_size</item>
     </style>
     <style
         name="FinalBookingSelector"

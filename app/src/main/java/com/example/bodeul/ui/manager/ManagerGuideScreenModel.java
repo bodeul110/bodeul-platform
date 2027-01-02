@@ -34,6 +34,7 @@ public final class ManagerGuideScreenModel {
     private final String locationSummary;
     private final String guardianUpdate;
     private final String fieldPhotoNote;
+    private final String stepNote;
     private final boolean preConsultationConfirmed;
     private final String medicationNote;
     private final String pharmacySummary;
@@ -81,6 +82,7 @@ public final class ManagerGuideScreenModel {
             String locationSummary,
             String guardianUpdate,
             String fieldPhotoNote,
+            String stepNote,
             boolean preConsultationConfirmed,
             String medicationNote,
             String pharmacySummary,
@@ -126,6 +128,7 @@ public final class ManagerGuideScreenModel {
         this.locationSummary = locationSummary;
         this.guardianUpdate = guardianUpdate;
         this.fieldPhotoNote = fieldPhotoNote;
+        this.stepNote = stepNote;
         this.preConsultationConfirmed = preConsultationConfirmed;
         this.medicationNote = medicationNote;
         this.pharmacySummary = pharmacySummary;
@@ -240,6 +243,8 @@ public final class ManagerGuideScreenModel {
     public String getGuardianUpdate() {
         return guardianUpdate;
     }
+
+    public String getStepNote() { return stepNote; }
 
     public String getFieldPhotoNote() {
         return fieldPhotoNote;

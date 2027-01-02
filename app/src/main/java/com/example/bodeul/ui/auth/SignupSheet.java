@@ -55,7 +55,9 @@ final class SignupSheet {
             else register.run();
         });
         if (done) {
-            if (model.error != 0) ((TextView) root.findViewById(R.id.signupMessage)).setText(model.error);
+            TextView message = root.findViewById(R.id.signupMessage);
+            if (model.error != 0) message.setText(model.error);
+            else if (com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW) message.setText(R.string.preview_signup_success);
             submit.setText(R.string.signup_confirm);
         } else {
             all.setOnClickListener(v -> {
@@ -88,7 +90,8 @@ final class SignupSheet {
         View detail = row.findViewById(R.id.signupDetail);
         detail.setContentDescription(host.getString(R.string.signup_details, title));
         detail.setOnClickListener(v -> new MaterialAlertDialogBuilder(host)
-                .setTitle(title).setMessage(R.string.signup_local_terms)
+                .setTitle(title).setMessage(host.getString(R.string.preview_term_detail,
+                        host.getString(com.example.bodeul.ui.profile.PreviewTerms.detail(term))))
                 .setPositiveButton(R.string.signup_confirm, null).show());
         parent.addView(row);
     }

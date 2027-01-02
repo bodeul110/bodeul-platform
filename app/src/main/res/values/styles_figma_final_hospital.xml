@@ -4,6 +4,6 @@
         name="FinalHospitalTitle"
         parent="FinalBookingTitle">
         <item
-            name="android:textSize">18sp</item>
+            name="android:textSize">@dimen/final_section_title_size</item>
     </style>
 </resources>

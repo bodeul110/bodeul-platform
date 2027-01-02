@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="final_guide_light_blue">#E7F5FF</color>
+    <color name="final_guide_light_blue">@color/final_selected_surface</color>
     <color name="final_guide_outline">#ABB4C3</color>
     <style name="FinalGuideHeading" parent="TextAppearance.BodeulFinal.Body">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:textSize">25sp</item>
+        <item name="android:textSize">@dimen/final_large_title_size</item>
         <item name="android:fontFamily">@font/pretendard_bold</item>
         <item name="android:gravity">center</item>
         <item name="android:breakStrategy">balanced</item>
-        <item name="lineHeight">32sp</item>
+        <item name="lineHeight">@dimen/final_large_title_line_height</item>
     </style>
     <style name="FinalGuideHelper" parent="TextAppearance.BodeulFinal.Body">
         <item name="android:layout_width">match_parent</item>
@@ -28,9 +28,9 @@
     <style name="FinalGuideSection" parent="FinalGuideLabel">
         <item name="android:layout_marginTop">30dp</item>
         <item name="android:layout_marginBottom">15dp</item>
-        <item name="android:textSize">18sp</item>
+        <item name="android:textSize">@dimen/final_section_title_size</item>
         <item name="android:fontFamily">@font/pretendard_bold</item>
-        <item name="lineHeight">26sp</item>
+        <item name="lineHeight">@dimen/final_title_line_height</item>
     </style>
     <style name="FinalGuideInput" parent="BodeulFinalInput">
         <item name="android:layout_width">match_parent</item>

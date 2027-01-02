@@ -26,6 +26,11 @@ public final class GuardianBookingException extends RuntimeException {
         return new GuardianBookingException(HttpStatus.BAD_REQUEST, "invalid_guardian_booking_request", message);
     }
 
+    public static GuardianBookingException matchUnavailable() {
+        return new GuardianBookingException(HttpStatus.BAD_REQUEST, "guardian_preview_match_unavailable",
+                "병원과 진료과의 동행 가이드, 희망 매니저 성별 조건을 확인해 주세요.");
+    }
+
     public static GuardianBookingException conflict() {
         return new GuardianBookingException(HttpStatus.CONFLICT, "guardian_booking_approval_conflict",
                 "승인 상태가 변경되었거나 유효하지 않습니다. 환자의 최신 승인을 다시 확인해 주세요.");

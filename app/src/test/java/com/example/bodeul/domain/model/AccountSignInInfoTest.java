@@ -7,6 +7,25 @@ import java.util.Collections;
 import org.junit.Test;
 
 public class AccountSignInInfoTest {
+    @Test public void additionalProvidersRequirePasswordAccountAndIndependentAvailability() {
+        var available = java.util.EnumSet.of(Provider.KAKAO, Provider.APPLE);
+        var providers = Arrays.asList("password", "oidc.kakao", "apple.com");
+        var linked = new AccountSignInInfo("u", "u@example.test", null, providers, null, available);
+        available.clear();
+        for (var option : new Provider[]{Provider.KAKAO, Provider.APPLE}) {
+            assertTrue(linked.has(option));
+            assertTrue(linked.canManage(option));
+            assertFalse(new AccountSignInInfo("u", "u@example.test", providers, null).canManage(option));
+            assertFalse(new AccountSignInInfo("kakao_1", "u@example.test", null, providers, "KAKAO",
+                    java.util.EnumSet.of(option)).canManage(option));
+            assertFalse(new AccountSignInInfo("u", "u@example.test", null, Collections.singleton("apple.com"), null,
+                    java.util.EnumSet.of(option)).canManage(option));
+        }
+        assertFalse(linked.canManageGoogle());
+        assertFalse(linked.canManage(Provider.EMAIL));
+        assertFalse(linked.canManage(null));
+    }
+
     @Test public void googleChangesRequireVerifiedPasswordAndMatchingGoogleIdentity() {
         var password = Collections.singleton("password");
         var eligible = new AccountSignInInfo("u", "user@example.test", null, password, null, true);

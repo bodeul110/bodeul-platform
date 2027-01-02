@@ -48,6 +48,10 @@ public interface BookingRepository {
     }
 
     default void getAppointmentNotices(User user, RepositoryCallback<List<AppointmentNotice>> callback) {
+        getSignedInNotices(user.getId(), callback);
+    }
+
+    default void getSignedInNotices(String uid, RepositoryCallback<List<AppointmentNotice>> callback) {
         callback.onError("예약 알림을 조회할 수 없습니다.");
     }
 

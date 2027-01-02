@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guardian_preview_unavailable">선택한 조건으로 직접 매칭할 수 없어요. 성별 무관으로 변경하거나 동행 가이드가 있는 병원·진료과를 선택해 주세요.</string>
+    <string name="guardian_preview_notice">모의 카드·무통장입금 선택 시 환자가 확인한 추가 정보도 전달됩니다. 무통장입금은 매칭 후 환자 본인이 확인합니다.</string>
+    <string name="guardian_preview_summary">\n\n모의 결제 · 실제 청구 없음\n성년후견개시: 아니요\n%1$s · %2$d세 · %3$dcm · %4$dkg\n사전 질문\n%5$s\n비상 연락처: %6$s\n입금 확인은 환자 본인만 가능합니다.</string>
+    <string name="guardian_preview_age">대리 신청은 성인 환자만 가능합니다. 나이를 19~120세로 입력해 주세요.</string>
+    <string name="guardian_preview_invalid">신체정보, 성년후견개시 여부, 사전 질문과 비상 연락처를 확인해 주세요.</string>
+    <string name="guardian_preview_gender_unavailable">성별을 지정하려면 모의 카드 또는 무통장입금을 선택해 주세요.</string>
+    <string name="booking_guardian_optional">보호자 연락처 (선택)</string>
+    <string name="booking_guardian_optional_detail">모의 카드·무통장입금 예약은 보호자 없이 신청할 수 있어요. 보호자를 등록하려면 이름과 연락처를 함께 입력해 주세요. 비상 연락처는 따로 입력합니다.</string>
+</resources>

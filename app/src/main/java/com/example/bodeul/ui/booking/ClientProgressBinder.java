@@ -15,6 +15,7 @@ import com.example.bodeul.domain.model.SessionStatus;
 import com.example.bodeul.ui.common.DetailViews;
 import com.example.bodeul.ui.common.GuideTimelineMarker;
 import com.example.bodeul.ui.manager.GuideDisplayGroups;
+import com.example.bodeul.ui.manager.GuideRecordDialog;
 import com.google.android.material.card.MaterialCardView;
 import java.util.List;
 
@@ -64,6 +65,13 @@ final class ClientProgressBinder {
             body.removeAllViews();
             if (row.group == 1) optional(body,r.getMeetingPlace());
             if (row.group == 2) { optional(body,r.getHospitalName()); optional(body,r.getDepartmentName()); }
+            if (row.group > 0 && row.state == ClientGuideProgress.State.DONE) {
+                header.setFocusable(true);
+                header.setOnClickListener(v -> GuideRecordDialog.show(v, row.group, r, session, ""));
+                header.setContentDescription(c.getString(R.string.final_guide_timeline_accessibility,
+                        row.group, title.getText(), c.getString(R.string.step_records_open)));
+                ((View) band.findViewById(R.id.finalGuideTimelineNext).getParent()).setVisibility(View.VISIBLE);
+            }
             if (body.getChildCount() == 0) body.setVisibility(View.GONE);
             content.addView(band);
         }

@@ -56,6 +56,7 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/auth/me",
                                 "/api/account/deletion-readiness",
+                                "/api/account/preview-choices",
                                 "/api/places/**",
                                 "/api/appointments/**",
                                 "/api/companion-sessions/**").authenticated()

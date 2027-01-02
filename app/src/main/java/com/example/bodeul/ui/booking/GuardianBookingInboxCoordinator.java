@@ -144,7 +144,8 @@ public final class GuardianBookingInboxCoordinator {
         }
         ApprovalStatus previous = approval;
         long token = begin(Phase.SAVING);
-        repository.grantDraft(selected, previous.approval.getVersion(), true, callback(token, value -> {
+        repository.grantDraft(selected, previous.approval.getVersion(), true,
+                detail.getRequest().getDraft().getCareDetails() != null, callback(token, value -> {
             if (value == null || value.getGrantId() == null || value.getRevokedAt() != null
                     || !value.canCreateAt(clock.instant())
                     || value.getVersion() != previous.approval.getVersion() + 1) {
@@ -220,6 +221,7 @@ public final class GuardianBookingInboxCoordinator {
 
     public void sendDraft() {
         if (!checkAccount() || (phase != Phase.CONFIRMING && phase != Phase.UNCERTAIN_DRAFT)) return;
+        boolean retry = phase == Phase.UNCERTAIN_DRAFT;
         var request = pending;
         long token = begin(Phase.SENDING_DRAFT);
         repository.submitDraft(request, new RepositoryCallback<Summary>() {
@@ -237,7 +239,17 @@ public final class GuardianBookingInboxCoordinator {
                 publish();
             }
             @Override public void onSuccess(Summary result) { complete(result); }
-            @Override public void onError(String ignored) { complete(null); }
+            @Override public void onError(String error) {
+                if (!retry && GuardianBookingDraftRepository.MATCH_UNAVAILABLE.equals(error)) {
+                    if (token != generation || phase != Phase.SENDING_DRAFT || !checkAccount()) return;
+                    pending = null;
+                    phase = Phase.EDITING;
+                    message = R.string.guardian_preview_unavailable;
+                    publish();
+                    return;
+                }
+                complete(null);
+            }
         });
     }
 

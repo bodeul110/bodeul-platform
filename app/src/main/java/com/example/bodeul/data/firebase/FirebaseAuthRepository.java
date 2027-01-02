@@ -41,6 +41,10 @@ import com.google.firebase.auth.FirebaseAuthUserCollisionException;
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.auth.GoogleAuthProvider;
+import com.google.firebase.auth.OAuthProvider;
+import com.example.bodeul.BuildConfig;
+import com.example.bodeul.domain.model.AccountSignInInfo.Provider;
+import java.util.EnumSet;
 import com.google.firebase.auth.UserInfo;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
@@ -189,7 +193,59 @@ public class FirebaseAuthRepository implements AuthRepository {
             return;
         }
 
-        startKakaoLogin(activity, expectedRole, callback, true);
+        startKakaoLogin(activity, new RepositoryCallback<>() {
+            @Override public void onSuccess(OAuthToken token) { requestKakaoCustomToken(token, expectedRole, callback); }
+            @Override public void onError(String message) { callback.onError(message); }
+        }, true);
+    }
+
+    private boolean integratedDev() {
+        return BuildConfig.DEBUG && BuildConfig.INTEGRATED_PREVIEW
+                && "bodeul-dev".equals(firestore.getApp().getOptions().getProjectId());
+    }
+
+    @Override public boolean appleLoginAvailable() { return integratedDev() && BuildConfig.APPLE_LOGIN_PREVIEW; }
+
+    @Override public void signInWithApple(Activity activity, UserRole role, RepositoryCallback<User> callback) {
+        if (!appleLoginAvailable() || role == null || role == UserRole.ADMIN || firebaseAuth.getCurrentUser() != null
+                || activity.isFinishing() || activity.isDestroyed() || firebaseAuth.getPendingAuthResult() != null) {
+            callback.onError(appContext.getString(R.string.account_link_login_error));
+            return;
+        }
+        firebaseAuth.startActivityForSignInWithProvider(activity,
+                OAuthProvider.newBuilder(FirebaseProviderLink.APPLE, firebaseAuth).build())
+                .addOnCompleteListener(task -> completeLinkedLogin(task, FirebaseProviderLink.APPLE, null, role, callback));
+    }
+
+    @Override public void resumeAppleLogin(UserRole role, RepositoryCallback<User> callback) {
+        var pending = appleLoginAvailable() ? firebaseAuth.getPendingAuthResult() : null;
+        if (pending == null || role == null || role == UserRole.ADMIN) {
+            callback.onError(appContext.getString(R.string.account_link_login_error));
+            return;
+        }
+        pending.addOnCompleteListener(task -> completeLinkedLogin(task, FirebaseProviderLink.APPLE, null, role, callback));
+    }
+
+    private void completeLinkedLogin(com.google.android.gms.tasks.Task<com.google.firebase.auth.AuthResult> task,
+                                     String provider, String subject, UserRole role, RepositoryCallback<User> callback) {
+        var result = task.isSuccessful() ? task.getResult() : null;
+        FirebaseUser member = result == null ? null : result.getUser();
+        if (member == null || !isCurrentAccount(member.getUid())) {
+            callback.onError(appContext.getString(R.string.account_link_login_error));
+            return;
+        }
+        // 추가 로그인은 기존 회원 전용이다. 새 프로필을 만들거나 기존 회원의 이름·역할을 덮지 않는다.
+        boolean password = member.getProviderData().stream().anyMatch(p -> "password".equals(p.getProviderId()));
+        boolean matched = member.getProviderData().stream().anyMatch(p ->
+                provider.equals(p.getProviderId()) && (subject == null || subject.equals(p.getUid())));
+        if (!matched || !password || !member.isEmailVerified() || result.getAdditionalUserInfo() == null
+                || result.getAdditionalUserInfo().isNewUser() || member.getUid().startsWith("kakao_")
+                || member.getUid().startsWith("naver_")) {
+            signOut();
+            callback.onError(appContext.getString(R.string.account_link_login_error));
+            return;
+        }
+        loadUserProfile(member.getUid(), role, callback);
     }
 
     @Override
@@ -372,8 +428,14 @@ public class FirebaseAuthRepository implements AuthRepository {
             List<String> providers = new ArrayList<>();
             for (UserInfo info : refreshed.getProviderData()) providers.add(info.getProviderId());
             if (!expectedUserId.startsWith("kakao_") && !expectedUserId.startsWith("naver_")) {
-                boolean available = com.example.bodeul.BuildConfig.INTEGRATED_PREVIEW && refreshed.isEmailVerified()
-                        && !TextUtils.isEmpty(resolveGoogleServerClientId(appContext));
+                EnumSet<Provider> available = EnumSet.noneOf(Provider.class);
+                if (integratedDev() && refreshed.isEmailVerified()) {
+                    if (!TextUtils.isEmpty(resolveGoogleServerClientId(appContext))) available.add(Provider.GOOGLE);
+                    if (appleLoginAvailable()) available.add(Provider.APPLE);
+                    if (BuildConfig.KAKAO_OIDC_PREVIEW && !TextUtils.isEmpty(appContext.getString(R.string.kakao_native_app_key))) {
+                        available.add(Provider.KAKAO);
+                    }
+                }
                 callback.onSuccess(new AccountSignInInfo(expectedUserId, refreshed.getEmail(), null, providers, null,
                         available));
                 return;
@@ -447,6 +509,7 @@ public class FirebaseAuthRepository implements AuthRepository {
         cachedUser = null;
         notificationTokenRegistrar.clearCurrentUserToken();
         firebaseAuth.signOut();
+        com.example.bodeul.firebase.AppointmentAlertJob.clear(appContext);
         logoutFromNaver();
         clearCredentialState();
     }
@@ -456,30 +519,50 @@ public class FirebaseAuthRepository implements AuthRepository {
         return true;
     }
 
+    @Override public void changeProviderLink(Activity activity, AccountSignInInfo expected,
+                                              Provider provider, String password, RepositoryCallback<Void> callback) {
+        if (expected == null || !expected.canManage(provider) || !integratedDev()) {
+            callback.onError(appContext.getString(R.string.final_settings_link_unavailable));
+            return;
+        }
+        if (provider == Provider.GOOGLE) {
+            changeGoogleLink(activity, expected, password, callback);
+        } else if ((provider == Provider.APPLE && appleLoginAvailable())
+                || (provider == Provider.KAKAO && BuildConfig.KAKAO_OIDC_PREVIEW)) {
+            if (password == null || password.isEmpty()) {
+                callback.onError(appContext.getString(R.string.google_link_password));
+                return;
+            }
+            var credential = EmailAuthProvider.getCredential(expected.getEmail(), password);
+            new FirebaseProviderLink(activity, firebaseAuth, expected, provider, callback)
+                    .change(credential, functions, select -> startKakaoLogin(activity, select, true));
+        } else {
+            callback.onError(appContext.getString(R.string.final_settings_link_unavailable));
+        }
+    }
+
     private void startKakaoLogin(
             Activity activity,
-            UserRole expectedRole,
-            RepositoryCallback<User> callback,
+            RepositoryCallback<OAuthToken> callback,
             boolean preferTalk
     ) {
         if (preferTalk && UserApiClient.getInstance().isKakaoTalkLoginAvailable(activity)) {
             UserApiClient.getInstance().loginWithKakaoTalk(
                     activity,
-                    createKakaoCallback(activity, expectedRole, callback, true)
+                    createKakaoCallback(activity, callback, true)
             );
             return;
         }
 
         UserApiClient.getInstance().loginWithKakaoAccount(
                 activity,
-                createKakaoCallback(activity, expectedRole, callback, false)
+                createKakaoCallback(activity, callback, false)
         );
     }
 
     private Function2<OAuthToken, Throwable, Unit> createKakaoCallback(
             Activity activity,
-            UserRole expectedRole,
-            RepositoryCallback<User> callback,
+            RepositoryCallback<OAuthToken> callback,
             boolean fromKakaoTalk
     ) {
         return (token, error) -> {
@@ -487,7 +570,7 @@ public class FirebaseAuthRepository implements AuthRepository {
                 if (fromKakaoTalk
                         && !(error instanceof ClientError
                         && ((ClientError) error).getReason() == ClientErrorCause.Cancelled)) {
-                    startKakaoLogin(activity, expectedRole, callback, false);
+                    startKakaoLogin(activity, callback, false);
                     return Unit.INSTANCE;
                 }
 
@@ -506,18 +589,18 @@ public class FirebaseAuthRepository implements AuthRepository {
                 return Unit.INSTANCE;
             }
 
-            requestKakaoCustomToken(token.getAccessToken(), expectedRole, callback);
+            callback.onSuccess(token);
             return Unit.INSTANCE;
         };
     }
 
     private void requestKakaoCustomToken(
-            String accessToken,
+            OAuthToken token,
             UserRole expectedRole,
             RepositoryCallback<User> callback
     ) {
         Map<String, Object> payload = new HashMap<>();
-        payload.put("accessToken", accessToken);
+        payload.put("accessToken", token.getAccessToken());
         payload.put("role", expectedRole.name());
 
         functions.getHttpsCallable("kakaoCustomToken")
@@ -529,6 +612,19 @@ public class FirebaseAuthRepository implements AuthRepository {
                     }
 
                     Map<?, ?> data = (Map<?, ?>) result.getData();
+                    if (FirebaseProviderLink.KAKAO.equals(data.get("linkedProvider"))) {
+                        if (!integratedDev() || !BuildConfig.KAKAO_OIDC_PREVIEW || TextUtils.isEmpty(token.getIdToken())
+                                || !(data.get("subject") instanceof String subject) || !subject.matches("[1-9][0-9]{0,18}")
+                                || firebaseAuth.getCurrentUser() != null) {
+                            callback.onError(appContext.getString(R.string.account_link_update));
+                            return;
+                        }
+                        firebaseAuth.signInWithCredential(OAuthProvider.newCredentialBuilder(FirebaseProviderLink.KAKAO)
+                                        .setIdToken(token.getIdToken()).build())
+                                .addOnCompleteListener(task ->
+                                        completeLinkedLogin(task, FirebaseProviderLink.KAKAO, subject, expectedRole, callback));
+                        return;
+                    }
                     String firebaseToken = asString(data.get("firebaseToken"));
                     SocialProfile socialProfile = toSocialProfile(PROVIDER_KAKAO, data.get("profile"));
                     if (TextUtils.isEmpty(firebaseToken) || socialProfile == null) {
@@ -666,6 +762,11 @@ public class FirebaseAuthRepository implements AuthRepository {
                         return;
                     }
 
+                    if (integratedDev() && firebaseUser.getProviderData().stream()
+                            .anyMatch(info -> "password".equals(info.getProviderId()))) {
+                        loadUserProfile(firebaseUser.getUid(), expectedRole, callback);
+                        return;
+                    }
                     SocialProfile socialProfile = new SocialProfile(
                             PROVIDER_GOOGLE,
                             firebaseUser.getUid(),

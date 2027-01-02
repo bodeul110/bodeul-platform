@@ -2,6 +2,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 
 const {
+  countsOnly,
+  parseOptions,
   analyzeManagerDocumentPolicy,
   collectReferences,
   hasStoragePolicyMismatch,
@@ -154,4 +156,38 @@ test("심사 상태는 canonical 정확히 1종을 요구하고 legacy는 이관
       analyzeManagerDocumentPolicy([originalsDeleted])[0].issues,
       [],
   );
+});
+
+test("증빙 건수 조회는 정리나 파일 출력 옵션과 섞이지 않는다", () => {
+  for (const flag of ["--apply", "--delete-orphans", "--output", "--force", "--unknown"]) {
+    assert.throws(() => parseOptions([flag, "--counts-only"]));
+    assert.throws(() => parseOptions(["--counts-only", flag]));
+  }
+  const read = parseOptions(["--counts-only", "--strict"]);
+  assert.equal(read.countsOnly && read.strict, true);
+  assert.equal(read.deleteOrphans || read.apply || read.force, false);
+});
+
+test("집계에는 개별 정보가 없고 미참조나 구형 증빙 1건이라도 준비 완료가 아니다", () => {
+  const sample = {
+    managerCount: 1, managerWithDocumentReferenceCount: 0, referencedFileCount: 0, matchedFileCount: 0,
+    missingObjectCount: 0, pathMismatchCount: 0, storagePolicyMismatchCount: 0, legacyOnlyReferenceCount: 0,
+    policyViolationCount: 0, legacyMigrationCandidateCount: 0, orphanObjectCount: 0, deletedOrphanCount: 0,
+    storagePolicyMismatches: [], policyViolations: [], example: "private", userCount: "private",
+  };
+  assert.equal(countsOnly(sample).ready, true);
+  for (const key of ["legacyMigrationCandidateCount", "orphanObjectCount", "legacyOnlyReferenceCount"]) {
+    assert.equal(countsOnly({...sample, [key]: 1}).ready, false);
+  }
+  const results = countsOnly({
+    ...sample, policyViolationCount: 1, storagePolicyMismatchCount: 1,
+    policyViolations: [{managerId: "private", documentStatus: "APPROVED", canonicalKeys: []}],
+    storagePolicyMismatches: [{storageObject: {contentType: "application/pdf", size: 73, name: "private"}}],
+  });
+  assert.equal(results.approvedMissingQualificationCount, 1);
+  assert.equal(results.unsupportedFormatCount, 1);
+  assert.equal(results.invalidFileSizeCount, 0);
+  assert.equal(results.ready, false);
+  assert.equal(JSON.stringify(results).includes("private"), false);
+  assert.throws(() => countsOnly({...sample, managerCount: "private"}));
 });

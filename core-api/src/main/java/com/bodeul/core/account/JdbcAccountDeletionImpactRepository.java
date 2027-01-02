@@ -100,6 +100,26 @@ class JdbcAccountDeletionImpactRepository implements AccountDeletionImpactReposi
     }
 
     @Override
+    public Optional<PreviewMemberImpact> inspectPreviewMember(UUID userId) {
+        Boolean ready = jdbcTemplate.queryForObject(
+                "select to_regprocedure('bodeul.preview_member_inventory(uuid)') is not null",
+                new MapSqlParameterSource(), Boolean.class);
+        if (ready == null) throw new DataRetrievalFailureException("회원 부가 정보 저장소 상태를 확인할 수 없습니다.");
+        if (!ready) return Optional.empty();
+        PreviewMemberImpact counts = jdbcTemplate.queryForObject(
+                "select * from bodeul.preview_member_inventory(:userId)",
+                new MapSqlParameterSource("userId", userId), (rs, row) -> new PreviewMemberImpact(
+                        requiredCount(rs, "choice_count"), requiredCount(rs, "care_count"),
+                        requiredCount(rs, "cancellation_count"), requiredCount(rs, "introduction_count"),
+                        requiredCount(rs, "gender_count"), requiredCount(rs, "portrait_count"),
+                        requiredCount(rs, "qualification_count"), requiredCount(rs, "qualification_image_count")));
+        if (counts == null || counts.qualificationImages() > counts.qualifications()) {
+            throw new DataRetrievalFailureException("회원 부가 정보 영향도 집계를 확인할 수 없습니다.");
+        }
+        return Optional.of(counts);
+    }
+
+    @Override
     public Optional<PreviewManagerImpact> inspectPreviewManagerHolds(UUID userId) {
         Boolean ready = jdbcTemplate.queryForObject("""
                 select count(*) = 2 from pg_catalog.pg_attribute
@@ -131,9 +151,11 @@ class JdbcAccountDeletionImpactRepository implements AccountDeletionImpactReposi
     public SessionRecordImpact inspectSessionRecords(UUID userId) {
         var schema = jdbcTemplate.queryForObject("""
                 select to_regclass('bodeul.voice_report_drafts') is not null as voice,
-                       to_regclass('bodeul.companion_final_checks') is not null as final_checks
+                       to_regclass('bodeul.companion_final_checks') is not null as final_checks,
+                       to_regclass('bodeul.companion_step_notes') is not null as step_notes
                 """, new MapSqlParameterSource(), (rs, row) ->
-                new SessionRecordSchema(rs.getBoolean("voice"), rs.getBoolean("final_checks")));
+                new SessionRecordSchema(rs.getBoolean("voice"), rs.getBoolean("final_checks"),
+                        rs.getBoolean("step_notes")));
         if (schema == null) throw new DataRetrievalFailureException("동행 기록 저장소 상태를 확인할 수 없습니다.");
 
         // 연결 보호자나 재배정된 매니저가 아닌 환자 본인과 실제 작성자의 기록만 센다.
@@ -150,10 +172,16 @@ class JdbcAccountDeletionImpactRepository implements AccountDeletionImpactReposi
                 join bodeul.appointment_requests a on a.id = s.appointment_request_id
                 where a.patient_user_id = :userId or f.manager_user_id = :userId
                 """, params) : Optional.empty();
-        return new SessionRecordImpact(voice, checks);
+        Optional<Long> steps = schema.stepNotes() ? countSessionRecords("""
+                select count(*) from bodeul.companion_step_notes n
+                join bodeul.companion_sessions s on s.id = n.session_id
+                join bodeul.appointment_requests a on a.id = s.appointment_request_id
+                where a.patient_user_id = :userId or n.manager_user_id = :userId
+                """, params) : Optional.empty();
+        return new SessionRecordImpact(voice, checks, steps);
     }
 
-    private record SessionRecordSchema(boolean voice, boolean finalChecks) { }
+    private record SessionRecordSchema(boolean voice, boolean finalChecks, boolean stepNotes) { }
 
     private Optional<Long> countSessionRecords(String sql, MapSqlParameterSource params) {
         Long count = jdbcTemplate.queryForObject(sql, params, Long.class);

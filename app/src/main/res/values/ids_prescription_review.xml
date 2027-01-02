@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item type="id" name="prescriptionReviewText" />
+    <item type="id" name="prescriptionReviewApply" />
+    <item type="id" name="ticketPhotoQueue" />
+    <item type="id" name="ticketPhotoWait" />
+    <item type="id" name="ticketPhotoApply" />
+</resources>

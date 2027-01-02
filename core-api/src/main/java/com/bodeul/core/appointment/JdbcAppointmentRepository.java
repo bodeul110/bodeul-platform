@@ -175,6 +175,10 @@ class JdbcAppointmentRepository implements AppointmentRepository, AppointmentNot
     @Override
     public List<AppointmentNotificationSource.Facts> findForInbox(UUID userId, AppUserRole role) {
         String deadline = columns().previewPayment() ? "a.preview_payment_until" : "null::timestamptz";
+        String pending = role == AppUserRole.PATIENT
+                ? "or (a.payment_status_code='PREVIEW_DEPOSIT_DUE' or (a.payment_status_code='PREVIEW_MATCHING'"
+                    + " and " + deadline + " <= now()))"
+                : "";
         // 다른 매니저에게 넘어간 동행의 기록과 개인정보 열은 읽지 않는다.
         return jdbcTemplate.query("""
                 select a.id, a.patient_user_id, a.guardian_user_id, a.manager_user_id, a.appointment_at,
@@ -184,11 +188,11 @@ class JdbcAppointmentRepository implements AppointmentRepository, AppointmentNot
                   left join bodeul.companion_sessions s on s.appointment_request_id = a.id
                        and s.manager_user_id = a.manager_user_id
                  where a.%s = :userId
-                   and (a.status <> 'REQUESTED' or a.payment_status_code = 'PREVIEW_DEPOSIT_DUE')
+                   and (a.status <> 'REQUESTED' %s)
                  order by greatest(a.updated_at, s.created_at, s.started_at, s.canceled_at,
                                    s.care_ended_at, s.completed_at) desc, a.id
                  limit 100
-                """.formatted(deadline, participantColumn(role)), new MapSqlParameterSource("userId", userId),
+                """.formatted(deadline, participantColumn(role), pending), new MapSqlParameterSource("userId", userId),
                 (rs, index) -> new AppointmentNotificationSource.Facts(
                         rs.getObject("id", UUID.class), rs.getObject("patient_user_id", UUID.class),
                         rs.getObject("guardian_user_id", UUID.class), rs.getObject("manager_user_id", UUID.class),
@@ -197,6 +201,17 @@ class JdbcAppointmentRepository implements AppointmentRepository, AppointmentNot
                         nullableInstant(rs, "matched_at"), nullableInstant(rs, "started_at"),
                         nullableInstant(rs, "canceled_at"), nullableInstant(rs, "care_ended_at"),
                         nullableInstant(rs, "completed_at")));
+    }
+
+    @Override
+    public List<AppointmentNotificationSource.Released> releasedForPatient(UUID patientId) {
+        if (!Boolean.TRUE.equals(jdbcTemplate.getJdbcTemplate().queryForObject(
+                "select to_regprocedure('bodeul.patient_match_history(uuid)') is not null", Boolean.class))) {
+            return List.of();
+        }
+        return jdbcTemplate.query("select * from bodeul.patient_match_history(:patient)", Map.of("patient", patientId),
+                (rs, i) -> new AppointmentNotificationSource.Released(rs.getObject("appointment_id", UUID.class),
+                        nullableInstant(rs, "appointment_at"), nullableInstant(rs, "matched_at"), nullableInstant(rs, "released_at")));
     }
 
     @Override
