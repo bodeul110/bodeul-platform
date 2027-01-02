@@ -18,6 +18,41 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 public final class StepNotePostgresFixture {
     private StepNotePostgresFixture() {}
 
+    public static void verifyReception(NamedParameterJdbcTemplate jdbc, TransactionTemplate tx, UUID id,
+                                       AppUser manager, AppUser guardian, Runnable hold) {
+        var flags = new CompanionSessionProperties();
+        var repo = new JdbcCompanionSessionRepository(jdbc, new ObjectMapper(), flags);
+        var scopes = EnumSet.of(InformationScope.APPOINTMENT, InformationScope.CHAT);
+        var service = new DefaultCompanionSessionService(repo, ignored -> {}, flags,
+                (user, appointment, patientId, guardianId, scope) ->
+                        user.role() != AppUserRole.GUARDIAN || scopes.contains(scope));
+        SessionView before = service.getSession(manager, id);
+        if (before.currentStepOrder() == 0) {
+            long initial = before.version();
+            before = tx.execute(s -> service.advanceSession(manager, id, initial));
+        }
+        assertThat(before.currentStepCode()).isEqualTo("RECEPTION_QUEUE");
+        long version = before.version();
+        SessionView saved = tx.execute(s -> service.updateSession(manager, id, reception(version, "10분 대기")));
+        assertThat(saved.version()).isEqualTo(version + 1);
+        assertThat(saved.guardianUpdate()).isEqualTo("10분 대기");
+        assertThat(saved.stepNotes().values()).containsEntry("RECEPTION_QUEUE", "10분 대기");
+        hold.run();
+        assertThatThrownBy(() -> tx.execute(s -> service.updateSession(manager, id,
+                reception(saved.version(), "20분 대기")))).isInstanceOf(CompanionSessionException.class);
+        SessionView retained = service.getSession(manager, id);
+        assertThat(retained.version()).isEqualTo(saved.version());
+        assertThat(retained.stepNotes().values()).containsEntry("RECEPTION_QUEUE", "10분 대기");
+        assertThat(service.getSession(guardian, id).guardianUpdate()).isEqualTo("10분 대기");
+        scopes.remove(InformationScope.CHAT);
+        assertThat(service.getSession(guardian, id).guardianUpdate()).isEmpty();
+    }
+
+    private static UpdateSessionCommand reception(long version, String value) {
+        return new UpdateSessionCommand(version, value, null, null, null, null, null, null, null, null,
+                null, null, new SessionStepNotes.Edit("RECEPTION_QUEUE", value));
+    }
+
     public static void verify(NamedParameterJdbcTemplate jdbc, TransactionTemplate tx, UUID id,
                               AppUser manager, AppUser patient, AppUser guardian) {
         var flags = new CompanionSessionProperties();

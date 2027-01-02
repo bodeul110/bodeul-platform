@@ -281,6 +281,26 @@ class GuardianBookingTransactionPostgresTests {
     }
 
     @Test
+    void failedReceptionNoteKeepsOriginalGuardianUpdateAndVersion() {
+        command = new AppointmentService.CreateAppointmentCommand(command.clientRequestId(),
+                GuardianBookingTestFixtures.draft(Instant.now().plus(Duration.ofDays(2)), "접수 검증 병원", "BANK_TRANSFER"),
+                command.pricePolicyVersion(), command.expectedFinalPrice());
+        try (var fixture = new GuardianBookingAssignmentFixture(owner, context.getBean(JdbcTemplate.class),
+                new JdbcTemplate(dataSource("bodeul_admin_runtime")), create(grant()).appointmentId())) {
+            fixture.allowReception();
+            fixture.prepareAndConfirm(PATIENT.id(), command.expectedFinalPrice());
+            UUID id = fixture.assign(fixture.second);
+            com.bodeul.core.session.StepNotePostgresFixture.verifyReception(
+                    context.getBean(NamedParameterJdbcTemplate.class), transaction, id,
+                    new AppUser(fixture.second, fixture.second.toString(), AppUserRole.MANAGER), GUARDIAN,
+                    () -> assertThat(owner.update("""
+                            update bodeul.companion_step_notes set legal_hold_until = now() + interval '1 day'
+                            where session_id=? and step_code='RECEPTION_QUEUE'
+                            """, id)).isEqualTo(1));
+        }
+    }
+
+    @Test
     void stepNotesKeepMeasurementsAndSeparateConsultationFromSharedAnswers() {
         command = new AppointmentService.CreateAppointmentCommand(command.clientRequestId(),
                 GuardianBookingTestFixtures.draft(Instant.now().plus(Duration.ofDays(2)), "검증 병원", "BANK_TRANSFER"),
@@ -1106,10 +1126,12 @@ class GuardianBookingTransactionPostgresTests {
                 assertThat(shown.displayName()).isEqualTo("첫 매니저");
                 assertThatThrownBy(() -> profiles.assigned(GUARDIAN, id)).isInstanceOf(AppointmentException.class);
                 GuardianBookingPostgresConfiguration.shareAppointment(context, PATIENT, id, true);
+                awaitDatabaseGrantTime();
                 assertThat(profiles.assigned(GUARDIAN, id).displayName()).isEmpty();
                 assertThat(profiles.assigned(GUARDIAN, id).portrait()).isEqualTo(pixels);
                 assertThat(profiles.allowedPortraits(GUARDIAN, assignment)).isEmpty();
                 GuardianBookingPostgresConfiguration.shareChat(context, PATIENT, id);
+                awaitDatabaseGrantTime();
                 assertThat(profiles.allowedPortraits(GUARDIAN, assignment).get(id)).isEqualTo(pixels);
                 GuardianBookingPostgresConfiguration.shareAppointment(context, PATIENT, id, false);
                 assertThat(profiles.allowedPortraits(GUARDIAN, assignment)).isEmpty();
@@ -1948,6 +1970,7 @@ class GuardianBookingTransactionPostgresTests {
     @Test
     void inventoryIncludesBothParticipantsAndRetainedRevocationAudit() {
         grant();
+        awaitDatabaseGrantTime();
         for (var user : new AppUser[]{PATIENT, GUARDIAN}) {
             var counts = BookingInventoryPostgresConfiguration.completeCounts(context, user.id(), user.firebaseUid());
             assertThat(counts).containsEntry("guardianBookingApprovals", 1L)
@@ -1959,6 +1982,17 @@ class GuardianBookingTransactionPostgresTests {
                 .containsEntry("activeGuardianBookingApprovals", 0L).containsEntry("guardianBookingApprovalAudits", 2L);
         assertThat(BookingInventoryPostgresConfiguration.completeCounts(context, UUID.randomUUID(), "unrelated"))
                 .containsEntry("guardianBookingApprovals", 0L).containsEntry("guardianBookingApprovalAudits", 0L);
+    }
+
+    // 승인은 JVM 시각, 집계·사진 권한은 PostgreSQL 시각을 쓴다. 권한 조회 자체를 재시도하지 않는다.
+    private void awaitDatabaseGrantTime() {
+        var afterGrant = Instant.now().atOffset(java.time.ZoneOffset.UTC);
+        long until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(250);
+        do {
+            if (Boolean.TRUE.equals(owner.queryForObject(
+                    "select statement_timestamp() >= ?", Boolean.class, afterGrant))) return;
+        } while (System.nanoTime() < until);
+        throw new AssertionError("격리 DB의 시각이 승인 직후의 애플리케이션 시각에 도달하지 못했습니다.");
     }
 
     private ApprovalView grant() { return service.grant(PATIENT, GUARDIAN.id(), command, 0, true); }

@@ -747,25 +747,36 @@ final class CoreApiCompanionSessionClient {
                     callback.onError(ManagerRepository.MESSAGE_STALE_GUIDE_STEP);
                     return;
                 }
+                boolean writesNote = "stepNote".equals(field) || reception != null;
+                if (writesNote && (!session.canSaveStepNote(expectedStepCode) || !(value instanceof String))) {
+                    forget(session);
+                    callback.onError("단계 기록을 저장할 수 없습니다. 동행 화면을 다시 열어 확인해 주세요.");
+                    return;
+                }
                 JSONObject body = new JSONObject();
                 try {
                     body.put("version", session.version);
-                    if ("stepNote".equals(field) || reception != null) {
+                    if (writesNote) {
                         body.put("stepNote", new JSONObject().put("stepCode", expectedStepCode).put("text", value));
-                    }
-                    if (!"stepNote".equals(field)) body.put(field, value);
+                        body.put("confirmReception", reception != null);
+                    } else body.put(field, value);
                 } catch (JSONException exception) {
                     callback.onError("동행 변경 요청을 준비하지 못했습니다.");
                     return;
                 }
                 authenticatedClient.execute(
-                        (idToken, appCheckToken) -> parseAndRememberSession(
-                                authenticatedClient.requestJson(
-                                        "PATCH",
-                                        "/api/companion-sessions/" + session.coreId,
-                                        body,
-                                        idToken,
-                                        appCheckToken)),
+                        (idToken, appCheckToken) -> {
+                            JSONObject result = authenticatedClient.requestJson("PATCH",
+                                    "/api/companion-sessions/" + session.coreId + (writesNote ? "/step-note" : ""),
+                                    body, idToken, appCheckToken);
+                            SessionSnapshot saved = parseSessionSnapshot(result);
+                            if (writesNote && !session.confirmsStepNote(saved, expectedStepCode, (String) value,
+                                    reception != null)) {
+                                forget(session);
+                                throw new JSONException("단계 기록을 확인하지 못했습니다.");
+                            }
+                            return rememberSession(saved);
+                        },
                         callback,
                         "동행 정보를 저장하지 못했습니다.",
                         "동행 세션 API"
@@ -825,7 +836,10 @@ final class CoreApiCompanionSessionClient {
     }
 
     private SessionSnapshot parseAndRememberSession(JSONObject item) throws JSONException {
-        SessionSnapshot snapshot = parseSessionSnapshot(item);
+        return rememberSession(parseSessionSnapshot(item));
+    }
+
+    private SessionSnapshot rememberSession(SessionSnapshot snapshot) {
         references.put(snapshot.coreId, snapshot);
         references.put("appointment:" + snapshot.appointmentRequestId, snapshot);
         if (!snapshot.legacyFirestoreId.isEmpty()) {
@@ -834,17 +848,18 @@ final class CoreApiCompanionSessionClient {
         return snapshot;
     }
 
+    @Nullable
     private static SessionStepNotes parseStepNotes(JSONObject data) {
-        if (data == null) return SessionStepNotes.EMPTY;
+        if (data == null) return null;
         java.util.Map<String, String> notes = new java.util.HashMap<>();
         JSONObject values = data.optJSONObject("values");
-        if (values != null) {
-            java.util.Iterator<String> keys = values.keys();
-            while (keys.hasNext()) {
-                String key = keys.next();
-                String note = optText(values, key);
-                if (!note.isEmpty()) notes.put(key, note);
-            }
+        if (values == null) return null;
+        java.util.Iterator<String> keys = values.keys();
+        while (keys.hasNext()) {
+            String key = keys.next();
+            if (!(values.opt(key) instanceof String)) return null;
+            String note = optText(values, key);
+            if (!note.isEmpty()) notes.put(key, note);
         }
         return new SessionStepNotes(notes, data.isNull("hospitalMinutes") ? null : data.optLong("hospitalMinutes", -1),
                 optText(data, "finalCondition"), parseInstantMillis(optText(data, "receivedAt")));
@@ -1151,7 +1166,7 @@ final class CoreApiCompanionSessionClient {
         private final String guardianUpdate;
         private final String locationSummary;
         private final String fieldPhotoNote;
-        private final SessionStepNotes stepNotes;
+        @Nullable private final SessionStepNotes stepNotes;
         private final String medicationNote;
         private final String pharmacySummary;
         private final boolean preConsultationConfirmed;
@@ -1170,6 +1185,18 @@ final class CoreApiCompanionSessionClient {
         private final String reportGenerationLastError;
         private final String reportGenerationUpdatedAt;
         private final List<CompanionSessionArtifact> artifacts;
+
+        boolean canSaveStepNote(String code) {
+            return stepNotes != null && !currentStepCode.isEmpty() && currentStepCode.equals(code);
+        }
+
+        boolean confirmsStepNote(SessionSnapshot result, String code, String text, boolean reception) {
+            return canSaveStepNote(code) && result.canSaveStepNote(code)
+                    && coreId.equals(result.coreId) && appointmentRequestId.equals(result.appointmentRequestId)
+                    && managerUserId.equals(result.managerUserId) && result.version == version + 1
+                    && result.currentStepOrder == currentStepOrder && text.trim().equals(result.stepNotes.get(code))
+                    && (!reception || text.trim().equals(result.guardianUpdate));
+        }
 
         private SessionSnapshot(
                 String coreId,
@@ -1190,7 +1217,7 @@ final class CoreApiCompanionSessionClient {
                 String guardianUpdate,
                 String locationSummary,
                 String fieldPhotoNote,
-                SessionStepNotes stepNotes,
+                @Nullable SessionStepNotes stepNotes,
                 String medicationNote,
                 String pharmacySummary,
                 boolean preConsultationConfirmed,

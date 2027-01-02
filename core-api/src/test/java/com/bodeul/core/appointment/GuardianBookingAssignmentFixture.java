@@ -28,6 +28,16 @@ final class GuardianBookingAssignmentFixture implements AutoCloseable {
         this.appointment = appointment;
     }
 
+    void allowReception() {
+        guide = owner.queryForObject("""
+                insert into bodeul.hospital_guides (hospital_name, department_name, step_contract_version, steps)
+                select hospital_name, department_name, 1,
+                  '[{"order":1,"code":"RECEPTION_QUEUE","title":"접수","description":"검증"},
+                    {"order":2,"code":"CARE_COMPLETION","title":"최종 확인","description":"검증"}]'::jsonb
+                from bodeul.appointment_requests where id = ? returning id
+                """, UUID.class, appointment);
+    }
+
     void allowStepNotes() {
         guide = owner.queryForObject("""
                 insert into bodeul.hospital_guides (hospital_name, department_name, step_contract_version, steps)

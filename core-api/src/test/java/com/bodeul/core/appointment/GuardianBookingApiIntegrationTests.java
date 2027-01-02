@@ -73,11 +73,55 @@ class GuardianBookingApiIntegrationTests {
         mvc.perform(get(BASE + "/drafts")).andExpect(status().isUnauthorized());
         mvc.perform(get(BASE + "/receipts")).andExpect(status().isUnauthorized());
         mvc.perform(get(draftPath())).andExpect(status().isUnauthorized());
-        for (String path : new String[]{BASE + "/drafts", BASE + "/drafts/with-hospital-time", draftPath() + "/approvals", draftPath() + "/create"}) {
+        for (String path : new String[]{BASE + "/drafts", BASE + "/drafts/with-hospital-time", draftPath() + "/approvals",
+                BASE + "/drafts/preview-with-care", draftPath() + "/preview-approvals", draftPath() + "/create"}) {
             mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body().toString()))
                     .andExpect(status().isUnauthorized());
         }
         verifyNoInteractions(service, approvals, drafts);
+    }
+
+    @Test void previewDraftAndPatientApprovalRequireAttestationAndDoNotRepeatCareDetails() throws Exception {
+        String submit = BASE + "/drafts/preview-with-care";
+        String approve = draftPath() + "/preview-approvals";
+        var request = body();
+        ((ObjectNode) request.get("appointment")).put("hospitalAppointmentAt", "2026-10-01 09:30")
+                .put("paymentMethodCode", "BANK_TRANSFER");
+        request.putObject("careDetails").put("sex", "FEMALE").put("age", 72)
+                .put("heightCm", 161).put("weightKg", 52).put("emergencyPhone", "01000000000")
+                .putArray("questions").add("합성 질문");
+        String decision = "{\"expectedVersion\":0,\"adultPatientConfirmed\":true}";
+        for (String path : new String[]{submit, approve}) {
+            mvc.perform(post(path).header("Authorization", path.equals(submit) ? "Bearer guardian" : "Bearer patient")
+                            .contentType(MediaType.APPLICATION_JSON).content(path.equals(submit) ? request.toString() : decision))
+                    .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.error").value("missing_app_check"));
+        }
+        for (String invalid : new String[]{"null", "true", "0", "\"false\""}) {
+            request.set("adultGuardianship", mapper.readTree(invalid));
+            mvc.perform(post(submit).header("Authorization", "Bearer guardian").header("X-Firebase-AppCheck", "test-app")
+                            .contentType(MediaType.APPLICATION_JSON).content(request.toString()))
+                    .andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(drafts);
+        request.put("adultGuardianship", false);
+        request.remove("guardianUserId");
+        when(drafts.submit(eq(GUARDIAN), eq(PATIENT.id()), any())).thenReturn(
+                new GuardianBookingDraftRepository.DraftSummary(PATIENT.id(), GUARDIAN.id(), REQUEST,
+                        Instant.parse("2026-10-28T00:00:00Z"), Instant.parse("2026-10-29T00:00:00Z")));
+        mvc.perform(post(submit).header("Authorization", "Bearer guardian").header("X-Firebase-AppCheck", "test-app")
+                        .contentType(MediaType.APPLICATION_JSON).content(request.toString()))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.clientRequestId").value(REQUEST.toString()))
+                .andExpect(jsonPath("$.careDetails").doesNotExist()).andExpect(jsonPath("$.appointment").doesNotExist());
+        verify(drafts).submit(eq(GUARDIAN), eq(PATIENT.id()), argThat(c ->
+                c.previewPayment() && c.careDetails().age() == 72 && c.careDetails().questions().contains("합성 질문")));
+        when(drafts.grant(PATIENT, GUARDIAN.id(), REQUEST, 0L, true, true)).thenReturn(view());
+        mvc.perform(post(approve).header("Authorization", "Bearer patient").header("X-Firebase-AppCheck", "test-app")
+                        .contentType(MediaType.APPLICATION_JSON).content(decision))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.grantId").value(GRANT.toString()))
+                .andExpect(jsonPath("$.careDetails").doesNotExist());
+        verify(drafts).grant(PATIENT, GUARDIAN.id(), REQUEST, 0L, true, true);
     }
 
     @Test

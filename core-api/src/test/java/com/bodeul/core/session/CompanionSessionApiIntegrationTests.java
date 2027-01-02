@@ -126,6 +126,45 @@ class CompanionSessionApiIntegrationTests {
     }
 
     @Test
+    void stepNotesRequireAppCheckAndOnlyReceptionCanAlsoSendAnUpdate() throws Exception {
+        String path = "/api/companion-sessions/{sessionId}/step-note";
+        String receipt = """
+                {"version":3,"confirmReception":true,"stepNote":{"stepCode":"RECEPTION_QUEUE","text":"대기 중"}}
+                """;
+        mockMvc.perform(patch(path, SESSION_ID).header("Authorization", "Bearer valid-token")
+                        .contentType("application/json").content(receipt))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.error").value("missing_app_check"));
+        for (String invalid : List.of(receipt.replace("RECEPTION_QUEUE", "VITALS_CHECK"),
+                receipt.replace("대기 중", " "), "{}", "{\"version\": 3}")) {
+            mockMvc.perform(patch(path, SESSION_ID).header("Authorization", "Bearer valid-token")
+                            .header("X-Firebase-AppCheck", "app-test").contentType("application/json").content(invalid))
+                    .andExpect(status().isBadRequest());
+        }
+        mockMvc.perform(patch("/api/companion-sessions/{sessionId}", SESSION_ID)
+                        .header("Authorization", "Bearer valid-token")
+                        .contentType("application/json").content(receipt))
+                .andExpect(status().isBadRequest());
+        assertThat(sessionService.lastUpdate).isNull();
+        mockMvc.perform(patch(path, SESSION_ID).header("Authorization", "Bearer valid-token")
+                        .header("X-Firebase-AppCheck", "app-test").contentType("application/json").content(receipt))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"));
+        assertThat(sessionService.lastUpdate.guardianUpdate()).isEqualTo("대기 중");
+        assertThat(sessionService.lastUpdate.stepNote().text()).isEqualTo("대기 중");
+        assertThat(sessionService.lastUpdate.version()).isEqualTo(3);
+    }
+
+    @Test void ordinaryStepNoteDoesNotForwardGuardianText() throws Exception {
+        mockMvc.perform(patch("/api/companion-sessions/{sessionId}/step-note", SESSION_ID)
+                        .header("Authorization", "Bearer valid-token").header("X-Firebase-AppCheck", "app-test")
+                        .contentType("application/json").content("""
+                        {"version":3,"stepNote":{"stepCode":"CONSULTATION_SUPPORT","text":"개별 기록"}}
+                        """))
+                .andExpect(status().isOk());
+        assertThat(sessionService.lastUpdate.guardianUpdate()).isNull();
+        assertThat(sessionService.lastUpdate.stepNote().text()).isEqualTo("개별 기록");
+    }
+
+    @Test
     void servicePermissionFailureReturns403() throws Exception {
         sessionService.failure = CompanionSessionException.managerRequired();
 

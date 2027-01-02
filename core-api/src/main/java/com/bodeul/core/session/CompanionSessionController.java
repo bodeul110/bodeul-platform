@@ -52,6 +52,27 @@ class CompanionSessionController {
                 request == null ? null : request.toCommand()));
     }
 
+    // 이전 서버가 모르는 필드를 무시하고 보호자 안내만 저장하지 않도록 별도 주소를 사용한다.
+    @PatchMapping("/{sessionId}/step-note")
+    ResponseEntity<CompanionSessionService.SessionView> updateStepNote(
+            @AuthenticationPrincipal AppUserRepository.AppUser appUser,
+            @PathVariable UUID sessionId,
+            @RequestBody StepNoteRequest request) {
+        if (request == null || request.version() == null || request.version() < 0 || request.stepNote() == null) {
+            throw CompanionSessionException.invalidRequest("단계와 기록 내용을 확인해 주세요.");
+        }
+        SessionStepNotes.Edit note = request.stepNote();
+        if (request.confirmReception() && (!("RECEPTION_QUEUE".equals(note.stepCode())
+                || "LEGACY_CORE_RECEPTION".equals(note.stepCode()))
+                || note.text() == null || note.text().isBlank())) {
+            throw CompanionSessionException.invalidRequest("접수 단계의 대기 정보만 함께 전달할 수 있습니다.");
+        }
+        return noStore(sessionService.updateSession(appUser, sessionId,
+                new CompanionSessionService.UpdateSessionCommand(request.version(),
+                        request.confirmReception() ? note.text() : null, null, null, null, null,
+                        null, null, null, null, null, null, note)));
+    }
+
     @PostMapping("/{sessionId}/advance")
     ResponseEntity<CompanionSessionService.SessionView> advanceSession(
             @AuthenticationPrincipal AppUserRepository.AppUser appUser,
@@ -128,6 +149,9 @@ class CompanionSessionController {
     record VersionRequest(Long version) {
     }
 
+    record StepNoteRequest(Long version, SessionStepNotes.Edit stepNote, boolean confirmReception) {
+    }
+
     record UpdateSessionRequest(
             Long version,
             String guardianUpdate,
@@ -144,6 +168,9 @@ class CompanionSessionController {
             SessionStepNotes.Edit stepNote) {
 
         CompanionSessionService.UpdateSessionCommand toCommand() {
+            if (stepNote != null) {
+                throw CompanionSessionException.invalidRequest("단계 기록은 전용 저장 경로로 전송해 주세요.");
+            }
             return new CompanionSessionService.UpdateSessionCommand(
                     version == null ? -1 : version,
                     guardianUpdate,
@@ -156,8 +183,7 @@ class CompanionSessionController {
                     pharmacyCompleted,
                     medicationGuidanceCompleted,
                     liveLocationSharingActive,
-                    locationAlertStage,
-                    stepNote);
+                    locationAlertStage);
         }
     }
 
