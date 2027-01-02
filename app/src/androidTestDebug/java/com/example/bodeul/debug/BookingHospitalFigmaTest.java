@@ -2,8 +2,10 @@ package com.example.bodeul.debug;
 
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.*;
+import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static androidx.test.espresso.matcher.RootMatchers.isPlatformPopup;
 import static androidx.test.espresso.matcher.ViewMatchers.*;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.allOf;
@@ -198,11 +200,11 @@ public class BookingHospitalFigmaTest {
         try (BookingResultScenario<BookingHospitalFigmaPreviewActivity> scenario = launch("검증 병원", "내과")) {
             onView(allOf(withId(R.id.textBookingHospitalOptionName), withText("검증 병원"))).perform(click());
             choose("외과");
-            onView(withId(R.id.buttonCloseBookingDepartment)).perform(click());
+            closeDepartment();
             onView(withId(R.id.searchBookingHospital)).check(matches(withText("검증 병원")));
             onView(allOf(withId(R.id.textBookingHospitalOptionName), withText("검증 병원"))).perform(click());
-            onView(withTagValue(is((Object) "내과"))).check(matches(isSelected()));
-            onView(withId(R.id.buttonCloseBookingDepartment)).perform(click());
+            onView(withTagValue(is((Object) "내과"))).inRoot(isDialog()).check(matches(isSelected()));
+            closeDepartment();
             onView(withId(R.id.buttonBackBookingHospitalSelector)).perform(click());
             assertEquals(Activity.RESULT_CANCELED, scenario.getResult().getResultCode());
         }
@@ -284,7 +286,9 @@ public class BookingHospitalFigmaTest {
             catalogFails = false;
             search.delay = false;
             WindowSettled.await();
-            onView(withText(R.string.state_action_retry)).perform(scrollTo(), click());
+            // 뒤쪽 오류 패널에도 같은 문구가 있으므로 지역 메뉴 안에서만 선택한다.
+            onView(withText(R.string.state_action_retry)).inRoot(isPlatformPopup()).perform(scrollTo(), click());
+            WindowSettled.await();
             assertEquals(2, catalogLoads);
             onView(withId(R.id.buttonClearBookingHospital)).perform(click());
             onView(withText("검증 병원")).check(matches(isDisplayed()));
@@ -337,7 +341,7 @@ public class BookingHospitalFigmaTest {
                 assertTrue(ColorUtils.calculateContrast(text.getCurrentTextColor(), aColor(R.color.final_brand_primary)) >= 4.5);
             });
             capture("department-selected");
-            onView(withId(R.id.buttonCloseBookingDepartment)).perform(click());
+            closeDepartment();
             scenario.onActivity(a -> ((EditText) a.findViewById(R.id.searchBookingHospital)).setText("없는결과"));
             onView(withText(R.string.final_hospital_empty)).check(matches(isDisplayed()));
             capture("hospital-empty");
@@ -357,6 +361,11 @@ public class BookingHospitalFigmaTest {
     private static void choose(String name) {
         WindowSettled.await();
         onView(withTagValue(is((Object) name))).inRoot(isDialog()).perform(scrollTo(), click());
+    }
+    private static void closeDepartment() {
+        onView(withId(R.id.buttonCloseBookingDepartment)).inRoot(isDialog()).perform(click());
+        WindowSettled.await();
+        onView(withId(R.id.bookingDepartmentRoot)).check(doesNotExist());
     }
     private static Context context() { return InstrumentationRegistry.getInstrumentation().getTargetContext(); }
     private BookingResultScenario<BookingHospitalFigmaPreviewActivity> launch(String hospital, String department) {
